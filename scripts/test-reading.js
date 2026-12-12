@@ -134,13 +134,13 @@ test('Question-level Missed Items round-trip through ArcadeProfile and pad Smart
 
     const reviewQueue = Engine.buildSmartReviewQueue(readingBank, 3, saved, 'mixed', makeSeededRng(7));
     assert.strictEqual(reviewQueue.length, 9, 'Smart Review must pad to 9 questions');
-    assert.strictEqual(reviewQueue[0].isMissedReview, true);
+    assert.strictEqual(reviewQueue[0].isSmartReview, true);
     assert.strictEqual(reviewQueue[0].passage.id, pA.id);
     assert.strictEqual(reviewQueue[0].question.id, pA.questions[1].id);
-    assert.strictEqual(reviewQueue[1].isMissedReview, true);
+    assert.strictEqual(reviewQueue[1].isSmartReview, true);
     assert.strictEqual(reviewQueue[1].passage.id, pB.id);
     assert.strictEqual(reviewQueue[1].question.id, pB.questions[2].id);
-    assert.strictEqual(reviewQueue[2].isMissedReview, false);
+    assert.strictEqual(reviewQueue[2].isSmartReview, false);
 
     // Ensure no duplicate (passageId, questionId) in the 9-question Smart Review queue
     const uniqueKeys = new Set(reviewQueue.map((s) => Engine.makeMissedKey(s.passage.id, s.question.id)));
@@ -163,20 +163,45 @@ test('Practice Drill replays only that run\'s missed questions without padding',
     assert.strictEqual(drill.length, 2);
     assert.strictEqual(drill[0].question.id, 'q1');
     assert.strictEqual(drill[1].question.id, 'q3');
-    assert.strictEqual(drill[0].isMissedReview, true);
+    assert.strictEqual(drill[0].isSmartReview, true);
 });
 
-test('Star thresholds, zero-attempt guard, and grade-scaled Timed Mode limits match FEN-47', () => {
-    const { Engine } = createHarness();
+test('MCQ choice shuffling randomizes answer position and grades against shuffled index', () => {
+    const { readingBank, Engine } = createHarness();
+    const q = readingBank[3][0].questions[0];
+    const correctText = q.choices[q.answerIndex];
+    const seenPositions = new Set();
+
+    for (let seed = 1; seed <= 25; seed++) {
+        const prepared = Engine.prepareMcqChoices(q, makeSeededRng(seed * 97));
+        assert.strictEqual(prepared.choices.length, 4);
+        assert.strictEqual(prepared.choices[prepared.answerIndex], correctText);
+        assert.strictEqual(Engine.gradeAnswer(q, prepared.answerIndex, prepared.answerIndex).correct, true);
+        assert.strictEqual(Engine.gradeAnswer(q, (prepared.answerIndex + 1) % 4, prepared.answerIndex).correct, false);
+        seenPositions.add(prepared.answerIndex);
+    }
+    assert.ok(seenPositions.size >= 3, 'Shuffled MCQs should place correct answers across multiple positions');
+});
+
+test('Timed Mode pauses during FEEDBACK and PAUSED states, and stars match ArcadeProfile', () => {
+    const { ArcadeProfile, Engine } = createHarness();
     assert.strictEqual(Engine.TIMED_LIMITS[3], 300);
     assert.strictEqual(Engine.TIMED_LIMITS[4], 330);
     assert.strictEqual(Engine.TIMED_LIMITS[5], 360);
+    assert.strictEqual(Engine.shouldTickTimer('PLAYING', 'ANSWERING', true), true);
+    assert.strictEqual(Engine.shouldTickTimer('PLAYING', 'FEEDBACK', true), false);
+    assert.strictEqual(Engine.shouldTickTimer('PAUSED', 'ANSWERING', true), false);
+    assert.strictEqual(Engine.shouldTickTimer('PLAYING', 'ANSWERING', false), false);
+
     assert.strictEqual(Engine.computeStars(100, 0, true), 0);
     assert.strictEqual(Engine.computeStars(100, 9, false), 0);
-    assert.strictEqual(Engine.computeStars(69, 9, true), 0);
-    assert.strictEqual(Engine.computeStars(70, 9, true), 1);
-    assert.strictEqual(Engine.computeStars(85, 9, true), 2);
-    assert.strictEqual(Engine.computeStars(95, 9, true), 3);
+    for (const acc of [50, 70, 80, 85, 95]) {
+        assert.strictEqual(
+            Engine.computeStars(acc, 9, true),
+            ArcadeProfile.computeMasteryStars(acc, true, 9),
+            `Star calculation at ${acc}% must match ArcadeProfile`
+        );
+    }
 });
 
 let failed = 0;

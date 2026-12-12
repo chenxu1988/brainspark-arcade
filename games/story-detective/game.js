@@ -30,11 +30,40 @@
     }
 
     function computeStars(accuracy, attempts, completed) {
+        if (global.ArcadeProfile && typeof global.ArcadeProfile.computeMasteryStars === 'function') {
+            return global.ArcadeProfile.computeMasteryStars(accuracy, Boolean(completed), attempts);
+        }
         if (!completed || attempts <= 0) return 0;
         if (accuracy >= 95) return 3;
-        if (accuracy >= 85) return 2;
-        if (accuracy >= 70) return 1;
-        return 0;
+        if (accuracy >= 80) return 2;
+        return 1;
+    }
+
+    function prepareMcqChoices(question, rng) {
+        if (!question || question.type !== 'mcq' || !Array.isArray(question.choices)) {
+            return { choices: [], answerIndex: -1 };
+        }
+        const indexed = question.choices.map((text, origIdx) => ({ text, isAnswer: origIdx === question.answerIndex }));
+        const shuffled = shuffle(indexed, rng);
+        return {
+            choices: shuffled.map((item) => item.text),
+            answerIndex: shuffled.findIndex((item) => item.isAnswer)
+        };
+    }
+
+    function makeStep(passage, question, caseIndex, questionIndexInCase, totalInCase, isSmartReview) {
+        return {
+            passage,
+            question,
+            caseIndex,
+            questionIndexInCase,
+            totalInCase,
+            isSmartReview: Boolean(isSmartReview)
+        };
+    }
+
+    function shouldTickTimer(shellState, phase, timedMode) {
+        return Boolean(timedMode) && shellState === 'PLAYING' && phase === 'ANSWERING';
     }
 
     function makeMissedKey(passageId, questionId) {
@@ -89,23 +118,29 @@
         const steps = [];
         chosen.forEach((passage, pIdx) => {
             passage.questions.forEach((question, qIdx) => {
-                steps.push({
-                    passage,
-                    question,
-                    caseIndex: pIdx,
-                    questionIndexInCase: qIdx,
-                    totalInCase: passage.questions.length,
-                    isMissedReview: false
-                });
+                steps.push(makeStep(passage, question, pIdx, qIdx, passage.questions.length, false));
             });
         });
         return steps;
     }
 
+    function groupByPassage(records) {
+        const grouped = new Map();
+        (Array.isArray(records) ? records : []).forEach((rec) => {
+            if (!rec || !rec.passage || !rec.question) return;
+            if (!grouped.has(rec.passage.id)) grouped.set(rec.passage.id, { passage: rec.passage, questions: [] });
+            const bucket = grouped.get(rec.passage.id);
+            if (!bucket.questions.some((q) => q.id === rec.question.id)) {
+                bucket.questions.push(rec.question);
+            }
+        });
+        return grouped;
+    }
+
     function buildSmartReviewQueue(bank, grade, missedItems, genreFilter, rng) {
         const gradePassages = (bank && Array.isArray(bank[grade])) ? bank[grade] : [];
         const passageById = new Map(gradePassages.map((p) => [p.id, p]));
-        const grouped = new Map();
+        const resolvedRecords = [];
 
         (Array.isArray(missedItems) ? missedItems : []).forEach((entry) => {
             if (!entry || typeof entry !== 'object') return;
@@ -115,13 +150,10 @@
             if (!passage) return;
             const question = passage.questions.find((q) => q.id === meta.questionId);
             if (!question) return;
-            if (!grouped.has(passage.id)) grouped.set(passage.id, { passage, questions: [] });
-            const bucket = grouped.get(passage.id);
-            if (!bucket.questions.some((q) => q.id === question.id)) {
-                bucket.questions.push(question);
-            }
+            resolvedRecords.push({ passage, question });
         });
 
+        const grouped = groupByPassage(resolvedRecords);
         const steps = [];
         const usedStepKeys = new Set();
         let caseCounter = 0;
@@ -130,16 +162,8 @@
             const orderedQs = passage.questions.filter((q) => questions.some((m) => m.id === q.id));
             const slice = orderedQs.slice(0, TARGET_RUN_QUESTIONS - steps.length);
             slice.forEach((question, qIdx) => {
-                const key = makeMissedKey(passage.id, question.id);
-                usedStepKeys.add(key);
-                steps.push({
-                    passage,
-                    question,
-                    caseIndex: caseCounter,
-                    questionIndexInCase: qIdx,
-                    totalInCase: slice.length,
-                    isMissedReview: true
-                });
+                usedStepKeys.add(makeMissedKey(passage.id, question.id));
+                steps.push(makeStep(passage, question, caseCounter, qIdx, slice.length, true));
             });
             caseCounter++;
             if (steps.length >= TARGET_RUN_QUESTIONS) break;
@@ -159,14 +183,7 @@
                 const take = availableQs.slice(0, needed);
                 take.forEach((question, qIdx) => {
                     usedStepKeys.add(makeMissedKey(passage.id, question.id));
-                    steps.push({
-                        passage,
-                        question,
-                        caseIndex: caseCounter,
-                        questionIndexInCase: qIdx,
-                        totalInCase: take.length,
-                        isMissedReview: false
-                    });
+                    steps.push(makeStep(passage, question, caseCounter, qIdx, take.length, false));
                 });
                 caseCounter++;
             }
@@ -176,41 +193,26 @@
     }
 
     function buildPracticeDrillQueue(missedRecords) {
-        const grouped = new Map();
-        (Array.isArray(missedRecords) ? missedRecords : []).forEach((rec) => {
-            if (!rec || !rec.passage || !rec.question) return;
-            if (!grouped.has(rec.passage.id)) grouped.set(rec.passage.id, { passage: rec.passage, questions: [] });
-            const bucket = grouped.get(rec.passage.id);
-            if (!bucket.questions.some((q) => q.id === rec.question.id)) {
-                bucket.questions.push(rec.question);
-            }
-        });
-
+        const grouped = groupByPassage(missedRecords);
         const steps = [];
         let caseCounter = 0;
         for (const { passage, questions } of grouped.values()) {
             questions.forEach((question, qIdx) => {
-                steps.push({
-                    passage,
-                    question,
-                    caseIndex: caseCounter,
-                    questionIndexInCase: qIdx,
-                    totalInCase: questions.length,
-                    isMissedReview: true
-                });
+                steps.push(makeStep(passage, question, caseCounter, qIdx, questions.length, true));
             });
             caseCounter++;
         }
         return steps;
     }
 
-    function gradeAnswer(question, selectionIndex) {
+    function gradeAnswer(question, selectionIndex, activeAnswerIndex) {
         if (!question || !Number.isInteger(selectionIndex)) {
             return { correct: false, evidenceSentences: [] };
         }
         if (question.type === 'mcq') {
+            const expectedIdx = Number.isInteger(activeAnswerIndex) ? activeAnswerIndex : question.answerIndex;
             return {
-                correct: selectionIndex === question.answerIndex,
+                correct: selectionIndex === expectedIdx,
                 evidenceSentences: question.evidenceSentences.slice()
             };
         }
@@ -231,6 +233,8 @@
         SKILL_LABELS,
         formatClock,
         computeStars,
+        prepareMcqChoices,
+        shouldTickTimer,
         makeMissedKey,
         makeMissedEntry,
         buildNormalQueue,
@@ -326,6 +330,7 @@
         stepIndex: 0,
         phase: 'ANSWERING', // 'ANSWERING' | 'FEEDBACK'
         stagedSentenceIndex: null,
+        activeMcqAnswerIndex: -1,
         score: 0,
         streak: 0,
         correctCount: 0,
@@ -349,18 +354,13 @@
     }
 
     function syncAudioButtons() {
-        if (els.voiceToggle) {
-            els.voiceToggle.textContent = sound.voiceEnabled ? '🗣️ Voice: On' : '🗣️ Voice: Off';
-            els.voiceToggle.classList.toggle('active', Boolean(sound.voiceEnabled));
+        if (sound && typeof sound.syncAudioButtons === 'function') {
+            sound.syncAudioButtons();
         }
-        if (els.bgmToggle) {
-            els.bgmToggle.textContent = sound.bgmEnabled ? '🎵 Music: On' : '🎵 Music: Off';
-            els.bgmToggle.classList.toggle('active', Boolean(sound.bgmEnabled));
-        }
-        if (els.soundToggle) {
-            els.soundToggle.textContent = sound.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
-            els.soundToggle.classList.toggle('active', Boolean(sound.soundEnabled));
-        }
+    }
+
+    function removeInlineListenButtons() {
+        els.passageBody.querySelectorAll('.inline-listen-btn').forEach((btn) => btn.remove());
     }
 
     function updateTimedLabel(grade) {
@@ -408,11 +408,9 @@
     }
 
     function clearSentenceStates() {
-        const spans = els.passageBody.querySelectorAll('.passage-sentence');
-        spans.forEach((span) => {
+        removeInlineListenButtons();
+        els.passageBody.querySelectorAll('.passage-sentence').forEach((span) => {
             span.classList.remove('staged', 'proof-correct', 'proof-wrong', 'evidence-selectable');
-            const existingBtn = span.querySelector('.inline-listen-btn');
-            if (existingBtn) existingBtn.remove();
         });
     }
 
@@ -459,11 +457,10 @@
         const clamped = Math.max(0, Math.min(maxIdx, idx));
         runtime.stagedSentenceIndex = clamped;
 
+        removeInlineListenButtons();
         const spans = els.passageBody.querySelectorAll('.passage-sentence');
         spans.forEach((span) => {
             const sIdx = Number(span.dataset.index);
-            const existingBtn = span.querySelector('.inline-listen-btn');
-            if (existingBtn) existingBtn.remove();
             span.classList.toggle('staged', sIdx === clamped);
             if (sIdx === clamped) {
                 const listenBtn = document.createElement('button');
@@ -516,10 +513,11 @@
         els.qSkillBadge.textContent = SKILL_LABELS[question.skill] || 'COMPREHENSION';
         els.qSkillBadge.classList.toggle('evidence', isEvidence);
         els.qProgressPill.textContent = `Question ${step.questionIndexInCase + 1} of ${step.totalInCase}`;
-        els.smartReviewPill.classList.toggle('hidden', !step.isMissedReview);
+        els.smartReviewPill.classList.toggle('hidden', !step.isSmartReview);
         els.qPrompt.textContent = question.prompt;
         els.qFeedback.classList.add('hidden');
         els.qFeedback.classList.remove('wrong');
+        runtime.activeMcqAnswerIndex = -1;
 
         if (isEvidence) {
             els.qChoices.innerHTML = '';
@@ -532,7 +530,9 @@
             els.evidenceControls.classList.add('hidden');
             els.qChoices.classList.remove('hidden');
             els.qChoices.innerHTML = '';
-            question.choices.forEach((choiceText, idx) => {
+            const prepared = prepareMcqChoices(question);
+            runtime.activeMcqAnswerIndex = prepared.answerIndex;
+            prepared.choices.forEach((choiceText, idx) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'choice-btn';
@@ -561,7 +561,7 @@
         if (!step) return;
 
         const { passage, question } = step;
-        const verdict = gradeAnswer(question, selectionIndex);
+        const verdict = gradeAnswer(question, selectionIndex, runtime.activeMcqAnswerIndex);
         runtime.phase = 'FEEDBACK';
         runtime.attemptCount++;
 
@@ -572,7 +572,7 @@
             const streakBonus = Math.max(0, (runtime.streak - 1) * 20);
             runtime.score += 100 + streakBonus;
 
-            if (!step.isMissedReview && step.totalInCase === 3) {
+            if (!step.isSmartReview && step.totalInCase === 3) {
                 const prev = runtime.caseCorrectTracker.get(step.caseIndex) || 0;
                 const next = prev + 1;
                 runtime.caseCorrectTracker.set(step.caseIndex, next);
@@ -599,7 +599,7 @@
             els.qChoices.querySelectorAll('.choice-btn').forEach((btn) => {
                 const idx = Number(btn.dataset.index);
                 btn.disabled = true;
-                if (idx === question.answerIndex) btn.classList.add('correct');
+                if (idx === runtime.activeMcqAnswerIndex) btn.classList.add('correct');
                 else if (idx === selectionIndex && !verdict.correct) btn.classList.add('wrong');
             });
         } else {
@@ -607,12 +607,11 @@
         }
 
         // Always highlight proving sentence(s) inside the passage
+        removeInlineListenButtons();
         const spans = els.passageBody.querySelectorAll('.passage-sentence');
         let firstProofEl = null;
         spans.forEach((span) => {
             const idx = Number(span.dataset.index);
-            const existingBtn = span.querySelector('.inline-listen-btn');
-            if (existingBtn) existingBtn.remove();
             span.classList.remove('staged', 'evidence-selectable');
             if (verdict.evidenceSentences.includes(idx)) {
                 span.classList.add('proof-correct');
@@ -659,9 +658,33 @@
     }
 
     function renderEndScreen(result) {
-        const { timedExpired, completed, accuracy, stars } = result || {};
+        const { timedExpired, completed, accuracy } = result || {};
+        let stars = runtime.isPracticeDrill ? 0 : (result ? result.stars : 0);
         els.newRecordBadge.classList.add('hidden');
         els.practiceDrillBtn.classList.add('hidden');
+
+        if (!runtime.isPracticeDrill && global.ArcadeProfile && typeof global.ArcadeProfile.recordSession === 'function') {
+            const prevProfile = typeof global.ArcadeProfile.loadProfile === 'function'
+                ? global.ArcadeProfile.loadProfile()
+                : null;
+            const prevBest = (prevProfile && prevProfile.games && prevProfile.games[GAME_ID] && prevProfile.games[GAME_ID].bestScore) || 0;
+            const sessionRes = global.ArcadeProfile.recordSession({
+                gameId: GAME_ID,
+                score: runtime.score,
+                accuracy,
+                completed: Boolean(completed),
+                attempts: runtime.attemptCount,
+                grade: shell.getGrade(),
+                badgeId: 'story_detective',
+                missedItems: runtime.runMissed.map((m) => m.entry)
+            });
+            if (sessionRes && typeof sessionRes.starsEarned === 'number') {
+                stars = sessionRes.starsEarned;
+            }
+            if (completed && runtime.score > prevBest && runtime.score > 0) {
+                els.newRecordBadge.classList.remove('hidden');
+            }
+        }
 
         if (runtime.isPracticeDrill) {
             els.endTitle.textContent = '🎯 PRACTICE DRILL COMPLETE!';
@@ -678,36 +701,20 @@
             els.endSubtitle.textContent = 'No clues were answered in this run.';
             els.finalStarsVal.textContent = '☆☆☆';
             sound.playDefeat();
+        } else if (stars === 0) {
+            els.endTitle.textContent = '🔎 KEEP INVESTIGATING!';
+            els.endSubtitle.textContent = 'Review the highlighted Text Evidence below and try a Practice Drill to sharpen your score.';
+            els.finalStarsVal.textContent = '☆☆☆';
+            sound.playDefeat();
         } else {
             els.endTitle.textContent = '🏆 CASES SOLVED!';
             els.endSubtitle.textContent = 'Great detective work! Every answer backed by Text Evidence.';
             els.finalStarsVal.textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
-            if (stars > 0) sound.playVictory();
-            else sound.playDefeat();
+            sound.playVictory();
         }
 
         els.finalScoreVal.textContent = String(runtime.score);
         els.finalAccVal.textContent = `${accuracy}%`;
-
-        if (!runtime.isPracticeDrill && global.ArcadeProfile && typeof global.ArcadeProfile.recordSession === 'function') {
-            const prevProfile = typeof global.ArcadeProfile.loadProfile === 'function'
-                ? global.ArcadeProfile.loadProfile()
-                : null;
-            const prevBest = (prevProfile && prevProfile.games && prevProfile.games[GAME_ID] && prevProfile.games[GAME_ID].bestScore) || 0;
-            global.ArcadeProfile.recordSession({
-                gameId: GAME_ID,
-                score: runtime.score,
-                accuracy,
-                completed: Boolean(completed),
-                attempts: runtime.attemptCount,
-                grade: shell.getGrade(),
-                badgeId: 'story_detective',
-                missedItems: runtime.runMissed.map((m) => m.entry)
-            });
-            if (completed && runtime.score > prevBest && runtime.score > 0) {
-                els.newRecordBadge.classList.remove('hidden');
-            }
-        }
 
         els.missedReview.innerHTML = '';
         if (runtime.runMissed.length > 0) {
@@ -756,7 +763,7 @@
         } else if (isPracticeParam && global.ArcadeProfile && typeof global.ArcadeProfile.getMissedItems === 'function') {
             const savedMissed = global.ArcadeProfile.getMissedItems(GAME_ID);
             runtime.runSteps = buildSmartReviewQueue(bank, grade, savedMissed, genreFilter);
-            runtime.isSmartReviewRun = runtime.runSteps.some((s) => s.isMissedReview);
+            runtime.isSmartReviewRun = runtime.runSteps.some((s) => s.isSmartReview);
             runtime.runMissed = [];
             runtime.timedMode = Boolean(els.timedModeToggle && els.timedModeToggle.checked);
         } else {
@@ -774,18 +781,20 @@
             sound.bgmController.start();
         }
 
-        if (runtime.timedMode) {
-            shell.setInterval(() => {
-                if (shell.getState() !== 'PLAYING' || runtime.phase !== 'ANSWERING') return;
-                runtime.remainingSeconds--;
-                els.timedVal.textContent = formatClock(runtime.remainingSeconds);
-                if (runtime.remainingSeconds <= 0) {
-                    finishRun(true);
-                }
-            }, 1000);
-        }
-
+        startTimedLoop();
         renderCurrentStep();
+    }
+
+    function startTimedLoop() {
+        if (!runtime.timedMode) return;
+        shell.setInterval(() => {
+            if (!shouldTickTimer(shell.getState(), runtime.phase, runtime.timedMode)) return;
+            runtime.remainingSeconds--;
+            els.timedVal.textContent = formatClock(runtime.remainingSeconds);
+            if (runtime.remainingSeconds <= 0) {
+                finishRun(true);
+            }
+        }, 1000);
     }
 
     const shell = global.ArcadeShell.create({
@@ -817,6 +826,7 @@
         },
         onResume: () => {
             sound.playClick();
+            startTimedLoop();
         },
         onReturnToMenu: () => {
             stopAllSpeech();
@@ -918,7 +928,7 @@
     });
 
     if (typeof sound.armAutoStart === 'function') {
-        sound.armAutoStart();
+        sound.armAutoStart(() => shell.getState() === 'PLAYING');
     }
     syncAudioButtons();
     updateMenuBanners(shell.getGrade());
