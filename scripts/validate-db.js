@@ -11,7 +11,7 @@ sandbox.global = sandbox;
 sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 
-for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js']) {
+for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js', 'us-states-bank.js']) {
     const code = fs.readFileSync(path.join(dbDir, file), 'utf8');
     vm.runInNewContext(code, sandbox, { filename: file });
 }
@@ -272,6 +272,99 @@ if (!readingBank || typeof readingBank !== 'object') {
     }
 }
 
+// 8. Check US 50 States & Capitals bank (GEO-1 / PLAT-2)
+const usBank = db.usStatesBank;
+if (!usBank || !Array.isArray(usBank.states)) {
+    fail('usStatesBank missing or invalid');
+} else {
+    const expectedRegionCounts = { west: 11, southwest: 4, midwest: 12, southeast: 12, northeast: 11 };
+    const regionCounts = { west: 0, southwest: 0, midwest: 0, southeast: 0, northeast: 0 };
+    const stateMap = new Map();
+    const seenNames = new Set();
+    const seenCapitals = new Set();
+
+    if (usBank.states.length !== 50) {
+        fail(`usStatesBank: expected exactly 50 states, got ${usBank.states.length}`);
+    }
+    if (!usBank.meta || usBank.meta.source !== 'public-domain-us-federal' || usBank.meta.mapLicense !== 'CC0-1.0') {
+        fail('usStatesBank: missing Public Domain / CC0-1.0 provenance metadata');
+    }
+    if (!Array.isArray(usBank.regions) || usBank.regions.length !== 5) {
+        fail('usStatesBank: expected exactly 5 regions');
+    }
+    if (!Array.isArray(usBank.eastCoastCluster) || usBank.eastCoastCluster.length !== 16) {
+        fail('usStatesBank: expected 16-state eastCoastCluster');
+    }
+
+    usBank.states.forEach((st, idx) => {
+        const pfx = `usStatesBank.states[${idx}] (${st && st.id || 'no-id'})`;
+        if (!st || !/^[A-Z]{2}$/.test(st.id) || st.id === 'DC') {
+            fail(`${pfx}: invalid 2-letter USPS state id`);
+            return;
+        }
+        if (stateMap.has(st.id)) fail(`${pfx}: duplicate state id`);
+        stateMap.set(st.id, st);
+        if (!st.name || seenNames.has(st.name)) fail(`${pfx}: missing or duplicate state name`);
+        seenNames.add(st.name);
+        if (!st.capital || seenCapitals.has(st.capital)) fail(`${pfx}: missing or duplicate capital`);
+        seenCapitals.add(st.capital);
+        if (!Object.prototype.hasOwnProperty.call(regionCounts, st.region)) {
+            fail(`${pfx}: invalid region "${st.region}"`);
+        } else {
+            regionCounts[st.region]++;
+        }
+        if (!st.standard || st.standard[3] !== 'HSS.3.1' || st.standard[4] !== 'HSS.4.1' || st.standard[5] !== 'HSS.5.9') {
+            fail(`${pfx}: missing CA HSS 3.1/4.1/5.9 standards`);
+        }
+        if (!st.source) fail(`${pfx}: missing source provenance`);
+        if (!Array.isArray(st.neighbors)) fail(`${pfx}: neighbors must be an array`);
+    });
+
+    for (const [reg, expected] of Object.entries(expectedRegionCounts)) {
+        if (regionCounts[reg] !== expected) {
+            fail(`usStatesBank: region "${reg}" expected ${expected} states, got ${regionCounts[reg]}`);
+        }
+    }
+
+    usBank.states.forEach((st) => {
+        (st.neighbors || []).forEach((nId) => {
+            if (!stateMap.has(nId) || nId === st.id) {
+                fail(`usStatesBank: ${st.id} has invalid neighbor "${nId}"`);
+            }
+        });
+    });
+
+    const g3Set = new Set(usBank.grade3Anchors || []);
+    if (g3Set.size !== 20 || (usBank.grade3Anchors || []).length !== 20) {
+        fail(`usStatesBank: grade3Anchors expected 20 unique states, got ${g3Set.size}`);
+    } else {
+        const g3PerReg = { west: 0, southwest: 0, midwest: 0, southeast: 0, northeast: 0 };
+        g3Set.forEach((id) => {
+            const st = stateMap.get(id);
+            if (!st) fail(`usStatesBank: unknown grade3Anchor "${id}"`);
+            else g3PerReg[st.region]++;
+        });
+        for (const [reg, cnt] of Object.entries(g3PerReg)) {
+            if (cnt !== 4) fail(`usStatesBank: grade3Anchors region "${reg}" expected 4 states, got ${cnt}`);
+        }
+    }
+
+    const g4CapSet = new Set(usBank.grade4Capitals || []);
+    if (g4CapSet.size !== 15 || (usBank.grade4Capitals || []).length !== 15) {
+        fail(`usStatesBank: grade4Capitals expected 15 unique states, got ${g4CapSet.size}`);
+    } else {
+        const g4PerReg = { west: 0, southwest: 0, midwest: 0, southeast: 0, northeast: 0 };
+        g4CapSet.forEach((id) => {
+            const st = stateMap.get(id);
+            if (!st) fail(`usStatesBank: unknown grade4Capital "${id}"`);
+            else g4PerReg[st.region]++;
+        });
+        for (const [reg, cnt] of Object.entries(g4PerReg)) {
+            if (cnt !== 3) fail(`usStatesBank: grade4Capitals region "${reg}" expected 3 capitals, got ${cnt}`);
+        }
+    }
+}
+
 checkEnsureBankSeam().then(() => {
     if (failures > 0) {
         process.exit(1);
@@ -282,7 +375,8 @@ checkEnsureBankSeam().then(() => {
         `fractions(build:${db.fractionBank.build.length}, equiv:${db.fractionBank.equiv.length}, cmp:${db.fractionBank.compare.length}), ` +
         `logic(${logicTemplates ? logicTemplates.length : 0}), ` +
         `starMarket(G3-5 procedural), ` +
-        `reading(${totalReadingPassages} passages, ${totalReadingQuestions} questions)`
+        `reading(${totalReadingPassages} passages, ${totalReadingQuestions} questions), ` +
+        `usStates(${usBank && usBank.states ? usBank.states.length : 0} states)`
     );
 }).catch((err) => {
     console.error('FAIL:', err);

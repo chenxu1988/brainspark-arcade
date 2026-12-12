@@ -1,0 +1,122 @@
+(function (global) {
+    'use strict';
+
+    global.ArcadeDB = global.ArcadeDB || {};
+
+    const SOURCE_ID = 'public-domain-us-federal';
+    const STANDARDS = { 3: 'HSS.3.1', 4: 'HSS.4.1', 5: 'HSS.5.9' };
+
+    const REGIONS = [
+        { id: 'west', name: 'West', tint: '#bfe3d5', order: 1, stampSprite: '../../assets/us-states-stamp-west.png' },
+        { id: 'southwest', name: 'Southwest', tint: '#f5cda7', order: 2, stampSprite: '../../assets/us-states-stamp-southwest.png' },
+        { id: 'midwest', name: 'Midwest', tint: '#f6e6a8', order: 3, stampSprite: '../../assets/us-states-stamp-midwest.png' },
+        { id: 'southeast', name: 'Southeast', tint: '#f7c5c8', order: 4, stampSprite: '../../assets/us-states-stamp-southeast.png' },
+        { id: 'northeast', name: 'Northeast', tint: '#c8d7f7', order: 5, stampSprite: '../../assets/us-states-stamp-northeast.png' }
+    ];
+
+    const EAST_COAST_CLUSTER = [
+        'RI', 'DE', 'CT', 'NJ', 'MD', 'MA', 'VT', 'NH',
+        'ME', 'NY', 'PA', 'VA', 'NC', 'SC', 'GA', 'FL'
+    ];
+
+    // Grade 3 (CA HSS 3.1): 20 anchor states (4 per region)
+    const GRADE3_ANCHORS = [
+        'CA', 'WA', 'AK', 'HI',
+        'TX', 'AZ', 'NM', 'OK',
+        'IL', 'MI', 'OH', 'MN',
+        'FL', 'GA', 'VA', 'LA',
+        'NY', 'PA', 'MA', 'ME'
+    ];
+
+    // Grade 4 (CA HSS 4.1): 15 major regional capitals (3 per region)
+    const GRADE4_CAPITALS = [
+        'CA', 'WA', 'HI',
+        'TX', 'AZ', 'NM',
+        'IL', 'OH', 'MN',
+        'FL', 'GA', 'VA',
+        'NY', 'MA', 'PA'
+    ];
+
+    const RAW_STATES = [
+        // West (11)
+        { id: 'AK', name: 'Alaska', capital: 'Juneau', region: 'west', neighbors: [], ttsState: null, ttsCapital: 'JOO-noh' },
+        { id: 'CA', name: 'California', capital: 'Sacramento', region: 'west', neighbors: ['OR', 'NV', 'AZ'], ttsState: null, ttsCapital: null },
+        { id: 'CO', name: 'Colorado', capital: 'Denver', region: 'west', neighbors: ['WY', 'NE', 'KS', 'OK', 'NM', 'AZ', 'UT'], ttsState: null, ttsCapital: null },
+        { id: 'HI', name: 'Hawaii', capital: 'Honolulu', region: 'west', neighbors: [], ttsState: null, ttsCapital: null },
+        { id: 'ID', name: 'Idaho', capital: 'Boise', region: 'west', neighbors: ['WA', 'OR', 'NV', 'UT', 'WY', 'MT'], ttsState: null, ttsCapital: 'BOY-zee' },
+        { id: 'MT', name: 'Montana', capital: 'Helena', region: 'west', neighbors: ['ID', 'WY', 'SD', 'ND'], ttsState: null, ttsCapital: 'HEL-uh-nuh' },
+        { id: 'NV', name: 'Nevada', capital: 'Carson City', region: 'west', neighbors: ['OR', 'ID', 'UT', 'AZ', 'CA'], ttsState: 'Nuh-VAD-uh', ttsCapital: null },
+        { id: 'OR', name: 'Oregon', capital: 'Salem', region: 'west', neighbors: ['WA', 'ID', 'NV', 'CA'], ttsState: 'OR-uh-gun', ttsCapital: null },
+        { id: 'UT', name: 'Utah', capital: 'Salt Lake City', region: 'west', neighbors: ['ID', 'WY', 'CO', 'NM', 'AZ', 'NV'], ttsState: null, ttsCapital: null },
+        { id: 'WA', name: 'Washington', capital: 'Olympia', region: 'west', neighbors: ['ID', 'OR'], ttsState: null, ttsCapital: null },
+        { id: 'WY', name: 'Wyoming', capital: 'Cheyenne', region: 'west', neighbors: ['MT', 'SD', 'NE', 'CO', 'UT', 'ID'], ttsState: null, ttsCapital: 'shy-AN' },
+
+        // Southwest (4)
+        { id: 'AZ', name: 'Arizona', capital: 'Phoenix', region: 'southwest', neighbors: ['CA', 'NV', 'UT', 'CO', 'NM'], ttsState: null, ttsCapital: null },
+        { id: 'NM', name: 'New Mexico', capital: 'Santa Fe', region: 'southwest', neighbors: ['AZ', 'UT', 'CO', 'OK', 'TX'], ttsState: null, ttsCapital: 'SAN-tuh FAY' },
+        { id: 'OK', name: 'Oklahoma', capital: 'Oklahoma City', region: 'southwest', neighbors: ['CO', 'KS', 'MO', 'AR', 'TX', 'NM'], ttsState: null, ttsCapital: null },
+        { id: 'TX', name: 'Texas', capital: 'Austin', region: 'southwest', neighbors: ['NM', 'OK', 'AR', 'LA'], ttsState: null, ttsCapital: null },
+
+        // Midwest (12)
+        { id: 'IA', name: 'Iowa', capital: 'Des Moines', region: 'midwest', neighbors: ['MN', 'WI', 'IL', 'MO', 'NE', 'SD'], ttsState: null, ttsCapital: 'duh MOYN' },
+        { id: 'IL', name: 'Illinois', capital: 'Springfield', region: 'midwest', neighbors: ['WI', 'IN', 'KY', 'MO', 'IA'], ttsState: 'il-uh-NOY', ttsCapital: null },
+        { id: 'IN', name: 'Indiana', capital: 'Indianapolis', region: 'midwest', neighbors: ['MI', 'OH', 'KY', 'IL'], ttsState: null, ttsCapital: null },
+        { id: 'KS', name: 'Kansas', capital: 'Topeka', region: 'midwest', neighbors: ['NE', 'MO', 'OK', 'CO'], ttsState: null, ttsCapital: null },
+        { id: 'MI', name: 'Michigan', capital: 'Lansing', region: 'midwest', neighbors: ['WI', 'IN', 'OH'], ttsState: null, ttsCapital: null },
+        { id: 'MN', name: 'Minnesota', capital: 'Saint Paul', region: 'midwest', neighbors: ['ND', 'SD', 'IA', 'WI'], ttsState: null, ttsCapital: null },
+        { id: 'MO', name: 'Missouri', capital: 'Jefferson City', region: 'midwest', neighbors: ['IA', 'IL', 'KY', 'TN', 'AR', 'OK', 'KS', 'NE'], ttsState: null, ttsCapital: null },
+        { id: 'ND', name: 'North Dakota', capital: 'Bismarck', region: 'midwest', neighbors: ['MT', 'SD', 'MN'], ttsState: null, ttsCapital: null },
+        { id: 'NE', name: 'Nebraska', capital: 'Lincoln', region: 'midwest', neighbors: ['SD', 'IA', 'MO', 'KS', 'CO', 'WY'], ttsState: null, ttsCapital: null },
+        { id: 'OH', name: 'Ohio', capital: 'Columbus', region: 'midwest', neighbors: ['MI', 'PA', 'WV', 'KY', 'IN'], ttsState: null, ttsCapital: null },
+        { id: 'SD', name: 'South Dakota', capital: 'Pierre', region: 'midwest', neighbors: ['ND', 'MN', 'IA', 'NE', 'WY', 'MT'], ttsState: null, ttsCapital: 'Peer' },
+        { id: 'WI', name: 'Wisconsin', capital: 'Madison', region: 'midwest', neighbors: ['MN', 'IA', 'IL', 'MI'], ttsState: null, ttsCapital: null },
+
+        // Southeast (12)
+        { id: 'AL', name: 'Alabama', capital: 'Montgomery', region: 'southeast', neighbors: ['TN', 'GA', 'FL', 'MS'], ttsState: null, ttsCapital: null },
+        { id: 'AR', name: 'Arkansas', capital: 'Little Rock', region: 'southeast', neighbors: ['MO', 'TN', 'MS', 'LA', 'TX', 'OK'], ttsState: 'AR-kun-saw', ttsCapital: null },
+        { id: 'FL', name: 'Florida', capital: 'Tallahassee', region: 'southeast', neighbors: ['AL', 'GA'], ttsState: null, ttsCapital: null },
+        { id: 'GA', name: 'Georgia', capital: 'Atlanta', region: 'southeast', neighbors: ['TN', 'NC', 'SC', 'FL', 'AL'], ttsState: null, ttsCapital: null },
+        { id: 'KY', name: 'Kentucky', capital: 'Frankfort', region: 'southeast', neighbors: ['IL', 'IN', 'OH', 'WV', 'VA', 'TN', 'MO'], ttsState: null, ttsCapital: null },
+        { id: 'LA', name: 'Louisiana', capital: 'Baton Rouge', region: 'southeast', neighbors: ['AR', 'MS', 'TX'], ttsState: null, ttsCapital: 'BAT-un ROOZH' },
+        { id: 'MS', name: 'Mississippi', capital: 'Jackson', region: 'southeast', neighbors: ['TN', 'AL', 'LA', 'AR'], ttsState: null, ttsCapital: null },
+        { id: 'NC', name: 'North Carolina', capital: 'Raleigh', region: 'southeast', neighbors: ['VA', 'SC', 'GA', 'TN'], ttsState: null, ttsCapital: 'RAH-lee' },
+        { id: 'SC', name: 'South Carolina', capital: 'Columbia', region: 'southeast', neighbors: ['NC', 'GA'], ttsState: null, ttsCapital: null },
+        { id: 'TN', name: 'Tennessee', capital: 'Nashville', region: 'southeast', neighbors: ['KY', 'VA', 'NC', 'GA', 'AL', 'MS', 'AR', 'MO'], ttsState: null, ttsCapital: null },
+        { id: 'VA', name: 'Virginia', capital: 'Richmond', region: 'southeast', neighbors: ['MD', 'WV', 'KY', 'TN', 'NC'], ttsState: null, ttsCapital: null },
+        { id: 'WV', name: 'West Virginia', capital: 'Charleston', region: 'southeast', neighbors: ['PA', 'MD', 'VA', 'KY', 'OH'], ttsState: null, ttsCapital: null },
+
+        // Northeast (11, incl. DE & MD per elementary convention & East Coast zoom)
+        { id: 'CT', name: 'Connecticut', capital: 'Hartford', region: 'northeast', neighbors: ['MA', 'RI', 'NY'], ttsState: null, ttsCapital: null },
+        { id: 'DE', name: 'Delaware', capital: 'Dover', region: 'northeast', neighbors: ['PA', 'NJ', 'MD'], ttsState: null, ttsCapital: null },
+        { id: 'MA', name: 'Massachusetts', capital: 'Boston', region: 'northeast', neighbors: ['VT', 'NH', 'RI', 'CT', 'NY'], ttsState: null, ttsCapital: null },
+        { id: 'MD', name: 'Maryland', capital: 'Annapolis', region: 'northeast', neighbors: ['PA', 'DE', 'VA', 'WV'], ttsState: null, ttsCapital: null },
+        { id: 'ME', name: 'Maine', capital: 'Augusta', region: 'northeast', neighbors: ['NH'], ttsState: null, ttsCapital: null },
+        { id: 'NH', name: 'New Hampshire', capital: 'Concord', region: 'northeast', neighbors: ['ME', 'MA', 'VT'], ttsState: null, ttsCapital: 'KONG-kurd' },
+        { id: 'NJ', name: 'New Jersey', capital: 'Trenton', region: 'northeast', neighbors: ['NY', 'DE', 'PA'], ttsState: null, ttsCapital: null },
+        { id: 'NY', name: 'New York', capital: 'Albany', region: 'northeast', neighbors: ['VT', 'MA', 'CT', 'NJ', 'PA'], ttsState: null, ttsCapital: null },
+        { id: 'PA', name: 'Pennsylvania', capital: 'Harrisburg', region: 'northeast', neighbors: ['NY', 'NJ', 'DE', 'MD', 'WV', 'OH'], ttsState: null, ttsCapital: null },
+        { id: 'RI', name: 'Rhode Island', capital: 'Providence', region: 'northeast', neighbors: ['MA', 'CT'], ttsState: null, ttsCapital: null },
+        { id: 'VT', name: 'Vermont', capital: 'Montpelier', region: 'northeast', neighbors: ['NH', 'MA', 'NY'], ttsState: null, ttsCapital: 'mont-PEEL-yer' }
+    ];
+
+    const states = RAW_STATES.map((entry) => ({
+        ...entry,
+        standard: { ...STANDARDS },
+        source: SOURCE_ID
+    }));
+
+    global.ArcadeDB.usStatesBank = {
+        meta: {
+            source: SOURCE_ID,
+            provenance: 'USPS Pub. 28 Appendix B, US Census ANSI/FIPS, USGS GNIS (Public Domain federal facts)',
+            mapLicense: 'CC0-1.0',
+            mapSource: 'Wikimedia Commons Blank US Map (states only).svg by Heitordp',
+            standards: { ...STANDARDS }
+        },
+        regions: REGIONS,
+        eastCoastCluster: EAST_COAST_CLUSTER,
+        grade3Anchors: GRADE3_ANCHORS,
+        grade4Capitals: GRADE4_CAPITALS,
+        states
+    };
+})(typeof window !== 'undefined' ? window : globalThis);

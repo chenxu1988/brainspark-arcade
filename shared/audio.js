@@ -1027,6 +1027,19 @@
                     this._playNote({ freq: 290, endFreq: 660, duration: 0.13, type: 'sine', volume: 0.075 });
                     this._playNote({ freq: 580, endFreq: 990, duration: 0.09, type: 'triangle', volume: 0.035, delay: 0.02 });
                     break;
+                case 'pin': {
+                    const startPin = this._jitter(520, 0.05);
+                    this._playNote({ freq: startPin, endFreq: startPin * 2, duration: 0.07, type: 'triangle', volume: 0.075, attack: 0.004 });
+                    this._playNote({ freq: startPin * 1.5, endFreq: startPin * 2, duration: 0.06, type: 'sine', volume: 0.04, attack: 0.004 });
+                    this._playNoiseBurst({ duration: 0.02, filterType: 'bandpass', startFreq: 2100, q: 2.2, volume: 0.035 });
+                    break;
+                }
+                case 'stamp':
+                    this._playNote({ freq: 145, endFreq: 58, duration: 0.09, type: 'sine', volume: 0.10, filterFreq: 380 });
+                    this._playNoiseBurst({ duration: 0.05, filterType: 'lowpass', startFreq: 420, endFreq: 120, q: 1.0, volume: 0.07 });
+                    this._playNote({ freq: 523.25, duration: 0.14, type: 'triangle', volume: 0.075, delay: 0.07, filterFreq: 3400 });
+                    this._playNote({ freq: 783.99, duration: 0.22, type: 'triangle', volume: 0.08, delay: 0.14, filterFreq: 3600 });
+                    break;
                 default:
                     this.playClick();
             }

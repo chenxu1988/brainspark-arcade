@@ -228,7 +228,7 @@ async function runTests() {
         mgr.playDefeat();
         mgr.playStreak(4);
         mgr.playBossAlert();
-        ['explosion', 'hit', 'shield_up', 'shield_down', 'unlock', 'laser', 'castle_hit', 'coin'].forEach((k) => {
+        ['explosion', 'hit', 'shield_up', 'shield_down', 'unlock', 'laser', 'castle_hit', 'coin', 'pin', 'stamp'].forEach((k) => {
             mgr.playAction(k);
         });
         mgr.playGameStart('launch');
@@ -248,7 +248,7 @@ async function runTests() {
         const requiredFiles = [
             'bgm-hub.mp3', 'bgm-astro.mp3', 'bgm-castle.mp3', 'bgm-dino.mp3',
             'bgm-fraction.mp3', 'bgm-life.mp3', 'bgm-logic.mp3', 'bgm-plane.mp3',
-            'bgm-science.mp3', 'bgm-word.mp3', 'bgm-boss.mp3'
+            'bgm-science.mp3', 'bgm-word.mp3', 'bgm-boss.mp3', 'bgm-us-states.mp3'
         ];
 
         assert(Array.isArray(credits.tracks), 'credits.json must contain tracks array');
