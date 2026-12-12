@@ -136,7 +136,7 @@
         }).join('   ');
     }
 
-    function buildIdentifyChoices(bank, state, grade, promptKind = 'state', rng = Math.random) {
+    function buildIdentifyChoices(bank, state, promptKind = 'state', rng = Math.random) {
         if (promptKind === 'region') {
             const regionObj = bank.regions.find((r) => r.id === state.region);
             const correct = regionObj ? regionObj.name : state.region;
@@ -231,7 +231,7 @@
                 mode: 'identify',
                 skill: promptKind === 'capital' ? 'capital' : (promptKind === 'region' ? 'region' : 'identify'),
                 promptKind,
-                choices: buildIdentifyChoices(bank, state, g, promptKind, rng),
+                choices: buildIdentifyChoices(bank, state, promptKind, rng),
                 isMissedReview: false
             };
         }
@@ -261,6 +261,26 @@
         };
     }
 
+    function buildExamQueue(bank, mode, skill, promptKind, rng) {
+        const ordered = [];
+        bank.regions.forEach((reg) => {
+            const regStates = shuffleWithRng(bank.states.filter((s) => s.region === reg.id), rng);
+            regStates.forEach((st) => {
+                ordered.push({
+                    state: st,
+                    mode,
+                    skill,
+                    promptKind,
+                    regionCheckpointAfter: false,
+                    isMissedReview: false
+                });
+            });
+            if (ordered.length > 0) ordered[ordered.length - 1].regionCheckpointAfter = reg.name;
+        });
+        if (ordered.length > 0) ordered[ordered.length - 1].regionCheckpointAfter = false;
+        return ordered;
+    }
+
     function buildRunQueue(bank, options, rng = Math.random) {
         const grade = Number(options.grade || 5);
         const runType = options.runType || 'region';
@@ -273,43 +293,11 @@
         }
 
         if (runType === 'exam_locate') {
-            const ordered = [];
-            bank.regions.forEach((reg) => {
-                const regStates = shuffleWithRng(bank.states.filter((s) => s.region === reg.id), rng);
-                regStates.forEach((st) => {
-                    ordered.push({
-                        state: st,
-                        mode: 'locate',
-                        skill: 'locate',
-                        promptKind: 'state',
-                        regionCheckpointAfter: false,
-                        isMissedReview: false
-                    });
-                });
-                if (ordered.length > 0) ordered[ordered.length - 1].regionCheckpointAfter = reg.name;
-            });
-            if (ordered.length > 0) ordered[ordered.length - 1].regionCheckpointAfter = false;
-            return ordered;
+            return buildExamQueue(bank, 'locate', 'locate', 'state', rng);
         }
 
         if (runType === 'exam_recall') {
-            const ordered = [];
-            bank.regions.forEach((reg) => {
-                const regStates = shuffleWithRng(bank.states.filter((s) => s.region === reg.id), rng);
-                regStates.forEach((st) => {
-                    ordered.push({
-                        state: st,
-                        mode: 'recall',
-                        skill: 'capital',
-                        promptKind: 'capital',
-                        regionCheckpointAfter: false,
-                        isMissedReview: false
-                    });
-                });
-                if (ordered.length > 0) ordered[ordered.length - 1].regionCheckpointAfter = reg.name;
-            });
-            if (ordered.length > 0) ordered[ordered.length - 1].regionCheckpointAfter = false;
-            return ordered;
+            return buildExamQueue(bank, 'recall', 'capital', 'capital', rng);
         }
 
         if (runType === 'smart_review') {
@@ -331,14 +319,14 @@
                     if (grade === 5) {
                         queue.push({ state: st, mode: 'recall', skill: 'capital', promptKind: 'capital', isMissedReview: true, missedKey: entry.key });
                     } else {
-                        queue.push({ state: st, mode: 'identify', skill: 'capital', promptKind: 'capital', choices: buildIdentifyChoices(bank, st, grade, 'capital', rng), isMissedReview: true, missedKey: entry.key });
+                        queue.push({ state: st, mode: 'identify', skill: 'capital', promptKind: 'capital', choices: buildIdentifyChoices(bank, st, 'capital', rng), isMissedReview: true, missedKey: entry.key });
                     }
                 } else if (skill === 'state') {
                     queue.push({ state: st, mode: 'recall', skill: 'state', promptKind: 'state', isMissedReview: true, missedKey: entry.key });
                 } else if (skill === 'region') {
-                    queue.push({ state: st, mode: 'identify', skill: 'region', promptKind: 'region', choices: buildIdentifyChoices(bank, st, grade, 'region', rng), isMissedReview: true, missedKey: entry.key });
+                    queue.push({ state: st, mode: 'identify', skill: 'region', promptKind: 'region', choices: buildIdentifyChoices(bank, st, 'region', rng), isMissedReview: true, missedKey: entry.key });
                 } else {
-                    queue.push({ state: st, mode: 'identify', skill: 'identify', promptKind: 'state', choices: buildIdentifyChoices(bank, st, grade, 'state', rng), isMissedReview: true, missedKey: entry.key });
+                    queue.push({ state: st, mode: 'identify', skill: 'identify', promptKind: 'state', choices: buildIdentifyChoices(bank, st, 'state', rng), isMissedReview: true, missedKey: entry.key });
                 }
             });
 
@@ -389,7 +377,7 @@
         return { completed: false, accuracy, stars: 0, tier: null, reason: 'low_accuracy' };
     }
 
-    function buildSpokenPrompt(bank, item) {
+    function buildSpokenPrompt(item) {
         if (!item || !item.state) return '';
         const st = item.state;
         const mode = item.mode || item.skill;
@@ -452,17 +440,17 @@
         main: {
             src: '../../assets/audio/bgm-us-states.mp3',
             volume: 0.26,
-            tempo: 112,
-            wave: 'triangle',
-            leadGain: 0.036,
-            bassGain: 0.024,
-            melody: [
-                'G4', 'B4', 'D5', 'E5', 'D5', 'B4', 'A4', null,
-                'C5', 'E5', 'G5', 'E5', 'D5', 'B4', 'G4', null
+            bpm: 112,
+            leadWave: 'triangle',
+            leadVol: 0.036,
+            bassVol: 0.024,
+            lead: [
+                'G4', 'B4', 'D5', 'E5', 'D5', 'B4', 'A4', '-',
+                'C5', 'E5', 'G5', 'E5', 'D5', 'B4', 'G4', '-'
             ],
             bass: [
-                'G2', null, 'D3', null, 'G2', null, 'D3', null,
-                'C3', null, 'G2', null, 'D3', null, 'G2', null
+                'G2', '-', 'D3', '-', 'G2', '-', 'D3', '-',
+                'C3', '-', 'G2', '-', 'D3', '-', 'G2', '-'
             ]
         }
     };
@@ -565,13 +553,11 @@
     let phase = 'ANSWERING'; // 'ANSWERING' | 'FEEDBACK' | 'CHECKPOINT'
     let score = 0;
     let streak = 0;
-    let flawlessRecallStreak = 0;
     let correctCount = 0;
     let attemptCount = 0;
     let hintLevel = 0;
     let runMissedEntries = [];
     let runDrillItems = [];
-    let softReviewItems = [];
     let isTimedRun = false;
     let remainingSeconds = 0;
     let elapsedSeconds = 0;
@@ -584,20 +570,25 @@
     const shell = global.ArcadeShell.create({
         gameId: 'us_states',
         modalMode: 'active',
-        startModal: els.startScreen,
-        pauseModal: els.pauseScreen,
-        endModal: els.endScreen,
-        pauseButton: els.hudPauseBtn,
-        resumeButton: els.resumeBtn,
-        menuButtons: [els.pauseMenuBtn, els.endMenuBtn],
+        sound,
+        canPause: () => phase !== 'CHECKPOINT',
+        elements: {
+            menuScreen: els.startScreen,
+            pauseModal: els.pauseScreen,
+            endModal: els.endScreen,
+            pauseBtn: els.hudPauseBtn,
+            resumeBtn: els.resumeBtn,
+            pauseMenuBtn: els.pauseMenuBtn,
+            endMenuBtn: els.endMenuBtn
+        },
         onPause() {
             stopActiveTimers();
             cancelZoomAnim();
             sound.stopSpeech();
-            sound.pauseBGM();
+            sound.bgmController.stop();
         },
         onResume() {
-            sound.startBGM();
+            if (sound.bgmEnabled) sound.bgmController.start();
             if (phase === 'ANSWERING') startActiveTimers();
         },
         onReturnToMenu() {
@@ -762,16 +753,13 @@
     // Timers & Teardown
     // -------------------------------------------------------------------------
     function stopActiveTimers() {
-        if (timerHandle) {
-            clearInterval(timerHandle);
-            timerHandle = null;
-        }
-        shell.clearTimers();
+        timerHandle = null;
+        shell.clearAllTimers();
     }
 
     function startActiveTimers() {
         stopActiveTimers();
-        timerHandle = setInterval(() => {
+        timerHandle = shell.setInterval(() => {
             if (shell.getState() !== 'PLAYING' || phase !== 'ANSWERING') return;
             elapsedSeconds += 1;
             if (isTimedRun) {
@@ -801,9 +789,24 @@
         return `${m}:${String(rem).padStart(2, '0')}`;
     }
 
-    // -------------------------------------------------------------------------
-    // Start / Passport Menu Rendering
-    // -------------------------------------------------------------------------
+    function getGradeMissedItems(grade) {
+        const rawMissed = global.ArcadeProfile ? global.ArcadeProfile.getMissedItems('us_states') : [];
+        return rawMissed.filter((e) => isMissedEntryValidForGrade(bank, e, grade));
+    }
+
+    function launchSmartReview(grade = selectedGrade) {
+        const gradeMissed = getGradeMissedItems(grade);
+        if (!gradeMissed.length) return;
+        startRun({
+            runType: 'smart_review',
+            grade,
+            mode: selectedMode,
+            recallFocus: selectedRecallFocus,
+            timed: false,
+            strictSpelling: false,
+            missedItems: gradeMissed
+        });
+    }
     function renderStartMenu() {
         els.gradeSelect.value = String(selectedGrade);
         const allowed = getAllowedModes(selectedGrade);
@@ -870,18 +873,13 @@
 
         // Smart Review banner via ArcadeShell
         if (global.ArcadeShell && typeof global.ArcadeShell.renderPracticeBanner === 'function') {
-            const rawMissed = global.ArcadeProfile ? global.ArcadeProfile.getMissedItems('us_states') : [];
-            const gradeMissed = rawMissed.filter((e) => isMissedEntryValidForGrade(bank, e, selectedGrade));
-            global.ArcadeShell.renderPracticeBanner('practice-missed-banner', gradeMissed, () => {
-                startRun({
-                    runType: 'smart_review',
-                    grade: selectedGrade,
-                    mode: selectedMode,
-                    recallFocus: selectedRecallFocus,
-                    timed: false,
-                    strictSpelling: false,
-                    missedItems: gradeMissed
-                });
+            const gradeMissed = getGradeMissedItems(selectedGrade);
+            global.ArcadeShell.renderPracticeBanner({
+                bannerId: 'practice-missed-banner',
+                count: gradeMissed.length,
+                active: gradeMissed.length > 0,
+                hideWhenEmpty: true,
+                formatText: (c) => `🎯 Smart Review Ready (${c} missed stop${c === 1 ? '' : 's'} — Click to review!)`
             });
         }
     }
@@ -914,13 +912,11 @@
         phase = 'ANSWERING';
         score = 0;
         streak = 0;
-        flawlessRecallStreak = 0;
         correctCount = 0;
         attemptCount = 0;
         hintLevel = 0;
         runMissedEntries = [];
         runDrillItems = [];
-        softReviewItems = [];
         elapsedSeconds = 0;
 
         isTimedRun = Boolean(config.timed && !isExam && config.runType !== 'practice_drill' && config.runType !== 'smart_review');
@@ -951,7 +947,7 @@
 
         shell.start();
         sound.playGameStart('quest');
-        sound.startBGM();
+        if (sound.bgmEnabled) sound.bgmController.start();
         renderCurrentQuestion();
         startActiveTimers();
     }
@@ -992,10 +988,11 @@
             });
         }
 
-        // Auto-zoom East Coast for highlighted small East Coast states in Identify/Recall
-        if ((item.mode === 'identify' || item.mode === 'recall') && eastCoastSet.has(item.state.id)) {
-            setZoomState('east');
-        } else if (item.mode === 'locate' && zoomState === 'east' && !eastCoastSet.has(item.state.id)) {
+        // Zoom framing: Identify/Recall frame East Coast targets & reset to Full US otherwise;
+        // Locate always starts on Full US so zoom never spoils whether target is on the East Coast.
+        if (item.mode === 'identify' || item.mode === 'recall') {
+            setZoomState(eastCoastSet.has(item.state.id) ? 'east' : 'full');
+        } else if (zoomState !== 'full') {
             setZoomState('full');
         }
 
@@ -1087,7 +1084,7 @@
 
         // Voice Narration: auto-read in Identify & Locate (non-Exam); on-demand only in Recall & Exam
         if (!isExam && (item.mode === 'identify' || item.mode === 'locate')) {
-            sound.speak(buildSpokenPrompt(bank, item), false);
+            sound.speak(buildSpokenPrompt(item), false);
         }
     }
 
@@ -1216,20 +1213,16 @@
             const pts = closeMatch || hinted ? 75 : 100 + Math.min(50, streak * 10);
             score += pts;
 
-            if (item.mode === 'recall') {
-                if (closeMatch || hinted) {
-                    flawlessRecallStreak = 0;
-                    softReviewItems.push(item);
-                } else {
-                    flawlessRecallStreak += 1;
-                }
+            if (item.mode === 'recall' && (closeMatch || hinted)) {
+                // Soft review: hinted or "Close!" answers count for momentum but queue into post-run Practice Drill
+                runDrillItems.push(item);
             }
 
             if (streak >= 3 && streak % 3 === 0) sound.playStreak(streak);
             else sound.playSuccess();
 
-            // Clear Smart Review missed item on first-try clean correct
-            if (item.isMissedReview && item.missedKey && !hinted && global.ArcadeProfile) {
+            // Clear Smart Review missed item only on clean first-try correct (not hinted or typo)
+            if (item.isMissedReview && item.missedKey && !hinted && !closeMatch && global.ArcadeProfile) {
                 global.ArcadeProfile.clearMissedItem('us_states', item.missedKey);
             }
 
@@ -1244,7 +1237,6 @@
             }
         } else {
             streak = 0;
-            flawlessRecallStreak = 0;
             sound.playError();
             runMissedEntries.push(makeMissedEntry(item.state, item.skill, lastRunConfig ? lastRunConfig.grade : selectedGrade));
             runDrillItems.push(item);
@@ -1473,7 +1465,7 @@
     els.hearPromptBtn.addEventListener('click', () => {
         const item = queue[stepIndex];
         if (!item) return;
-        sound.speak(buildSpokenPrompt(bank, item), true);
+        sound.speak(buildSpokenPrompt(item), true);
     });
 
     els.nextStopBtn.addEventListener('click', advanceToNextStop);
@@ -1508,22 +1500,35 @@
         else renderStartMenu();
     });
 
-    // Audio toggles
+    // Audio toggles (aligned with BaseSoundManager API in shared/audio.js)
     els.voiceToggle.addEventListener('click', () => {
-        const on = sound.toggleVoice();
-        els.voiceToggle.textContent = on ? '🗣️ Voice: On' : '🗣️ Voice: Off';
-        els.voiceToggle.classList.toggle('active', on);
+        sound.voiceEnabled = !sound.voiceEnabled;
+        if (!sound.voiceEnabled) sound.stopSpeech();
+        sound.saveAudioPrefs();
+        sound.syncAudioButtons();
     });
     els.bgmToggle.addEventListener('click', () => {
-        const on = sound.toggleBGM();
-        els.bgmToggle.textContent = on ? '🎵 Music: On' : '🎵 Music: Off';
-        els.bgmToggle.classList.toggle('active', on);
+        sound.bgmEnabled = !sound.bgmEnabled;
+        if (sound.bgmEnabled) {
+            sound.init();
+            sound.bgmController.start();
+        } else {
+            sound.bgmController.stop();
+        }
+        sound.saveAudioPrefs();
+        sound.syncAudioButtons();
     });
     els.soundToggle.addEventListener('click', () => {
-        const on = sound.toggleSound();
-        els.soundToggle.textContent = on ? '🔊 Sound: On' : '🔊 Sound: Off';
-        els.soundToggle.classList.toggle('active', on);
+        sound.soundEnabled = !sound.soundEnabled;
+        sound.saveAudioPrefs();
+        sound.syncAudioButtons();
     });
+
+    const practiceBannerEl = document.getElementById('practice-missed-banner');
+    if (practiceBannerEl) {
+        practiceBannerEl.style.cursor = 'pointer';
+        practiceBannerEl.addEventListener('click', () => launchSmartReview(selectedGrade));
+    }
 
     // Keyboard shortcuts (1-4 Identify, Enter Next, Z East Coast zoom; Esc handled by ArcadeShell)
     document.addEventListener('keydown', (e) => {
@@ -1564,6 +1569,7 @@
     // Initial Bootstrap (?grade=3|4|5 & ?practice=missed/1 deep-linking)
     // -------------------------------------------------------------------------
     initSvgMap();
+    sound.syncAudioButtons();
     const initialGrade = global.ArcadeProfile ? global.ArcadeProfile.getGradeParam(5) : 5;
     selectedGrade = [3, 4, 5].includes(initialGrade) ? initialGrade : 5;
     renderStartMenu();
@@ -1572,18 +1578,6 @@
 
     const wantsPractice = global.ArcadeProfile && global.ArcadeProfile.getPracticeParam();
     if (wantsPractice) {
-        const rawMissed = global.ArcadeProfile.getMissedItems('us_states');
-        const gradeMissed = rawMissed.filter((e) => isMissedEntryValidForGrade(bank, e, selectedGrade));
-        if (gradeMissed.length > 0) {
-            startRun({
-                runType: 'smart_review',
-                grade: selectedGrade,
-                mode: selectedMode,
-                recallFocus: selectedRecallFocus,
-                timed: false,
-                strictSpelling: false,
-                missedItems: gradeMissed
-            });
-        }
+        launchSmartReview(selectedGrade);
     }
 })(typeof window !== 'undefined' ? window : globalThis);

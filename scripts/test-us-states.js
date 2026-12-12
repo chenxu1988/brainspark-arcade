@@ -83,7 +83,7 @@ test('Identify MCQ draws 3 distractors from real geographic neighbors / same-reg
     const { bank, Engine } = createHarness();
     const rng = makeSeededRng(7);
     const ca = bank.states.find((s) => s.id === 'CA');
-    const caChoices = Engine.buildIdentifyChoices(bank, ca, 5, 'state', rng);
+    const caChoices = Engine.buildIdentifyChoices(bank, ca, 'state', rng);
     assert.strictEqual(caChoices.length, 4);
     assert.strictEqual(new Set(caChoices).size, 4);
     assert.ok(caChoices.includes('California'));
@@ -95,14 +95,14 @@ test('Identify MCQ draws 3 distractors from real geographic neighbors / same-reg
 
     // AK has no land neighbors -> pulls from West region
     const ak = bank.states.find((s) => s.id === 'AK');
-    const akChoices = Engine.buildIdentifyChoices(bank, ak, 5, 'state', rng);
+    const akChoices = Engine.buildIdentifyChoices(bank, ak, 'state', rng);
     assert.strictEqual(akChoices.length, 4);
     assert.ok(akChoices.includes('Alaska'));
     const westNames = new Set(bank.states.filter((s) => s.region === 'west').map((s) => s.name));
     akChoices.forEach((c) => assert.ok(westNames.has(c), `AK distractor ${c} must be from West`));
 
     // Grade 3 region prompt draws from the 5 canonical regions
-    const regChoices = Engine.buildIdentifyChoices(bank, ca, 3, 'region', rng);
+    const regChoices = Engine.buildIdentifyChoices(bank, ca, 'region', rng);
     assert.strictEqual(regChoices.length, 4);
     assert.ok(regChoices.includes('West'));
 });
@@ -203,7 +203,7 @@ test('Smart Review (<stateId>:<skill>) strictly isolates by active grade and pad
 test('Voice Narration applies phonetic overrides and never speaks raw 2-letter postal codes', () => {
     const { bank, Engine } = createHarness();
     const sd = bank.states.find((s) => s.id === 'SD');
-    const prompt = Engine.buildSpokenPrompt(bank, { state: sd, mode: 'locate', skill: 'locate', promptKind: 'capital' });
+    const prompt = Engine.buildSpokenPrompt({ state: sd, mode: 'locate', skill: 'locate', promptKind: 'capital' });
     assert.ok(prompt.includes('Peer'), `Expected phonetic override "Peer" for Pierre, got: ${prompt}`);
     assert.ok(!/\bSD\b/.test(prompt), `Must never speak raw 2-letter postal code: ${prompt}`);
 });
