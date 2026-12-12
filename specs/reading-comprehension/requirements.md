@@ -1,7 +1,7 @@
 # Requirements — Story Detective (Reading Comprehension)
 
 - **Slug:** `reading-comprehension`
-- **Status:** `Approved`
+- **Status:** `Done`
 - **Tracking:** `TASKS.md` (`TRIAGE-11`) / Linear (`FEN-17`, settled via `FEN-42`, `FEN-43`, `FEN-44`, `FEN-45`, `FEN-47`)
 
 ## Goal

@@ -11,7 +11,7 @@ sandbox.global = sandbox;
 sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 
-for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js']) {
+for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js']) {
     const code = fs.readFileSync(path.join(dbDir, file), 'utf8');
     vm.runInNewContext(code, sandbox, { filename: file });
 }
@@ -171,6 +171,107 @@ if (!sm || typeof sm.generateOrder !== 'function' || typeof sm.generateShift !==
     }
 }
 
+// 7. Check Story Detective (Reading Comprehension) bank
+const readingBank = db.readingBank;
+let totalReadingPassages = 0;
+let totalReadingQuestions = 0;
+if (!readingBank || typeof readingBank !== 'object') {
+    fail('readingBank: missing ArcadeDB.readingBank');
+} else {
+    const wordBounds = { 3: [70, 110], 4: [100, 150], 5: [130, 180] };
+    const expectedScaffold = [
+        { skill: 'inference', type: 'mcq' },
+        { skill: 'evidence', type: 'evidence' },
+        { skill: 'main_idea', type: 'mcq' }
+    ];
+    const seenPassageIds = new Set();
+    const seenPassageTitles = new Set();
+    const seenReadingPrompts = new Set();
+
+    for (const grade of [3, 4, 5]) {
+        const list = readingBank[grade];
+        if (!Array.isArray(list) || list.length < 12) {
+            fail(`readingBank G${grade}: expected at least 12 passages, found ${Array.isArray(list) ? list.length : 0}`);
+            continue;
+        }
+        let rlCount = 0;
+        let riCount = 0;
+        const [minW, maxW] = wordBounds[grade];
+
+        list.forEach((p, idx) => {
+            totalReadingPassages++;
+            const prefix = `readingBank G${grade}[${idx}] (${p && p.id || 'no-id'})`;
+            if (!p || typeof p !== 'object') { fail(`${prefix}: invalid passage object`); return; }
+            if (p.grade !== grade) fail(`${prefix}: grade mismatch (${p.grade})`);
+            if (!p.id || seenPassageIds.has(p.id)) fail(`${prefix}: missing or duplicate passage id`);
+            seenPassageIds.add(p.id);
+            if (!p.title || seenPassageTitles.has(p.title)) fail(`${prefix}: missing or duplicate title`);
+            seenPassageTitles.add(p.title);
+            if (p.genre === 'RL') rlCount++;
+            else if (p.genre === 'RI') riCount++;
+            else fail(`${prefix}: invalid genre "${p.genre}"`);
+            if (!p.source) fail(`${prefix}: missing source metadata`);
+
+            if (!Array.isArray(p.sentences) || p.sentences.length < 4) {
+                fail(`${prefix}: expected >= 4 sentences`);
+            } else {
+                const words = p.sentences.join(' ').trim().split(/\s+/).filter(Boolean).length;
+                if (words < minW || words > maxW) {
+                    fail(`${prefix}: word count ${words} outside Grade ${grade} range [${minW}, ${maxW}]`);
+                }
+            }
+
+            if (!Array.isArray(p.questions) || p.questions.length !== 3) {
+                fail(`${prefix}: expected exactly 3 questions`);
+                return;
+            }
+            const seenQIds = new Set();
+            p.questions.forEach((q, qIdx) => {
+                totalReadingQuestions++;
+                const qPrefix = `${prefix}.q[${qIdx}]`;
+                const expected = expectedScaffold[qIdx];
+                if (!q.id || seenQIds.has(q.id)) fail(`${qPrefix}: missing or duplicate question id`);
+                seenQIds.add(q.id);
+                if (q.skill !== expected.skill || q.type !== expected.type) {
+                    fail(`${qPrefix}: expected scaffold (${expected.skill}/${expected.type}), got (${q.skill}/${q.type})`);
+                }
+                const stdRe = new RegExp(`^${p.genre}\\.${grade}\\.\\d+$`);
+                if (!q.standard || !stdRe.test(q.standard)) {
+                    fail(`${qPrefix}: invalid CA CCSS standard "${q.standard}" for ${p.genre} G${grade}`);
+                }
+                if (!q.prompt || seenReadingPrompts.has(q.prompt)) {
+                    fail(`${qPrefix}: missing or duplicate prompt "${q.prompt}"`);
+                }
+                seenReadingPrompts.add(q.prompt);
+                if (!q.explanation || typeof q.explanation !== 'string') {
+                    fail(`${qPrefix}: missing explanation`);
+                }
+                if (!Array.isArray(q.evidenceSentences) || q.evidenceSentences.length === 0) {
+                    fail(`${qPrefix}: missing evidenceSentences array`);
+                } else if (Array.isArray(p.sentences)) {
+                    for (const sIdx of q.evidenceSentences) {
+                        if (!Number.isInteger(sIdx) || sIdx < 0 || sIdx >= p.sentences.length) {
+                            fail(`${qPrefix}: evidenceSentences index ${sIdx} out of bounds (0..${p.sentences.length - 1})`);
+                        }
+                    }
+                }
+                if (q.type === 'mcq') {
+                    if (!Array.isArray(q.choices) || q.choices.length !== 4 || new Set(q.choices).size !== 4) {
+                        fail(`${qPrefix}: MCQ must have 4 unique choices`);
+                    }
+                    if (!Number.isInteger(q.answerIndex) || q.answerIndex < 0 || q.answerIndex > 3) {
+                        fail(`${qPrefix}: MCQ answerIndex must be 0..3`);
+                    }
+                }
+            });
+        });
+
+        if (rlCount < 6 || riCount < 6) {
+            fail(`readingBank G${grade}: expected >= 6 RL and >= 6 RI passages (got RL:${rlCount}, RI:${riCount})`);
+        }
+    }
+}
+
 checkEnsureBankSeam().then(() => {
     if (failures > 0) {
         process.exit(1);
@@ -180,7 +281,8 @@ checkEnsureBankSeam().then(() => {
         `wordQuest(${db.wordQuestBank.length}), science(${db.scienceBank.length}), history(${db.historyBank.length}), ` +
         `fractions(build:${db.fractionBank.build.length}, equiv:${db.fractionBank.equiv.length}, cmp:${db.fractionBank.compare.length}), ` +
         `logic(${logicTemplates ? logicTemplates.length : 0}), ` +
-        `starMarket(G3-5 procedural)`
+        `starMarket(G3-5 procedural), ` +
+        `reading(${totalReadingPassages} passages, ${totalReadingQuestions} questions)`
     );
 }).catch((err) => {
     console.error('FAIL:', err);

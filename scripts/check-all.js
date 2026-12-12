@@ -119,7 +119,7 @@ if (dbRes.status !== 0) {
 }
 
 // 2b. Run ArcadeProfile, ArcadeShell, Pattern Factory, Smart Review, and Audio unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-smart-review.js', 'test-audio.js']) {
+for (const harnessFile of ['test-profile.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-smart-review.js', 'test-audio.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });

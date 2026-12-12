@@ -20,10 +20,11 @@
         { id: 'castle_hero', icon: '🏰', name: 'Castle Defender', desc: 'Win a Castle Siege battle' },
         { id: 'pattern_pro', icon: '⚙️', name: 'Pattern Engineer', desc: 'Complete a Pattern Factory run' },
         { id: 'market_captain', icon: '🛸', name: 'Star Market Captain', desc: 'Complete a Star Market shift' },
+        { id: 'story_detective', icon: '🔍', name: 'Story Detective', desc: 'Solve a Story Detective case run' },
         { id: 'streak_3', icon: '🔥', name: '3-Day Streak', desc: 'Play on 3 consecutive days' },
         { id: 'streak_7', icon: '⚡', name: '7-Day Streak', desc: 'Play on 7 consecutive days' },
         { id: 'daily_hero', icon: '🌟', name: 'Daily Hero', desc: 'Complete all 3 Daily Quests in one day' },
-        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 10 Arcade games' },
+        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 11 Arcade games' },
         { id: 'mastery_8', icon: '🏅', name: 'Mastery Collector', desc: 'Earn 8+ grade mastery medals across games' }
     ];
 
@@ -75,8 +76,8 @@
 
     const DAILY_QUEST_REWARD = 2;
     const DAILY_CHEST_BONUS = 3;
-    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market'];
-    const SMART_REVIEW_GAMES = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market'];
+    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective'];
+    const SMART_REVIEW_GAMES = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective'];
     const SMART_REVIEW_SET = new Set(SMART_REVIEW_GAMES);
 
     const DAILY_QUEST_POOLS = {
@@ -84,7 +85,8 @@
             { id: 'ela_plane', slot: 0, subject: 'ela', title: 'Neon Plane Run', desc: 'Complete a Neon Plane Typing run', targetGame: 'plane', targetGames: ['plane'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'ela_dino', slot: 0, subject: 'ela', title: 'Dino Adventure Run', desc: 'Complete a Dinosaur Adventure run', targetGame: 'dino', targetGames: ['dino'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'ela_word_quest', slot: 0, subject: 'ela', title: 'Word Quest Run', desc: 'Complete a Word Quest run', targetGame: 'word_quest', targetGames: ['word_quest'], minAcc: 0, reward: DAILY_QUEST_REWARD },
-            { id: 'ela_acc_85', slot: 0, subject: 'ela', title: 'ELA Sharp Focus', desc: 'Finish any ELA or Typing game with 85%+ accuracy', targetGame: null, targetGames: ['plane', 'dino', 'word_quest'], minAcc: 85, reward: DAILY_QUEST_REWARD }
+            { id: 'ela_story_detective', slot: 0, subject: 'ela', title: 'Story Detective Case', desc: 'Complete a Story Detective run', targetGame: 'story_detective', targetGames: ['story_detective'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'ela_acc_85', slot: 0, subject: 'ela', title: 'ELA Sharp Focus', desc: 'Finish any ELA or Typing game with 85%+ accuracy', targetGame: null, targetGames: ['plane', 'dino', 'word_quest', 'story_detective'], minAcc: 85, reward: DAILY_QUEST_REWARD }
         ],
         1: [
             { id: 'math_astro', slot: 1, subject: 'math', title: 'Astro Math Defense', desc: 'Complete an Astro Math Defense run', targetGame: 'astro_math', targetGames: ['astro_math'], minAcc: 0, reward: DAILY_QUEST_REWARD },

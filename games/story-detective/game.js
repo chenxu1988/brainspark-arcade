@@ -1,0 +1,925 @@
+(function (global) {
+    'use strict';
+
+    const GAME_ID = 'story_detective';
+    const TARGET_RUN_QUESTIONS = 9;
+    const TIMED_LIMITS = Object.freeze({ 3: 300, 4: 330, 5: 360 });
+    const SKILL_LABELS = Object.freeze({
+        inference: 'KEY DETAIL / INFERENCE',
+        evidence: 'TEXT EVIDENCE',
+        main_idea: 'MAIN IDEA / THEME'
+    });
+
+    function shuffle(arr, rng) {
+        const copy = arr.slice();
+        const rand = typeof rng === 'function' ? rng : Math.random;
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(rand() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+        }
+        return copy;
+    }
+
+    function formatClock(totalSeconds) {
+        const clamped = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+        const m = Math.floor(clamped / 60);
+        const s = clamped % 60;
+        return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function computeStars(accuracy, attempts, completed) {
+        if (!completed || attempts <= 0) return 0;
+        if (accuracy >= 95) return 3;
+        if (accuracy >= 85) return 2;
+        if (accuracy >= 70) return 1;
+        return 0;
+    }
+
+    function makeMissedKey(passageId, questionId) {
+        return `reading:${passageId}:${questionId}`;
+    }
+
+    function makeMissedEntry(passage, question) {
+        const correctAnswer = question.type === 'mcq'
+            ? question.choices[question.answerIndex]
+            : passage.sentences[question.evidenceSentences[0]];
+        return {
+            key: makeMissedKey(passage.id, question.id),
+            item: `[Case: ${passage.title}] ${question.prompt}`,
+            answer: correctAnswer,
+            meta: {
+                passageId: passage.id,
+                questionId: question.id,
+                grade: passage.grade,
+                genre: passage.genre,
+                skill: question.skill
+            }
+        };
+    }
+
+    function getPassagesForGrade(bank, grade, genreFilter) {
+        const list = (bank && Array.isArray(bank[grade])) ? bank[grade] : [];
+        if (genreFilter === 'RL' || genreFilter === 'RI') {
+            return list.filter((p) => p.genre === genreFilter);
+        }
+        return list.slice();
+    }
+
+    function pickBalancedPassages(pool, count, genreFilter, rng) {
+        if (genreFilter === 'RL' || genreFilter === 'RI') {
+            return shuffle(pool, rng).slice(0, count);
+        }
+        const rl = shuffle(pool.filter((p) => p.genre === 'RL'), rng);
+        const ri = shuffle(pool.filter((p) => p.genre === 'RI'), rng);
+        const picked = [];
+        if (rl.length > 0 && picked.length < count) picked.push(rl.shift());
+        if (ri.length > 0 && picked.length < count) picked.push(ri.shift());
+        const remaining = shuffle(rl.concat(ri), rng);
+        while (picked.length < count && remaining.length > 0) {
+            picked.push(remaining.shift());
+        }
+        return shuffle(picked, rng);
+    }
+
+    function buildNormalQueue(bank, grade, genreFilter, rng) {
+        const pool = getPassagesForGrade(bank, grade, genreFilter);
+        const chosen = pickBalancedPassages(pool, 3, genreFilter, rng);
+        const steps = [];
+        chosen.forEach((passage, pIdx) => {
+            passage.questions.forEach((question, qIdx) => {
+                steps.push({
+                    passage,
+                    question,
+                    caseIndex: pIdx,
+                    questionIndexInCase: qIdx,
+                    totalInCase: passage.questions.length,
+                    isMissedReview: false
+                });
+            });
+        });
+        return steps;
+    }
+
+    function buildSmartReviewQueue(bank, grade, missedItems, genreFilter, rng) {
+        const gradePassages = (bank && Array.isArray(bank[grade])) ? bank[grade] : [];
+        const passageById = new Map(gradePassages.map((p) => [p.id, p]));
+        const grouped = new Map();
+
+        (Array.isArray(missedItems) ? missedItems : []).forEach((entry) => {
+            if (!entry || typeof entry !== 'object') return;
+            const meta = entry.meta && typeof entry.meta === 'object' ? entry.meta : null;
+            if (!meta || !meta.passageId || !meta.questionId) return;
+            const passage = passageById.get(meta.passageId);
+            if (!passage) return;
+            const question = passage.questions.find((q) => q.id === meta.questionId);
+            if (!question) return;
+            if (!grouped.has(passage.id)) grouped.set(passage.id, { passage, questions: [] });
+            const bucket = grouped.get(passage.id);
+            if (!bucket.questions.some((q) => q.id === question.id)) {
+                bucket.questions.push(question);
+            }
+        });
+
+        const steps = [];
+        const usedStepKeys = new Set();
+        let caseCounter = 0;
+
+        for (const { passage, questions } of grouped.values()) {
+            const orderedQs = passage.questions.filter((q) => questions.some((m) => m.id === q.id));
+            const slice = orderedQs.slice(0, TARGET_RUN_QUESTIONS - steps.length);
+            slice.forEach((question, qIdx) => {
+                const key = makeMissedKey(passage.id, question.id);
+                usedStepKeys.add(key);
+                steps.push({
+                    passage,
+                    question,
+                    caseIndex: caseCounter,
+                    questionIndexInCase: qIdx,
+                    totalInCase: slice.length,
+                    isMissedReview: true
+                });
+            });
+            caseCounter++;
+            if (steps.length >= TARGET_RUN_QUESTIONS) break;
+        }
+
+        if (steps.length < TARGET_RUN_QUESTIONS) {
+            const pool = getPassagesForGrade(bank, grade, genreFilter);
+            const unusedPassages = shuffle(pool.filter((p) => !grouped.has(p.id)), rng);
+            const fallbackPassages = shuffle(pool.filter((p) => grouped.has(p.id)), rng);
+            const padPool = unusedPassages.concat(fallbackPassages);
+
+            for (const passage of padPool) {
+                if (steps.length >= TARGET_RUN_QUESTIONS) break;
+                const availableQs = passage.questions.filter((q) => !usedStepKeys.has(makeMissedKey(passage.id, q.id)));
+                if (availableQs.length === 0) continue;
+                const needed = TARGET_RUN_QUESTIONS - steps.length;
+                const take = availableQs.slice(0, needed);
+                take.forEach((question, qIdx) => {
+                    usedStepKeys.add(makeMissedKey(passage.id, question.id));
+                    steps.push({
+                        passage,
+                        question,
+                        caseIndex: caseCounter,
+                        questionIndexInCase: qIdx,
+                        totalInCase: take.length,
+                        isMissedReview: false
+                    });
+                });
+                caseCounter++;
+            }
+        }
+
+        return steps;
+    }
+
+    function buildPracticeDrillQueue(missedRecords) {
+        const grouped = new Map();
+        (Array.isArray(missedRecords) ? missedRecords : []).forEach((rec) => {
+            if (!rec || !rec.passage || !rec.question) return;
+            if (!grouped.has(rec.passage.id)) grouped.set(rec.passage.id, { passage: rec.passage, questions: [] });
+            const bucket = grouped.get(rec.passage.id);
+            if (!bucket.questions.some((q) => q.id === rec.question.id)) {
+                bucket.questions.push(rec.question);
+            }
+        });
+
+        const steps = [];
+        let caseCounter = 0;
+        for (const { passage, questions } of grouped.values()) {
+            questions.forEach((question, qIdx) => {
+                steps.push({
+                    passage,
+                    question,
+                    caseIndex: caseCounter,
+                    questionIndexInCase: qIdx,
+                    totalInCase: questions.length,
+                    isMissedReview: true
+                });
+            });
+            caseCounter++;
+        }
+        return steps;
+    }
+
+    function gradeAnswer(question, selectionIndex) {
+        if (!question || !Number.isInteger(selectionIndex)) {
+            return { correct: false, evidenceSentences: [] };
+        }
+        if (question.type === 'mcq') {
+            return {
+                correct: selectionIndex === question.answerIndex,
+                evidenceSentences: question.evidenceSentences.slice()
+            };
+        }
+        if (question.type === 'evidence') {
+            const valid = Array.isArray(question.evidenceSentences) && question.evidenceSentences.includes(selectionIndex);
+            return {
+                correct: valid,
+                evidenceSentences: (question.evidenceSentences || []).slice()
+            };
+        }
+        return { correct: false, evidenceSentences: [] };
+    }
+
+    global.StoryDetectiveEngine = {
+        GAME_ID,
+        TARGET_RUN_QUESTIONS,
+        TIMED_LIMITS,
+        SKILL_LABELS,
+        formatClock,
+        computeStars,
+        makeMissedKey,
+        makeMissedEntry,
+        buildNormalQueue,
+        buildSmartReviewQueue,
+        buildPracticeDrillQueue,
+        gradeAnswer
+    };
+
+    if (typeof document === 'undefined' || !document.getElementById('game-container')) {
+        return;
+    }
+
+    // --- Browser Runtime ---
+    const TRACKS = {
+        detective: {
+            src: '../../assets/audio/bgm-detective.mp3',
+            volume: 0.24,
+            bpm: 92,
+            lead: ['A4', '-', 'C5', 'E5', 'D5', '-', 'B4', '-', 'G4', '-', 'B4', 'D5', 'C5', '-', 'A4', '-'],
+            bass: ['A2', 'A2', 'F2', 'F2', 'G2', 'G2', 'E2', 'E2']
+        }
+    };
+
+    const sound = global.ArcadeAudio
+        ? new global.ArcadeAudio.BaseSoundManager(TRACKS, 'detective')
+        : {
+            init() {}, playClick() {}, playError() {}, playSuccess() {}, playVictory() {}, playDefeat() {},
+            playStreak() {}, playGameStart() {}, speak() {}, stopSpeech() {},
+            saveAudioPrefs() {}, armAutoStart() {}, bgmController: { start() {}, stop() {} },
+            soundEnabled: true, bgmEnabled: true, voiceEnabled: true
+        };
+
+    const els = {
+        scoreVal: document.getElementById('score-val'),
+        caseVal: document.getElementById('case-val'),
+        stepVal: document.getElementById('step-val'),
+        accVal: document.getElementById('acc-val'),
+        streakVal: document.getElementById('streak-val'),
+        timedHud: document.getElementById('timed-hud'),
+        timedVal: document.getElementById('timed-val'),
+        voiceToggle: document.getElementById('voice-toggle'),
+        bgmToggle: document.getElementById('bgm-toggle'),
+        soundToggle: document.getElementById('sound-toggle'),
+        pauseBtn: document.getElementById('hud-pause-btn'),
+        hubBtn: document.querySelector('.hud-hub-btn'),
+
+        passageGenreBadge: document.getElementById('passage-genre-badge'),
+        passageTitle: document.getElementById('passage-title'),
+        readPassageBtn: document.getElementById('read-passage-btn'),
+        passageHint: document.getElementById('passage-hint'),
+        passageBody: document.getElementById('passage-body'),
+
+        qSkillBadge: document.getElementById('q-skill-badge'),
+        qProgressPill: document.getElementById('q-progress-pill'),
+        smartReviewPill: document.getElementById('smart-review-pill'),
+        qPrompt: document.getElementById('q-prompt'),
+        readQuestionBtn: document.getElementById('read-question-btn'),
+        qChoices: document.getElementById('q-choices'),
+        evidenceControls: document.getElementById('evidence-controls'),
+        stagedPreview: document.getElementById('staged-preview'),
+        submitEvidenceBtn: document.getElementById('submit-evidence-btn'),
+        qFeedback: document.getElementById('q-feedback'),
+        feedbackStatus: document.getElementById('feedback-status'),
+        feedbackText: document.getElementById('feedback-text'),
+        nextBtn: document.getElementById('next-btn'),
+
+        startScreen: document.getElementById('start-screen'),
+        pauseScreen: document.getElementById('pause-screen'),
+        endScreen: document.getElementById('end-screen'),
+        genreSelect: document.getElementById('genre-select'),
+        gradeSelect: document.getElementById('grade-select'),
+        bestBanner: document.getElementById('best-banner'),
+        timedModeToggle: document.getElementById('timed-mode-toggle'),
+        timedLabel: document.getElementById('timed-label'),
+        startBtn: document.getElementById('start-btn'),
+        resumeBtn: document.getElementById('resume-btn'),
+        pauseMenuBtn: document.getElementById('pause-menu-btn'),
+        restartBtn: document.getElementById('restart-btn'),
+        endMenuBtn: document.getElementById('end-menu-btn'),
+        practiceDrillBtn: document.getElementById('practice-drill-btn'),
+
+        endTitle: document.getElementById('end-title'),
+        endSubtitle: document.getElementById('end-subtitle'),
+        newRecordBadge: document.getElementById('new-record-badge'),
+        finalScoreVal: document.getElementById('final-score-val'),
+        finalStarsVal: document.getElementById('final-stars-val'),
+        finalAccVal: document.getElementById('final-acc-val'),
+        missedReview: document.getElementById('missed-review')
+    };
+
+    const runtime = {
+        runSteps: [],
+        stepIndex: 0,
+        phase: 'ANSWERING', // 'ANSWERING' | 'FEEDBACK'
+        stagedSentenceIndex: null,
+        score: 0,
+        streak: 0,
+        correctCount: 0,
+        attemptCount: 0,
+        caseCorrectTracker: new Map(),
+        runMissed: [],
+        isSmartReviewRun: false,
+        isPracticeDrill: false,
+        pendingDrillRecords: null,
+        timedMode: false,
+        remainingSeconds: 300,
+        renderedPassageId: null
+    };
+
+    function stopAllSpeech() {
+        if (sound && typeof sound.stopSpeech === 'function') {
+            sound.stopSpeech();
+        } else if (global.ArcadeAudio && typeof global.ArcadeAudio.stopSpeech === 'function') {
+            global.ArcadeAudio.stopSpeech();
+        }
+    }
+
+    function syncAudioButtons() {
+        if (els.voiceToggle) {
+            els.voiceToggle.textContent = sound.voiceEnabled ? '🗣️ Voice: On' : '🗣️ Voice: Off';
+            els.voiceToggle.classList.toggle('active', Boolean(sound.voiceEnabled));
+        }
+        if (els.bgmToggle) {
+            els.bgmToggle.textContent = sound.bgmEnabled ? '🎵 Music: On' : '🎵 Music: Off';
+            els.bgmToggle.classList.toggle('active', Boolean(sound.bgmEnabled));
+        }
+        if (els.soundToggle) {
+            els.soundToggle.textContent = sound.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
+            els.soundToggle.classList.toggle('active', Boolean(sound.soundEnabled));
+        }
+    }
+
+    function updateTimedLabel(grade) {
+        const secs = TIMED_LIMITS[grade] || 300;
+        if (els.timedLabel) els.timedLabel.textContent = formatClock(secs);
+    }
+
+    function updateMenuBanners(grade) {
+        updateTimedLabel(grade);
+        if (global.ArcadeProfile && typeof global.ArcadeProfile.loadProfile === 'function') {
+            const profile = global.ArcadeProfile.loadProfile();
+            const stats = (profile && profile.games && profile.games[GAME_ID]) || {};
+            const bestScore = Number(stats.bestScore) || 0;
+            const bestAcc = Number(stats.bestAcc) || 0;
+            if (els.bestBanner) {
+                els.bestBanner.textContent = `BEST: ${bestScore} PTS | ${bestAcc}% ACC`;
+            }
+        }
+        if (global.ArcadeShell && typeof global.ArcadeShell.renderPracticeBanner === 'function') {
+            global.ArcadeShell.renderPracticeBanner({
+                gameId: GAME_ID,
+                bannerId: 'practice-missed-banner',
+                formatText: (count) => `🎯 Smart Review Ready (${count} missed clue${count === 1 ? '' : 's'} queued first)`
+            });
+        }
+    }
+
+    function updateHud() {
+        const totalSteps = runtime.runSteps.length || TARGET_RUN_QUESTIONS;
+        const currentStep = runtime.runSteps[runtime.stepIndex];
+        const totalCases = runtime.runSteps.length > 0
+            ? (runtime.runSteps[runtime.runSteps.length - 1].caseIndex + 1)
+            : 3;
+        const activeCase = currentStep ? (currentStep.caseIndex + 1) : totalCases;
+        const acc = runtime.attemptCount > 0
+            ? Math.round((runtime.correctCount / runtime.attemptCount) * 100)
+            : 100;
+
+        els.scoreVal.textContent = String(runtime.score);
+        els.caseVal.textContent = `${activeCase}/${totalCases}`;
+        els.stepVal.textContent = `${Math.min(runtime.attemptCount, totalSteps)}/${totalSteps}`;
+        els.accVal.textContent = `${acc}%`;
+        els.streakVal.textContent = String(runtime.streak);
+        els.timedVal.textContent = formatClock(runtime.remainingSeconds);
+    }
+
+    function clearSentenceStates() {
+        const spans = els.passageBody.querySelectorAll('.passage-sentence');
+        spans.forEach((span) => {
+            span.classList.remove('staged', 'proof-correct', 'proof-wrong', 'evidence-selectable');
+            const existingBtn = span.querySelector('.inline-listen-btn');
+            if (existingBtn) existingBtn.remove();
+        });
+    }
+
+    function renderPassage(passage, isEvidenceMode) {
+        if (runtime.renderedPassageId !== passage.id) {
+            runtime.renderedPassageId = passage.id;
+            els.passageTitle.textContent = passage.title;
+            const isRI = passage.genre === 'RI';
+            els.passageGenreBadge.textContent = isRI ? 'NONFICTION · RI' : 'FICTION · RL';
+            els.passageGenreBadge.classList.toggle('nonfiction', isRI);
+            els.passageBody.innerHTML = '';
+
+            passage.sentences.forEach((sentenceText, idx) => {
+                const span = document.createElement('span');
+                span.className = 'passage-sentence';
+                span.dataset.index = String(idx);
+                span.textContent = sentenceText;
+                span.addEventListener('click', () => handleSentenceClick(idx));
+                els.passageBody.appendChild(span);
+                if (idx < passage.sentences.length - 1) {
+                    els.passageBody.appendChild(document.createTextNode(' '));
+                }
+            });
+            els.passageBody.scrollTop = 0;
+        }
+
+        clearSentenceStates();
+        if (isEvidenceMode) {
+            els.passageHint.textContent = 'Select a sentence below (click or ↑ / ↓), then press Enter or Submit Evidence.';
+            els.passageHint.classList.add('evidence-mode');
+            els.passageBody.querySelectorAll('.passage-sentence').forEach((span) => {
+                span.classList.add('evidence-selectable');
+            });
+        } else {
+            els.passageHint.textContent = 'Click any sentence to hear it read aloud.';
+            els.passageHint.classList.remove('evidence-mode');
+        }
+    }
+
+    function stageEvidenceSentence(idx) {
+        const step = runtime.runSteps[runtime.stepIndex];
+        if (!step || step.question.type !== 'evidence' || runtime.phase !== 'ANSWERING') return;
+        const maxIdx = step.passage.sentences.length - 1;
+        const clamped = Math.max(0, Math.min(maxIdx, idx));
+        runtime.stagedSentenceIndex = clamped;
+
+        const spans = els.passageBody.querySelectorAll('.passage-sentence');
+        spans.forEach((span) => {
+            const sIdx = Number(span.dataset.index);
+            const existingBtn = span.querySelector('.inline-listen-btn');
+            if (existingBtn) existingBtn.remove();
+            span.classList.toggle('staged', sIdx === clamped);
+            if (sIdx === clamped) {
+                const listenBtn = document.createElement('button');
+                listenBtn.type = 'button';
+                listenBtn.className = 'inline-listen-btn';
+                listenBtn.title = 'Hear this sentence';
+                listenBtn.textContent = '🔊';
+                listenBtn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    sound.speak(step.passage.sentences[clamped]);
+                });
+                span.appendChild(listenBtn);
+                if (typeof span.scrollIntoView === 'function') {
+                    span.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }
+            }
+        });
+
+        els.stagedPreview.textContent = `Selected Evidence (Sentence ${clamped + 1}): "${step.passage.sentences[clamped]}"`;
+        els.stagedPreview.classList.add('has-selection');
+        els.submitEvidenceBtn.disabled = false;
+        sound.playClick();
+    }
+
+    function handleSentenceClick(idx) {
+        if (shell.getState() !== 'PLAYING') return;
+        const step = runtime.runSteps[runtime.stepIndex];
+        if (!step) return;
+        if (step.question.type === 'evidence' && runtime.phase === 'ANSWERING') {
+            stageEvidenceSentence(idx);
+        } else {
+            sound.speak(step.passage.sentences[idx]);
+        }
+    }
+
+    function renderCurrentStep() {
+        const step = runtime.runSteps[runtime.stepIndex];
+        if (!step) {
+            finishRun(false);
+            return;
+        }
+        stopAllSpeech();
+        runtime.phase = 'ANSWERING';
+        runtime.stagedSentenceIndex = null;
+
+        const { passage, question } = step;
+        const isEvidence = question.type === 'evidence';
+        renderPassage(passage, isEvidence);
+
+        els.qSkillBadge.textContent = SKILL_LABELS[question.skill] || 'COMPREHENSION';
+        els.qSkillBadge.classList.toggle('evidence', isEvidence);
+        els.qProgressPill.textContent = `Question ${step.questionIndexInCase + 1} of ${step.totalInCase}`;
+        els.smartReviewPill.classList.toggle('hidden', !step.isMissedReview);
+        els.qPrompt.textContent = question.prompt;
+        els.qFeedback.classList.add('hidden');
+        els.qFeedback.classList.remove('wrong');
+
+        if (isEvidence) {
+            els.qChoices.innerHTML = '';
+            els.qChoices.classList.add('hidden');
+            els.evidenceControls.classList.remove('hidden');
+            els.stagedPreview.textContent = 'Click a sentence in the Case File on the left (or press ↑ / ↓) to highlight your Text Evidence.';
+            els.stagedPreview.classList.remove('has-selection');
+            els.submitEvidenceBtn.disabled = true;
+        } else {
+            els.evidenceControls.classList.add('hidden');
+            els.qChoices.classList.remove('hidden');
+            els.qChoices.innerHTML = '';
+            question.choices.forEach((choiceText, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'choice-btn';
+                btn.dataset.index = String(idx);
+
+                const keyBadge = document.createElement('span');
+                keyBadge.className = 'choice-key';
+                keyBadge.textContent = String(idx + 1);
+
+                const labelSpan = document.createElement('span');
+                labelSpan.textContent = choiceText;
+
+                btn.appendChild(keyBadge);
+                btn.appendChild(labelSpan);
+                btn.addEventListener('click', () => submitAnswer(idx));
+                els.qChoices.appendChild(btn);
+            });
+        }
+
+        updateHud();
+    }
+
+    function submitAnswer(selectionIndex) {
+        if (shell.getState() !== 'PLAYING' || runtime.phase !== 'ANSWERING') return;
+        const step = runtime.runSteps[runtime.stepIndex];
+        if (!step) return;
+
+        const { passage, question } = step;
+        const verdict = gradeAnswer(question, selectionIndex);
+        runtime.phase = 'FEEDBACK';
+        runtime.attemptCount++;
+
+        let bonusNote = '';
+        if (verdict.correct) {
+            runtime.correctCount++;
+            runtime.streak++;
+            const streakBonus = Math.max(0, (runtime.streak - 1) * 20);
+            runtime.score += 100 + streakBonus;
+
+            if (!step.isMissedReview && step.totalInCase === 3) {
+                const prev = runtime.caseCorrectTracker.get(step.caseIndex) || 0;
+                const next = prev + 1;
+                runtime.caseCorrectTracker.set(step.caseIndex, next);
+                if (next === 3) {
+                    runtime.score += 50;
+                    bonusNote = ' (+50 Perfect Case Bonus!)';
+                }
+            }
+
+            if (runtime.streak >= 3) sound.playStreak();
+            else sound.playSuccess();
+
+            if (!runtime.isPracticeDrill && global.ArcadeProfile && typeof global.ArcadeProfile.clearMissedItem === 'function') {
+                global.ArcadeProfile.clearMissedItem(GAME_ID, makeMissedKey(passage.id, question.id));
+            }
+        } else {
+            runtime.streak = 0;
+            sound.playError();
+            runtime.runMissed.push({ passage, question, entry: makeMissedEntry(passage, question) });
+        }
+
+        // Highlight choice buttons for MCQ
+        if (question.type === 'mcq') {
+            els.qChoices.querySelectorAll('.choice-btn').forEach((btn) => {
+                const idx = Number(btn.dataset.index);
+                btn.disabled = true;
+                if (idx === question.answerIndex) btn.classList.add('correct');
+                else if (idx === selectionIndex && !verdict.correct) btn.classList.add('wrong');
+            });
+        } else {
+            els.submitEvidenceBtn.disabled = true;
+        }
+
+        // Always highlight proving sentence(s) inside the passage
+        const spans = els.passageBody.querySelectorAll('.passage-sentence');
+        let firstProofEl = null;
+        spans.forEach((span) => {
+            const idx = Number(span.dataset.index);
+            const existingBtn = span.querySelector('.inline-listen-btn');
+            if (existingBtn) existingBtn.remove();
+            span.classList.remove('staged', 'evidence-selectable');
+            if (verdict.evidenceSentences.includes(idx)) {
+                span.classList.add('proof-correct');
+                if (!firstProofEl) firstProofEl = span;
+            } else if (question.type === 'evidence' && idx === selectionIndex && !verdict.correct) {
+                span.classList.add('proof-wrong');
+            }
+        });
+        if (firstProofEl && typeof firstProofEl.scrollIntoView === 'function') {
+            firstProofEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+
+        const isLast = runtime.stepIndex >= runtime.runSteps.length - 1;
+        els.qFeedback.classList.remove('hidden');
+        els.qFeedback.classList.toggle('wrong', !verdict.correct);
+        els.feedbackStatus.textContent = verdict.correct
+            ? `Case Clue Verified!${bonusNote}`
+            : 'Check the Highlighted Text Evidence';
+        els.feedbackText.textContent = question.explanation;
+        els.nextBtn.textContent = isLast ? 'View Case Report (Enter) →' : 'Next Clue (Enter) →';
+
+        updateHud();
+    }
+
+    function advanceStep() {
+        if (shell.getState() !== 'PLAYING' || runtime.phase !== 'FEEDBACK') return;
+        stopAllSpeech();
+        runtime.stepIndex++;
+        if (runtime.stepIndex >= runtime.runSteps.length) {
+            finishRun(false);
+        } else {
+            renderCurrentStep();
+        }
+    }
+
+    function finishRun(timedExpired) {
+        const completed = !timedExpired && runtime.attemptCount > 0 && runtime.stepIndex >= runtime.runSteps.length;
+        const accuracy = runtime.attemptCount > 0
+            ? Math.round((runtime.correctCount / runtime.attemptCount) * 100)
+            : 0;
+        const stars = runtime.isPracticeDrill ? 0 : computeStars(accuracy, runtime.attemptCount, completed);
+
+        shell.end({ timedExpired, completed, accuracy, stars });
+    }
+
+    function renderEndScreen(result) {
+        const { timedExpired, completed, accuracy, stars } = result || {};
+        els.newRecordBadge.classList.add('hidden');
+        els.practiceDrillBtn.classList.add('hidden');
+
+        if (runtime.isPracticeDrill) {
+            els.endTitle.textContent = '🎯 PRACTICE DRILL COMPLETE!';
+            els.endSubtitle.textContent = 'Uncredited review finished. You sharpened your Text Evidence skills!';
+            els.finalStarsVal.textContent = 'Practice Drill';
+            sound.playSuccess();
+        } else if (timedExpired) {
+            els.endTitle.textContent = '⏱️ TIME\'S UP!';
+            els.endSubtitle.textContent = 'The case clock ran out before all 9 clues were solved. Try again or switch to Untimed Mode!';
+            els.finalStarsVal.textContent = '☆☆☆';
+            sound.playDefeat();
+        } else if (runtime.attemptCount === 0) {
+            els.endTitle.textContent = '📂 CASE CLOSED EARLY';
+            els.endSubtitle.textContent = 'No clues were answered in this run.';
+            els.finalStarsVal.textContent = '☆☆☆';
+            sound.playDefeat();
+        } else {
+            els.endTitle.textContent = '🏆 CASES SOLVED!';
+            els.endSubtitle.textContent = 'Great detective work! Every answer backed by Text Evidence.';
+            els.finalStarsVal.textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+            if (stars > 0) sound.playVictory();
+            else sound.playDefeat();
+        }
+
+        els.finalScoreVal.textContent = String(runtime.score);
+        els.finalAccVal.textContent = `${accuracy}%`;
+
+        if (!runtime.isPracticeDrill && global.ArcadeProfile && typeof global.ArcadeProfile.recordSession === 'function') {
+            const prevProfile = typeof global.ArcadeProfile.loadProfile === 'function'
+                ? global.ArcadeProfile.loadProfile()
+                : null;
+            const prevBest = (prevProfile && prevProfile.games && prevProfile.games[GAME_ID] && prevProfile.games[GAME_ID].bestScore) || 0;
+            global.ArcadeProfile.recordSession({
+                gameId: GAME_ID,
+                score: runtime.score,
+                accuracy,
+                completed: Boolean(completed),
+                attempts: runtime.attemptCount,
+                grade: shell.getGrade(),
+                badgeId: 'story_detective',
+                missedItems: runtime.runMissed.map((m) => m.entry)
+            });
+            if (completed && runtime.score > prevBest && runtime.score > 0) {
+                els.newRecordBadge.classList.remove('hidden');
+            }
+        }
+
+        els.missedReview.innerHTML = '';
+        if (runtime.runMissed.length > 0) {
+            runtime.runMissed.forEach((m) => {
+                const div = document.createElement('div');
+                div.className = 'missed-pill';
+                const strong = document.createElement('strong');
+                strong.textContent = m.entry.item;
+                const ans = document.createElement('span');
+                ans.className = 'missed-ans';
+                ans.textContent = `Proof / Answer: ${m.entry.answer}`;
+                div.appendChild(strong);
+                div.appendChild(ans);
+                els.missedReview.appendChild(div);
+            });
+            if (!runtime.isPracticeDrill) {
+                els.practiceDrillBtn.classList.remove('hidden');
+            }
+        }
+    }
+
+    function startNewRun(grade, options = {}) {
+        const bank = global.ArcadeDB && global.ArcadeDB.readingBank;
+        const genreFilter = els.genreSelect ? els.genreSelect.value : 'mixed';
+        const isDrill = Boolean(options.drillRecords);
+        const isPracticeParam = !isDrill && Boolean(
+            global.ArcadeProfile && typeof global.ArcadeProfile.getPracticeParam === 'function' && global.ArcadeProfile.getPracticeParam()
+        );
+
+        runtime.isPracticeDrill = isDrill;
+        runtime.isSmartReviewRun = false;
+        runtime.stepIndex = 0;
+        runtime.phase = 'ANSWERING';
+        runtime.stagedSentenceIndex = null;
+        runtime.score = 0;
+        runtime.streak = 0;
+        runtime.correctCount = 0;
+        runtime.attemptCount = 0;
+        runtime.caseCorrectTracker = new Map();
+        runtime.renderedPassageId = null;
+
+        if (isDrill) {
+            runtime.runSteps = buildPracticeDrillQueue(options.drillRecords);
+            runtime.runMissed = [];
+            runtime.timedMode = false;
+        } else if (isPracticeParam && global.ArcadeProfile && typeof global.ArcadeProfile.getMissedItems === 'function') {
+            const savedMissed = global.ArcadeProfile.getMissedItems(GAME_ID);
+            runtime.runSteps = buildSmartReviewQueue(bank, grade, savedMissed, genreFilter);
+            runtime.isSmartReviewRun = runtime.runSteps.some((s) => s.isMissedReview);
+            runtime.runMissed = [];
+            runtime.timedMode = Boolean(els.timedModeToggle && els.timedModeToggle.checked);
+        } else {
+            runtime.runSteps = buildNormalQueue(bank, grade, genreFilter);
+            runtime.runMissed = [];
+            runtime.timedMode = Boolean(els.timedModeToggle && els.timedModeToggle.checked);
+        }
+
+        runtime.remainingSeconds = TIMED_LIMITS[grade] || 300;
+        els.timedHud.style.display = runtime.timedMode ? '' : 'none';
+
+        sound.init();
+        sound.playGameStart();
+        if (sound.bgmEnabled && sound.bgmController) {
+            sound.bgmController.start();
+        }
+
+        if (runtime.timedMode) {
+            shell.setInterval(() => {
+                if (shell.getState() !== 'PLAYING' || runtime.phase !== 'ANSWERING') return;
+                runtime.remainingSeconds--;
+                els.timedVal.textContent = formatClock(runtime.remainingSeconds);
+                if (runtime.remainingSeconds <= 0) {
+                    finishRun(true);
+                }
+            }, 1000);
+        }
+
+        renderCurrentStep();
+    }
+
+    const shell = global.ArcadeShell.create({
+        gameId: GAME_ID,
+        modalMode: 'active',
+        elements: {
+            menuScreen: els.startScreen,
+            pauseModal: els.pauseScreen,
+            endModal: els.endScreen,
+            startBtn: els.startBtn,
+            restartBtn: els.restartBtn,
+            pauseBtn: els.pauseBtn,
+            resumeBtn: els.resumeBtn,
+            pauseMenuBtn: els.pauseMenuBtn,
+            endMenuBtn: els.endMenuBtn,
+            hubBtn: els.hubBtn,
+            gradeSelect: els.gradeSelect
+        },
+        stopSpeech: stopAllSpeech,
+        onGradeChange: (grade) => updateMenuBanners(grade),
+        onStart: (grade) => startNewRun(grade),
+        onRestart: (grade) => {
+            const drillRecords = runtime.pendingDrillRecords;
+            runtime.pendingDrillRecords = null;
+            startNewRun(grade, drillRecords ? { drillRecords } : {});
+        },
+        onPause: () => {
+            stopAllSpeech();
+        },
+        onResume: () => {
+            sound.playClick();
+        },
+        onReturnToMenu: () => {
+            stopAllSpeech();
+            runtime.stagedSentenceIndex = null;
+            if (sound.bgmController) sound.bgmController.stop();
+            updateMenuBanners(shell.getGrade());
+        },
+        onEnd: (result) => {
+            stopAllSpeech();
+            if (sound.bgmController) sound.bgmController.stop();
+            renderEndScreen(result);
+        },
+        onKeyDown: (e) => {
+            if (shell.getState() !== 'PLAYING') return;
+            const step = runtime.runSteps[runtime.stepIndex];
+            if (!step) return;
+
+            if (runtime.phase === 'FEEDBACK') {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    advanceStep();
+                }
+                return;
+            }
+
+            if (step.question.type === 'mcq') {
+                const num = Number(e.key);
+                if (num >= 1 && num <= 4) {
+                    e.preventDefault();
+                    submitAnswer(num - 1);
+                }
+            } else if (step.question.type === 'evidence') {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    const nextIdx = runtime.stagedSentenceIndex === null ? 0 : runtime.stagedSentenceIndex + 1;
+                    stageEvidenceSentence(nextIdx);
+                } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    const prevIdx = runtime.stagedSentenceIndex === null
+                        ? step.passage.sentences.length - 1
+                        : runtime.stagedSentenceIndex - 1;
+                    stageEvidenceSentence(prevIdx);
+                } else if (e.key === 'Enter' && runtime.stagedSentenceIndex !== null) {
+                    e.preventDefault();
+                    submitAnswer(runtime.stagedSentenceIndex);
+                }
+            }
+        }
+    });
+
+    // Wire game-specific controls
+    els.readPassageBtn.addEventListener('click', () => {
+        const step = runtime.runSteps[runtime.stepIndex];
+        if (step) sound.speak(step.passage.sentences.join(' '));
+    });
+
+    els.readQuestionBtn.addEventListener('click', () => {
+        const step = runtime.runSteps[runtime.stepIndex];
+        if (step) sound.speak(step.question.prompt);
+    });
+
+    els.submitEvidenceBtn.addEventListener('click', () => {
+        if (runtime.stagedSentenceIndex !== null) {
+            submitAnswer(runtime.stagedSentenceIndex);
+        }
+    });
+
+    els.nextBtn.addEventListener('click', () => advanceStep());
+
+    els.practiceDrillBtn.addEventListener('click', () => {
+        const missedCopy = runtime.runMissed.slice();
+        if (missedCopy.length === 0) return;
+        runtime.pendingDrillRecords = missedCopy;
+        shell.restart();
+    });
+
+    els.voiceToggle.addEventListener('click', () => {
+        sound.voiceEnabled = !sound.voiceEnabled;
+        if (!sound.voiceEnabled) stopAllSpeech();
+        sound.saveAudioPrefs();
+        syncAudioButtons();
+    });
+
+    els.bgmToggle.addEventListener('click', () => {
+        sound.init();
+        sound.bgmEnabled = !sound.bgmEnabled;
+        if (sound.bgmController) {
+            if (sound.bgmEnabled && shell.getState() === 'PLAYING') sound.bgmController.start();
+            else sound.bgmController.stop();
+        }
+        sound.saveAudioPrefs();
+        syncAudioButtons();
+    });
+
+    els.soundToggle.addEventListener('click', () => {
+        sound.soundEnabled = !sound.soundEnabled;
+        sound.saveAudioPrefs();
+        syncAudioButtons();
+    });
+
+    if (typeof sound.armAutoStart === 'function') {
+        sound.armAutoStart();
+    }
+    syncAudioButtons();
+    updateMenuBanners(shell.getGrade());
+})(typeof window !== 'undefined' ? window : globalThis);

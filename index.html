@@ -497,6 +497,22 @@
             <div id="market-mastery" class="mastery-row"></div>
             <div class="play-cta">OPEN MARKET →</div>
         </a>
+
+        <a href="games/story-detective/index.html" data-base-href="games/story-detective/index.html" class="card" data-grades="3,4,5" data-subject="ela">
+            <div class="card-preview">
+                <img src="assets/detective-hero.png" alt="Story Detective">
+            </div>
+            <div class="card-tags">
+                <span class="grade-tag">Grade 3–5</span>
+                <span class="grade-tag">Reading Comprehension</span>
+                <span class="grade-tag">Text Evidence</span>
+            </div>
+            <h2>🔍 Story Detective</h2>
+            <p>Investigate 3 Fiction and Nonfiction Case Files per run! Solve Inference, Main Idea, and direct in-passage Text Evidence clues.</p>
+            <div id="detective-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="detective-mastery" class="mastery-row"></div>
+            <div class="play-cta">OPEN CASE FILES →</div>
+        </a>
     </div>
 
     <footer class="hub-footer">
@@ -746,6 +762,9 @@
             const marketStats = profile.games.star_market || { bestScore: 0, bestAcc: 0 };
             document.getElementById('market-best').innerText = `TOP SCORE: ${marketStats.bestScore} PTS | ${marketStats.bestAcc}% ACC`;
 
+            const detectiveStats = profile.games.story_detective || { bestScore: 0, bestAcc: 0 };
+            document.getElementById('detective-best').innerText = `TOP SCORE: ${detectiveStats.bestScore} PTS | ${detectiveStats.bestAcc}% ACC`;
+
             const MASTERY_CARDS = [
                 ['plane', 'plane-mastery'],
                 ['dino', 'dino-mastery'],
@@ -756,7 +775,8 @@
                 ['life_math', 'life-mastery'],
                 ['castle_siege', 'castle-mastery'],
                 ['logic_patterns', 'logic-mastery'],
-                ['star_market', 'market-mastery']
+                ['star_market', 'market-mastery'],
+                ['story_detective', 'detective-mastery']
             ];
             MASTERY_CARDS.forEach(([gameId, elId]) => renderMasteryRow(document.getElementById(elId), gameId));
 
@@ -774,7 +794,8 @@
             life_math: { name: 'Time, Money & Area Dash', icon: '⏰', href: 'games/life-math/index.html' },
             castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html' },
             logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html' },
-            star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html' }
+            star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html' },
+            story_detective: { name: 'Story Detective', icon: '🔍', href: 'games/story-detective/index.html' }
         };
 
         const QUEST_SLOT_LABELS = ['ELA & Typing', 'Math', 'STEM / Accuracy'];
@@ -1039,7 +1060,8 @@
             life_math: { name: 'Time, Money & Area', icon: '⏰', href: 'games/life-math/index.html?practice=missed' },
             castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html?practice=missed' },
             logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html?practice=missed' },
-            star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html?practice=missed' }
+            star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html?practice=missed' },
+            story_detective: { name: 'Story Detective', icon: '🔍', href: 'games/story-detective/index.html?practice=missed' }
         };
 
         function renderPracticeLauncher(container, missedLog, isBanner) {

@@ -1,7 +1,7 @@
 # Design — Story Detective (Reading Comprehension)
 
 - **Spec:** `./requirements.md`
-- **Status:** `Approved`
+- **Status:** `Done`
 
 ## Architecture Overview
 

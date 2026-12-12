@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Story Detective — LAUSD Grade 3+ Reading Comprehension</title>
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <header id="hud">
+            <div class="hud-item">SCORE: <span id="score-val">0</span></div>
+            <div class="hud-item">CASE: <span id="case-val">1/3</span></div>
+            <div class="hud-item">CLUE: <span id="step-val">0/9</span></div>
+            <div class="hud-item">ACC: <span id="acc-val">100%</span></div>
+            <div class="hud-item" id="streak-hud">🔥 <span id="streak-val">0</span></div>
+            <div class="hud-item" id="timed-hud" style="display:none;">⏱️ <span id="timed-val">5:00</span></div>
+            <div class="hud-controls">
+                <button id="voice-toggle" class="control-btn active" type="button">🗣️ Voice: On</button>
+                <button id="bgm-toggle" class="control-btn active" type="button">🎵 Music: On</button>
+                <button id="sound-toggle" class="control-btn active" type="button">🔊 Sound: On</button>
+                <button id="hud-pause-btn" class="control-btn" type="button" title="Pause (ESC)">⏸️</button>
+                <a href="../../index.html" class="arcade-btn secondary hud-hub-btn" title="Arcade Hub">🏠 Hub</a>
+            </div>
+        </header>
+
+        <main id="detective-stage">
+            <!-- Left Pane: Reading Passage -->
+            <section id="passage-pane" class="case-pane" aria-label="Reading Passage">
+                <div class="pane-header">
+                    <div class="pane-title-group">
+                        <span id="passage-genre-badge" class="genre-badge">FICTION · RL</span>
+                        <h2 id="passage-title" class="passage-title">Case File</h2>
+                    </div>
+                    <button id="read-passage-btn" class="control-btn tts-btn" type="button" title="Read entire passage aloud">🔊 Read Passage</button>
+                </div>
+                <div id="passage-hint" class="passage-hint">Click any sentence to hear it read aloud.</div>
+                <div id="passage-body" class="passage-body" tabindex="0"></div>
+            </section>
+
+            <!-- Right Pane: Active Question -->
+            <section id="question-pane" class="case-pane" aria-label="Case Question">
+                <div class="question-top">
+                    <img src="../../assets/detective-hero.png" class="detective-avatar" alt="Story Detective">
+                    <div class="question-meta">
+                        <div class="badge-row">
+                            <span id="q-skill-badge" class="skill-badge">KEY DETAIL / INFERENCE</span>
+                            <span id="q-progress-pill" class="progress-pill">Question 1 of 3</span>
+                            <span id="smart-review-pill" class="review-pill hidden">🎯 SMART REVIEW</span>
+                        </div>
+                        <div class="prompt-row">
+                            <div id="q-prompt" class="q-prompt">Press Open Case Files to begin!</div>
+                            <button id="read-question-btn" class="control-btn tts-btn" type="button" title="Read question aloud">🔊</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MCQ Choices (Q1 & Q3) -->
+                <div id="q-choices" class="q-choices"></div>
+
+                <!-- Direct Text-Evidence Selection Controls (Q2) -->
+                <div id="evidence-controls" class="evidence-controls hidden">
+                    <div id="staged-preview" class="staged-preview">Click a sentence in the Case File on the left (or press ↑ / ↓) to highlight your Text Evidence.</div>
+                    <button id="submit-evidence-btn" class="detective-btn" type="button" disabled>🔍 Submit Evidence (Enter)</button>
+                </div>
+
+                <!-- Feedback & Next Control -->
+                <div id="q-feedback" class="q-feedback hidden">
+                    <div class="feedback-head">
+                        <img src="../../assets/detective-clue.png" class="clue-icon" alt="Clue">
+                        <strong id="feedback-status">Case Clue Verified!</strong>
+                    </div>
+                    <p id="feedback-text" class="feedback-text"></p>
+                    <button id="next-btn" class="detective-btn next-btn" type="button">Next Clue (Enter) →</button>
+                </div>
+            </section>
+        </main>
+
+        <!-- Start Modal -->
+        <div id="start-screen" class="modal active">
+            <img src="../../assets/detective-hero.png" class="modal-hero" alt="Story Detective">
+            <h1 class="detective-title">🔍 STORY DETECTIVE</h1>
+            <p class="subtitle">Read 3 short Case Files and solve 9 comprehension clues — including clicking the exact <strong>Text Evidence</strong> sentence in the passage!</p>
+            <div class="onboarding-strip">
+                <span class="goal-text">Goal: Solve 3 Case Files (9 questions).</span>
+                <span><kbd class="key-badge">1–4</kbd> MCQ</span>
+                <span><kbd class="key-badge">↑/↓</kbd> + <kbd class="key-badge">Enter</kbd> Evidence</span>
+                <span><kbd class="key-badge">Esc</kbd> Pause</span>
+            </div>
+
+            <div id="practice-missed-banner" class="practice-missed-banner hidden"></div>
+
+            <div class="selection-row">
+                <div class="selection-container">
+                    <label for="genre-select" class="selection-label">CASE FILE GENRE:</label>
+                    <select id="genre-select" class="detective-select">
+                        <option value="mixed">🗂️ Mixed Case Files (RL + RI)</option>
+                        <option value="RL">📚 Fiction Cases (RL)</option>
+                        <option value="RI">🔬 Nonfiction Cases (RI)</option>
+                    </select>
+                </div>
+                <div class="selection-container">
+                    <label for="grade-select" class="selection-label">GRADE LEVEL:</label>
+                    <select id="grade-select" class="detective-select">
+                        <option value="3">🎒 Grade 3 (70–110w)</option>
+                        <option value="4">🚀 Grade 4 (100–150w)</option>
+                        <option value="5">🎓 Grade 5 (130–180w)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="best-banner" class="best-banner">BEST: 0 PTS | 0% ACC</div>
+            <label class="timed-toggle">
+                <input type="checkbox" id="timed-mode-toggle"> ⏱️ Timed Mode (<span id="timed-label">5:00</span> — pauses on explanations)
+            </label>
+            <button id="start-btn" class="detective-btn" type="button">OPEN CASE FILES</button>
+            <a href="../../index.html" class="arcade-btn secondary hub-back-btn">🏠 Back to Arcade Hub</a>
+        </div>
+
+        <!-- Pause Modal -->
+        <div id="pause-screen" class="modal">
+            <h1 class="detective-title">⏸️ CASE PAUSED</h1>
+            <p class="subtitle">Press <strong>ESC</strong> or click Resume to continue investigating.</p>
+            <div class="modal-actions">
+                <button id="resume-btn" class="detective-btn" type="button">RESUME</button>
+                <button id="pause-menu-btn" class="detective-btn secondary" type="button">MAIN MENU</button>
+            </div>
+        </div>
+
+        <!-- End / Summary Modal -->
+        <div id="end-screen" class="modal">
+            <img src="../../assets/detective-clue.png" class="modal-clue" alt="Case Solved">
+            <h1 id="end-title" class="detective-title">🏆 CASES SOLVED!</h1>
+            <p id="end-subtitle" class="subtitle">Great detective work! You backed up your answers with Text Evidence.</p>
+            <div id="new-record-badge" class="new-record-badge hidden">🌟 NEW HIGH SCORE!</div>
+            <div class="final-score">SCORE: <span id="final-score-val">0</span></div>
+            <div class="final-stats"><span id="final-stars-val">⭐⭐⭐</span> &nbsp;|&nbsp; ACCURACY: <span id="final-acc-val">100%</span></div>
+            <div id="missed-review" class="missed-review"></div>
+            <div class="modal-actions">
+                <button id="practice-drill-btn" class="detective-btn drill-btn hidden" type="button">🎯 Practice Missed Clues</button>
+                <button id="restart-btn" class="detective-btn" type="button">NEW CASE FILES</button>
+                <button id="end-menu-btn" class="detective-btn secondary" type="button">MAIN MENU</button>
+            </div>
+            <a href="../../index.html" class="arcade-btn secondary hub-back-btn">🏠 Back to Arcade Hub</a>
+        </div>
+    </div>
+
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/profile.js"></script>
+    <script src="../../shared/game-shell.js"></script>
+    <script src="../../db/reading-bank.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
