@@ -67,3 +67,27 @@ _Avoid_: Story text, article, excerpt, reading card
 **Text Evidence**:
 A specific sentence within a **Reading Passage** that directly proves the answer to a comprehension question and is selected or highlighted by the player.
 _Avoid_: Clue sentence, quote answer, proof line
+
+**Skill Area**:
+A tracked curriculum topic (such as Multiplication, Fractions, or Reading Comprehension) that groups related questions across or within games to measure student strength and weakness.
+_Avoid_: Sub-skill tag, topic bucket, category key
+
+**Skill Status**:
+A student's current performance tier in a **Skill Area** (`strong`, `developing`, `weak`, or `unrated` when below the minimum sample size) computed from recent weighted accuracy.
+_Avoid_: Skill grade, mastery band, weakness flag
+
+**Performance Trend**:
+The recent direction of a student's accuracy in a **Skill Area** (`improving`, `steady`, or `declining`, or unavailable when below the minimum session floor) based on recent credited sessions, including incomplete runs with answered questions.
+_Avoid_: Progress arrow, score delta, learning curve
+
+**Weakness Focus**:
+An optional adaptive mode that increases the frequency of questions from a student's weaker **Skill Areas** during normal gameplay, distinct from **Smart Review** which replays specific **Missed Items**.
+_Avoid_: Weak strength toggle, drill bias, remedial mode
+
+**Fast Track**:
+An accelerated challenge path for a student's strong **Skill Areas** that surfaces harder tiers or next-grade content from existing **Curriculum Banks** and highlights accelerated progress in the Hub and **Parent Report**.
+_Avoid_: Fast learner section, gifted mode, skip-grade mode
+
+**Parent Report**:
+The Hub summary view for parents and teachers showing a student's strengths, weaknesses, **Performance Trends**, missed items, and adaptive learning controls.
+_Avoid_: Parent portal, teacher dashboard, analytics page
