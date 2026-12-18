@@ -553,6 +553,18 @@ function refillWordDeck() {
         ? shuffleWords(Array.from(activePracticeMissedWords))
         : [];
     const prioritySet = new Set(prioritized);
+    if (fastTrackG34Active && (activeSector === 'grade3' || activeSector === 'grade4')) {
+        const curPool = shuffleWords((activeSector === 'grade3' ? lausdGrade3 : lausdGrade4).filter(w => !prioritySet.has(w)));
+        const nextPool = shuffleWords((activeSector === 'grade3' ? lausdGrade4 : lausdGrade5).filter(w => !prioritySet.has(w)));
+        const mixed = [];
+        const maxLen = Math.max(curPool.length, nextPool.length);
+        for (let i = 0; i < maxLen; i++) {
+            if (i < curPool.length) mixed.push(curPool[i]);
+            if (i < nextPool.length) mixed.push(nextPool[i]);
+        }
+        wordDeck = [...prioritized, ...mixed];
+        return;
+    }
     const rest = shuffleWords(activeDictionary.filter(w => !prioritySet.has(w)));
     wordDeck = [...prioritized, ...rest];
 }

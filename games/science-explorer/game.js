@@ -715,9 +715,6 @@ function finishExpedition(completed = true) {
     gamePaused = false;
     clearNextQuestionTimer();
     stopTimedRun();
-    skillBreakdown = {};
-    fastTrackG5Tier = false;
-    updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     if (completed) {

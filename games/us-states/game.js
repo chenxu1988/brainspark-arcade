@@ -950,7 +950,18 @@
                 return item;
             });
         } else if (fastTrackG5Tier) {
-            queue = queue.map(item => ({ ...item, isFastTrack: true }));
+            queue = queue.map(item => {
+                if (item.mode === 'recall') {
+                    const useCap = Math.random() < 0.75;
+                    return {
+                        ...item,
+                        skill: useCap ? 'capital' : 'state',
+                        promptKind: useCap ? 'capital' : 'state',
+                        isFastTrack: true
+                    };
+                }
+                return { ...item, isFastTrack: true };
+            });
         }
         updateFastTrackHud(fastTrackG5Tier);
 

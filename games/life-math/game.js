@@ -1011,9 +1011,6 @@ function finishDash(completed = true) {
     gamePaused = false;
     clearNextChallengeTimer();
     stopTimedRun();
-    skillBreakdown = {};
-    fastTrackG5Tier = false;
-    updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     if (completed) {
