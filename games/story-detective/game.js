@@ -4,6 +4,20 @@
     const GAME_ID = 'story_detective';
     const TARGET_RUN_QUESTIONS = 9;
     const TIMED_LIMITS = Object.freeze({ 3: 300, 4: 330, 5: 360 });
+    const TIMED_LIMIT_FT5 = 270;
+
+    function isReadingFastTracked(activeGrade) {
+        return Boolean(
+            global.ArcadeProfile &&
+            typeof global.ArcadeProfile.isFastTrackActive === 'function' &&
+            global.ArcadeProfile.isFastTrackActive('ela_reading', String(activeGrade))
+        );
+    }
+
+    function countPassageWords(passage) {
+        if (!passage || !Array.isArray(passage.sentences)) return 0;
+        return passage.sentences.join(' ').trim().split(/\s+/).filter(Boolean).length;
+    }
     const SKILL_LABELS = Object.freeze({
         inference: 'KEY DETAIL / INFERENCE',
         evidence: 'TEXT EVIDENCE',
@@ -342,8 +356,15 @@
         pendingDrillRecords: null,
         timedMode: false,
         remainingSeconds: 300,
-        renderedPassageId: null
+        renderedPassageId: null,
+        skillBreakdown: {},
+        fastTrackG5Tier: false
     };
+
+    function updateFastTrackHud(show) {
+        const badge = document.getElementById('fast-track-hud-badge');
+        if (badge) badge.classList.toggle('hidden', !show);
+    }
 
     function stopAllSpeech() {
         if (sound && typeof sound.stopSpeech === 'function') {
@@ -514,6 +535,7 @@
         els.qSkillBadge.classList.toggle('evidence', isEvidence);
         els.qProgressPill.textContent = `Question ${step.questionIndexInCase + 1} of ${step.totalInCase}`;
         els.smartReviewPill.classList.toggle('hidden', !step.isSmartReview);
+        updateFastTrackHud(Boolean(step.isFastTrack || runtime.fastTrackG5Tier));
         els.qPrompt.textContent = question.prompt;
         els.qFeedback.classList.add('hidden');
         els.qFeedback.classList.remove('wrong');
@@ -564,6 +586,11 @@
         const verdict = gradeAnswer(question, selectionIndex, runtime.activeMcqAnswerIndex);
         runtime.phase = 'FEEDBACK';
         runtime.attemptCount++;
+        if (!runtime.isPracticeDrill) {
+            if (!runtime.skillBreakdown.ela_reading) runtime.skillBreakdown.ela_reading = { correct: 0, total: 0 };
+            runtime.skillBreakdown.ela_reading.total += 1;
+            if (verdict.correct) runtime.skillBreakdown.ela_reading.correct += 1;
+        }
 
         let bonusNote = '';
         if (verdict.correct) {
@@ -668,6 +695,7 @@
                 ? global.ArcadeProfile.loadProfile()
                 : null;
             const prevBest = (prevProfile && prevProfile.games && prevProfile.games[GAME_ID] && prevProfile.games[GAME_ID].bestScore) || 0;
+            const hasBreakdown = Object.keys(runtime.skillBreakdown).length > 0;
             const sessionRes = global.ArcadeProfile.recordSession({
                 gameId: GAME_ID,
                 score: runtime.score,
@@ -676,7 +704,8 @@
                 attempts: runtime.attemptCount,
                 grade: shell.getGrade(),
                 badgeId: 'story_detective',
-                missedItems: runtime.runMissed.map((m) => m.entry)
+                missedItems: runtime.runMissed.map((m) => m.entry),
+                skillBreakdown: hasBreakdown ? runtime.skillBreakdown : null
             });
             if (sessionRes && typeof sessionRes.starsEarned === 'number') {
                 stars = sessionRes.starsEarned;
@@ -685,6 +714,9 @@
                 els.newRecordBadge.classList.remove('hidden');
             }
         }
+        runtime.skillBreakdown = {};
+        runtime.fastTrackG5Tier = false;
+        updateFastTrackHud(false);
 
         if (runtime.isPracticeDrill) {
             els.endTitle.textContent = '🎯 PRACTICE DRILL COMPLETE!';
@@ -755,6 +787,11 @@
         runtime.attemptCount = 0;
         runtime.caseCorrectTracker = new Map();
         runtime.renderedPassageId = null;
+        runtime.skillBreakdown = {};
+        const gNum = Number(grade);
+        const ftActive = !isDrill && isReadingFastTracked(gNum);
+        runtime.fastTrackG5Tier = gNum === 5 && ftActive;
+        updateFastTrackHud(runtime.fastTrackG5Tier);
 
         if (isDrill) {
             runtime.runSteps = buildPracticeDrillQueue(options.drillRecords);
@@ -766,13 +803,57 @@
             runtime.isSmartReviewRun = runtime.runSteps.some((s) => s.isSmartReview);
             runtime.runMissed = [];
             runtime.timedMode = Boolean(els.timedModeToggle && els.timedModeToggle.checked);
+        } else if (ftActive && (gNum === 3 || gNum === 4)) {
+            const nextGrade = gNum + 1;
+            const curPool = shuffle(getPassagesForGrade(bank, gNum, genreFilter));
+            const nextPool = shuffle(getPassagesForGrade(bank, nextGrade, genreFilter));
+            const boostCount = Math.random() < 0.5 ? 1 : 2;
+            const chosen = [];
+            for (let i = 0; i < boostCount && i < nextPool.length; i++) {
+                chosen.push({ passage: nextPool[i], isFastTrack: true });
+            }
+            let cIdx = 0;
+            while (chosen.length < 3 && cIdx < curPool.length) {
+                chosen.push({ passage: curPool[cIdx++], isFastTrack: false });
+            }
+            const steps = [];
+            shuffle(chosen).forEach((entry, pIdx) => {
+                entry.passage.questions.forEach((question, qIdx) => {
+                    const st = makeStep(entry.passage, question, pIdx, qIdx, entry.passage.questions.length, false);
+                    if (entry.isFastTrack) st.isFastTrack = true;
+                    steps.push(st);
+                });
+            });
+            runtime.runSteps = steps;
+            runtime.runMissed = [];
+            runtime.timedMode = Boolean(els.timedModeToggle && els.timedModeToggle.checked);
+        } else if (runtime.fastTrackG5Tier) {
+            const g5Pool = getPassagesForGrade(bank, 5, genreFilter);
+            const longPassages = g5Pool.filter(p => countPassageWords(p) >= 160);
+            const sortedPool = (longPassages.length >= 3 ? shuffle(longPassages) : g5Pool.slice().sort((a, b) => countPassageWords(b) - countPassageWords(a)));
+            const chosen = sortedPool.slice(0, 3);
+            const steps = [];
+            chosen.forEach((passage, pIdx) => {
+                const orderedQs = passage.questions.slice().sort((a, b) => {
+                    const score = (q) => (q.skill === 'inference' || q.skill === 'evidence') ? 0 : 1;
+                    return score(a) - score(b);
+                });
+                orderedQs.forEach((question, qIdx) => {
+                    const st = makeStep(passage, question, pIdx, qIdx, orderedQs.length, false);
+                    st.isFastTrack = true;
+                    steps.push(st);
+                });
+            });
+            runtime.runSteps = steps;
+            runtime.runMissed = [];
+            runtime.timedMode = Boolean(els.timedModeToggle && els.timedModeToggle.checked);
         } else {
             runtime.runSteps = buildNormalQueue(bank, grade, genreFilter);
             runtime.runMissed = [];
             runtime.timedMode = Boolean(els.timedModeToggle && els.timedModeToggle.checked);
         }
 
-        runtime.remainingSeconds = TIMED_LIMITS[grade] || 300;
+        runtime.remainingSeconds = runtime.fastTrackG5Tier ? TIMED_LIMIT_FT5 : (TIMED_LIMITS[grade] || 300);
         els.timedHud.style.display = runtime.timedMode ? '' : 'none';
 
         sound.init();
@@ -831,6 +912,9 @@
         onReturnToMenu: () => {
             stopAllSpeech();
             runtime.stagedSentenceIndex = null;
+            runtime.skillBreakdown = {};
+            runtime.fastTrackG5Tier = false;
+            updateFastTrackHud(false);
             if (sound.bgmController) sound.bgmController.stop();
             updateMenuBanners(shell.getGrade());
         },

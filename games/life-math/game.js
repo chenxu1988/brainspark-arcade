@@ -83,7 +83,29 @@ let roundLocked = false;
 let awaitingNext = false;
 let missedItems = new Map();
 let missedQueue = [];
+let skillBreakdown = {};
+let fastTrackG5Tier = false;
 const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
+const LIFE_SKILL_IDS = ['math_time_money', 'math_area_perimeter'];
+
+function getLifeSkillId(type) {
+    return (type === 'area_build' || type === 'perim_calc' || type === 'area')
+        ? 'math_area_perimeter'
+        : 'math_time_money';
+}
+
+function isSkillFastTracked(skillId, activeGrade) {
+    return Boolean(
+        window.ArcadeProfile &&
+        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
+        window.ArcadeProfile.isFastTrackActive(skillId, String(activeGrade))
+    );
+}
+
+function updateFastTrackHud(show) {
+    const badge = document.getElementById('fast-track-hud-badge');
+    if (badge) badge.classList.toggle('hidden', !show);
+}
 
 // Money & Grid state
 let builtCents = 0;
@@ -160,18 +182,46 @@ function renderClockSVG(hour, minute) {
 
 function generateChallenge() {
     const sel = modeSelect.value;
-    const modes = ['time', 'money', 'area'];
-    const type = sel === 'mixed' ? modes[Math.floor(Math.random() * modes.length)] : sel;
+    let type = sel;
+    if (sel === 'mixed') {
+        if (window.ArcadeProfile && typeof window.ArcadeProfile.pickWeightedSkill === 'function') {
+            const picked = window.ArcadeProfile.pickWeightedSkill(LIFE_SKILL_IDS);
+            type = picked === 'math_area_perimeter' ? 'area' : (Math.random() < 0.5 ? 'time' : 'money');
+        } else {
+            const modes = ['time', 'money', 'area'];
+            type = modes[Math.floor(Math.random() * modes.length)];
+        }
+    }
+
+    const baseGrade = gradeSelect ? Number(gradeSelect.value) : 4;
+    const skillId = getLifeSkillId(type);
+    const ftActive = isSkillFastTracked(skillId, baseGrade);
+    const boostG34 = (baseGrade === 3 || baseGrade === 4) && ftActive && Math.random() < 0.5;
+    const g5Challenge = baseGrade === 5 && ftActive;
+    const grade = boostG34 ? (baseGrade + 1) : baseGrade;
+    const isFastTrack = boostG34 || g5Challenge;
 
     if (type === 'time') {
         const h = 1 + Math.floor(Math.random() * 12);
-        const grade = gradeSelect ? Number(gradeSelect.value) : 4;
         const mins = grade === 3 ? [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] : Array.from({ length: 60 }, (_, i) => i);
         const m = mins[Math.floor(Math.random() * mins.length)];
         const fmt = (hr, mn) => `${hr}:${String(mn).padStart(2, '0')}`;
         const answer = fmt(h, m);
 
         const distractors = new Set([answer]);
+        if (g5Challenge) {
+            const deltas = [-2, -1, 1, 2, -1, 2];
+            let dIdx = 0;
+            while (distractors.size < 4 && dIdx < 20) {
+                const delta = deltas[dIdx % deltas.length] * (dIdx >= 6 ? 2 : 1);
+                dIdx++;
+                let totalM = (h - 1) * 60 + m + delta;
+                totalM = ((totalM % 720) + 720) % 720;
+                const dh = Math.floor(totalM / 60) + 1;
+                const dm = totalM % 60;
+                distractors.add(fmt(dh, dm));
+            }
+        }
         while (distractors.size < 4) {
             const dh = 1 + Math.floor(Math.random() * 12);
             const dm = mins[Math.floor(Math.random() * mins.length)];
@@ -186,26 +236,32 @@ function generateChallenge() {
             hour: h,
             minute: m,
             answer,
-            choices: shuffle(Array.from(distractors))
+            choices: shuffle(Array.from(distractors)),
+            isFastTrack
         };
     }
 
     if (type === 'money') {
-        const grade = gradeSelect ? Number(gradeSelect.value) : 4;
         const target = grade === 5
             ? (20 + Math.floor(Math.random() * 30)) * 5 // $1.00 to $2.45
             : (3 + Math.floor(Math.random() * 18)) * 5; // 15¢ to 100¢
-        const isChange = grade >= 4 && Math.random() < 0.4 && target < 95;
+        const isChange = g5Challenge
+            ? (Math.random() < 0.6)
+            : (grade >= 4 && Math.random() < 0.4 && target < 95);
         if (isChange) {
-            const price = 100 - target;
+            const paidCents = g5Challenge ? 500 : 100;
+            const paidLabel = g5Challenge ? '$5.00' : '$1.00';
+            const price = paidCents - target;
+            const priceLabel = formatCents(price);
             return {
                 type: 'money',
                 tag: 'MAKE CHANGE',
-                label: `Change $1 - ${price}¢ — ${formatCents(target)}`,
-                prompt: `Item costs ${price}¢. Customer pays $1.00. Build the change!`,
+                label: `Change ${paidLabel} - ${priceLabel} — ${formatCents(target)}`,
+                prompt: `Item costs ${priceLabel}. Customer pays ${paidLabel}. Build the change!`,
                 targetCents: target,
                 isChange: true,
-                price
+                price,
+                isFastTrack
             };
         }
         return {
@@ -214,25 +270,28 @@ function generateChallenge() {
             label: `Coins — ${formatCents(target)}`,
             prompt: `Click coins to build exactly ${formatCents(target)}!`,
             targetCents: target,
-            isChange: false
+            isChange: false,
+            isFastTrack
         };
     }
 
     // Area & Perimeter
-    const grade = gradeSelect ? Number(gradeSelect.value) : 4;
     if (Math.random() < 0.55) {
-        const areas = grade === 3 ? [4, 6, 8, 9, 10] : [6, 8, 9, 12, 15, 16, 18, 20];
+        const areas = g5Challenge
+            ? [12, 15, 16, 18, 20, 24, 25, 30, 36]
+            : (grade === 3 ? [4, 6, 8, 9, 10] : [6, 8, 9, 12, 15, 16, 18, 20]);
         const targetArea = areas[Math.floor(Math.random() * areas.length)];
         return {
             type: 'area_build',
             tag: 'BUILD AREA',
             label: `Area — ${targetArea} sq units`,
             prompt: `Click connected tiles on the 6×6 grid to cover an Area of ${targetArea} square units!`,
-            targetArea
+            targetArea,
+            isFastTrack
         };
     }
-    const w = (grade === 3 ? 2 : 3) + Math.floor(Math.random() * 3);
-    const h = (grade === 3 ? 2 : 2) + Math.floor(Math.random() * 3);
+    const w = g5Challenge ? (3 + Math.floor(Math.random() * 4)) : ((grade === 3 ? 2 : 3) + Math.floor(Math.random() * 3));
+    const h = g5Challenge ? (3 + Math.floor(Math.random() * 4)) : ((grade === 3 ? 2 : 2) + Math.floor(Math.random() * 3));
     const perim = 2 * (w + h);
     const distractors = new Set([perim]);
     while (distractors.size < 4) {
@@ -246,7 +305,8 @@ function generateChallenge() {
         w,
         h,
         answer: String(perim),
-        choices: shuffle(Array.from(distractors).map(String))
+        choices: shuffle(Array.from(distractors).map(String)),
+        isFastTrack
     };
 }
 
@@ -637,6 +697,7 @@ function loadNextChallenge() {
     awaitingNext = false;
     modeTag.innerText = currentChallenge.isMissedReplay ? `🎯 SMART REVIEW · ${currentChallenge.tag}` : currentChallenge.tag;
     challengePrompt.innerText = currentChallenge.prompt;
+    updateFastTrackHud(Boolean(currentChallenge.isFastTrack || fastTrackG5Tier));
     feedbackBar.innerHTML = '';
     visualWorkspace.innerHTML = '';
     inputWorkspace.innerHTML = '';
@@ -784,6 +845,12 @@ function advanceFromFeedback() {
 
 function finishRound(isCorrect, hint) {
     totalAttempts++;
+    if (!practiceMissedMode && currentChallenge) {
+        const sid = getLifeSkillId(currentChallenge.type);
+        if (!skillBreakdown[sid]) skillBreakdown[sid] = { correct: 0, total: 0 };
+        skillBreakdown[sid].total += 1;
+        if (isCorrect) skillBreakdown[sid].correct += 1;
+    }
     let delayMs = 1150;
     if (isCorrect) {
         awaitingNext = false;
@@ -892,6 +959,10 @@ function startGame() {
     totalAttempts = 0;
     wrongAttempts = 0;
     missedItems = new Map();
+    skillBreakdown = {};
+    const startGrade = gradeSelect ? Number(gradeSelect.value) : 3;
+    fastTrackG5Tier = startGrade === 5 && LIFE_SKILL_IDS.some(id => isSkillFastTracked(id, '5'));
+    updateFastTrackHud(fastTrackG5Tier);
     missedQueue = (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
         ? buildMissedQueue(window.ArcadeProfile.getMissedItems('life_math'))
         : [];
@@ -940,6 +1011,9 @@ function finishDash(completed = true) {
     gamePaused = false;
     clearNextChallengeTimer();
     stopTimedRun();
+    skillBreakdown = {};
+    fastTrackG5Tier = false;
+    updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     if (completed) {
@@ -955,6 +1029,7 @@ function finishDash(completed = true) {
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.life_math;
         isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
+        const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'life_math',
             grade: gradeSelect ? gradeSelect.value : '3',
@@ -964,12 +1039,16 @@ function finishDash(completed = true) {
             missedItems: Array.from(missedItems.values()),
             badgeId: completed ? 'time_master' : null,
             completed,
-            attempts: totalAttempts
+            attempts: totalAttempts,
+            skillBreakdown: hasBreakdown ? skillBreakdown : null
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
         }
     }
+    skillBreakdown = {};
+    fastTrackG5Tier = false;
+    updateFastTrackHud(false);
 
     if (endTitle && endSubtitle) {
         if (completed) {
@@ -1029,6 +1108,9 @@ function returnToMenu() {
     gamePaused = false;
     clearNextChallengeTimer();
     stopTimedRun();
+    skillBreakdown = {};
+    fastTrackG5Tier = false;
+    updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     updateLifeBanner();

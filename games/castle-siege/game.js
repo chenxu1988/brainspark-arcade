@@ -11,6 +11,24 @@
         history: '📜 HISTORY & LANDMARKS',
         civics: '🏛️ CIVICS & GOVERNMENT'
     };
+    const CASTLE_SKILL_IDS = ['social_history_civics', 'social_geography'];
+
+    function getCastleSkillId(q) {
+        return (q && q.topic === 'geo') ? 'social_geography' : 'social_history_civics';
+    }
+
+    function isSkillFastTracked(skillId, activeGrade) {
+        return Boolean(
+            window.ArcadeProfile &&
+            typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
+            window.ArcadeProfile.isFastTrackActive(skillId, String(activeGrade))
+        );
+    }
+
+    function updateFastTrackHud(show) {
+        const badge = document.getElementById('fast-track-hud-badge');
+        if (badge) badge.classList.toggle('hidden', !show);
+    }
 
     const TRACKS = {
         march: {
@@ -87,6 +105,8 @@
         masteredPrompts: new Set(),
         currentQ: null,
         missed: [],
+        skillBreakdown: {},
+        fastTrackG5Tier: false,
         practiceMissedMode: false,
         timerId: null,
         runToken: 0
@@ -226,26 +246,49 @@
         state.retryQueue.forEach(item => { item.wait--; });
         const dueIdx = state.retryQueue.findIndex(item => item.wait <= 0);
         let q = null;
+        let isBoost = false;
 
         if (dueIdx !== -1) {
             q = state.retryQueue.splice(dueIdx, 1)[0].q;
         } else {
+            const grade = Number(els.gradeSelect.value);
+            const topic = els.topicSelect.value;
+            const bank = (window.ArcadeDB && window.ArcadeDB.historyBank) || [];
             if (state.pool.length === 0) {
                 const unmastered = state.allFiltered.filter(item => !state.masteredPrompts.has(item.prompt));
                 if (unmastered.length > 0) {
                     state.pool = shuffle(unmastered);
                 } else {
-                    // All questions in this match pool mastered; reset cycle cleanly
                     state.masteredPrompts.clear();
                     state.pool = shuffle(state.allFiltered);
                 }
             }
-            q = state.pool.shift();
+            if (topic === 'mixed' && window.ArcadeProfile && typeof window.ArcadeProfile.pickWeightedSkill === 'function' && state.pool.length > 1) {
+                const targetSkill = window.ArcadeProfile.pickWeightedSkill(CASTLE_SKILL_IDS) || 'social_history_civics';
+                const idx = state.pool.findIndex(item => getCastleSkillId(item) === targetSkill);
+                q = idx >= 0 ? state.pool.splice(idx, 1)[0] : state.pool.shift();
+            } else {
+                q = state.pool.shift();
+            }
+            if (q && !state.practiceMissedMode) {
+                const sid = getCastleSkillId(q);
+                const ft = isSkillFastTracked(sid, grade);
+                if (ft && (grade === 3 || grade === 4) && Math.random() < 0.5) {
+                    const nextPool = bank.filter(item => item.grade === (grade + 1) && getCastleSkillId(item) === sid);
+                    if (nextPool.length > 0) {
+                        q = nextPool[Math.floor(Math.random() * nextPool.length)];
+                        isBoost = true;
+                    }
+                } else if (ft && grade === 5) {
+                    isBoost = true;
+                }
+            }
         }
 
         if (!q) return;
         state.currentQ = {
             ...q,
+            isFastTrack: isBoost,
             shuffledChoices: shuffle(q.choices)
         };
         renderQuestion();
@@ -256,6 +299,7 @@
         if (!q) return;
         els.qTopic.innerText = TOPIC_LABELS[q.topic] || 'SOCIAL STUDIES';
         els.qPrompt.innerText = q.prompt;
+        updateFastTrackHud(Boolean(q.isFastTrack || state.fastTrackG5Tier));
         els.qChoices.innerHTML = '';
 
         q.shuffledChoices.forEach((choice, idx) => {
@@ -328,6 +372,12 @@
         const q = state.currentQ;
 
         if (choice === q.answer) {
+            if (!state.practiceMissedMode) {
+                const sid = getCastleSkillId(q);
+                if (!state.skillBreakdown[sid]) state.skillBreakdown[sid] = { correct: 0, total: 0 };
+                state.skillBreakdown[sid].total += 1;
+                state.skillBreakdown[sid].correct += 1;
+            }
             state.correct++;
             state.knights++;
             state.score += 100;
@@ -350,6 +400,11 @@
                 }
             });
         } else {
+            if (!state.practiceMissedMode) {
+                const sid = getCastleSkillId(q);
+                if (!state.skillBreakdown[sid]) state.skillBreakdown[sid] = { correct: 0, total: 0 };
+                state.skillBreakdown[sid].total += 1;
+            }
             btnEl.classList.add('wrong');
             els.qFeedback.className = 'q-feedback err';
             els.qFeedback.innerText = `❌ Answer: ${q.answer} — ${q.explain}`;
@@ -357,7 +412,7 @@
             if (!state.missed.some(m => m.prompt === q.prompt)) {
                 state.missed.push({ prompt: q.prompt, answer: q.answer, explain: q.explain });
             }
-            if (!state.retryQueue.some(item => item.q.prompt === q.prompt)) {
+            if (!state.fastTrackG5Tier && !state.retryQueue.some(item => item.q.prompt === q.prompt)) {
                 state.retryQueue.push({ q, wait: 2 });
             }
             updateHUD();
@@ -380,7 +435,7 @@
         state.cooldown = false;
         state.knights = 0;
         state.raiders = 0;
-        state.raiderInterval = Math.max(4.5, 7.5 - state.wave * 0.5);
+        state.raiderInterval = Math.max(3.5, (7.5 - state.wave * 0.5) - (state.fastTrackG5Tier ? 1 : 0));
         state.raiderCountdown = state.raiderInterval;
         state.timeLeft = WAVE_SECONDS;
 
@@ -477,6 +532,7 @@
 
         let starsEarned = 0;
         if (window.ArcadeProfile) {
+            const hasBreakdown = !state.practiceMissedMode && Object.keys(state.skillBreakdown).length > 0;
             const res = window.ArcadeProfile.recordSession({
                 gameId: 'castle_siege',
                 grade: els.gradeSelect ? els.gradeSelect.value : '3',
@@ -490,10 +546,14 @@
                 bossDefeated: victory,
                 badgeId: victory ? 'castle_hero' : null,
                 completed: victory,
-                attempts: state.attempts
+                attempts: state.attempts,
+                skillBreakdown: hasBreakdown ? state.skillBreakdown : null
             });
             starsEarned = res.starsEarned || 0;
         }
+        state.skillBreakdown = {};
+        state.fastTrackG5Tier = false;
+        updateFastTrackHud(false);
 
         els.endTitle.innerText = victory ? '🏆 CASTLE VICTORY!' : '🛡️ KEEP FELL!';
         els.endTitle.style.color = victory ? '#4ade80' : '#f87171';
@@ -584,6 +644,10 @@
         state.correct = 0;
         state.attempts = 0;
         state.missed = [];
+        state.skillBreakdown = {};
+        const startG = Number(els.gradeSelect ? els.gradeSelect.value : 3);
+        state.fastTrackG5Tier = !state.practiceMissedMode && startG === 5 && CASTLE_SKILL_IDS.some(id => isSkillFastTracked(id, 5));
+        updateFastTrackHud(state.fastTrackG5Tier);
 
         buildPool();
 
@@ -605,6 +669,9 @@
         els.cooldownPill.classList.add('hidden');
         if (sound.bgmController) sound.bgmController.stop();
         if (sound.stopSpeech) sound.stopSpeech();
+        state.skillBreakdown = {};
+        state.fastTrackG5Tier = false;
+        updateFastTrackHud(false);
         updateBestBanner();
         updatePracticeMissedBanner();
     }

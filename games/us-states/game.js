@@ -558,7 +558,22 @@
     let hintLevel = 0;
     let runMissedEntries = [];
     let runDrillItems = [];
+    let skillBreakdown = {};
+    let fastTrackG5Tier = false;
     let isTimedRun = false;
+
+    function isGeoFastTracked(activeGrade) {
+        return Boolean(
+            global.ArcadeProfile &&
+            typeof global.ArcadeProfile.isFastTrackActive === 'function' &&
+            global.ArcadeProfile.isFastTrackActive('social_geography', String(activeGrade))
+        );
+    }
+
+    function updateFastTrackHud(show) {
+        const badge = document.getElementById('fast-track-hud-badge');
+        if (badge) badge.classList.toggle('hidden', !show);
+    }
     let remainingSeconds = 0;
     let elapsedSeconds = 0;
     let timerHandle = null;
@@ -780,6 +795,9 @@
         setZoomState('full', true);
         phase = 'ANSWERING';
         hintLevel = 0;
+        skillBreakdown = {};
+        fastTrackG5Tier = false;
+        updateFastTrackHud(false);
     }
 
     function formatTime(secs) {
@@ -889,19 +907,52 @@
     // -------------------------------------------------------------------------
     function startRun(config) {
         cleanupRuntimeState();
-        lastRunConfig = { ...config };
         const grade = Number(config.grade || selectedGrade);
         const isExam = config.runType === 'exam_locate' || config.runType === 'exam_recall';
+        const isDrill = config.runType === 'practice_drill';
+        const ftActive = !isDrill && isGeoFastTracked(grade);
+        fastTrackG5Tier = grade === 5 && ftActive;
+        const effectiveRecallFocus = fastTrackG5Tier
+            ? (Math.random() < 0.75 ? 'capital' : 'state')
+            : config.recallFocus;
+        lastRunConfig = {
+            ...config,
+            strictSpelling: fastTrackG5Tier ? true : config.strictSpelling,
+            recallFocus: effectiveRecallFocus
+        };
 
         queue = buildRunQueue(bank, {
             runType: config.runType,
             regionId: config.regionId,
             grade,
             mode: config.mode,
-            recallFocus: config.recallFocus,
+            recallFocus: effectiveRecallFocus,
             missedItems: config.missedItems,
             drillItems: config.drillItems
         });
+
+        if (ftActive && (grade === 3 || grade === 4) && !isExam && config.runType !== 'smart_review') {
+            const nextGrade = grade + 1;
+            const nextMode = (config.mode === 'recall' && nextGrade >= 4) ? 'recall' : (config.mode === 'locate' ? 'locate' : 'identify');
+            const boostQueue = buildRunQueue(bank, {
+                runType: config.runType,
+                regionId: config.regionId,
+                grade: nextGrade,
+                mode: nextMode,
+                recallFocus: config.recallFocus
+            });
+            queue = queue.map((item, idx) => {
+                if (!item.isMissedReview && idx % 2 === 1 && boostQueue.length > 0) {
+                    const pick = boostQueue[idx % boostQueue.length];
+                    if (grade === 3 && pick.mode === 'recall') return item;
+                    return { ...pick, isFastTrack: true };
+                }
+                return item;
+            });
+        } else if (fastTrackG5Tier) {
+            queue = queue.map(item => ({ ...item, isFastTrack: true }));
+        }
+        updateFastTrackHud(fastTrackG5Tier);
 
         if (!queue.length) {
             renderStartMenu();
@@ -972,11 +1023,15 @@
 
         phase = 'ANSWERING';
         hintLevel = 0;
+        skillBreakdown = {};
+        fastTrackG5Tier = false;
+        updateFastTrackHud(false);
         clearMapHighlights();
         els.feedbackCard.classList.add('hidden');
         els.feedbackCard.classList.remove('ok', 'close', 'err');
         els.feedbackDiff.classList.add('hidden');
         els.smartReviewPill.classList.toggle('hidden', !item.isMissedReview);
+        updateFastTrackHud(Boolean(item.isFastTrack || fastTrackG5Tier));
 
         // Dim out-of-region states lightly on Region Legs to help focus
         if (lastRunConfig && lastRunConfig.runType === 'region' && lastRunConfig.regionId) {
@@ -1049,9 +1104,9 @@
             if (pathEl) pathEl.classList.add('target-highlight');
             placePinOnState(item.state.id);
 
-            const strictOn = isExam || Boolean(lastRunConfig && lastRunConfig.strictSpelling);
+            const strictOn = isExam || fastTrackG5Tier || Boolean(lastRunConfig && lastRunConfig.strictSpelling);
             els.recallStrictBadge.classList.toggle('hidden', !strictOn);
-            els.recallHintBtn.classList.toggle('hidden', Boolean(isExam));
+            els.recallHintBtn.classList.toggle('hidden', Boolean(isExam || fastTrackG5Tier));
             els.recallHintBtn.textContent = '💡 Hint (0/3)';
             els.recallHintBtn.disabled = false;
             els.hintSlots.classList.add('hidden');
@@ -1206,6 +1261,12 @@
         phase = 'FEEDBACK';
         attemptCount += 1;
         sound.stopSpeech();
+        const isDrillRun = Boolean(lastRunConfig && lastRunConfig.runType === 'practice_drill');
+        if (!isDrillRun) {
+            if (!skillBreakdown.social_geography) skillBreakdown.social_geography = { correct: 0, total: 0 };
+            skillBreakdown.social_geography.total += 1;
+            if (correct) skillBreakdown.social_geography.correct += 1;
+        }
 
         if (correct) {
             correctCount += 1;
@@ -1315,6 +1376,7 @@
 
         let stampAwarded = false;
         if (!isDrill && global.ArcadeProfile) {
+            const hasBreakdown = Object.keys(skillBreakdown).length > 0;
             global.ArcadeProfile.recordSession({
                 gameId: 'us_states',
                 score,
@@ -1324,7 +1386,8 @@
                 grade: Number(cfg.grade || selectedGrade),
                 badgeId: 'us_navigator',
                 missedItems: runMissedEntries,
-                masteryThresholds: { bronze: 70, silver: 80, gold: 90 }
+                masteryThresholds: { bronze: 70, silver: 80, gold: 90 },
+                skillBreakdown: hasBreakdown ? skillBreakdown : null
             });
 
             if (outcome.completed && outcome.tier) {
@@ -1570,7 +1633,8 @@
     // -------------------------------------------------------------------------
     initSvgMap();
     sound.syncAudioButtons();
-    const initialGrade = global.ArcadeProfile ? global.ArcadeProfile.getGradeParam(5) : 5;
+    const initialGradeRaw = global.ArcadeProfile ? global.ArcadeProfile.getGradeParam() : null;
+    const initialGrade = Number(initialGradeRaw);
     selectedGrade = [3, 4, 5].includes(initialGrade) ? initialGrade : 5;
     renderStartMenu();
 

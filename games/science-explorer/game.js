@@ -202,7 +202,30 @@ let qLocked = false;
 let awaitingNext = false;
 let pausedAwaitingNext = false;
 let missedConcepts = new Set();
+let skillBreakdown = {};
+let fastTrackG5Tier = false;
 const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
+const SCI_SKILL_IDS = ['science_earth_space', 'science_life', 'science_physical'];
+
+function getSciSkillId(q) {
+    const t = q && q.topic;
+    if (t === 'foodchain') return 'science_life';
+    if (t === 'matter' || t === 'circuits') return 'science_physical';
+    return 'science_earth_space';
+}
+
+function isSkillFastTracked(skillId, activeGrade) {
+    return Boolean(
+        window.ArcadeProfile &&
+        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
+        window.ArcadeProfile.isFastTrackActive(skillId, String(activeGrade))
+    );
+}
+
+function updateFastTrackHud(show) {
+    const badge = document.getElementById('fast-track-hud-badge');
+    if (badge) badge.classList.toggle('hidden', !show);
+}
 
 const topicSelect = document.getElementById('topic-select');
 const gradeSelect = document.getElementById('grade-select');
@@ -329,6 +352,7 @@ function shuffle(arr) {
 
 function buildQueue(topic, grade) {
     const g = Number(grade);
+    const nextG = g < 5 ? g + 1 : g;
     let prioritized = [];
     if (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems) {
         const missedEntries = window.ArcadeProfile.getMissedItems('science_explorer');
@@ -340,11 +364,45 @@ function buildQueue(topic, grade) {
         }
     }
     const seenPrompts = new Set(prioritized.map(q => q.prompt));
-    const strict = SCIENCE_BANK.filter(q => (topic === 'mixed' || q.topic === topic) && q.grade === g && !seenPrompts.has(q.prompt));
-    const pool = [...prioritized, ...shuffle(strict)];
-    const limit = Math.min(10, pool.length);
-    totalStops = limit;
-    return pool.slice(0, limit).map(q => ({ ...q, retried: false }));
+    const strict = shuffle(SCIENCE_BANK.filter(q => (topic === 'mixed' || q.topic === topic) && q.grade === g && !seenPrompts.has(q.prompt)));
+    const strictNext = g < 5 ? shuffle(SCIENCE_BANK.filter(q => (topic === 'mixed' || q.topic === topic) && q.grade === nextG && !seenPrompts.has(q.prompt))) : [];
+
+    const bySkill = { science_earth_space: [], science_life: [], science_physical: [] };
+    const bySkillNext = { science_earth_space: [], science_life: [], science_physical: [] };
+    strict.forEach(q => { bySkill[getSciSkillId(q)].push(q); });
+    strictNext.forEach(q => { bySkillNext[getSciSkillId(q)].push(q); });
+
+    const filled = [...prioritized];
+    const used = new Set(filled.map(q => q.prompt));
+    const takeFrom = (arr) => {
+        while (arr.length > 0) {
+            const cand = arr.shift();
+            if (!used.has(cand.prompt)) {
+                used.add(cand.prompt);
+                return cand;
+            }
+        }
+        return null;
+    };
+
+    while (filled.length < 10) {
+        let pickSkill = 'science_earth_space';
+        if (topic === 'mixed' && window.ArcadeProfile && typeof window.ArcadeProfile.pickWeightedSkill === 'function') {
+            pickSkill = window.ArcadeProfile.pickWeightedSkill(SCI_SKILL_IDS) || 'science_earth_space';
+        } else if (topic !== 'mixed') {
+            pickSkill = getSciSkillId({ topic });
+        }
+        const ft = !practiceMissedMode && (g === 3 || g === 4) && isSkillFastTracked(pickSkill, g);
+        const wantBoost = ft && Math.random() < 0.5;
+        let q = null;
+        if (wantBoost) q = takeFrom(bySkillNext[pickSkill] || strictNext);
+        if (!q) q = takeFrom(bySkill[pickSkill] || strict);
+        if (!q) q = takeFrom(strict);
+        if (!q) break;
+        filled.push({ ...q, retried: false, isFastTrack: wantBoost || (g === 5 && isSkillFastTracked(getSciSkillId(q), 5)) });
+    }
+    totalStops = Math.min(10, filled.length);
+    return filled.slice(0, totalStops);
 }
 
 function renderTrail() {
@@ -399,6 +457,7 @@ function loadNextQuestion() {
     pausedAwaitingNext = false;
     qTopic.innerText = currentQ.retried ? `${currentQ.label} (RETRY)` : currentQ.label;
     qPrompt.innerText = currentQ.prompt;
+    updateFastTrackHud(Boolean(currentQ.isFastTrack || fastTrackG5Tier));
     qFeedback.innerText = '';
     diagramBox.innerHTML = renderScienceDiagram(currentQ);
     qChoices.innerHTML = '';
@@ -436,6 +495,12 @@ function handleAnswer(btn, choice) {
     btns.forEach(b => { b.disabled = true; });
 
     if (choice === currentQ.answer) {
+        if (!practiceMissedMode) {
+            const sid = getSciSkillId(currentQ);
+            if (!skillBreakdown[sid]) skillBreakdown[sid] = { correct: 0, total: 0 };
+            skillBreakdown[sid].total += 1;
+            skillBreakdown[sid].correct += 1;
+        }
         btn.classList.add('correct');
         if (sounds.playAction) sounds.playAction('rover_ping');
         sounds.playSuccess();
@@ -465,6 +530,11 @@ function handleAnswer(btn, choice) {
         });
         sounds.playError();
         wrongAttempts++;
+        if (!practiceMissedMode) {
+            const sid = getSciSkillId(currentQ);
+            if (!skillBreakdown[sid]) skillBreakdown[sid] = { correct: 0, total: 0 };
+            skillBreakdown[sid].total += 1;
+        }
         streak = 0;
         missedConcepts.add(`${currentQ.key} — ${currentQ.answer}`);
         qFeedback.innerHTML = '';
@@ -480,7 +550,7 @@ function handleAnswer(btn, choice) {
         qFeedback.appendChild(nextBtn);
         updateHUD();
 
-        if (!currentQ.retried) {
+        if (!currentQ.retried && !fastTrackG5Tier) {
             queue.splice(Math.min(2, queue.length), 0, { ...currentQ, retried: true });
         }
         awaitingNext = true;
@@ -568,6 +638,10 @@ function startGame() {
     totalAttempts = 0;
     wrongAttempts = 0;
     missedConcepts = new Set();
+    skillBreakdown = {};
+    const startG = Number(gradeSelect ? gradeSelect.value : 3);
+    fastTrackG5Tier = !practiceMissedMode && startG === 5 && SCI_SKILL_IDS.some(id => isSkillFastTracked(id, 5));
+    updateFastTrackHud(fastTrackG5Tier);
     queue = buildQueue(topicSelect.value, gradeSelect.value);
     gameActive = true;
     gamePaused = false;
@@ -598,7 +672,7 @@ function startTimedRun() {
     timedMode = Boolean(toggle && toggle.checked);
     if (hud) hud.style.display = timedMode ? 'block' : 'none';
     if (!timedMode) return;
-    timeLeft = 120;
+    timeLeft = fastTrackG5Tier ? 90 : 120;
     if (val) val.innerText = timeLeft;
     timedTimerId = setInterval(() => {
         if (!gameActive || gamePaused) return;
@@ -641,6 +715,9 @@ function finishExpedition(completed = true) {
     gamePaused = false;
     clearNextQuestionTimer();
     stopTimedRun();
+    skillBreakdown = {};
+    fastTrackG5Tier = false;
+    updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     if (completed) {
@@ -656,6 +733,7 @@ function finishExpedition(completed = true) {
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.science_explorer;
         isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
+        const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'science_explorer',
             grade: gradeSelect ? gradeSelect.value : '3',
@@ -665,12 +743,16 @@ function finishExpedition(completed = true) {
             missedItems: Array.from(missedConcepts),
             badgeId: completed ? 'science_whiz' : null,
             completed,
-            attempts: totalAttempts
+            attempts: totalAttempts,
+            skillBreakdown: hasBreakdown ? skillBreakdown : null
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
         }
     }
+    skillBreakdown = {};
+    fastTrackG5Tier = false;
+    updateFastTrackHud(false);
 
     if (endTitle && endSubtitle) {
         if (completed) {
@@ -715,6 +797,9 @@ function returnToMenu() {
     gamePaused = false;
     clearNextQuestionTimer();
     stopTimedRun();
+    skillBreakdown = {};
+    fastTrackG5Tier = false;
+    updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     updateSciBanner();

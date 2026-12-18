@@ -119,6 +119,29 @@ let practiceDrillMode = false;
 let practiceMissedMode = false;
 let activePracticeMissedWords = new Set();
 let wordDeck = [];
+let fastTrackG5Tier = false;
+let fastTrackG34Active = false;
+
+function getPlaneSectorGrade(sector) {
+    if (sector === 'grade3') return '3';
+    if (sector === 'grade4') return '4';
+    if (sector === 'grade5') return '5';
+    return null;
+}
+
+function isTypingFastTracked(gradeStr) {
+    if (!gradeStr) return false;
+    return Boolean(
+        window.ArcadeProfile &&
+        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
+        window.ArcadeProfile.isFastTrackActive('ela_typing_spelling', gradeStr)
+    );
+}
+
+function updateFastTrackHud(show) {
+    const badge = document.getElementById('fast-track-hud-badge');
+    if (badge) badge.classList.toggle('hidden', !show);
+}
 
 // Power-up states
 let shieldActive = false;
@@ -560,14 +583,29 @@ function startGame(drillWords = null) {
     // Choose active vocabulary pool (or Practice Drill pool)
     practiceDrillMode = Array.isArray(drillWords) && drillWords.length > 0;
     activeSector = vocabSelect.value;
+    const sectorGrade = getPlaneSectorGrade(activeSector);
+    const ftActive = !practiceDrillMode && isTypingFastTracked(sectorGrade);
+    fastTrackG34Active = Boolean(ftActive && (sectorGrade === '3' || sectorGrade === '4'));
+    fastTrackG5Tier = Boolean(ftActive && sectorGrade === '5');
+    if (fastTrackG5Tier) {
+        baseSpeed = activeDifficulty.baseSpeed * 1.2;
+        currentSpawnDelay = Math.round(activeDifficulty.spawnDelay * 0.85);
+    }
+    updateFastTrackHud(fastTrackG5Tier || fastTrackG34Active);
+
     if (practiceDrillMode) {
         activeDictionary = drillWords;
     } else if (activeSector === 'grade3') {
-        activeDictionary = lausdGrade3;
+        activeDictionary = fastTrackG34Active
+            ? [...lausdGrade3, ...lausdGrade4]
+            : lausdGrade3;
     } else if (activeSector === 'grade4') {
-        activeDictionary = lausdGrade4;
+        activeDictionary = fastTrackG34Active
+            ? [...lausdGrade4, ...lausdGrade5]
+            : lausdGrade4;
     } else if (activeSector === 'grade5') {
-        activeDictionary = lausdGrade5;
+        const longG5 = lausdGrade5.filter(w => w.length >= 7);
+        activeDictionary = (fastTrackG5Tier && longG5.length > 0) ? longG5 : lausdGrade5;
     } else if (activeSector === 'custom') {
         activeDictionary = getCustomWordList();
     } else {
@@ -1704,6 +1742,9 @@ function returnToMenu() {
     clearEmpTimer();
     sounds.stopSpeech();
     sounds.bgmController.stop();
+    fastTrackG5Tier = false;
+    fastTrackG34Active = false;
+    updateFastTrackHud(false);
 
     words = [];
     targetedWord = null;
@@ -1839,6 +1880,9 @@ function endGame(isVictory = false) {
     clearEmpTimer();
     sounds.stopSpeech();
     sounds.bgmController.stop();
+    fastTrackG5Tier = false;
+    fastTrackG34Active = false;
+    updateFastTrackHud(false);
     enemyBoss.classList.remove('active', 'bank-left', 'bank-right', 'boss-hit', 'boss-enraged', 'boss-shielded', 'boss-stage-1', 'boss-stage-2', 'boss-stage-3', 'boss-blink');
 
     if (gameoverTitle && gameoverSubtitle) {
@@ -1866,7 +1910,11 @@ function endGame(isVictory = false) {
     practiceMissedBtn.style.display = lastMissedWords.length > 0 ? 'inline-block' : 'none';
 
     if (window.ArcadeProfile && !practiceDrillMode) {
-        const sectorGrade = activeSector === 'grade3' ? '3' : activeSector === 'grade4' ? '4' : activeSector === 'grade5' ? '5' : null;
+        const sectorGrade = getPlaneSectorGrade(activeSector);
+        const typingCorrect = Math.max(0, totalTyped - errors);
+        const skillBreakdown = totalTyped > 0
+            ? { ela_typing_spelling: { correct: typingCorrect, total: totalTyped } }
+            : null;
         window.ArcadeProfile.recordSession({
             gameId: 'plane',
             grade: sectorGrade,
@@ -1877,9 +1925,13 @@ function endGame(isVictory = false) {
             bossDefeated: bossDefeatedThisRun,
             badgeId: 'first_flight',
             completed: isVictory || (totalTyped > 0 && score > 0),
-            attempts: totalTyped
+            attempts: totalTyped,
+            skillBreakdown
         });
     }
+    fastTrackG5Tier = false;
+    fastTrackG34Active = false;
+    updateFastTrackHud(false);
 
     finalScoreVal.innerText = score;
     finalWpmVal.innerText = runWpm;

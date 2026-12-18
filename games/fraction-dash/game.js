@@ -128,10 +128,27 @@ let awaitingNext = false;
 let missedOrders = new Map();
 let missedQueue = [];
 let usedOrderLabels = new Set();
+let skillBreakdown = {};
+let fastTrackG5Tier = false;
 const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 const gradeSelect = document.getElementById('grade-select');
 const ORDER_TIME_MS = 18000;
+const ORDER_TIME_MS_FT5 = 12000;
+let activeOrderTimeMs = ORDER_TIME_MS;
 let orderRemainingMs = ORDER_TIME_MS;
+
+function isFractionFastTracked(activeGrade) {
+    return Boolean(
+        window.ArcadeProfile &&
+        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
+        window.ArcadeProfile.isFastTrackActive('math_fractions', String(activeGrade))
+    );
+}
+
+function updateFastTrackHud(show) {
+    const badge = document.getElementById('fast-track-hud-badge');
+    if (badge) badge.classList.toggle('hidden', !show);
+}
 let timerInterval = null;
 
 const timerBar = document.getElementById('timer-bar');
@@ -261,9 +278,16 @@ function updateHUD() {
 
 function generateOrder() {
     const selectedMode = modeSelect.value;
-    const grade = gradeSelect ? Number(gradeSelect.value) : 4;
+    const baseGrade = gradeSelect ? Number(gradeSelect.value) : 4;
+    const ftActive = isFractionFastTracked(baseGrade);
+    const boostG34 = (baseGrade === 3 || baseGrade === 4) && ftActive && Math.random() < 0.5;
+    const g5Challenge = baseGrade === 5 && ftActive;
+    const grade = boostG34 ? (baseGrade + 1) : baseGrade;
     const cfg = GRADE_CONFIG[grade] || GRADE_CONFIG[4];
-    const denoms = cfg.denoms;
+    const allowImproper = g5Challenge ? true : cfg.allowImproper;
+    const allowReduce = g5Challenge ? true : cfg.allowReduce;
+    const denoms = g5Challenge ? [5, 6, 8, 10, 12] : cfg.denoms;
+    const isFastTrack = boostG34 || g5Challenge;
     const modes = ['build', 'equiv', 'compare'];
 
     for (let attempt = 0; attempt < 35; attempt++) {
@@ -279,19 +303,20 @@ function generateOrder() {
                 label: `${num}/${denom}`,
                 prompt: `Serve me ${num}/${denom} of a pizza!`,
                 num,
-                denom
+                denom,
+                effectiveGrade: grade,
+                isFastTrack
             };
         } else if (type === 'equiv') {
             const pairs = [];
             for (const d1 of denoms) {
                 for (const d2 of denoms) {
                     if (d1 === d2) continue;
-                    if (!cfg.allowReduce && d2 < d1) continue;
+                    if (!allowReduce && d2 < d1) continue;
                     for (let n1 = 1; n1 < d1; n1++) {
                         if ((n1 * d2) % d1 !== 0) continue;
                         const n2 = (n1 * d2) / d1;
                         if (n2 < 1 || n2 >= d2) continue;
-                        // Prefer simplified source when scaling up, or reducible source when reducing (G5)
                         if (d2 > d1 && gcd(n1, d1) !== 1 && Math.random() < 0.7) continue;
                         pairs.push({ num: n1, denom: d1, targetDenom: d2 });
                     }
@@ -306,7 +331,9 @@ function generateOrder() {
                 prompt: `${actionVerb} a pizza with ${eq.targetDenom} slices equal to ${eq.num}/${eq.denom}!`,
                 num: eq.num,
                 denom: eq.denom,
-                targetDenom: eq.targetDenom
+                targetDenom: eq.targetDenom,
+                effectiveGrade: grade,
+                isFastTrack
             };
         } else {
             let aDen = denoms[Math.floor(Math.random() * denoms.length)];
@@ -317,7 +344,6 @@ function generateOrder() {
             let bMixed = false;
 
             if (grade === 3) {
-                // Grade 3: same denominator, same numerator, or benchmark against 1/2 / simple equivalents
                 const roll = Math.random();
                 if (roll < 0.35) {
                     bDen = aDen;
@@ -328,9 +354,8 @@ function generateOrder() {
                     const validD = denoms.filter(d => d > bNum && d !== aDen);
                     if (validD.length) bDen = validD[Math.floor(Math.random() * validD.length)];
                 }
-            } else if (cfg.allowImproper && Math.random() < 0.45) {
-                // Grade 5: include improper fractions & mixed numbers (> 1 whole, up to 2 wholes)
-                const smallDenoms = [2, 3, 4, 5, 6, 8];
+            } else if (allowImproper && (g5Challenge || Math.random() < 0.45)) {
+                const smallDenoms = g5Challenge ? [5, 6, 8, 10, 12] : [2, 3, 4, 5, 6, 8];
                 aDen = smallDenoms[Math.floor(Math.random() * smallDenoms.length)];
                 bDen = smallDenoms[Math.floor(Math.random() * smallDenoms.length)];
                 aNum = aDen + 1 + Math.floor(Math.random() * (aDen - 1));
@@ -354,7 +379,9 @@ function generateOrder() {
                 b: [bNum, bDen],
                 aText,
                 bText,
-                op
+                op,
+                effectiveGrade: grade,
+                isFastTrack
             };
         }
 
@@ -575,12 +602,12 @@ function formatMissedOrder(order) {
 
 function startOrderTimer() {
     clearInterval(timerInterval);
-    orderRemainingMs = ORDER_TIME_MS;
+    orderRemainingMs = activeOrderTimeMs;
     timerBar.style.width = '100%';
     timerInterval = setInterval(() => {
         if (!gameActive || gamePaused || orderLocked) return;
         orderRemainingMs -= 100;
-        timerBar.style.width = `${Math.max(0, (orderRemainingMs / ORDER_TIME_MS) * 100)}%`;
+        timerBar.style.width = `${Math.max(0, (orderRemainingMs / activeOrderTimeMs) * 100)}%`;
         if (orderRemainingMs <= 0) {
             clearInterval(timerInterval);
             handleOrderResult(false, `Time's up! Order was ${formatMissedOrder(currentOrder)}.`);
@@ -609,6 +636,7 @@ function loadNextOrder() {
     customerAvatar.innerHTML = `<img src="${cust.src}" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));" alt="${cust.alt}">`;
     orderTag.innerText = currentOrder.isMissedReplay ? `🎯 SMART REVIEW · ${currentOrder.tag}` : currentOrder.tag;
     orderPrompt.innerText = currentOrder.prompt;
+    updateFastTrackHud(Boolean(currentOrder.isFastTrack || fastTrackG5Tier));
     feedbackBar.innerHTML = '';
     updateHUD();
     startOrderTimer();
@@ -646,7 +674,7 @@ function loadNextOrder() {
         pizzaSvg.style.display = '';
         compareControls.style.display = 'none';
         builderControls.style.display = 'flex';
-        const grade = gradeSelect ? Number(gradeSelect.value) : 4;
+        const grade = currentOrder.effectiveGrade || (gradeSelect ? Number(gradeSelect.value) : 4);
         syncDenomButtonsForGrade(grade, currentOrder);
         setActiveDenominator(1);
     }
@@ -690,6 +718,11 @@ function handleOrderResult(isCorrect, hintText) {
     orderLocked = true;
     clearInterval(timerInterval);
     totalAttempts++;
+    if (!practiceMissedMode) {
+        if (!skillBreakdown.math_fractions) skillBreakdown.math_fractions = { correct: 0, total: 0 };
+        skillBreakdown.math_fractions.total += 1;
+        if (isCorrect) skillBreakdown.math_fractions.correct += 1;
+    }
     let delayMs = 1150;
     if (isCorrect) {
         awaitingNext = false;
@@ -817,6 +850,10 @@ function startGame() {
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('bell');
     const grade = gradeSelect ? Number(gradeSelect.value) : 4;
+    fastTrackG5Tier = !practiceMissedMode && grade === 5 && isFractionFastTracked(5);
+    activeOrderTimeMs = fastTrackG5Tier ? ORDER_TIME_MS_FT5 : ORDER_TIME_MS;
+    skillBreakdown = {};
+    updateFastTrackHud(fastTrackG5Tier);
     syncDenomButtonsForGrade(grade);
     endlessRushMode = !!(endlessToggle && endlessToggle.checked);
     rushRemainingSec = 90;
@@ -878,6 +915,7 @@ function finishShift(rushExpired = false) {
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.fraction_dash;
         isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
+        const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
         window.ArcadeProfile.recordSession({
             gameId: 'fraction_dash',
             grade: gradeSelect ? gradeSelect.value : '3',
@@ -887,9 +925,13 @@ function finishShift(rushExpired = false) {
             missedItems: Array.from(missedOrders.values()),
             badgeId: 'fraction_chef',
             completed: totalAttempts > 0,
-            attempts: totalAttempts
+            attempts: totalAttempts,
+            skillBreakdown: hasBreakdown ? skillBreakdown : null
         });
     }
+    skillBreakdown = {};
+    fastTrackG5Tier = false;
+    updateFastTrackHud(false);
 
     document.getElementById('new-record-badge').style.display = isNewBest ? 'block' : 'none';
     document.getElementById('final-score-val').innerText = score;

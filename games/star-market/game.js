@@ -24,6 +24,24 @@
             soundEnabled: true, bgmEnabled: true, voiceEnabled: true
         };
 
+    const STAR_MARKET_SKILL_IDS = ['math_place_value', 'math_word_problems'];
+    const TOPIC_TO_SKILL = {
+        place_value: 'math_place_value',
+        word_problem: 'math_word_problems'
+    };
+    const SKILL_TO_TOPIC = {
+        math_place_value: 'place_value',
+        math_word_problems: 'word_problem'
+    };
+
+    function isSkillFastTracked(skillId, activeGrade) {
+        return Boolean(
+            window.ArcadeProfile &&
+            typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
+            window.ArcadeProfile.isFastTrackActive(skillId, String(activeGrade))
+        );
+    }
+
     const els = {
         menuScreen: document.getElementById('menu-screen'),
         pauseModal: document.getElementById('pause-modal'),
@@ -80,7 +98,8 @@
         endMissedList: document.getElementById('end-missed-list'),
         voiceToggle: document.getElementById('voice-toggle'),
         bgmToggle: document.getElementById('bgm-toggle'),
-        soundToggle: document.getElementById('sound-toggle')
+        soundToggle: document.getElementById('sound-toggle'),
+        fastTrackHudBadge: document.getElementById('fast-track-hud-badge')
     };
 
     const state = {
@@ -103,6 +122,8 @@
         correctOrders: 0,
         attemptedOrders: 0,
         missedThisRun: [],
+        skillBreakdown: {},
+        fastTrackG5Tier: false,
         isPracticeDrill: false,
         timeLeftSec: TIMED_SECONDS
     };
@@ -187,6 +208,9 @@
             state.inputLocked = false;
             state.waitingNext = false;
             state.numericBuffer = '';
+            state.skillBreakdown = {};
+            state.fastTrackG5Tier = false;
+            if (els.fastTrackHudBadge) els.fastTrackHudBadge.classList.add('hidden');
             updateMenuStats();
         }
     });
@@ -461,6 +485,9 @@
         els.orderBadge.textContent = order.badge || 'STAR MARKET';
         els.orderCounter.textContent = `Order ${state.orderIndex + 1} of ${state.orders.length}`;
         els.orderPrompt.textContent = order.prompt;
+        if (els.fastTrackHudBadge) {
+            els.fastTrackHudBadge.classList.toggle('hidden', !(order.isFastTrack || state.fastTrackG5Tier));
+        }
 
         if (order.mode === 'twostep') {
             els.stepPill.classList.remove('hidden');
@@ -485,6 +512,12 @@
     function completeOrder(passed) {
         const order = currentOrder();
         state.attemptedOrders++;
+        if (!state.isPracticeDrill && order) {
+            const skillId = TOPIC_TO_SKILL[order.topic] || 'math_place_value';
+            if (!state.skillBreakdown[skillId]) state.skillBreakdown[skillId] = { correct: 0, total: 0 };
+            state.skillBreakdown[skillId].total += 1;
+            if (passed) state.skillBreakdown[skillId].correct += 1;
+        }
         if (passed) {
             state.correctOrders++;
             state.streak++;
@@ -580,7 +613,7 @@
         }
         if (sound.playError) sound.playError();
 
-        if (!state.stepRetryUsed) {
+        if (!state.stepRetryUsed && !state.fastTrackG5Tier) {
             state.stepRetryUsed = true;
             els.retryPill.classList.remove('hidden');
             els.hintBanner.textContent = `💡 Hint: ${target.hint}`;
@@ -661,7 +694,9 @@
         state.correctOrders = 0;
         state.attemptedOrders = 0;
         state.missedThisRun = [];
-        state.timeLeftSec = TIMED_SECONDS;
+        state.skillBreakdown = {};
+        state.fastTrackG5Tier = !state.isPracticeDrill && grade === 5 && STAR_MARKET_SKILL_IDS.some(id => isSkillFastTracked(id, '5'));
+        state.timeLeftSec = state.fastTrackG5Tier ? 120 : TIMED_SECONDS;
 
         if (opts.practiceOrders && opts.practiceOrders.length > 0) {
             state.orders = opts.practiceOrders;
@@ -671,12 +706,60 @@
             const missedEntries = isSmartReview && window.ArcadeProfile.getMissedItems
                 ? window.ArcadeProfile.getMissedItems(GAME_ID)
                 : [];
-            state.orders = bank.generateShift(grade, {
-                topic: state.topic,
-                count: TOTAL_ORDERS,
-                seed: (Date.now() ^ (grade * 131)) >>> 0,
-                missedEntries
-            });
+            const orders = [];
+            const seenKeys = new Set();
+            const baseSeed = (Date.now() ^ (grade * 131)) >>> 0;
+
+            for (const entry of missedEntries) {
+                if (orders.length >= TOTAL_ORDERS) break;
+                if (!entry || !entry.meta) continue;
+                const rebuilt = bank.reconstruct(entry.meta);
+                if (!rebuilt || rebuilt.grade !== grade) continue;
+                if (state.topic !== 'mixed' && rebuilt.topic !== state.topic) continue;
+                if (seenKeys.has(rebuilt.key)) continue;
+                rebuilt.isMissedReview = true;
+                orders.push(rebuilt);
+                seenKeys.add(rebuilt.key);
+            }
+
+            let offset = 0;
+            while (orders.length < TOTAL_ORDERS) {
+                const idx = orders.length;
+                let slotTopic = state.topic;
+                if (slotTopic === 'mixed') {
+                    if (window.ArcadeProfile && typeof window.ArcadeProfile.pickWeightedSkill === 'function') {
+                        const pickedSkill = window.ArcadeProfile.pickWeightedSkill(STAR_MARKET_SKILL_IDS);
+                        slotTopic = SKILL_TO_TOPIC[pickedSkill] || (idx % 2 === 0 ? 'place_value' : 'word_problem');
+                    } else {
+                        slotTopic = idx % 2 === 0 ? 'place_value' : 'word_problem';
+                    }
+                }
+                const skillId = TOPIC_TO_SKILL[slotTopic] || 'math_place_value';
+                const ftSkill = isSkillFastTracked(skillId, String(grade));
+                const itemSeed = ((baseSeed + idx * 997 + offset * 313) >>> 0) || 1;
+                offset++;
+
+                let order = null;
+                let boosted = false;
+                if (grade === 5 && ftSkill) {
+                    const tpl = slotTopic === 'word_problem' ? 'wp_g5_decimal_twostep' : 'pv_g5_decimal_ops';
+                    order = bank.reconstruct({ templateId: tpl, seed: itemSeed });
+                    boosted = true;
+                } else if ((grade === 3 || grade === 4) && ftSkill && Math.random() < 0.5) {
+                    const nextGrade = grade + 1;
+                    order = bank.generateOrder(nextGrade, slotTopic, itemSeed);
+                    if (order) order.grade = nextGrade;
+                    boosted = true;
+                } else {
+                    order = bank.generateOrder(grade, slotTopic, itemSeed);
+                }
+
+                if (!order || seenKeys.has(order.key)) continue;
+                if (boosted) order.isFastTrack = true;
+                orders.push(order);
+                seenKeys.add(order.key);
+            }
+            state.orders = orders;
         }
         state.outcomes = new Array(state.orders.length).fill(null);
 
@@ -702,6 +785,7 @@
 
         let starsEarned = 0;
         if (!state.isPracticeDrill && window.ArcadeProfile && typeof window.ArcadeProfile.recordSession === 'function') {
+            const hasBreakdown = Object.keys(state.skillBreakdown).length > 0;
             const result = window.ArcadeProfile.recordSession({
                 gameId: GAME_ID,
                 grade: String(shell.grade),
@@ -711,10 +795,14 @@
                 attempts: state.attemptedOrders,
                 badgeId: completed && state.attemptedOrders > 0 ? 'market_captain' : null,
                 missedItems: state.missedThisRun,
-                masteryThresholds: { bronze: 60, silver: 75, gold: 90 }
+                masteryThresholds: { bronze: 60, silver: 75, gold: 90 },
+                skillBreakdown: hasBreakdown ? state.skillBreakdown : null
             });
             starsEarned = result && typeof result.starsEarned === 'number' ? result.starsEarned : 0;
         }
+        state.skillBreakdown = {};
+        state.fastTrackG5Tier = false;
+        if (els.fastTrackHudBadge) els.fastTrackHudBadge.classList.add('hidden');
 
         if (state.isPracticeDrill) {
             els.endMedal.textContent = '🎯';

@@ -3,6 +3,20 @@
 
     const TOTAL_STATIONS = 10;
     const TIMED_SECONDS = 25;
+    const TIMED_SECONDS_FT5 = 18;
+
+    function isLogicFastTracked(activeGrade) {
+        return Boolean(
+            window.ArcadeProfile &&
+            typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
+            window.ArcadeProfile.isFastTrackActive('math_logic_patterns', String(activeGrade))
+        );
+    }
+
+    function updateFastTrackHud(show) {
+        const badge = document.getElementById('fast-track-hud-badge');
+        if (badge) badge.classList.toggle('hidden', !show);
+    }
 
     const STATION_LABELS = {
         conveyor: '🔧 SEQUENCE CONVEYOR',
@@ -105,6 +119,8 @@
         timeLeft: TIMED_SECONDS,
         timerHandle: null,
         missed: [],
+        skillBreakdown: {},
+        fastTrackG5Tier: false,
         practiceMissedMode: Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam())
     };
 
@@ -343,7 +359,8 @@
 
         state.wrongThisStation = 0;
         state.locked = false;
-        state.timeLeft = TIMED_SECONDS;
+        state.timeLeft = state.fastTrackG5Tier ? TIMED_SECONDS_FT5 : TIMED_SECONDS;
+        updateFastTrackHud(Boolean(station.isFastTrack || state.fastTrackG5Tier));
 
         els.stationBadge.textContent = (station.isMissedReplay ? '🎯 SMART REVIEW · ' : '') + (STATION_LABELS[station.station] || 'STATION');
         els.stationCounter.textContent = `Station ${state.stationIndex + 1} of ${TOTAL_STATIONS}`;
@@ -428,6 +445,10 @@
         state.locked = true;
         clearStationTimer();
         state.attempts++;
+        if (!state.practiceMissedMode) {
+            if (!state.skillBreakdown.math_logic_patterns) state.skillBreakdown.math_logic_patterns = { correct: 0, total: 0 };
+            state.skillBreakdown.math_logic_patterns.total += 1;
+        }
         state.outcomes[state.stationIndex] = 'miss';
         recordMissedStation(station);
         disableAllChoices();
@@ -444,6 +465,11 @@
         if (!station) return;
 
         state.attempts++;
+        if (!state.practiceMissedMode) {
+            if (!state.skillBreakdown.math_logic_patterns) state.skillBreakdown.math_logic_patterns = { correct: 0, total: 0 };
+            state.skillBreakdown.math_logic_patterns.total += 1;
+            if (choice === station.answer) state.skillBreakdown.math_logic_patterns.correct += 1;
+        }
 
         if (choice === station.answer) {
             state.locked = true;
@@ -539,9 +565,42 @@
         }
 
         const logicDb = window.ArcadeDB && window.ArcadeDB.logic;
-        state.stations = logicDb
-            ? logicDb.generateRun(grade, { count: TOTAL_STATIONS, missedEntries, recentKeys })
+        const gNum = Number(grade);
+        const ftActive = !state.practiceMissedMode && isLogicFastTracked(gNum);
+        state.fastTrackG5Tier = gNum === 5 && ftActive;
+        state.skillBreakdown = {};
+        updateFastTrackHud(state.fastTrackG5Tier);
+
+        let stations = logicDb
+            ? logicDb.generateRun(gNum, { count: TOTAL_STATIONS, missedEntries, recentKeys })
             : [];
+
+        if (logicDb && (gNum === 3 || gNum === 4) && ftActive) {
+            const nextStations = logicDb.generateRun(gNum + 1, { count: TOTAL_STATIONS, recentKeys });
+            stations = stations.map((s, idx) => {
+                if (!s.isMissedReplay && idx % 2 === 1 && nextStations[idx]) {
+                    return { ...nextStations[idx], isFastTrack: true };
+                }
+                return s;
+            });
+        } else if (logicDb && state.fastTrackG5Tier) {
+            const extraG5 = logicDb.generateRun(5, { count: TOTAL_STATIONS * 2 });
+            const hardG5 = extraG5.filter(s =>
+                s.station === 'matrix' ||
+                (s.station === 'machine' && s.mode === 'find_rule') ||
+                (s.rule && /[×x*]|2x|\.|\//.test(String(s.rule)))
+            );
+            if (hardG5.length > 0) {
+                stations = stations.map((s, idx) => {
+                    if (s.isMissedReplay) return s;
+                    const pick = hardG5[idx % hardG5.length];
+                    return pick ? { ...pick, isFastTrack: true } : { ...s, isFastTrack: true };
+                });
+            } else {
+                stations = stations.map(s => ({ ...s, isFastTrack: true }));
+            }
+        }
+        state.stations = stations;
         state.stationIndex = 0;
         state.outcomes = new Array(TOTAL_STATIONS).fill(null);
         state.powerCount = 0;
@@ -595,6 +654,9 @@
         },
         onReturnToMenu() {
             state.timerHandle = null;
+            state.skillBreakdown = {};
+            state.fastTrackG5Tier = false;
+            updateFastTrackHud(false);
             if (sound.bgmController) sound.bgmController.stop();
             updateMenuBanners();
             updateHUD();
@@ -625,6 +687,7 @@
 
             let starsEarned = 0;
             if (window.ArcadeProfile) {
+                const hasBreakdown = !state.practiceMissedMode && Object.keys(state.skillBreakdown).length > 0;
                 const rec = window.ArcadeProfile.recordSession({
                     gameId: 'logic_patterns',
                     grade: String(shell.grade),
@@ -634,10 +697,14 @@
                     badgeId: 'pattern_pro',
                     completed: true,
                     attempts: result.attempts,
-                    masteryThresholds: { bronze: 0, silver: 75, gold: 90 }
+                    masteryThresholds: { bronze: 0, silver: 75, gold: 90 },
+                    skillBreakdown: hasBreakdown ? state.skillBreakdown : null
                 });
                 starsEarned = (rec.starsEarned || 0) + (rec.questStarsEarned || 0);
             }
+            state.skillBreakdown = {};
+            state.fastTrackG5Tier = false;
+            updateFastTrackHud(false);
 
             els.endMedal.textContent = result.mastery.medal;
             els.endTitle.textContent = `${result.mastery.label.toUpperCase()}!`;

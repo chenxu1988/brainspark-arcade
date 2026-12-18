@@ -146,6 +146,29 @@ function loadBestStats() {
 const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 let smartReviewRun = false;
 let sentenceMissedWords = new Set();
+let fastTrackG34Active = false;
+let fastTrackG5Tier = false;
+
+function getDinoGradeNum(gradeKey) {
+    if (gradeKey === 'grade3') return '3';
+    if (gradeKey === 'grade4') return '4';
+    if (gradeKey === 'grade5') return '5';
+    return null;
+}
+
+function isTypingFastTracked(gradeStr) {
+    if (!gradeStr) return false;
+    return Boolean(
+        window.ArcadeProfile &&
+        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
+        window.ArcadeProfile.isFastTrackActive('ela_typing_spelling', gradeStr)
+    );
+}
+
+function updateFastTrackHud(show) {
+    const badge = document.getElementById('fast-track-hud-badge');
+    if (badge) badge.classList.toggle('hidden', !show);
+}
 
 function updatePracticeBanner() {
     window.ArcadeShell.renderPracticeBanner({
@@ -224,7 +247,24 @@ function applyBiome(showBanner = true) {
 
 function pickLevelSentences(level) {
     const gradePool = GRADE_SENTENCES[activeGrade] || SENTENCES_POOL;
-    const pool = [...(gradePool[level] || gradePool[1])];
+    let pool = [...(gradePool[level] || gradePool[1])];
+    if (fastTrackG5Tier && pool.length >= 2) {
+        const sorted = pool.slice().sort((a, b) => b.length - a.length);
+        pool = sorted.slice(0, Math.max(SENTENCES_PER_LEVEL, Math.ceil(sorted.length / 2)));
+    } else if (fastTrackG34Active) {
+        const nextKey = activeGrade === 'grade3' ? 'grade4' : 'grade5';
+        const nextPool = GRADE_SENTENCES[nextKey] && (GRADE_SENTENCES[nextKey][level] || GRADE_SENTENCES[nextKey][1]);
+        if (Array.isArray(nextPool) && nextPool.length > 0) {
+            const shuffledCur = [...pool].sort(() => Math.random() - 0.5);
+            const shuffledNext = [...nextPool].sort(() => Math.random() - 0.5);
+            const mixed = [];
+            for (let i = 0; i < SENTENCES_PER_LEVEL; i++) {
+                if (i % 2 === 1 && shuffledNext.length > 0) mixed.push(shuffledNext.shift());
+                else if (shuffledCur.length > 0) mixed.push(shuffledCur.shift());
+            }
+            return mixed;
+        }
+    }
     for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -313,6 +353,11 @@ function startGame(drillWords = null) {
     practiceDrillMode = Array.isArray(drillWords) && drillWords.length > 0;
     smartReviewRun = false;
     activeGrade = gradeSelect ? gradeSelect.value : 'grade3';
+    const gNum = getDinoGradeNum(activeGrade);
+    const ftActive = !practiceDrillMode && isTypingFastTracked(gNum);
+    fastTrackG34Active = Boolean(ftActive && (gNum === '3' || gNum === '4'));
+    fastTrackG5Tier = Boolean(ftActive && gNum === '5');
+    updateFastTrackHud(fastTrackG34Active || fastTrackG5Tier);
     currentLevel = 1;
     currentSentenceIndex = 0;
     errors = 0;
@@ -375,7 +420,7 @@ function startTimedRun() {
     timedMode = Boolean(toggle && toggle.checked);
     if (hud) hud.style.display = timedMode ? 'block' : 'none';
     if (!timedMode) return;
-    timeLeft = 120;
+    timeLeft = fastTrackG5Tier ? 90 : 120;
     if (val) val.innerText = timeLeft;
     timedTimerId = setInterval(() => {
         if (!gameActive || gamePaused) return;
@@ -473,6 +518,9 @@ function returnToMenu() {
     if (streakVal) streakVal.innerText = '0';
     gameActive = false;
     gamePaused = false;
+    fastTrackG34Active = false;
+    fastTrackG5Tier = false;
+    updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     updateBestBanner();
@@ -734,6 +782,10 @@ function showVictory(completed = true) {
     practiceMissedBtn.style.display = lastMissedWords.length > 0 ? 'inline-block' : 'none';
 
     if (window.ArcadeProfile && !practiceDrillMode) {
+        const typingCorrect = Math.max(0, totalTyped - errors);
+        const skillBreakdown = totalTyped > 0
+            ? { ela_typing_spelling: { correct: typingCorrect, total: totalTyped } }
+            : null;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'dino',
             grade: activeGrade,
@@ -743,12 +795,16 @@ function showVictory(completed = true) {
             missedItems: lastMissedWords.map(w => serializeMissedWord(w)),
             badgeId: completed ? 'dino_explorer' : null,
             completed,
-            attempts: totalTyped
+            attempts: totalTyped,
+            skillBreakdown
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
         }
     }
+    fastTrackG34Active = false;
+    fastTrackG5Tier = false;
+    updateFastTrackHud(false);
     updateBestBanner();
 
     if (victoryTitle && victorySubtitle) {
