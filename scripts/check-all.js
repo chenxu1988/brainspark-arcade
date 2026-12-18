@@ -193,8 +193,8 @@ if (!fs.existsSync(skillsPath)) {
 function validateSkillIdsInGame(slug, code) {
     if (canonicalSkillIds.size === 0) return;
     const checks = [
-        { re: /\bskillId\s*:\s*['"]([a-z0-9_]+)['"]/g, label: 'skillId property' },
-        { re: /\b(?:getSkillPerformance|isFastTrackActive|recordSkill|trackSkill|addSkillResult)\s*\(\s*['"]([a-z0-9_]+)['"]/g, label: 'skill helper call' }
+        { re: /\bskillId\s*:\s*['"]([^'"]+)['"]/g, label: 'skillId property' },
+        { re: /\b(?:getSkillPerformance|isFastTrackActive)\s*\(\s*['"]([^'"]+)['"]/g, label: 'skill helper call' }
     ];
     for (const { re, label } of checks) {
         let m;
@@ -207,11 +207,23 @@ function validateSkillIdsInGame(slug, code) {
     const listRe = /\b(?:getSkillWeights|pickWeightedSkill)\s*\(\s*\[([^\]]*)\]/g;
     let listMatch;
     while ((listMatch = listRe.exec(code)) !== null) {
-        const strRe = /['"]([a-z0-9_]+)['"]/g;
+        const strRe = /['"]([^'"]+)['"]/g;
         let sm;
         while ((sm = strRe.exec(listMatch[1])) !== null) {
             if (!canonicalSkillIds.has(sm[1])) {
                 fail(`games/${slug}/game.js: unknown canonical skillId "${sm[1]}" in weighted selection (not in shared/skills.js)`);
+            }
+        }
+    }
+    const breakdownRe = /\bskillBreakdown\s*:\s*\{([^{}]*)\}/g;
+    let bdMatch;
+    while ((bdMatch = breakdownRe.exec(code)) !== null) {
+        const keyRe = /(?:^|,)\s*(?:['"]([^'"]+)['"]|([A-Za-z0-9_$-]+))\s*:/g;
+        let km;
+        while ((km = keyRe.exec(bdMatch[1])) !== null) {
+            const key = km[1] || km[2];
+            if (key && !canonicalSkillIds.has(key)) {
+                fail(`games/${slug}/game.js: unknown canonical skillBreakdown key "${key}" (not in shared/skills.js)`);
             }
         }
     }

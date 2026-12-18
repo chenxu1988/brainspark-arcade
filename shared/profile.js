@@ -261,15 +261,17 @@
         return { ts, gameId, grade, correct, total };
     }
 
+    function skillSnapshotKey(snap) {
+        return `${snap.ts}|${snap.gameId}|${snap.grade}|${snap.correct}|${snap.total}`;
+    }
+
     function sortAndTrimSkillHistory(list) {
         return list
             .slice()
             .sort((a, b) => {
                 const diff = parseTimestamp(a.ts) - parseTimestamp(b.ts);
                 if (diff !== 0) return diff;
-                return `${a.ts}|${a.gameId}|${a.grade}|${a.correct}|${a.total}`.localeCompare(
-                    `${b.ts}|${b.gameId}|${b.grade}|${b.correct}|${b.total}`
-                );
+                return skillSnapshotKey(a).localeCompare(skillSnapshotKey(b));
             })
             .slice(-SKILL_HISTORY_LIMIT);
     }
@@ -1070,6 +1072,22 @@
         };
     }
 
+    function resolveProfileFromOptions(options) {
+        const opts = (options && typeof options === 'object') ? options : {};
+        return (opts.profile && typeof opts.profile === 'object')
+            ? normalizeProfile(opts.profile)
+            : loadProfile();
+    }
+
+    function evaluateFastTrackEligibility(perf, wasActive) {
+        if (!perf || perf.total < SKILL_MIN_QUESTIONS || perf.sessions < SKILL_MIN_SESSIONS || perf.accRatio === null) {
+            return false;
+        }
+        return wasActive
+            ? (perf.correct * 100 >= SKILL_FAST_TRACK_EXIT_MIN_PCT * perf.total)
+            : (perf.correct * 100 >= SKILL_STRONG_MIN_PCT * perf.total);
+    }
+
     function updateFastTrackHysteresisForGrade(stat, skillId, gradeKey) {
         if (!stat || !gradeKey) return false;
         const perf = computeSkillPerformanceFromStat(skillId, stat, gradeKey);
@@ -1077,12 +1095,7 @@
             stat.fastTrackActiveByGrade = {};
         }
         const wasActive = Boolean(stat.fastTrackActiveByGrade[gradeKey]);
-        let nextActive = false;
-        if (perf.total >= SKILL_MIN_QUESTIONS && perf.sessions >= SKILL_MIN_SESSIONS && perf.accRatio !== null) {
-            nextActive = wasActive
-                ? (perf.correct * 100 >= SKILL_FAST_TRACK_EXIT_MIN_PCT * perf.total)
-                : (perf.correct * 100 >= SKILL_STRONG_MIN_PCT * perf.total);
-        }
+        const nextActive = evaluateFastTrackEligibility(perf, wasActive);
         stat.fastTrackActiveByGrade[gradeKey] = nextActive;
         return nextActive;
     }
@@ -1125,9 +1138,7 @@
     function getSkillPerformance(skillId, options = {}) {
         const cleanId = String(skillId || '').trim();
         const opts = (options && typeof options === 'object') ? options : {};
-        const profile = (opts.profile && typeof opts.profile === 'object')
-            ? normalizeProfile(opts.profile)
-            : loadProfile();
+        const profile = resolveProfileFromOptions(opts);
         const filterGrade = (opts.grade === null || opts.grade === undefined) ? null : normalizeGradeKey(opts.grade);
         const stat = (cleanId && profile.skillStats && profile.skillStats[cleanId]) || null;
         return computeSkillPerformanceFromStat(cleanId, stat, filterGrade);
@@ -1135,9 +1146,7 @@
 
     function getAllSkillPerformance(options = {}) {
         const opts = (options && typeof options === 'object') ? options : {};
-        const profile = (opts.profile && typeof opts.profile === 'object')
-            ? normalizeProfile(opts.profile)
-            : loadProfile();
+        const profile = resolveProfileFromOptions(opts);
         const filterGrade = (opts.grade === null || opts.grade === undefined) ? null : normalizeGradeKey(opts.grade);
         const out = {};
         const stats = profile.skillStats || {};
@@ -1151,21 +1160,12 @@
         if (!Array.isArray(skillIds) || skillIds.length === 0) return {};
         const unique = dedupeStrings(skillIds);
         if (unique.length === 0) return {};
-        const opts = (options && typeof options === 'object') ? options : {};
-        const profile = (opts.profile && typeof opts.profile === 'object')
-            ? normalizeProfile(opts.profile)
-            : loadProfile();
-
-        const weights = {};
-        if (!profile.settings || !profile.settings.weaknessFocus) {
-            const uniform = 1 / unique.length;
-            unique.forEach((id) => { weights[id] = uniform; });
-            return weights;
-        }
-
+        const profile = resolveProfileFromOptions(options);
         const statuses = unique.map((id) => computeSkillPerformanceFromStat(id, profile.skillStats[id] || null, null).status);
         const firstStatus = statuses[0];
-        if (statuses.every((st) => st === firstStatus)) {
+
+        const weights = {};
+        if (!profile.settings || !profile.settings.weaknessFocus || statuses.every((st) => st === firstStatus)) {
             const uniform = 1 / unique.length;
             unique.forEach((id) => { weights[id] = uniform; });
             return weights;
@@ -1215,21 +1215,13 @@
         const cleanId = String(skillId || '').trim();
         const gradeKey = normalizeGradeKey(activeGrade);
         if (!cleanId || !gradeKey) return false;
-        const opts = (options && typeof options === 'object') ? options : {};
-        const profile = (opts.profile && typeof opts.profile === 'object')
-            ? normalizeProfile(opts.profile)
-            : loadProfile();
+        const profile = resolveProfileFromOptions(options);
         if (!profile.settings || !profile.settings.fastTrack) return false;
         const stat = (profile.skillStats && profile.skillStats[cleanId]) || null;
         if (!stat) return false;
         const perf = computeSkillPerformanceFromStat(cleanId, stat, gradeKey);
-        if (perf.total < SKILL_MIN_QUESTIONS || perf.sessions < SKILL_MIN_SESSIONS || perf.accRatio === null) {
-            return false;
-        }
         const wasActive = Boolean(stat.fastTrackActiveByGrade && stat.fastTrackActiveByGrade[gradeKey]);
-        return wasActive
-            ? (perf.correct * 100 >= SKILL_FAST_TRACK_EXIT_MIN_PCT * perf.total)
-            : (perf.correct * 100 >= SKILL_STRONG_MIN_PCT * perf.total);
+        return evaluateFastTrackEligibility(perf, wasActive);
     }
 
     function recordSession(options = {}) {
@@ -1588,7 +1580,7 @@
                 (Array.isArray(list) ? list : []).forEach(raw => {
                     const snap = normalizeSkillSnapshot(raw);
                     if (!snap) return;
-                    const key = `${snap.ts}|${snap.gameId}|${snap.grade}|${snap.correct}|${snap.total}`;
+                    const key = skillSnapshotKey(snap);
                     if (!snapMap.has(key)) snapMap.set(key, snap);
                 });
             };

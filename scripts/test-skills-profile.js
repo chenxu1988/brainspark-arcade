@@ -10,7 +10,7 @@ const profileScriptPath = path.join(__dirname, '..', 'shared', 'profile.js');
 const skillsSource = fs.readFileSync(skillsScriptPath, 'utf8');
 const profileSource = fs.readFileSync(profileScriptPath, 'utf8');
 
-function createHarness() {
+function createHarness({ includeSkills = true } = {}) {
     const store = new Map();
     const localStorage = {
         getItem(k) { return store.has(k) ? store.get(k) : null; },
@@ -40,47 +40,15 @@ function createHarness() {
     sandbox.window = sandbox;
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
-    vm.runInContext(skillsSource, sandbox, { filename: 'shared/skills.js' });
+    if (includeSkills) {
+        vm.runInContext(skillsSource, sandbox, { filename: 'shared/skills.js' });
+    }
     vm.runInContext(profileSource, sandbox, { filename: 'shared/profile.js' });
     return {
         ArcadeSkills: sandbox.ArcadeSkills,
         ArcadeProfile: sandbox.ArcadeProfile,
         localStorage
     };
-}
-
-function createProfileOnlyHarness() {
-    const store = new Map();
-    const localStorage = {
-        getItem(k) { return store.has(k) ? store.get(k) : null; },
-        setItem(k, v) { store.set(k, String(v)); },
-        removeItem(k) { store.delete(k); },
-        clear() { store.clear(); }
-    };
-    const sandbox = {
-        localStorage,
-        location: { search: '', protocol: 'file:' },
-        URLSearchParams,
-        Promise,
-        Date,
-        Math,
-        Number,
-        String,
-        Boolean,
-        Array,
-        Object,
-        Map,
-        Set,
-        JSON,
-        Error,
-        TypeError,
-        console
-    };
-    sandbox.window = sandbox;
-    sandbox.globalThis = sandbox;
-    vm.createContext(sandbox);
-    vm.runInContext(profileSource, sandbox, { filename: 'shared/profile.js' });
-    return { ArcadeProfile: sandbox.ArcadeProfile };
 }
 
 function isoAt(dayOffset) {
@@ -113,7 +81,7 @@ test('ArcadeSkills exposes 19 canonical Skill Areas with subject counts and stan
 });
 
 test('Profile defaults, standalone decoupling, sanitization, and incomplete run recording', () => {
-    const { ArcadeProfile } = createProfileOnlyHarness();
+    const { ArcadeProfile } = createHarness({ includeSkills: false });
     const initial = ArcadeProfile.loadProfile();
     assert.deepStrictEqual({ ...initial.skillStats }, {});
     assert.strictEqual(initial.settings.weaknessFocus, false);
