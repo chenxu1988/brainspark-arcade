@@ -949,3 +949,379 @@
 .smart-review-badge.hidden {
     display: none;
 }
+
+/* FEN-80 Hub Card Adaptive Badges & Parent Report Triage Action Board */
+.card-adaptive-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.card-adaptive-row:empty {
+    display: none;
+}
+
+.adaptive-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+}
+
+.adaptive-badge.focus-pick {
+    background: rgba(255, 0, 127, 0.16);
+    border: 1px solid rgba(255, 0, 127, 0.55);
+    color: #ff9ec7;
+}
+
+.adaptive-badge.fast-track {
+    background: rgba(255, 235, 59, 0.16);
+    border: 1px solid rgba(255, 235, 59, 0.6);
+    color: #fff176;
+}
+
+#report-modal .arcade-modal-card {
+    width: min(920px, 96vw);
+    max-height: 88vh;
+    overflow-y: auto;
+}
+
+.report-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.report-header h2 {
+    margin: 0 0 4px;
+    color: var(--arcade-blue);
+    font-size: 1.35rem;
+}
+
+.report-sub {
+    margin: 0;
+    color: var(--arcade-muted);
+    font-size: 0.86rem;
+}
+
+.report-student-pill {
+    background: rgba(0, 240, 255, 0.1);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.report-early-box {
+    background: rgba(0, 240, 255, 0.06);
+    border: 1px dashed rgba(0, 240, 255, 0.4);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+    margin: 14px 0;
+}
+
+.report-early-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    margin-bottom: 4px;
+    color: #fff;
+}
+
+.report-early-desc {
+    color: var(--arcade-muted);
+    font-size: 0.86rem;
+    line-height: 1.45;
+}
+
+.report-triage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 14px 0;
+}
+
+.report-triage-col {
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 14px;
+    padding: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.report-triage-col.weak {
+    border-color: rgba(255, 107, 107, 0.35);
+    background: rgba(255, 107, 107, 0.05);
+}
+
+.report-triage-col.strong {
+    border-color: rgba(57, 255, 20, 0.3);
+    background: rgba(57, 255, 20, 0.04);
+}
+
+.report-triage-col h3 {
+    margin: 0 0 10px;
+    font-size: 0.92rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #fff;
+}
+
+.report-triage-empty {
+    color: var(--arcade-muted);
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.report-triage-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.25);
+    margin-bottom: 8px;
+}
+
+.report-triage-item:last-child {
+    margin-bottom: 0;
+}
+
+.report-triage-item-title {
+    font-weight: 700;
+    font-size: 0.86rem;
+    color: #fff;
+}
+
+.report-triage-item-meta {
+    font-size: 0.75rem;
+    color: var(--arcade-muted);
+    margin-top: 2px;
+}
+
+.report-practice-btn {
+    padding: 4px 10px;
+    font-size: 0.74rem;
+    letter-spacing: 0.4px;
+    flex-shrink: 0;
+}
+
+.report-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.report-control-card {
+    background: rgba(0, 240, 255, 0.05);
+    border: 1px solid rgba(0, 240, 255, 0.25);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.report-control-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.report-control-desc {
+    font-size: 0.8rem;
+    color: var(--arcade-muted);
+    line-height: 1.4;
+}
+
+.report-control-impact {
+    font-size: 0.76rem;
+    color: var(--arcade-blue);
+    font-weight: 700;
+}
+
+.report-switch-btn {
+    position: relative;
+    width: 46px;
+    height: 26px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.report-switch-btn::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.18s ease;
+}
+
+.report-switch-btn[aria-checked="true"] {
+    background: var(--arcade-blue);
+    border-color: var(--arcade-blue);
+}
+
+.report-switch-btn[aria-checked="true"].fast {
+    background: var(--arcade-yellow);
+    border-color: var(--arcade-yellow);
+}
+
+.report-switch-btn[aria-checked="true"]::after {
+    transform: translateX(20px);
+    background: #070314;
+}
+
+.report-switch-btn:focus-visible {
+    outline: 2px solid var(--arcade-blue);
+    outline-offset: 2px;
+}
+
+.skill-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.skill-badge-strong {
+    background: rgba(57, 255, 20, 0.14);
+    color: #7dff68;
+    border: 1px solid rgba(57, 255, 20, 0.4);
+}
+
+.skill-badge-dev {
+    background: rgba(255, 235, 59, 0.14);
+    color: #ffe866;
+    border: 1px solid rgba(255, 235, 59, 0.4);
+}
+
+.skill-badge-weak {
+    background: rgba(255, 107, 107, 0.16);
+    color: #ff8e8e;
+    border: 1px solid rgba(255, 107, 107, 0.45);
+}
+
+.skill-badge-unrated {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--arcade-muted);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.skill-trend {
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.skill-trend-up {
+    color: #7dff68;
+}
+
+.skill-trend-down {
+    color: #ff8e8e;
+}
+
+.skill-trend-flat {
+    color: var(--arcade-muted);
+}
+
+.skill-trend-none {
+    color: rgba(255, 255, 255, 0.35);
+}
+
+.report-breakdown-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 8px;
+}
+
+.report-breakdown-toggle {
+    padding: 4px 10px;
+    font-size: 0.76rem;
+    letter-spacing: 0.4px;
+}
+
+.report-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin-bottom: 14px;
+}
+
+.report-table-wrap.hidden {
+    display: none;
+}
+
+.report-skills-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.83rem;
+    min-width: 520px;
+}
+
+.report-skills-table th {
+    text-align: left;
+    color: var(--arcade-muted);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    padding: 6px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.report-skills-table td {
+    padding: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    vertical-align: middle;
+}
+
+@media (max-width: 700px) {
+    .report-triage,
+    .report-controls {
+        grid-template-columns: 1fr;
+    }
+}
+
+.fast-track-hud-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(57, 255, 20, 0.14);
+    border: 1px solid rgba(57, 255, 20, 0.55);
+    color: #86efac;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+}
+
+.fast-track-hud-badge.hidden {
+    display: none;
+}
