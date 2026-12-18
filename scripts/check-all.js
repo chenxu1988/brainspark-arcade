@@ -119,7 +119,7 @@ if (dbRes.status !== 0) {
 }
 
 // 2b. Run ArcadeProfile, ArcadeShell, Pattern Factory, Smart Review, and Audio unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-smart-review.js', 'test-audio.js']) {
+for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-smart-review.js', 'test-audio.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });
@@ -156,6 +156,63 @@ if (!fs.existsSync(headersPath)) {
     for (const requiredHeader of ['X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy', 'Content-Security-Policy']) {
         if (!new RegExp(`^\\s*${requiredHeader}:`, 'mi').test(headersText)) {
             fail(`_headers: missing required security header ${requiredHeader}`);
+        }
+    }
+}
+
+// 2c. Load canonical Skill Area IDs from shared/skills.js
+const vm = require('vm');
+const skillsPath = path.join(rootDir, 'shared', 'skills.js');
+let canonicalSkillIds = new Set();
+if (!fs.existsSync(skillsPath)) {
+    fail('shared/skills.js: missing canonical Skill Area registry');
+} else {
+    try {
+        const sandbox = { Object, Map, Set, Array, String, console };
+        sandbox.window = sandbox;
+        sandbox.globalThis = sandbox;
+        vm.createContext(sandbox);
+        vm.runInContext(fs.readFileSync(skillsPath, 'utf8'), sandbox, { filename: 'shared/skills.js' });
+        const skillsList = sandbox.ArcadeSkills && sandbox.ArcadeSkills.SKILLS;
+        if (!Array.isArray(skillsList) || skillsList.length !== 19) {
+            fail(`shared/skills.js: expected 19 canonical Skill Areas, found ${Array.isArray(skillsList) ? skillsList.length : 'invalid'}`);
+        } else {
+            skillsList.forEach((s) => {
+                if (!s || !s.id || canonicalSkillIds.has(s.id)) {
+                    fail(`shared/skills.js: duplicate or missing skill id "${s && s.id}"`);
+                } else {
+                    canonicalSkillIds.add(s.id);
+                }
+            });
+        }
+    } catch (err) {
+        fail(`shared/skills.js: failed to load registry: ${err.message}`);
+    }
+}
+
+function validateSkillIdsInGame(slug, code) {
+    if (canonicalSkillIds.size === 0) return;
+    const checks = [
+        { re: /\bskillId\s*:\s*['"]([a-z0-9_]+)['"]/g, label: 'skillId property' },
+        { re: /\b(?:getSkillPerformance|isFastTrackActive|recordSkill|trackSkill|addSkillResult)\s*\(\s*['"]([a-z0-9_]+)['"]/g, label: 'skill helper call' }
+    ];
+    for (const { re, label } of checks) {
+        let m;
+        while ((m = re.exec(code)) !== null) {
+            if (!canonicalSkillIds.has(m[1])) {
+                fail(`games/${slug}/game.js: unknown canonical ${label} "${m[1]}" (not in shared/skills.js)`);
+            }
+        }
+    }
+    const listRe = /\b(?:getSkillWeights|pickWeightedSkill)\s*\(\s*\[([^\]]*)\]/g;
+    let listMatch;
+    while ((listMatch = listRe.exec(code)) !== null) {
+        const strRe = /['"]([a-z0-9_]+)['"]/g;
+        let sm;
+        while ((sm = strRe.exec(listMatch[1])) !== null) {
+            if (!canonicalSkillIds.has(sm[1])) {
+                fail(`games/${slug}/game.js: unknown canonical skillId "${sm[1]}" in weighted selection (not in shared/skills.js)`);
+            }
         }
     }
 }
@@ -198,6 +255,7 @@ for (const dir of gameDirs) {
     }
 
     validateJsPaths(jsFile);
+    validateSkillIdsInGame(slug, code);
 
     if (fs.existsSync(cssFile)) {
         validateCssPaths(cssFile);

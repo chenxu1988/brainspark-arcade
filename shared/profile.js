@@ -225,6 +225,96 @@
         return out;
     }
 
+    const DEFAULT_SETTINGS = Object.freeze({ weaknessFocus: false, fastTrack: false });
+    const SKILL_HISTORY_LIMIT = 20;
+    const SKILL_WINDOW_LIMIT = 10;
+    const SKILL_MIN_QUESTIONS = 10;
+    const SKILL_MIN_SESSIONS = 2;
+    const SKILL_TREND_MIN_SESSIONS = 4;
+    const SKILL_TREND_MIN_HALF_QUESTIONS = 5;
+    const SKILL_STRONG_MIN_PCT = 85;
+    const SKILL_DEVELOPING_MIN_PCT = 70;
+    const SKILL_TREND_DEADBAND_PP = 8;
+    const SKILL_FAST_TRACK_EXIT_MIN_PCT = 75;
+    const SKILL_WEAK_CAP = 0.65;
+
+    function normalizeSettings(raw) {
+        const base = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? { ...raw } : {};
+        return {
+            ...base,
+            weaknessFocus: Boolean(base.weaknessFocus),
+            fastTrack: Boolean(base.fastTrack)
+        };
+    }
+
+    function normalizeSkillSnapshot(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        const rawTotal = Number(raw.total);
+        if (!Number.isFinite(rawTotal)) return null;
+        const total = Math.round(rawTotal);
+        if (total <= 0) return null;
+        const rawCorrect = Number(raw.correct);
+        const correct = Number.isFinite(rawCorrect) ? Math.max(0, Math.min(total, Math.round(rawCorrect))) : 0;
+        const ts = typeof raw.ts === 'string' ? raw.ts.trim() : '';
+        const gameId = typeof raw.gameId === 'string' && raw.gameId.trim() ? raw.gameId.trim() : 'unknown';
+        const grade = normalizeGradeKey(raw.grade);
+        return { ts, gameId, grade, correct, total };
+    }
+
+    function sortAndTrimSkillHistory(list) {
+        return list
+            .slice()
+            .sort((a, b) => {
+                const diff = parseTimestamp(a.ts) - parseTimestamp(b.ts);
+                if (diff !== 0) return diff;
+                return `${a.ts}|${a.gameId}|${a.grade}|${a.correct}|${a.total}`.localeCompare(
+                    `${b.ts}|${b.gameId}|${b.grade}|${b.correct}|${b.total}`
+                );
+            })
+            .slice(-SKILL_HISTORY_LIMIT);
+    }
+
+    function normalizeFastTrackMap(raw) {
+        const out = {};
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+        ['3', '4', '5'].forEach((g) => {
+            if (typeof raw[g] === 'boolean') {
+                out[g] = raw[g];
+            }
+        });
+        return out;
+    }
+
+    function normalizeSkillStats(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+        const out = {};
+        Object.keys(raw).forEach((rawKey) => {
+            const skillId = String(rawKey || '').trim();
+            if (!skillId) return;
+            const entry = raw[rawKey];
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+            const rawTotal = Number(entry.total);
+            const total = Number.isFinite(rawTotal) && rawTotal > 0 ? Math.round(rawTotal) : 0;
+            const rawCorrect = Number(entry.correct);
+            const correct = Number.isFinite(rawCorrect) ? Math.max(0, Math.min(total, Math.round(rawCorrect))) : 0;
+            const rawSessions = Number(entry.sessions);
+            const sessions = Number.isFinite(rawSessions) && rawSessions > 0 ? Math.round(rawSessions) : 0;
+            const lastPlayedAt = typeof entry.lastPlayedAt === 'string' ? entry.lastPlayedAt : '';
+            const history = Array.isArray(entry.history)
+                ? sortAndTrimSkillHistory(entry.history.map(normalizeSkillSnapshot).filter(Boolean))
+                : [];
+            out[skillId] = {
+                correct,
+                total,
+                sessions,
+                lastPlayedAt,
+                history,
+                fastTrackActiveByGrade: normalizeFastTrackMap(entry.fastTrackActiveByGrade)
+            };
+        });
+        return out;
+    }
+
     function createDefaultProfile() {
         return {
             profileId: generateProfileId(),
@@ -236,7 +326,7 @@
             stickers: [],
             entitlements: [],
             equipped: { ...DEFAULT_EQUIPPED },
-            settings: {},
+            settings: { ...DEFAULT_SETTINGS },
             streak: { count: 0, lastPlayDate: null, graceWeek: null },
             sessions: { count: 0, lastPlayedAt: null },
             questsCompleted: 0,
@@ -244,6 +334,7 @@
             games: {},
             gameData: {},
             mastery: {},
+            skillStats: {},
             missedLog: [],
             clearedMissed: {}
         };
@@ -269,10 +360,11 @@
             questsCompleted: Math.max(0, Number(parsed.questsCompleted) || 0),
             dailyQuests: normalizeDailyQuests(parsed.dailyQuests),
             equipped: { ...DEFAULT_EQUIPPED, ...(parsed.equipped || {}) },
-            settings: (parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)) ? { ...parsed.settings } : {},
+            settings: normalizeSettings(parsed.settings),
             games: parsed.games || {},
             gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
             mastery: (parsed.mastery && typeof parsed.mastery === 'object') ? parsed.mastery : {},
+            skillStats: normalizeSkillStats(parsed.skillStats),
             badges: dedupeStrings(parsed.badges),
             unlocks: dedupeStrings(parsed.unlocks),
             stickers: dedupeStrings(parsed.stickers),
@@ -901,6 +993,245 @@
         return ALL_GAME_IDS.every(id => getValidPlays(games[id]) > 0);
     }
 
+    function computeSkillPerformanceFromStat(skillId, stat, filterGrade) {
+        const lifetime = stat
+            ? {
+                correct: Math.max(0, Number(stat.correct) || 0),
+                total: Math.max(0, Number(stat.total) || 0),
+                sessions: Math.max(0, Number(stat.sessions) || 0),
+                lastPlayedAt: typeof stat.lastPlayedAt === 'string' ? stat.lastPlayedAt : ''
+            }
+            : { correct: 0, total: 0, sessions: 0, lastPlayedAt: '' };
+
+        const rawHistory = (stat && Array.isArray(stat.history)) ? stat.history : [];
+        const filtered = filterGrade === null
+            ? rawHistory
+            : rawHistory.filter((snap) => snap && snap.grade === filterGrade);
+        const windowSnaps = filtered.slice(-SKILL_WINDOW_LIMIT);
+
+        let correct = 0;
+        let total = 0;
+        for (let i = 0; i < windowSnaps.length; i++) {
+            correct += windowSnaps[i].correct;
+            total += windowSnaps[i].total;
+        }
+        const sessions = windowSnaps.length;
+        const accRatio = total > 0 ? (correct / total) : null;
+        const accuracy = accRatio === null ? null : Math.round(accRatio * 1000) / 10;
+
+        let status = 'unrated';
+        if (total >= SKILL_MIN_QUESTIONS && sessions >= SKILL_MIN_SESSIONS && accRatio !== null) {
+            if (correct * 100 >= SKILL_STRONG_MIN_PCT * total) status = 'strong';
+            else if (correct * 100 >= SKILL_DEVELOPING_MIN_PCT * total) status = 'developing';
+            else status = 'weak';
+        }
+
+        let trend = null;
+        let delta = null;
+        if (sessions >= SKILL_TREND_MIN_SESSIONS) {
+            const split = Math.floor(sessions / 2);
+            const priorSnaps = windowSnaps.slice(0, split);
+            const recentSnaps = windowSnaps.slice(split);
+            let priorCorrect = 0;
+            let priorTotal = 0;
+            let recentCorrect = 0;
+            let recentTotal = 0;
+            for (let i = 0; i < priorSnaps.length; i++) {
+                priorCorrect += priorSnaps[i].correct;
+                priorTotal += priorSnaps[i].total;
+            }
+            for (let i = 0; i < recentSnaps.length; i++) {
+                recentCorrect += recentSnaps[i].correct;
+                recentTotal += recentSnaps[i].total;
+            }
+            if (priorTotal >= SKILL_TREND_MIN_HALF_QUESTIONS && recentTotal >= SKILL_TREND_MIN_HALF_QUESTIONS) {
+                const rawDeltaPp = ((recentCorrect / recentTotal) - (priorCorrect / priorTotal)) * 100;
+                const diffNum = (recentCorrect * priorTotal - priorCorrect * recentTotal) * 100;
+                const deadband = SKILL_TREND_DEADBAND_PP * recentTotal * priorTotal;
+                delta = Math.round(rawDeltaPp * 10) / 10;
+                if (diffNum >= deadband) trend = 'improving';
+                else if (diffNum <= -deadband) trend = 'declining';
+                else trend = 'steady';
+            }
+        }
+
+        return {
+            skillId,
+            grade: filterGrade,
+            status,
+            trend,
+            accuracy,
+            delta,
+            correct,
+            total,
+            sessions,
+            accRatio,
+            lifetime
+        };
+    }
+
+    function updateFastTrackHysteresisForGrade(stat, skillId, gradeKey) {
+        if (!stat || !gradeKey) return false;
+        const perf = computeSkillPerformanceFromStat(skillId, stat, gradeKey);
+        if (!stat.fastTrackActiveByGrade || typeof stat.fastTrackActiveByGrade !== 'object') {
+            stat.fastTrackActiveByGrade = {};
+        }
+        const wasActive = Boolean(stat.fastTrackActiveByGrade[gradeKey]);
+        let nextActive = false;
+        if (perf.total >= SKILL_MIN_QUESTIONS && perf.sessions >= SKILL_MIN_SESSIONS && perf.accRatio !== null) {
+            nextActive = wasActive
+                ? (perf.correct * 100 >= SKILL_FAST_TRACK_EXIT_MIN_PCT * perf.total)
+                : (perf.correct * 100 >= SKILL_STRONG_MIN_PCT * perf.total);
+        }
+        stat.fastTrackActiveByGrade[gradeKey] = nextActive;
+        return nextActive;
+    }
+
+    function recordSkillBreakdown(profile, gameId, gradeKey, skillBreakdown, sessionIso) {
+        if (!skillBreakdown || typeof skillBreakdown !== 'object' || Array.isArray(skillBreakdown)) return;
+        if (!profile.skillStats || typeof profile.skillStats !== 'object') profile.skillStats = {};
+
+        Object.keys(skillBreakdown).forEach((rawSkillId) => {
+            const skillId = String(rawSkillId || '').trim();
+            if (!skillId) return;
+            const snap = normalizeSkillSnapshot({
+                ts: sessionIso,
+                gameId,
+                grade: gradeKey,
+                ...(skillBreakdown[rawSkillId] && typeof skillBreakdown[rawSkillId] === 'object' ? skillBreakdown[rawSkillId] : {})
+            });
+            if (!snap) return;
+
+            const prev = profile.skillStats[skillId] || {
+                correct: 0,
+                total: 0,
+                sessions: 0,
+                lastPlayedAt: '',
+                history: [],
+                fastTrackActiveByGrade: {}
+            };
+            prev.correct = (Number(prev.correct) || 0) + snap.correct;
+            prev.total = (Number(prev.total) || 0) + snap.total;
+            prev.sessions = (Number(prev.sessions) || 0) + 1;
+            prev.lastPlayedAt = maxIsoTimestamp(prev.lastPlayedAt, sessionIso) || sessionIso;
+            prev.history = sortAndTrimSkillHistory([...(Array.isArray(prev.history) ? prev.history : []), snap]);
+            if (gradeKey) {
+                updateFastTrackHysteresisForGrade(prev, skillId, gradeKey);
+            }
+            profile.skillStats[skillId] = prev;
+        });
+    }
+
+    function getSkillPerformance(skillId, options = {}) {
+        const cleanId = String(skillId || '').trim();
+        const opts = (options && typeof options === 'object') ? options : {};
+        const profile = (opts.profile && typeof opts.profile === 'object')
+            ? normalizeProfile(opts.profile)
+            : loadProfile();
+        const filterGrade = (opts.grade === null || opts.grade === undefined) ? null : normalizeGradeKey(opts.grade);
+        const stat = (cleanId && profile.skillStats && profile.skillStats[cleanId]) || null;
+        return computeSkillPerformanceFromStat(cleanId, stat, filterGrade);
+    }
+
+    function getAllSkillPerformance(options = {}) {
+        const opts = (options && typeof options === 'object') ? options : {};
+        const profile = (opts.profile && typeof opts.profile === 'object')
+            ? normalizeProfile(opts.profile)
+            : loadProfile();
+        const filterGrade = (opts.grade === null || opts.grade === undefined) ? null : normalizeGradeKey(opts.grade);
+        const out = {};
+        const stats = profile.skillStats || {};
+        Object.keys(stats).forEach((skillId) => {
+            out[skillId] = computeSkillPerformanceFromStat(skillId, stats[skillId], filterGrade);
+        });
+        return out;
+    }
+
+    function getSkillWeights(skillIds, options = {}) {
+        if (!Array.isArray(skillIds) || skillIds.length === 0) return {};
+        const unique = dedupeStrings(skillIds);
+        if (unique.length === 0) return {};
+        const opts = (options && typeof options === 'object') ? options : {};
+        const profile = (opts.profile && typeof opts.profile === 'object')
+            ? normalizeProfile(opts.profile)
+            : loadProfile();
+
+        const weights = {};
+        if (!profile.settings || !profile.settings.weaknessFocus) {
+            const uniform = 1 / unique.length;
+            unique.forEach((id) => { weights[id] = uniform; });
+            return weights;
+        }
+
+        const statuses = unique.map((id) => computeSkillPerformanceFromStat(id, profile.skillStats[id] || null, null).status);
+        const firstStatus = statuses[0];
+        if (statuses.every((st) => st === firstStatus)) {
+            const uniform = 1 / unique.length;
+            unique.forEach((id) => { weights[id] = uniform; });
+            return weights;
+        }
+
+        const rawMap = { weak: 3, developing: 1.5, strong: 1, unrated: 1 };
+        const rawWeights = statuses.map((st) => rawMap[st] || 1);
+        let weakSum = 0;
+        let nonWeakSum = 0;
+        for (let i = 0; i < unique.length; i++) {
+            if (statuses[i] === 'weak') weakSum += rawWeights[i];
+            else nonWeakSum += rawWeights[i];
+        }
+        const totalRaw = weakSum + nonWeakSum;
+
+        if (weakSum > 0 && nonWeakSum > 0 && (weakSum / totalRaw) > SKILL_WEAK_CAP) {
+            const nonWeakShare = 1 - SKILL_WEAK_CAP;
+            for (let i = 0; i < unique.length; i++) {
+                weights[unique[i]] = statuses[i] === 'weak'
+                    ? (rawWeights[i] / weakSum) * SKILL_WEAK_CAP
+                    : (rawWeights[i] / nonWeakSum) * nonWeakShare;
+            }
+            return weights;
+        }
+
+        for (let i = 0; i < unique.length; i++) {
+            weights[unique[i]] = rawWeights[i] / totalRaw;
+        }
+        return weights;
+    }
+
+    function pickWeightedSkill(skillIds, options = {}) {
+        const weights = getSkillWeights(skillIds, options);
+        const ids = Object.keys(weights);
+        if (ids.length === 0) return null;
+        const rng = (options && typeof options.rng === 'function') ? options.rng : Math.random;
+        const r = rng();
+        let acc = 0;
+        for (let i = 0; i < ids.length; i++) {
+            acc += weights[ids[i]];
+            if (r < acc) return ids[i];
+        }
+        return ids[ids.length - 1];
+    }
+
+    function isFastTrackActive(skillId, activeGrade, options = {}) {
+        const cleanId = String(skillId || '').trim();
+        const gradeKey = normalizeGradeKey(activeGrade);
+        if (!cleanId || !gradeKey) return false;
+        const opts = (options && typeof options === 'object') ? options : {};
+        const profile = (opts.profile && typeof opts.profile === 'object')
+            ? normalizeProfile(opts.profile)
+            : loadProfile();
+        if (!profile.settings || !profile.settings.fastTrack) return false;
+        const stat = (profile.skillStats && profile.skillStats[cleanId]) || null;
+        if (!stat) return false;
+        const perf = computeSkillPerformanceFromStat(cleanId, stat, gradeKey);
+        if (perf.total < SKILL_MIN_QUESTIONS || perf.sessions < SKILL_MIN_SESSIONS || perf.accRatio === null) {
+            return false;
+        }
+        const wasActive = Boolean(stat.fastTrackActiveByGrade && stat.fastTrackActiveByGrade[gradeKey]);
+        return wasActive
+            ? (perf.correct * 100 >= SKILL_FAST_TRACK_EXIT_MIN_PCT * perf.total)
+            : (perf.correct * 100 >= SKILL_STRONG_MIN_PCT * perf.total);
+    }
+
     function recordSession(options = {}) {
         const {
             gameId = 'unknown',
@@ -914,6 +1245,7 @@
             completed = true,
             attempts = null,
             masteryThresholds = null,
+            skillBreakdown = null,
             now = new Date()
         } = options;
 
@@ -966,6 +1298,7 @@
         if (validRun && summarizeMastery(profile).count >= 8 && unlockBadgeInProfile(profile, 'mastery_8')) newlyUnlocked.push('mastery_8');
 
         logMissedItems(profile, gameId, missedItems);
+        recordSkillBreakdown(profile, gameId, gradeKey, skillBreakdown, sessionDate.toISOString());
         commitProfile(store, activeUser, profile);
 
         return {
@@ -1244,6 +1577,40 @@
             .sort((a, b) => b.count - a.count)
             .slice(0, 50);
 
+        // SkillStats: merge per skillId (dedupe history, sort asc, trim newest 20, max lifetime counters, latest timestamp)
+        const skillStats = {};
+        const skillKeys = new Set([...Object.keys(local.skillStats || {}), ...Object.keys(remote.skillStats || {})]);
+        skillKeys.forEach(skillId => {
+            const ls = (local.skillStats && local.skillStats[skillId]) || null;
+            const rs = (remote.skillStats && remote.skillStats[skillId]) || null;
+            const snapMap = new Map();
+            const ingestSnaps = (list) => {
+                (Array.isArray(list) ? list : []).forEach(raw => {
+                    const snap = normalizeSkillSnapshot(raw);
+                    if (!snap) return;
+                    const key = `${snap.ts}|${snap.gameId}|${snap.grade}|${snap.correct}|${snap.total}`;
+                    if (!snapMap.has(key)) snapMap.set(key, snap);
+                });
+            };
+            ingestSnaps(ls && ls.history);
+            ingestSnaps(rs && rs.history);
+            const total = Math.max(Number(ls && ls.total) || 0, Number(rs && rs.total) || 0);
+            const correct = Math.min(total, Math.max(Number(ls && ls.correct) || 0, Number(rs && rs.correct) || 0));
+            const sessions = Math.max(Number(ls && ls.sessions) || 0, Number(rs && rs.sessions) || 0);
+            const lastPlayedAt = maxIsoTimestamp(ls && ls.lastPlayedAt, rs && rs.lastPlayedAt) || '';
+            const lFlags = normalizeFastTrackMap(ls && ls.fastTrackActiveByGrade);
+            const rFlags = normalizeFastTrackMap(rs && rs.fastTrackActiveByGrade);
+            const mergedFlags = remoteIsNewer ? { ...lFlags, ...rFlags } : { ...rFlags, ...lFlags };
+            skillStats[skillId] = {
+                correct,
+                total,
+                sessions,
+                lastPlayedAt,
+                history: sortAndTrimSkillHistory(Array.from(snapMap.values())),
+                fastTrackActiveByGrade: mergedFlags
+            };
+        });
+
         const lastPlayDate = maxString(local.streak.lastPlayDate, remote.streak.lastPlayDate);
         const graceWeek = maxString(local.streak.graceWeek, remote.streak.graceWeek);
 
@@ -1259,7 +1626,7 @@
             stickers: unionStrings(local.stickers, remote.stickers),
             entitlements: unionStrings(local.entitlements, remote.entitlements),
             equipped: remoteIsNewer ? { ...DEFAULT_EQUIPPED, ...remote.equipped } : { ...DEFAULT_EQUIPPED, ...local.equipped },
-            settings: remoteIsNewer ? { ...local.settings, ...remote.settings } : { ...remote.settings, ...local.settings },
+            settings: normalizeSettings(remoteIsNewer ? { ...local.settings, ...remote.settings } : { ...remote.settings, ...local.settings }),
             streak: {
                 count: Math.max(Number(local.streak.count) || 0, Number(remote.streak.count) || 0),
                 lastPlayDate,
@@ -1274,6 +1641,7 @@
             games,
             gameData,
             mastery,
+            skillStats,
             missedLog,
             clearedMissed
         });
@@ -1379,6 +1747,11 @@
         computeMasteryRank,
         computeExplorerRank,
         getMasteryRanks,
+        getSkillPerformance,
+        getAllSkillPerformance,
+        getSkillWeights,
+        pickWeightedSkill,
+        isFastTrackActive,
         resetProfile
     };
 
