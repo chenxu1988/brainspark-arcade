@@ -781,6 +781,23 @@
             <div id="us-states-mastery" class="mastery-row"></div>
             <div class="play-cta">OPEN PASSPORT →</div>
         </a>
+
+        <a href="games/spelling-bee/index.html" data-base-href="games/spelling-bee/index.html" data-game-id="spelling_bee" class="card" data-grades="3,4,5" data-subject="ela">
+            <div class="card-preview" data-stage="warm">
+                <img src="assets/spelling-bee-hero.png" alt="Spelling Bee">
+            </div>
+            <div class="card-tags">
+                <span class="grade-tag">Grade 3–5</span>
+                <span class="grade-tag">Audio Spelling</span>
+                <span class="grade-tag">Custom Lists</span>
+            </div>
+            <div class="card-adaptive-row" data-adaptive-for="spelling_bee"></div>
+            <h2>🐝 Spelling Bee</h2>
+            <p>Listen to neural voice pronunciations, use definition and letter-slot hints, and master Grade 3–5 or custom spelling lists with instant letter-by-letter feedback!</p>
+            <div id="spelling-bee-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="spelling-bee-mastery" class="mastery-row"></div>
+            <div class="play-cta">START BEE →</div>
+        </a>
     </div>
 
     <footer class="hub-footer">
@@ -1156,6 +1173,9 @@
             const usStatesStats = profile.games.us_states || { bestScore: 0, bestAcc: 0 };
             document.getElementById('us-states-best').innerText = `TOP SCORE: ${usStatesStats.bestScore} PTS | ${usStatesStats.bestAcc}% ACC`;
 
+            const spellingBeeStats = profile.games.spelling_bee || { bestScore: 0, bestAcc: 0 };
+            document.getElementById('spelling-bee-best').innerText = `TOP SCORE: ${spellingBeeStats.bestScore} PTS | ${spellingBeeStats.bestAcc}% ACC`;
+
             const MASTERY_CARDS = [
                 ['plane', 'plane-mastery'],
                 ['dino', 'dino-mastery'],
@@ -1168,7 +1188,8 @@
                 ['logic_patterns', 'logic-mastery'],
                 ['star_market', 'market-mastery'],
                 ['story_detective', 'detective-mastery'],
-                ['us_states', 'us-states-mastery']
+                ['us_states', 'us-states-mastery'],
+                ['spelling_bee', 'spelling-bee-mastery']
             ];
             MASTERY_CARDS.forEach(([gameId, elId]) => renderMasteryRow(document.getElementById(elId), gameId));
 
@@ -1190,7 +1211,8 @@
             logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html' },
             star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html' },
             story_detective: { name: 'Story Detective', icon: '🔍', href: 'games/story-detective/index.html' },
-            us_states: { name: 'US 50 States & Capitals', icon: '🗺️', href: 'games/us-states/index.html' }
+            us_states: { name: 'US 50 States & Capitals', icon: '🗺️', href: 'games/us-states/index.html' },
+            spelling_bee: { name: 'Spelling Bee', icon: '🐝', href: 'games/spelling-bee/index.html' }
         };
 
         const QUEST_SLOT_LABELS = ['ELA & Typing', 'Math', 'STEM / Accuracy'];
@@ -1463,7 +1485,8 @@
             logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html?practice=missed' },
             star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html?practice=missed' },
             story_detective: { name: 'Story Detective', icon: '🔍', href: 'games/story-detective/index.html?practice=missed' },
-            us_states: { name: 'US 50 States & Capitals', icon: '🗺️', href: 'games/us-states/index.html?practice=missed' }
+            us_states: { name: 'US 50 States & Capitals', icon: '🗺️', href: 'games/us-states/index.html?practice=missed' },
+            spelling_bee: { name: 'Spelling Bee', icon: '🐝', href: 'games/spelling-bee/index.html?practice=missed' }
         };
 
         function renderPracticeLauncher(container, missedLog, isBanner) {

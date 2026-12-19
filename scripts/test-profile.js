@@ -570,7 +570,7 @@ test('Milestone badges: BADGE_CATALOG and recordSession unlock all_rounder, stre
 
     // 1. all_rounder: requires valid runs in all 10 games (defeat / 0-attempt runs do not count)
     ArcadeProfile.switchUser('AllRounder');
-    const allGames = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states'];
+    const allGames = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee'];
     for (let i = 0; i < allGames.length - 1; i++) {
         const res = ArcadeProfile.recordSession({
             gameId: allGames[i],

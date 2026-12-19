@@ -28,7 +28,7 @@
         freezeSkill({ id: 'ela_reading', label: 'Reading Comprehension', subject: 'ELA', games: ['story_detective'], standards: ['RL.3.1', 'RL.3.2', 'RI.3.1', 'RI.3.2', 'SL.3.2', 'RL.4.1', 'RL.4.2', 'RI.4.1', 'RI.4.2', 'SL.4.2', 'RL.5.1', 'RL.5.2', 'RI.5.1', 'RI.5.2', 'SL.5.2'] }),
         freezeSkill({ id: 'ela_vocabulary', label: 'Vocabulary & Context', subject: 'ELA', games: ['word_quest'], standards: ['L.3.4', 'L.3.5', 'L.4.4', 'L.4.5', 'L.5.4', 'L.5.5'] }),
         freezeSkill({ id: 'ela_grammar', label: 'Grammar', subject: 'ELA', games: ['word_quest'], standards: ['L.3.1', 'L.4.1', 'L.5.1'] }),
-        freezeSkill({ id: 'ela_typing_spelling', label: 'Typing & Spelling Fluency', subject: 'ELA', games: ['plane', 'dino'], standards: ['RF.3.3', 'W.3.6', 'L.3.2', 'RF.4.3', 'W.4.6', 'L.4.2', 'RF.5.3', 'W.5.6', 'L.5.2'] }),
+        freezeSkill({ id: 'ela_typing_spelling', label: 'Typing & Spelling Fluency', subject: 'ELA', games: ['plane', 'dino', 'spelling_bee'], standards: ['RF.3.3', 'W.3.6', 'L.3.2', 'RF.4.3', 'W.4.6', 'L.4.2', 'RF.5.3', 'W.5.6', 'L.5.2'] }),
 
         // CA NGSS Science (3)
         freezeSkill({ id: 'science_earth_space', label: 'Earth & Space', subject: 'Science', games: ['science_explorer'], standards: ['3-ESS2-1', '3-ESS3-1', '4-ESS1-1', '4-ESS2-1', '4-ESS3-1', '5-ESS1-1', '5-ESS1-2', '5-ESS2-1', '5-ESS3-1'] }),

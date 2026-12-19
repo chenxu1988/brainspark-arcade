@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spelling Bee — LAUSD Grade 3–5 Arcade</title>
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <header id="hud">
+            <div class="hud-item">SCORE: <span id="score-val">0</span></div>
+            <div class="hud-item">WORD: <span id="word-progress-val">0/10</span></div>
+            <div class="hud-item">ACC: <span id="acc-val">100%</span></div>
+            <div class="hud-item" id="streak-hud">🔥 <span id="streak-val">0</span></div>
+            <span id="fast-track-hud-badge" class="fast-track-hud-badge hidden">⚡ Fast Track</span>
+            <div class="hud-item hidden" id="timed-hud">⏱️ <span id="timed-val">2:00</span></div>
+            <div class="hud-controls">
+                <button id="voice-toggle" class="control-btn active" type="button">🗣️ Voice: On</button>
+                <button id="bgm-toggle" class="control-btn active" type="button">🎵 Music: On</button>
+                <button id="sound-toggle" class="control-btn active" type="button">🔊 Sound: On</button>
+                <button id="hud-pause-btn" class="control-btn" type="button" title="Pause (ESC)">⏸️ Pause</button>
+                <a href="../../index.html" class="arcade-btn secondary hud-hub-btn" title="Arcade Hub">🏠 Hub</a>
+            </div>
+        </header>
+
+        <main id="bee-stage">
+            <section class="bee-card" aria-label="Spelling Bee Stage">
+                <div class="stage-top-row">
+                    <div class="stage-badges">
+                        <span id="mode-badge" class="stage-pill">GRADE 3 · STANDARD</span>
+                        <span id="smart-review-pill" class="stage-pill review hidden">🎯 SMART REVIEW</span>
+                        <span id="voice-source-pill" class="stage-pill voice-pill hidden">✨ Neural Voice</span>
+                    </div>
+                    <div class="progress-track" aria-label="Round progress">
+                        <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div class="bee-hero-row">
+                    <img src="../../assets/spelling-bee-hero.png" class="stage-mascot" alt="Spelling Bee Mascot">
+                    <div class="audio-prompt-area">
+                        <h1 class="stage-prompt-title">Listen carefully and spell the word!</h1>
+                        <div class="audio-btn-row">
+                            <button id="hear-word-btn" class="bee-btn primary" type="button" title="Hear the word again">🔊 Hear Word</button>
+                            <button id="slow-word-btn" class="bee-btn secondary" type="button" title="Hear the word slowly">🐢 Slow Replay</button>
+                            <button id="hear-def-btn" class="bee-btn secondary" type="button" title="Hear and show the definition (no penalty)">📖 Hear Definition</button>
+                            <button id="reveal-letter-btn" class="bee-btn hint" type="button" title="Reveal one letter (halves bonus points)">💡 Reveal Letter</button>
+                        </div>
+                        <p id="hint-note" class="hint-note">Hear Definition is always free · Reveal Letter halves word bonus</p>
+                    </div>
+                </div>
+
+                <div id="definition-box" class="definition-box hidden" aria-live="polite">
+                    <span class="def-label">Definition:</span>
+                    <span id="definition-text"></span>
+                </div>
+
+                <div id="letter-slots" class="letter-slots" aria-label="Letter slots" aria-live="polite"></div>
+
+                <form id="answer-form" class="answer-form" autocomplete="off">
+                    <label for="spelling-input" class="sr-only">Type the spelling word</label>
+                    <input
+                        id="spelling-input"
+                        class="spelling-input"
+                        type="text"
+                        placeholder="Type the word you hear..."
+                        spellcheck="false"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        autocorrect="off"
+                    >
+                    <button id="submit-btn" class="arcade-btn submit-btn" type="submit">Check (Enter)</button>
+                </form>
+
+                <section id="feedback-panel" class="feedback-panel hidden" aria-live="polite">
+                    <div class="feedback-header">
+                        <strong id="feedback-status">Great spelling!</strong>
+                        <span id="feedback-points" class="points-chip">+100 pts</span>
+                    </div>
+                    <div id="diff-legend" class="diff-legend hidden">
+                        <span class="legend-chip correct">✓ Match</span>
+                        <span class="legend-chip wrong">✗ Wrong</span>
+                        <span class="legend-chip missing">◌ Missing</span>
+                        <span class="legend-chip extra">+ Extra</span>
+                    </div>
+                    <div id="diff-tiles" class="diff-tiles" aria-label="Letter-by-letter comparison"></div>
+                    <div id="feedback-answer" class="feedback-answer"></div>
+                    <div id="feedback-def" class="feedback-def"></div>
+                    <div class="feedback-actions">
+                        <button id="next-btn" class="arcade-btn next-btn" type="button">Next Word (Enter) →</button>
+                    </div>
+                </section>
+            </section>
+        </main>
+    </div>
+
+    <!-- Start Menu Modal -->
+    <div id="menu-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+        <div class="modal-card menu-card">
+            <img src="../../assets/spelling-bee-hero.png" class="menu-hero-img" alt="Spelling Bee Mascot">
+            <h1 id="menu-title">🐝 Spelling Bee</h1>
+            <p class="menu-subtitle">Listen to clear voice pronunciations, use definition &amp; letter-slot hints, and master Grade 3–5 or custom spelling words.</p>
+
+            <div id="practice-missed-banner" class="practice-banner hidden"></div>
+
+            <div class="menu-section">
+                <div class="menu-label">Choose Grade Level</div>
+                <div class="grade-selector" role="group" aria-label="Grade Level">
+                    <button class="grade-btn active" data-grade="3" type="button">Grade 3</button>
+                    <button class="grade-btn" data-grade="4" type="button">Grade 4</button>
+                    <button class="grade-btn" data-grade="5" type="button">Grade 5</button>
+                </div>
+            </div>
+
+            <div class="menu-section">
+                <div class="menu-label">Game Mode</div>
+                <div class="mode-selector" role="group" aria-label="Game Mode">
+                    <button id="mode-standard-btn" class="mode-btn active" type="button">🐝 Standard (10 Words)</button>
+                    <button id="mode-timed-btn" class="mode-btn" type="button">⏱️ Timed Mode (2:00)</button>
+                </div>
+            </div>
+
+            <div class="menu-actions">
+                <button id="start-btn" class="arcade-btn primary-cta" type="button">🐝 Start Spelling Bee</button>
+                <button id="toggle-custom-btn" class="arcade-btn secondary" type="button">📝 Custom Spelling List</button>
+                <a href="../../index.html" class="arcade-btn secondary">🏠 Back to Arcade Hub</a>
+            </div>
+
+            <div id="custom-list-panel" class="custom-list-panel hidden">
+                <div class="custom-list-header">
+                    <strong>Custom Spelling List</strong>
+                    <span id="custom-count-badge" class="custom-count-badge">0 saved</span>
+                </div>
+                <p class="custom-list-help">Enter words separated by commas or new lines (letters and hyphens only, 2–24 characters). Saved per student profile.</p>
+                <textarea id="custom-words-input" class="custom-words-input" rows="3" placeholder="e.g. astronaut, butterfly, champion, volcano"></textarea>
+                <div id="custom-list-msg" class="custom-list-msg"></div>
+                <div class="custom-list-actions">
+                    <button id="play-custom-btn" class="arcade-btn" type="button">▶ Save &amp; Play Custom List</button>
+                    <button id="clear-custom-btn" class="arcade-btn secondary" type="button">Clear List</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="modal-card compact-card">
+            <h2 id="pause-title">⏸️ Game Paused</h2>
+            <p class="menu-subtitle">Take a breather! Audio is paused until you resume.</p>
+            <div class="modal-stack">
+                <button id="resume-btn" class="arcade-btn primary-cta" type="button">▶ Resume (Esc)</button>
+                <button id="pause-restart-btn" class="arcade-btn secondary" type="button">🔄 Restart Round</button>
+                <button id="pause-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                <a href="../../index.html" class="arcade-btn secondary">🏠 Back to Arcade Hub</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- End Modal -->
+    <div id="end-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+        <div class="modal-card end-card">
+            <h2 id="end-title">🏆 Spelling Bee Complete!</h2>
+            <p id="end-subtitle" class="menu-subtitle">Awesome job spelling your words!</p>
+
+            <div class="end-stats-grid">
+                <div class="end-stat-box">
+                    <div class="end-stat-label">Score</div>
+                    <div id="end-score" class="end-stat-val">0</div>
+                </div>
+                <div class="end-stat-box">
+                    <div class="end-stat-label">Accuracy</div>
+                    <div id="end-acc" class="end-stat-val">0%</div>
+                </div>
+                <div class="end-stat-box">
+                    <div class="end-stat-label">Words Spelled</div>
+                    <div id="end-words" class="end-stat-val">0/10</div>
+                </div>
+                <div class="end-stat-box">
+                    <div class="end-stat-label">Stars Earned</div>
+                    <div id="end-stars" class="end-stat-val">⭐ 0</div>
+                </div>
+            </div>
+
+            <div id="end-badges-row" class="end-badges-row hidden"></div>
+
+            <div id="end-missed-wrap" class="end-missed-wrap hidden">
+                <div class="end-missed-title">Words to Review</div>
+                <div id="end-missed-list" class="end-missed-list"></div>
+            </div>
+
+            <div class="modal-actions-row">
+                <button id="play-again-btn" class="arcade-btn primary-cta" type="button">🐝 Play Again</button>
+                <button id="practice-missed-btn" class="arcade-btn secondary hidden" type="button">🎯 Practice Missed</button>
+                <button id="end-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                <a href="../../index.html" class="arcade-btn secondary">🏠 Back to Arcade Hub</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="../../shared/profile.js"></script>
+    <script src="../../shared/skills.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../assets/voice/manifest.js"></script>
+    <script src="../../shared/game-shell.js"></script>
+    <script src="../../db/ela-words.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

@@ -75,7 +75,7 @@ test('ArcadeSkills exposes 19 canonical Skill Areas with subject counts and stan
     assert.strictEqual(ArcadeSkills.getSkillsBySubject('Social Studies').length, 2);
 
     assert.deepStrictEqual(Array.from(ArcadeSkills.getSkill('social_geography').games), ['us_states', 'castle_siege']);
-    assert.deepStrictEqual(Array.from(ArcadeSkills.getSkill('ela_typing_spelling').games), ['plane', 'dino']);
+    assert.deepStrictEqual(Array.from(ArcadeSkills.getSkill('ela_typing_spelling').games), ['plane', 'dino', 'spelling_bee']);
     assert.strictEqual(ArcadeSkills.getSkill('nonexistent_skill'), null);
     assert.strictEqual(ArcadeSkills.getSkillForStandard('CA.CCSS.3.OA.A.1'), null);
 });
