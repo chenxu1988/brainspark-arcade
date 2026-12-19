@@ -1,0 +1,177 @@
+[
+  {
+    "id": "g3_rl_07",
+    "grade": 3,
+    "genre": "RL",
+    "title": "The Crow and the Pitcher (Aesop)",
+    "source": "project-gutenberg",
+    "sentences": [
+      "On a hot summer afternoon, a thirsty crow spotted a tall clay pitcher near a garden wall.",
+      "The bird flew down eagerly, only to discover a shallow pool of water resting near the very bottom.",
+      "No matter how far the crow stretched its beak, it could not reach a single cool drop.",
+      "Instead of flying away in defeat, the crow noticed smooth pebbles scattered along the dry path.",
+      "One by one, the crow dropped pebbles into the pitcher until the water rose high enough to drink."
+    ],
+    "questions": [
+      {
+        "id": "q1",
+        "skill": "inference",
+        "type": "mcq",
+        "standard": "RL.3.1",
+        "prompt": "Why did dropping pebbles into the pitcher solve the crow's problem?",
+        "choices": [
+          "The pebbles took up space at the bottom and pushed the water higher.",
+          "The pebbles melted inside the warm pitcher to create fresh water.",
+          "The pebbles cracked the clay wall so water spilled onto the path.",
+          "The pebbles frightened away other birds waiting near the garden."
+        ],
+        "answerIndex": 0,
+        "evidenceSentences": [4],
+        "explanation": "Sentence 5 shows that dropping pebbles into the pitcher caused the water level to rise high enough to reach."
+      },
+      {
+        "id": "q2",
+        "skill": "evidence",
+        "type": "evidence",
+        "standard": "RL.3.1",
+        "prompt": "Select the sentence that explains why the crow could not drink at first.",
+        "evidenceSentences": [2],
+        "explanation": "Sentence 3 states that no matter how far the crow stretched its beak, it could not reach the water."
+      },
+      {
+        "id": "q3",
+        "skill": "main_idea",
+        "type": "mcq",
+        "standard": "RL.3.2",
+        "prompt": "What central lesson does this Aesop fable teach?",
+        "choices": [
+          "Patient thinking and clever effort can solve a tough problem.",
+          "Garden pitchers should always be filled to the top.",
+          "Crows prefer shiny pebbles over cool summer water.",
+          "Hot afternoons make flying faster than walking."
+        ],
+        "answerIndex": 0,
+        "evidenceSentences": [3, 4],
+        "explanation": "Rather than giving up, the crow thought of a clever plan and worked steadily until it succeeded."
+      }
+    ]
+  },
+  {
+    "id": "g4_rl_07",
+    "grade": 4,
+    "genre": "RL",
+    "title": "The North Wind and the Sun (Aesop)",
+    "source": "project-gutenberg",
+    "sentences": [
+      "The North Wind and the Sun argued over which of them possessed greater strength across the open valley.",
+      "Below them, a traveler walked along a winding road wearing a thick wool cloak fastened around his shoulders.",
+      "They agreed that whoever could persuade the traveler to remove his cloak first would be declared the stronger.",
+      "The North Wind went first, roaring through the trees with freezing gusts that rattled every branch.",
+      "Yet the harder the wind blew, the more tightly the shivering traveler wrapped the heavy cloak around himself.",
+      "Next, the Sun stepped from behind a cloud and sent gentle, steady warmth down onto the road.",
+      "Soon the traveler grew comfortable, unfastened his heavy cloak, and carried it draped over one arm."
+    ],
+    "questions": [
+      {
+        "id": "q1",
+        "skill": "inference",
+        "type": "mcq",
+        "standard": "RL.4.1",
+        "prompt": "Why did the North Wind's fierce gusts fail to remove the traveler's cloak?",
+        "choices": [
+          "The freezing wind made the traveler cold, so he held the cloak even closer.",
+          "The traveler tied his cloak to a tall oak tree beside the winding road.",
+          "The North Wind blew only at night when the traveler was indoors.",
+          "The wool cloak was too heavy for any wind to lift off the ground."
+        ],
+        "answerIndex": 0,
+        "evidenceSentences": [4],
+        "explanation": "Sentence 5 explains that the harder the wind blew, the more tightly the shivering traveler wrapped his cloak."
+      },
+      {
+        "id": "q2",
+        "skill": "evidence",
+        "type": "evidence",
+        "standard": "RL.4.1",
+        "prompt": "Select the sentence that shows the exact rule the Wind and the Sun agreed on.",
+        "evidenceSentences": [2],
+        "explanation": "Sentence 3 states they agreed whoever made the traveler remove his cloak first was stronger."
+      },
+      {
+        "id": "q3",
+        "skill": "main_idea",
+        "type": "mcq",
+        "standard": "RL.4.2",
+        "prompt": "What theme best summarizes this classic fable?",
+        "choices": [
+          "Gentle persuasion succeeds where harsh force only meets resistance.",
+          "Wool cloaks are useful only during winter mountain storms.",
+          "The Sun and the Wind never share the same sky.",
+          "Travelers should avoid winding valley roads in afternoon."
+        ],
+        "answerIndex": 0,
+        "evidenceSentences": [4, 5, 6],
+        "explanation": "Forceful gusts made the traveler resist, while gentle warmth convinced him to take off his cloak."
+      }
+    ]
+  },
+  {
+    "id": "g5_rl_07",
+    "grade": 5,
+    "genre": "RL",
+    "title": "The Bundle of Sticks (Aesop)",
+    "source": "project-gutenberg",
+    "sentences": [
+      "An elderly woodcarver noticed that his three apprentices spent more time arguing over tools than helping one another finish orders.",
+      "One evening, he gathered a dozen slender birch sticks, tied them tightly together with twine, and placed the bundle on the workbench.",
+      "He challenged each apprentice to snap the tied bundle across his knee using all his strength.",
+      "The first apprentice strained with red cheeks, the second tried bracing his shoulder, and the third pulled with both hands, yet the bundle barely bent.",
+      "Without saying a word, the woodcarver untied the twine and handed each apprentice four single sticks from the pile.",
+      "With a light flick of their wrists, the apprentices snapped every single stick in half within seconds.",
+      "The woodcarver smiled and explained that people, like birch sticks, are easily broken when divided but remarkably strong when united."
+    ],
+    "questions": [
+      {
+        "id": "q1",
+        "skill": "inference",
+        "type": "mcq",
+        "standard": "RL.5.1",
+        "prompt": "Why did the woodcarver wait until after all three apprentices failed before untying the bundle?",
+        "choices": [
+          "He wanted them to experience how strong the sticks were together before seeing how fragile one stick was alone.",
+          "He forgot where he had placed the workshop knife needed to cut the twine.",
+          "He hoped the third apprentice would injure his knee on the thick birch wood.",
+          "He needed the apprentices to break the sticks into kindling for the stove."
+        ],
+        "answerIndex": 0,
+        "evidenceSentences": [3, 4, 6],
+        "explanation": "By letting them test the tied bundle first and the single sticks second, the woodcarver made the contrast unforgettable."
+      },
+      {
+        "id": "q2",
+        "skill": "evidence",
+        "type": "evidence",
+        "standard": "RL.5.1",
+        "prompt": "Select the sentence that describes the problem in the workshop before the lesson.",
+        "evidenceSentences": [0],
+        "explanation": "Sentence 1 explains that the three apprentices spent more time arguing over tools than helping one another."
+      },
+      {
+        "id": "q3",
+        "skill": "main_idea",
+        "type": "mcq",
+        "standard": "RL.5.2",
+        "prompt": "Which theme best captures the message of the story?",
+        "choices": [
+          "Cooperation gives a group strength that individuals working against one another cannot match.",
+          "Birch wood should never be tied with twine before carving furniture.",
+          "Apprentices learn faster when they work alone in separate rooms.",
+          "Older craftspeople are always physically stronger than younger workers."
+        ],
+        "answerIndex": 0,
+        "evidenceSentences": [5, 6],
+        "explanation": "The woodcarver compares the apprentices to the sticks: fragile when divided, strong when united."
+      }
+    ]
+  }
+]

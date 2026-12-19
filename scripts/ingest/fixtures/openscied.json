@@ -1,0 +1,47 @@
+[
+  {
+    "grade": 3,
+    "standard": "3-PS2-1",
+    "source": "openscied",
+    "topic": "forces",
+    "prompt": "Two teams pull on opposite ends of a rope with equal force. How does the rope move?",
+    "choices": [
+      "The rope stays still because forces balance",
+      "The rope snaps into two equal pieces",
+      "The rope moves toward the heavier team",
+      "The rope speeds up toward both sides"
+    ],
+    "answer": "The rope stays still because forces balance",
+    "explain": "Equal forces in opposite directions are balanced, so motion does not change."
+  },
+  {
+    "grade": 4,
+    "standard": "4-PS4-1",
+    "source": "openscied",
+    "topic": "waves",
+    "prompt": "When you shake a jump rope up and down with more energy, what wave property increases?",
+    "choices": [
+      "Wave amplitude grows taller",
+      "Rope mass grows heavier",
+      "Gravity pulls less downward",
+      "Wave speed drops to zero"
+    ],
+    "answer": "Wave amplitude grows taller",
+    "explain": "Greater energy produces taller wave peaks, which means a larger amplitude."
+  },
+  {
+    "grade": 5,
+    "standard": "5-PS1-2",
+    "source": "openscied",
+    "topic": "matter",
+    "prompt": "A student dissolves 10 grams of salt into 100 grams of water inside a sealed cup. What is the total weight?",
+    "choices": [
+      "110 grams because matter is conserved",
+      "100 grams because the salt vanished",
+      "90 grams because water absorbed salt",
+      "120 grams because liquids weigh more"
+    ],
+    "answer": "110 grams because matter is conserved",
+    "explain": "Dissolving mixes particles without destroying matter, so total weight stays 10 + 100 = 110 grams."
+  }
+]

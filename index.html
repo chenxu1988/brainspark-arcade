@@ -378,8 +378,96 @@
             font-weight: 700;
         }
         .hub-footer a:hover,
-        .report-adult-links a:hover {
+        .report-adult-links a:hover,
+        .footer-link-btn:hover {
             text-decoration: underline;
+        }
+        .footer-link-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            font: inherit;
+            color: var(--arcade-blue);
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .credits-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 55vh;
+            overflow-y: auto;
+            margin: 12px 0;
+        }
+        .credits-card {
+            background: #ffffff;
+            border: 2px solid #bae6fd;
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 0.88rem;
+            line-height: 1.45;
+        }
+        .credits-card-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+        .credits-license {
+            font-size: 0.74rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #7dd3fc;
+        }
+        .report-std-toggle {
+            margin-left: 8px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1.5px solid #bae6fd;
+            background: #f0f9ff;
+            color: #0369a1;
+            font-size: 0.74rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .report-std-toggle:hover {
+            background: #e0f2fe;
+        }
+        .report-standards-row td {
+            background: #f8fafc;
+            padding: 8px 12px;
+        }
+        .report-std-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .report-std-item {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.82rem;
+            padding: 4px 8px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+        .report-std-code {
+            font-weight: 800;
+            color: #0c4a6e;
+            margin-right: 6px;
+        }
+        .report-std-meta {
+            font-weight: 700;
+            color: var(--arcade-muted);
+            white-space: nowrap;
         }
         .report-adult-links {
             margin-top: 16px;
@@ -688,7 +776,10 @@
 
     <footer class="hub-footer">
         <span>100% Free · Ad-Free · Zero Trackers · Local-Only Progress</span>
-        <a href="privacy.html">🔒 Privacy Notice</a>
+        <span style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="open-credits-btn" class="footer-link-btn">📚 Credits &amp; OER Sources</button>
+            <a href="privacy.html">🔒 Privacy Notice</a>
+        </span>
     </footer>
 
     <!-- Parent / Teacher Progress Report Modal -->
@@ -895,8 +986,23 @@
         </div>
     </div>
 
+    <!-- Credits & OER Sources Modal -->
+    <div id="credits-modal" class="arcade-modal" aria-hidden="true" role="dialog" aria-labelledby="credits-modal-title">
+        <div class="arcade-modal-card">
+            <h2 id="credits-modal-title" style="margin: 0 0 6px; color: var(--arcade-blue);">📚 Credits &amp; Open Educational Resources</h2>
+            <p style="margin: 0 0 10px; color: var(--arcade-muted); font-size: 0.9rem;">All external curriculum standards, lexicons, and public-domain texts are curated offline under commercial-safe open licenses.</p>
+            <div id="credits-sources-list" class="credits-list"></div>
+            <p id="credits-pd-note" style="margin: 8px 0 0; font-size: 0.82rem; color: var(--arcade-muted);"></p>
+            <div class="modal-actions" style="justify-content:flex-end;">
+                <button id="close-credits-btn" class="arcade-btn" type="button">Close</button>
+            </div>
+        </div>
+    </div>
+
     <script src="shared/profile.js"></script>
     <script src="shared/skills.js"></script>
+    <script src="db/standards-catalog.js"></script>
+    <script src="db/sources.js"></script>
     <script src="shared/audio.js"></script>
     <script>
         function renderRankProgress(rank, { labelEl, xpEl, barEl, fillEl, xpText }) {
@@ -1421,6 +1527,19 @@
             return span;
         }
 
+        const expandedReportSkills = new Set();
+
+        function getCatalogStandardsForSkill(skillId, gradeFilter) {
+            const cat = window.ArcadeDB && window.ArcadeDB.standardsCatalog;
+            const list = (cat && Array.isArray(cat.standards)) ? cat.standards : [];
+            const gNum = gradeFilter ? Number(gradeFilter) : null;
+            return list.filter((entry) => {
+                if (!entry || entry.skillId !== skillId) return false;
+                if (!gNum) return true;
+                return Array.isArray(entry.grades) ? entry.grades.includes(gNum) : entry.grade === gNum;
+            });
+        }
+
         function renderReportTriageBoard(profile) {
             const skillsApi = window.ArcadeSkills;
             const profileApi = window.ArcadeProfile;
@@ -1595,11 +1714,26 @@
                 tbody.innerHTML = '';
                 enriched.forEach(s => {
                     const tr = document.createElement('tr');
+                    const mappedStandards = getCatalogStandardsForSkill(s.id, gradeFilter);
+                    const isExpanded = expandedReportSkills.has(s.id);
 
                     const tdSkill = document.createElement('td');
                     const strongEl = document.createElement('strong');
                     strongEl.textContent = s.ftActive ? `${s.label} ⚡` : s.label;
                     tdSkill.appendChild(strongEl);
+                    if (mappedStandards.length > 0) {
+                        const toggleStdBtn = document.createElement('button');
+                        toggleStdBtn.type = 'button';
+                        toggleStdBtn.className = 'report-std-toggle';
+                        toggleStdBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+                        toggleStdBtn.textContent = `${isExpanded ? '▾' : '▸'} ${mappedStandards.length} stds`;
+                        toggleStdBtn.addEventListener('click', () => {
+                            if (expandedReportSkills.has(s.id)) expandedReportSkills.delete(s.id);
+                            else expandedReportSkills.add(s.id);
+                            renderReportTriageBoard(profile);
+                        });
+                        tdSkill.appendChild(toggleStdBtn);
+                    }
 
                     const tdSubject = document.createElement('td');
                     tdSubject.style.color = 'var(--arcade-muted)';
@@ -1620,6 +1754,46 @@
                     tr.appendChild(tdStatus);
                     tr.appendChild(tdTrend);
                     tbody.appendChild(tr);
+
+                    if (isExpanded && mappedStandards.length > 0) {
+                        const detailTr = document.createElement('tr');
+                        detailTr.className = 'report-standards-row';
+                        const detailTd = document.createElement('td');
+                        detailTd.colSpan = 5;
+                        const listEl = document.createElement('div');
+                        listEl.className = 'report-std-list';
+                        mappedStandards.forEach((std) => {
+                            const row = document.createElement('div');
+                            row.className = 'report-std-item';
+
+                            const left = document.createElement('span');
+                            const codeSpan = document.createElement('span');
+                            codeSpan.className = 'report-std-code';
+                            codeSpan.textContent = std.code;
+                            left.appendChild(codeSpan);
+                            left.appendChild(document.createTextNode(std.shortTitle));
+
+                            const right = document.createElement('span');
+                            right.className = 'report-std-meta';
+                            const stdStat = profileApi.getStandardStats
+                                ? profileApi.getStandardStats(std.code, { profile })
+                                : { attempts: 0, correct: 0, accuracy: null };
+                            if (stdStat.attempts > 0) {
+                                right.textContent = `${stdStat.accuracy}% (${stdStat.correct}/${stdStat.attempts})`;
+                            } else if (s.perf.accuracy !== null) {
+                                right.textContent = `${s.perf.accuracy}% (via skill)`;
+                            } else {
+                                right.textContent = 'Not yet practiced';
+                            }
+
+                            row.appendChild(left);
+                            row.appendChild(right);
+                            listEl.appendChild(row);
+                        });
+                        detailTd.appendChild(listEl);
+                        detailTr.appendChild(detailTd);
+                        tbody.appendChild(detailTr);
+                    }
                 });
             }
         }
@@ -2115,6 +2289,90 @@
         }
 
         renderHub();
+
+        // --- Credits & OER Sources Modal ---
+        const creditsModal = document.getElementById('credits-modal');
+        const openCreditsBtn = document.getElementById('open-credits-btn');
+        const closeCreditsBtn = document.getElementById('close-credits-btn');
+
+        function renderCreditsModal() {
+            const listEl = document.getElementById('credits-sources-list');
+            const noteEl = document.getElementById('credits-pd-note');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+            const reg = window.ArcadeDB && window.ArcadeDB.sources;
+            const sources = (reg && Array.isArray(reg.sources)) ? reg.sources : [];
+            const attributed = sources.filter((src) => src && src.attributionRequired);
+            const otherCount = sources.length - attributed.length;
+
+            attributed.forEach((src) => {
+                const card = document.createElement('div');
+                card.className = 'credits-card';
+
+                const head = document.createElement('div');
+                head.className = 'credits-card-head';
+                const title = document.createElement('strong');
+                title.textContent = src.name;
+                const badge = document.createElement('span');
+                badge.className = 'credits-license';
+                badge.textContent = src.license;
+                head.appendChild(title);
+                head.appendChild(badge);
+                card.appendChild(head);
+
+                const body = document.createElement('div');
+                body.textContent = src.attributionText || src.notes || '';
+                card.appendChild(body);
+
+                if (src.url && /^https?:\/\//i.test(src.url)) {
+                    const linkWrap = document.createElement('div');
+                    linkWrap.style.marginTop = '4px';
+                    const a = document.createElement('a');
+                    a.href = src.url;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.textContent = src.url;
+                    a.style.fontSize = '0.8rem';
+                    linkWrap.appendChild(a);
+                    card.appendChild(linkWrap);
+                }
+
+                listEl.appendChild(card);
+            });
+
+            if (noteEl) {
+                noteEl.textContent = otherCount > 0
+                    ? `Plus ${otherCount} Public Domain / Arcade Original sources (USPS, US Census, NASA/NOAA/USGS, Library of Congress).`
+                    : '';
+            }
+        }
+
+        function closeCreditsModal() {
+            if (!creditsModal) return;
+            creditsModal.classList.remove('active');
+            creditsModal.setAttribute('aria-hidden', 'true');
+        }
+
+        if (openCreditsBtn && creditsModal) {
+            openCreditsBtn.addEventListener('click', () => {
+                renderCreditsModal();
+                creditsModal.classList.add('active');
+                creditsModal.setAttribute('aria-hidden', 'false');
+            });
+        }
+        if (closeCreditsBtn) {
+            closeCreditsBtn.addEventListener('click', closeCreditsModal);
+        }
+        if (creditsModal) {
+            creditsModal.addEventListener('click', (e) => {
+                if (e.target === creditsModal) closeCreditsModal();
+            });
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && creditsModal && creditsModal.classList.contains('active')) {
+                closeCreditsModal();
+            }
+        });
     </script>
 </body>
 </html>

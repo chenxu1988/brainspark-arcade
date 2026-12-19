@@ -1,0 +1,47 @@
+[
+  {
+    "grade": 3,
+    "domain": "science",
+    "standard": "3-ESS2-1",
+    "source": "nasa-noaa-usgs",
+    "prompt": "Which tool do meteorologists use to measure daily rainfall amounts?",
+    "choices": [
+      "A rain gauge",
+      "A wind vane",
+      "A thermometer",
+      "A barometer"
+    ],
+    "answer": "A rain gauge",
+    "explain": "A rain gauge collects and measures precipitation in millimeters or inches."
+  },
+  {
+    "grade": 4,
+    "domain": "science",
+    "standard": "4-ESS2-1",
+    "source": "nasa-noaa-usgs",
+    "prompt": "What process happens when river water carries broken rock pieces downstream?",
+    "choices": [
+      "Erosion moves sediment downstream",
+      "Condensation forms water droplets",
+      "Evaporation lifts water vapor",
+      "Magnetism pulls iron toward poles"
+    ],
+    "answer": "Erosion moves sediment downstream",
+    "explain": "Erosion is the movement of weathered rock and soil by water, wind, or ice."
+  },
+  {
+    "grade": 5,
+    "domain": "history",
+    "standard": "HSS.5.7",
+    "source": "library-of-congress",
+    "prompt": "Why does the U.S. Constitution divide government power into three branches?",
+    "choices": [
+      "To balance power with checks and balances",
+      "To give one leader control over all laws",
+      "To let states print separate paper money",
+      "To replace state courts with local towns"
+    ],
+    "answer": "To balance power with checks and balances",
+    "explain": "Separation of powers lets the legislative, executive, and judicial branches check one another."
+  }
+]

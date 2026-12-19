@@ -317,6 +317,24 @@
         return out;
     }
 
+    function normalizeStandardStats(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+        const out = {};
+        Object.keys(raw).forEach((rawKey) => {
+            const code = String(rawKey || '').trim().toUpperCase();
+            if (!code) return;
+            const entry = raw[rawKey];
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+            const rawAttempts = Number(entry.attempts);
+            const attempts = Number.isFinite(rawAttempts) && rawAttempts > 0 ? Math.round(rawAttempts) : 0;
+            const rawCorrect = Number(entry.correct);
+            const correct = Number.isFinite(rawCorrect) ? Math.max(0, Math.min(attempts, Math.round(rawCorrect))) : 0;
+            const lastSeen = typeof entry.lastSeen === 'string' ? entry.lastSeen : '';
+            out[code] = { attempts, correct, lastSeen };
+        });
+        return out;
+    }
+
     function createDefaultProfile() {
         return {
             profileId: generateProfileId(),
@@ -337,6 +355,7 @@
             gameData: {},
             mastery: {},
             skillStats: {},
+            standardStats: {},
             missedLog: [],
             clearedMissed: {}
         };
@@ -367,6 +386,7 @@
             gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
             mastery: (parsed.mastery && typeof parsed.mastery === 'object') ? parsed.mastery : {},
             skillStats: normalizeSkillStats(parsed.skillStats),
+            standardStats: normalizeStandardStats(parsed.standardStats),
             badges: dedupeStrings(parsed.badges),
             unlocks: dedupeStrings(parsed.unlocks),
             stickers: dedupeStrings(parsed.stickers),
@@ -1135,6 +1155,47 @@
         });
     }
 
+    function recordStandardBreakdown(profile, standardBreakdown, sessionIso) {
+        if (!standardBreakdown || typeof standardBreakdown !== 'object' || Array.isArray(standardBreakdown)) return;
+        if (!profile.standardStats || typeof profile.standardStats !== 'object') profile.standardStats = {};
+
+        Object.keys(standardBreakdown).forEach((rawCode) => {
+            const code = String(rawCode || '').trim().toUpperCase();
+            if (!code) return;
+            const item = standardBreakdown[rawCode];
+            if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+            const rawTotal = Number(item.total);
+            if (!Number.isFinite(rawTotal)) return;
+            const total = Math.round(rawTotal);
+            if (total <= 0) return;
+            const rawCorrect = Number(item.correct);
+            const correct = Number.isFinite(rawCorrect) ? Math.max(0, Math.min(total, Math.round(rawCorrect))) : 0;
+
+            const prev = profile.standardStats[code] || { attempts: 0, correct: 0, lastSeen: '' };
+            prev.attempts = (Number(prev.attempts) || 0) + total;
+            prev.correct = Math.min(prev.attempts, (Number(prev.correct) || 0) + correct);
+            prev.lastSeen = maxIsoTimestamp(prev.lastSeen, sessionIso) || sessionIso;
+            profile.standardStats[code] = prev;
+        });
+    }
+
+    function getStandardStats(code, options = {}) {
+        const cleanCode = String(code || '').trim().toUpperCase();
+        const profile = resolveProfileFromOptions(options);
+        const entry = (cleanCode && profile.standardStats && profile.standardStats[cleanCode]) || null;
+        const attempts = entry ? Math.max(0, Number(entry.attempts) || 0) : 0;
+        const correct = entry ? Math.max(0, Math.min(attempts, Number(entry.correct) || 0)) : 0;
+        const accuracy = attempts > 0 ? Math.round((correct / attempts) * 1000) / 10 : null;
+        const lastSeen = entry && typeof entry.lastSeen === 'string' ? entry.lastSeen : '';
+        return {
+            code: cleanCode,
+            attempts,
+            correct,
+            accuracy,
+            lastSeen
+        };
+    }
+
     function getSkillPerformance(skillId, options = {}) {
         const cleanId = String(skillId || '').trim();
         const opts = (options && typeof options === 'object') ? options : {};
@@ -1238,6 +1299,7 @@
             attempts = null,
             masteryThresholds = null,
             skillBreakdown = null,
+            standardBreakdown = null,
             now = new Date()
         } = options;
 
@@ -1291,6 +1353,7 @@
 
         logMissedItems(profile, gameId, missedItems);
         recordSkillBreakdown(profile, gameId, gradeKey, skillBreakdown, sessionDate.toISOString());
+        recordStandardBreakdown(profile, standardBreakdown, sessionDate.toISOString());
         commitProfile(store, activeUser, profile);
 
         return {
@@ -1603,6 +1666,17 @@
             };
         });
 
+        const standardStats = {};
+        const standardKeys = new Set([...Object.keys(local.standardStats || {}), ...Object.keys(remote.standardStats || {})]);
+        standardKeys.forEach((code) => {
+            const ls = (local.standardStats && local.standardStats[code]) || null;
+            const rs = (remote.standardStats && remote.standardStats[code]) || null;
+            const attempts = Math.max(Number(ls && ls.attempts) || 0, Number(rs && rs.attempts) || 0);
+            const correct = Math.min(attempts, Math.max(Number(ls && ls.correct) || 0, Number(rs && rs.correct) || 0));
+            const lastSeen = maxIsoTimestamp(ls && ls.lastSeen, rs && rs.lastSeen) || '';
+            standardStats[code] = { attempts, correct, lastSeen };
+        });
+
         const lastPlayDate = maxString(local.streak.lastPlayDate, remote.streak.lastPlayDate);
         const graceWeek = maxString(local.streak.graceWeek, remote.streak.graceWeek);
 
@@ -1634,6 +1708,7 @@
             gameData,
             mastery,
             skillStats,
+            standardStats,
             missedLog,
             clearedMissed
         });
@@ -1741,6 +1816,7 @@
         getMasteryRanks,
         getSkillPerformance,
         getAllSkillPerformance,
+        getStandardStats,
         getSkillWeights,
         pickWeightedSkill,
         isFastTrackActive,

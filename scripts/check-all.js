@@ -99,7 +99,8 @@ const jsFiles = [
     ...gameJsFiles,
     ...listJsFiles(path.join(rootDir, 'shared')),
     ...listJsFiles(path.join(rootDir, 'db')),
-    ...listJsFiles(path.join(rootDir, 'scripts'))
+    ...listJsFiles(path.join(rootDir, 'scripts')),
+    ...listJsFiles(path.join(rootDir, 'scripts', 'ingest'))
 ];
 
 for (const file of jsFiles) {
@@ -118,8 +119,8 @@ if (dbRes.status !== 0) {
     console.log(dbRes.stdout.trim());
 }
 
-// 2b. Run ArcadeProfile, ArcadeShell, Pattern Factory, Smart Review, and Audio unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-smart-review.js', 'test-audio.js']) {
+// 2b. Run ArcadeProfile, ArcadeShell, Pattern Factory, Smart Review, Standards Catalog, and Audio unit test harnesses
+for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-standards-catalog.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-smart-review.js', 'test-audio.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });
@@ -184,6 +185,17 @@ if (!fs.existsSync(skillsPath)) {
                     canonicalSkillIds.add(s.id);
                 }
             });
+            const catalogPath = path.join(rootDir, 'db', 'standards-catalog.json');
+            if (fs.existsSync(catalogPath)) {
+                const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+                (catalog.standards || []).forEach((entry, idx) => {
+                    if (!canonicalSkillIds.has(entry.skillId)) {
+                        fail(`db/standards-catalog.json[${idx}] (${entry.code}): unknown skillId "${entry.skillId}" (not in shared/skills.js)`);
+                    } else if (sandbox.ArcadeSkills.getSkillForStandard(entry.code) !== entry.skillId) {
+                        fail(`db/standards-catalog.json[${idx}] (${entry.code}): shared/skills.js getSkillForStandard mismatch`);
+                    }
+                });
+            }
         }
     } catch (err) {
         fail(`shared/skills.js: failed to load registry: ${err.message}`);

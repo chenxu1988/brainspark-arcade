@@ -787,12 +787,18 @@
         return (g === 3 || g === 4 || g === 5) ? g : 3;
     }
 
+    function runBuilder(builder, rng, seed) {
+        const order = builder(rng, seed);
+        if (order && !order.source) order.source = 'arcade-original';
+        return order;
+    }
+
     function reconstruct(meta) {
         if (!meta || typeof meta !== 'object') return null;
         const builder = BUILDERS[meta.templateId];
         if (!builder) return null;
         const seed = (Number(meta.seed) >>> 0) || 1;
-        return builder(createRng(seed), seed);
+        return runBuilder(builder, createRng(seed), seed);
     }
 
     function generateOrder(grade, topic, seed) {
@@ -804,7 +810,7 @@
             : (rng() < 0.5 ? 'place_value' : 'word_problem');
         const pool = GRADE_TEMPLATES[g][t];
         const templateId = pool[safeSeed % pool.length];
-        return BUILDERS[templateId](createRng(safeSeed), safeSeed);
+        return runBuilder(BUILDERS[templateId], createRng(safeSeed), safeSeed);
     }
 
     function generateShift(grade, options) {
@@ -839,7 +845,7 @@
             const pool = GRADE_TEMPLATES[g][slotTopic];
             const templateId = pool[(idx + offset) % pool.length];
             const itemSeed = ((baseSeed + idx * 997 + offset * 313) >>> 0) || 1;
-            const order = BUILDERS[templateId](createRng(itemSeed), itemSeed);
+            const order = runBuilder(BUILDERS[templateId], createRng(itemSeed), itemSeed);
             offset++;
             if (seenKeys.has(order.key)) continue;
             orders.push(order);

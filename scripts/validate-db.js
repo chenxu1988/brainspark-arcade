@@ -6,26 +6,199 @@ const vm = require('vm');
 
 const dbDir = path.join(__dirname, '..', 'db');
 const profilePath = path.join(__dirname, '..', 'shared', 'profile.js');
+const skillsPath = path.join(__dirname, '..', 'shared', 'skills.js');
+const catalogJsonPath = path.join(dbDir, 'standards-catalog.json');
+const sourcesJsonPath = path.join(dbDir, 'sources.json');
+const { checkSync } = require('./sync-catalog-js');
+
 const sandbox = { window: {}, Promise, Error, TypeError, Object, Array, Set, Map, JSON, Date, Math, Number, String, Boolean };
 sandbox.global = sandbox;
 sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 
-for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js', 'us-states-bank.js']) {
+vm.runInNewContext(fs.readFileSync(skillsPath, 'utf8'), sandbox, { filename: 'shared/skills.js' });
+for (const file of ['standards-catalog.js', 'sources.js', 'ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js', 'us-states-bank.js']) {
     const code = fs.readFileSync(path.join(dbDir, file), 'utf8');
     vm.runInNewContext(code, sandbox, { filename: file });
 }
 vm.runInNewContext(fs.readFileSync(profilePath, 'utf8'), sandbox, { filename: 'shared/profile.js' });
 
 const db = sandbox.window.ArcadeDB;
+const skillsApi = sandbox.window.ArcadeSkills;
 let failures = 0;
+let warnings = 0;
 
 function fail(msg) {
     console.error('FAIL:', msg);
     failures++;
 }
 
-// 1. Check Plane ELA words for cross-grade overlaps
+function warn(msg) {
+    console.warn('WARN:', msg);
+    warnings++;
+}
+
+// 0. Validate standards-catalog.json, sources.json, and .json/.js wrapper sync
+const syncRes = checkSync();
+if (!syncRes.ok) {
+    fail(`Catalog/sources JS wrappers out of sync: ${syncRes.outOfSync.join(', ')} (run "node scripts/sync-catalog-js.js")`);
+}
+
+const catalogData = JSON.parse(fs.readFileSync(catalogJsonPath, 'utf8'));
+const sourcesData = JSON.parse(fs.readFileSync(sourcesJsonPath, 'utf8'));
+const catalogIndex = new Map();
+const approvedSources = new Set();
+
+const VALID_FRAMEWORKS = new Set(['CA-CCSS-Math', 'CA-CCSS-ELA', 'CA-NGSS', 'CA-HSS']);
+const APPROVED_LICENSES = new Set(['Public Domain', 'CC0-1.0', 'CC BY 4.0', 'MIT', 'BSD', 'Datamuse', 'Arcade Original']);
+
+if (!catalogData || !Array.isArray(catalogData.standards)) {
+    fail('standards-catalog.json: missing standards array');
+} else {
+    catalogData.standards.forEach((entry, idx) => {
+        const pfx = `standards-catalog[${idx}] (${entry && entry.code || 'no-code'})`;
+        if (!entry || typeof entry.code !== 'string' || !entry.code.trim()) {
+            fail(`${pfx}: missing code`);
+            return;
+        }
+        const code = entry.code.trim().toUpperCase();
+        if (!VALID_FRAMEWORKS.has(entry.framework)) fail(`${pfx}: invalid framework "${entry.framework}"`);
+        if (![3, 4, 5].includes(entry.grade)) fail(`${pfx}: invalid grade "${entry.grade}"`);
+        if (!skillsApi || !skillsApi.getSkill(entry.skillId)) {
+            fail(`${pfx}: unknown skillId "${entry.skillId}" (not in shared/skills.js)`);
+        } else if (skillsApi.getSkillForStandard(code) !== entry.skillId) {
+            fail(`${pfx}: ArcadeSkills.getSkillForStandard("${code}") did not resolve to "${entry.skillId}"`);
+        }
+        const grades = Array.isArray(entry.grades) ? entry.grades : [entry.grade];
+        if (catalogIndex.has(code)) fail(`${pfx}: duplicate code "${code}"`);
+        catalogIndex.set(code, { entry, grades });
+        if (Array.isArray(entry.aliases)) {
+            entry.aliases.forEach((al) => {
+                const normAl = String(al || '').trim().toUpperCase();
+                if (normAl && !catalogIndex.has(normAl)) {
+                    catalogIndex.set(normAl, { entry, grades });
+                }
+            });
+        }
+    });
+}
+
+if (!sourcesData || !Array.isArray(sourcesData.sources)) {
+    fail('sources.json: missing sources array');
+} else {
+    sourcesData.sources.forEach((src, idx) => {
+        const pfx = `sources[${idx}] (${src && src.id || 'no-id'})`;
+        if (!src || typeof src.id !== 'string' || !src.id.trim()) {
+            fail(`${pfx}: missing id`);
+            return;
+        }
+        if (src.commercialSafe !== true || /BY-NC|BY-SA/i.test(String(src.license)) || !APPROVED_LICENSES.has(src.license)) {
+            fail(`${pfx}: non-commercial or unapproved license "${src.license}"`);
+        } else {
+            approvedSources.add(src.id);
+        }
+    });
+}
+
+const coverage = {};
+function recordCoverage(bankKey, hasStd, hasSrc) {
+    if (!coverage[bankKey]) coverage[bankKey] = { total: 0, withStd: 0, withSrc: 0 };
+    coverage[bankKey].total++;
+    if (hasStd) coverage[bankKey].withStd++;
+    if (hasSrc) coverage[bankKey].withSrc++;
+}
+
+function validateStandardValue(label, itemGrade, standardVal, required) {
+    if (standardVal === undefined || standardVal === null || standardVal === '') {
+        if (required) fail(`${label}: missing standard`);
+        return false;
+    }
+    if (typeof standardVal === 'string') {
+        const code = standardVal.trim().toUpperCase();
+        const found = catalogIndex.get(code);
+        if (!found) {
+            fail(`${label}: unknown standard "${standardVal}"`);
+        } else if ([3, 4, 5].includes(itemGrade) && !found.grades.includes(itemGrade)) {
+            fail(`${label}: standard "${standardVal}" (G${found.grades.join('/')}) does not match item grade ${itemGrade}`);
+        }
+        return true;
+    }
+    if (Array.isArray(standardVal)) {
+        if (standardVal.length === 0) {
+            if (required) fail(`${label}: empty standard array`);
+            return false;
+        }
+        standardVal.forEach((c) => validateStandardValue(label, itemGrade, c, true));
+        return true;
+    }
+    if (typeof standardVal === 'object') {
+        const keys = Object.keys(standardVal);
+        if (keys.length === 0) {
+            if (required) fail(`${label}: empty standard grade map`);
+            return false;
+        }
+        keys.forEach((gKey) => {
+            const gNum = Number(gKey);
+            if (![3, 4, 5].includes(gNum)) {
+                fail(`${label}: invalid grade key "${gKey}" in standard map`);
+            } else {
+                validateStandardValue(`${label}[G${gNum}]`, gNum, standardVal[gKey], true);
+            }
+        });
+        return true;
+    }
+    fail(`${label}: invalid standard type "${typeof standardVal}"`);
+    return false;
+}
+
+function validateSourceValue(label, sourceVal, required) {
+    if (sourceVal === undefined || sourceVal === null || sourceVal === '') {
+        if (required) fail(`${label}: missing source`);
+        return false;
+    }
+    if (typeof sourceVal !== 'string' || !approvedSources.has(sourceVal)) {
+        fail(`${label}: unapproved or unknown source "${sourceVal}"`);
+    }
+    return true;
+}
+
+function validateProvenance(bankKey, label, itemGrade, standardVal, sourceVal, required) {
+    const hasStd = validateStandardValue(label, itemGrade, standardVal, required);
+    const hasSrc = validateSourceValue(label, sourceVal, required);
+    recordCoverage(bankKey, hasStd, hasSrc);
+}
+
+const BANNED_META_CHOICE_RE = /^(?:all|none)\s+of\s+the\s+above\.?$|^both\s+[a-d]\s+and\s+[a-d]\.?$/i;
+
+function lintMcqItem(label, choices, answerStr, explanationStr, sourceVal) {
+    if (!Array.isArray(choices)) return;
+    for (let i = 0; i < choices.length; i++) {
+        const c = String(choices[i] == null ? '' : choices[i]).trim();
+        if (!c) {
+            fail(`${label}: empty or whitespace-only choice at index ${i}`);
+        } else if (BANNED_META_CHOICE_RE.test(c)) {
+            fail(`${label}: banned meta-choice "${c}"`);
+        }
+    }
+    const isOer = Boolean(sourceVal && sourceVal !== 'arcade-original');
+    if (isOer && (!explanationStr || typeof explanationStr !== 'string' || !explanationStr.trim())) {
+        fail(`${label}: OER-tagged item (${sourceVal}) missing explanation/explain`);
+    }
+    const ansTrim = String(answerStr == null ? '' : answerStr).trim();
+    const distractorLens = choices
+        .map((c) => String(c == null ? '' : c).trim())
+        .filter((c) => c !== ansTrim)
+        .map((c) => c.length)
+        .filter((len) => len > 0);
+    if (ansTrim.length >= 20 && distractorLens.length > 0) {
+        const minD = Math.min(...distractorLens);
+        if (minD > 0 && ansTrim.length / minD > 2.5) {
+            warn(`${label}: distractor length skew (answer ${ansTrim.length} chars vs shortest distractor ${minD} chars)`);
+        }
+    }
+}
+
+// 1. Check Plane ELA words & Dino sentences (legacy banks: valid-if-present)
 const g3 = new Set(db.elaWords.grade3);
 const g4 = new Set(db.elaWords.grade4);
 const g5 = new Set(db.elaWords.grade5);
@@ -36,8 +209,12 @@ for (const w of g3) {
 for (const w of g4) {
     if (g5.has(w)) fail(`elaWords overlap G4 & G5: ${w}`);
 }
+validateProvenance('elaWords', 'elaWords.meta', null, db.elaWords.standard, db.elaWords.source, false);
+if (db.dinoSentences && typeof db.dinoSentences === 'object') {
+    validateProvenance('dinoSentences', 'dinoSentences.meta', null, db.dinoSentences.standard, db.dinoSentences.source, false);
+}
 
-// 2. Check Word Quest, Science Explorer & Castle Siege banks
+// 2. Check Word Quest, Science Explorer & Castle Siege banks (legacy: valid-if-present + CAASPP lint)
 for (const [name, bank] of [['wordQuestBank', db.wordQuestBank], ['scienceBank', db.scienceBank], ['historyBank', db.historyBank]]) {
     const seenPrompts = new Set();
     bank.forEach((q, idx) => {
@@ -46,6 +223,8 @@ for (const [name, bank] of [['wordQuestBank', db.wordQuestBank], ['scienceBank',
         if (!q.choices.includes(q.answer)) fail(`${name}[${idx}] answer not in choices: ${q.answer}`);
         if (seenPrompts.has(q.prompt)) fail(`${name}[${idx}] duplicate prompt: ${q.prompt}`);
         seenPrompts.add(q.prompt);
+        validateProvenance(name, `${name}[${idx}]`, q.grade, q.standard, q.source, false);
+        lintMcqItem(`${name}[${idx}]`, q.choices, q.answer, q.explanation || q.explain, q.source);
     });
 }
 
@@ -60,14 +239,19 @@ if (!db.fractionBank.gradeConfig || !db.fractionBank.gradeConfig[3] || !db.fract
     if (!g4d.includes(5) || !g4d.includes(10) || !g4d.includes(12)) fail('fractionBank G4 denoms must include 5, 10, 12');
     if (!g5cfg.allowImproper) fail('fractionBank G5 must enable improper/mixed fractions');
 }
+db.fractionBank.build.forEach((b, idx) => {
+    validateProvenance('fractionBank', `fractionBank.build[${idx}]`, b.grade || null, b.standard, b.source, false);
+});
 db.fractionBank.equiv.forEach((eq, idx) => {
     if ((eq.num * eq.targetDenom) % eq.denom !== 0) fail(`fractionBank.equiv[${idx}] non-integer target numerator`);
+    validateProvenance('fractionBank', `fractionBank.equiv[${idx}]`, eq.grade || null, eq.standard, eq.source, false);
 });
 db.fractionBank.compare.forEach((cmp, idx) => {
     const lv = cmp.a[0] / cmp.a[1];
     const rv = cmp.b[0] / cmp.b[1];
     const expected = Math.abs(lv - rv) < 1e-6 ? '=' : (lv < rv ? '<' : '>');
     if (cmp.op !== expected) fail(`fractionBank.compare[${idx}] wrong op ${cmp.op}, expected ${expected}`);
+    validateProvenance('fractionBank', `fractionBank.compare[${idx}]`, cmp.grade || null, cmp.standard, cmp.source, false);
 });
 
 // 4. Check Logic & Number Patterns (ArcadeDB.logic) curated templates
@@ -89,6 +273,8 @@ if (!logicTemplates || logicTemplates.length === 0) {
         if (!q.choices.includes(q.answer)) fail(`logic.templates[${idx}] answer not in choices: ${q.answer}`);
         if (seenLogicPrompts.has(q.prompt)) fail(`logic.templates[${idx}] duplicate prompt: ${q.prompt}`);
         seenLogicPrompts.add(q.prompt);
+        validateProvenance('logic.templates', `logic.templates[${idx}]`, q.grade, q.standard, q.source, false);
+        lintMcqItem(`logic.templates[${idx}]`, q.choices, q.answer, q.explanation || q.explain, q.source);
     });
     if (logicGrades[3] === 0 || logicGrades[4] === 0 || logicGrades[5] === 0) {
         fail(`logic.templates must cover Grades 3, 4, and 5 (got G3:${logicGrades[3]}, G4:${logicGrades[4]}, G5:${logicGrades[5]})`);
@@ -166,6 +352,10 @@ if (!sm || typeof sm.generateOrder !== 'function' || typeof sm.generateShift !==
             const rebuilt = sm.reconstruct(order.meta);
             if (!rebuilt || rebuilt.key !== order.key || String(rebuilt.answer) !== String(order.answer)) {
                 fail(`starMarket G${grade}: reconstruct(meta) mismatch for "${order.key}"`);
+            }
+            validateProvenance('starMarket', `starMarket G${grade} (${order.key})`, order.grade, order.standard, order.source, true);
+            if (order.inputType === 'choice' && Array.isArray(order.choices)) {
+                lintMcqItem(`starMarket G${grade} (${order.key})`, order.choices, order.answer, order.explain || order.explanation, order.source);
             }
         }
     }
@@ -261,8 +451,11 @@ if (!readingBank || typeof readingBank !== 'object') {
                     }
                     if (!Number.isInteger(q.answerIndex) || q.answerIndex < 0 || q.answerIndex > 3) {
                         fail(`${qPrefix}: MCQ answerIndex must be 0..3`);
+                    } else if (Array.isArray(q.choices)) {
+                        lintMcqItem(qPrefix, q.choices, q.choices[q.answerIndex], q.explanation, p.source);
                     }
                 }
+                validateProvenance('readingBank', qPrefix, grade, q.standard, p.source, true);
             });
         });
 
@@ -317,6 +510,7 @@ if (!usBank || !Array.isArray(usBank.states)) {
             fail(`${pfx}: missing CA HSS 3.1/4.1/5.9 standards`);
         }
         if (!st.source) fail(`${pfx}: missing source provenance`);
+        validateProvenance('usStatesBank', pfx, null, st.standard, st.source, true);
         if (!Array.isArray(st.neighbors)) fail(`${pfx}: neighbors must be an array`);
     });
 
@@ -369,6 +563,9 @@ checkEnsureBankSeam().then(() => {
     if (failures > 0) {
         process.exit(1);
     }
+    const covSummary = Object.entries(coverage)
+        .map(([k, v]) => `${k}:std=${v.withStd}/${v.total},src=${v.withSrc}/${v.total}`)
+        .join(' | ');
     console.log(
         `DB OK: elaWords(G3:${g3.size}, G4:${g4.size}, G5:${g5.size}), ` +
         `wordQuest(${db.wordQuestBank.length}), science(${db.scienceBank.length}), history(${db.historyBank.length}), ` +
@@ -378,6 +575,7 @@ checkEnsureBankSeam().then(() => {
         `reading(${totalReadingPassages} passages, ${totalReadingQuestions} questions), ` +
         `usStates(${usBank && usBank.states ? usBank.states.length : 0} states)`
     );
+    console.log(`Coverage (${warnings} lint warning${warnings === 1 ? '' : 's'}): ${covSummary}`);
 }).catch((err) => {
     console.error('FAIL:', err);
     process.exit(1);
