@@ -1,7 +1,7 @@
 # Requirements — Tier 2 Pre-Generated Neural Voice Clips
 
 - **Slug:** `neural-voice-clips`
-- **Status:** `Approved`
+- **Status:** `Done`
 - **Tracking:** `TASKS.md (ARCH-6) / Linear (—)`
 
 ## Goal

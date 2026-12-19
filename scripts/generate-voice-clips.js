@@ -19,6 +19,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
 
@@ -27,6 +28,8 @@ const DEFAULT_ELA_WORDS_PATH = path.join(rootDir, 'db', 'ela-words.js');
 const DEFAULT_VOICE_DIR = path.join(rootDir, 'assets', 'voice');
 const DEFAULT_MANIFEST_PATH = path.join(DEFAULT_VOICE_DIR, 'manifest.js');
 const DEFAULT_CREDITS_PATH = path.join(DEFAULT_VOICE_DIR, 'credits.json');
+const DEFAULT_TOOLS_DIR = process.env.ARCADE_VOICE_TOOLS_DIR
+    || (process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'arcade-voice-tools') : path.join(os.homedir(), '.arcade-voice-tools'));
 const MAX_VOICE_BYTES = 12 * 1024 * 1024; // 12 MB hard cap (REQ-2)
 
 const ENGINE_DEFAULTS = {
@@ -40,6 +43,14 @@ const ENGINE_DEFAULTS = {
     },
     kokoro: {
         bin: 'kokoro-tts',
+        rawExt: '.wav',
+        voice: 'af_heart',
+        license: 'Apache-2.0',
+        commercialSafe: true,
+        sourceUrl: 'https://github.com/hexgrad/kokoro'
+    },
+    'kokoro-js': {
+        bin: null,
         rawExt: '.wav',
         voice: 'af_heart',
         license: 'Apache-2.0',
@@ -283,7 +294,41 @@ function synthesizeRawAudio({ engine, text, voice, modelPath, rawOutPath }) {
     throw new Error(`Unsupported TTS engine "${engine}". Use piper, kokoro, or edge.`);
 }
 
-function postProcessToMp3({ inputPath, outputPath, bitrate = '40k', sampleRate = 24000 }) {
+function resolveFfmpegBin(opts) {
+    if (opts.ffmpeg) return opts.ffmpeg;
+    if (process.env.FFMPEG_PATH && fs.existsSync(process.env.FFMPEG_PATH)) return process.env.FFMPEG_PATH;
+    const toolsDir = opts.toolsDir || DEFAULT_TOOLS_DIR;
+    const staticPkgPath = path.join(toolsDir, 'node_modules', 'ffmpeg-static');
+    if (fs.existsSync(staticPkgPath)) {
+        try {
+            const binPath = require(staticPkgPath);
+            if (typeof binPath === 'string' && fs.existsSync(binPath)) return binPath;
+        } catch {
+            // Fall through to PATH
+        }
+    }
+    return 'ffmpeg';
+}
+
+async function createKokoroJsSynthesizer(opts) {
+    const toolsDir = opts.toolsDir || DEFAULT_TOOLS_DIR;
+    const entryPath = path.join(toolsDir, 'node_modules', 'kokoro-js', 'dist', 'kokoro.js');
+    if (!fs.existsSync(entryPath)) {
+        throw new Error(`kokoro-js not found in "${toolsDir}". Run: npm install --prefix "${toolsDir}" kokoro-js ffmpeg-static`);
+    }
+    const { KokoroTTS } = await import(pathToFileURL(entryPath).href);
+    const modelId = opts.model || 'onnx-community/Kokoro-82M-v1.0-ONNX';
+    const dtype = opts.dtype || 'q8';
+    console.log(`Loading ${modelId} (${dtype}) via kokoro-js...`);
+    const tts = await KokoroTTS.from_pretrained(modelId, { dtype, device: 'cpu' });
+    return async (text, rawOutPath) => {
+        const audio = await tts.generate(text, { voice: opts.voice });
+        await audio.save(rawOutPath);
+        return rawOutPath;
+    };
+}
+
+function postProcessToMp3({ inputPath, outputPath, bitrate = '40k', sampleRate = 24000, ffmpegBin = 'ffmpeg' }) {
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     // Trim leading/trailing silence and loudness-normalize to ~-16 LUFS, mono 24 kHz .mp3
     const filterChain = [
@@ -304,7 +349,7 @@ function postProcessToMp3({ inputPath, outputPath, bitrate = '40k', sampleRate =
         '-b:a', bitrate,
         outputPath
     ];
-    const res = spawnSync('ffmpeg', args, { encoding: 'utf8' });
+    const res = spawnSync(ffmpegBin, args, { encoding: 'utf8' });
     if (res.error || res.status !== 0) {
         throw new Error(`ffmpeg failed for "${outputPath}": ${(res.error && res.error.message) || res.stderr || res.stdout}`);
     }
@@ -315,6 +360,9 @@ function parseCliArgs(argv) {
         engine: 'piper',
         voice: null,
         model: null,
+        dtype: 'q8',
+        toolsDir: DEFAULT_TOOLS_DIR,
+        ffmpeg: null,
         bitrate: '40k',
         sampleRate: 24000,
         force: false,
@@ -327,6 +375,9 @@ function parseCliArgs(argv) {
         if (arg === '--engine' && argv[i + 1]) opts.engine = argv[++i].toLowerCase();
         else if (arg === '--voice' && argv[i + 1]) opts.voice = argv[++i];
         else if (arg === '--model' && argv[i + 1]) opts.model = argv[++i];
+        else if (arg === '--dtype' && argv[i + 1]) opts.dtype = argv[++i];
+        else if (arg === '--tools-dir' && argv[i + 1]) opts.toolsDir = argv[++i];
+        else if (arg === '--ffmpeg' && argv[i + 1]) opts.ffmpeg = argv[++i];
         else if (arg === '--bitrate' && argv[i + 1]) opts.bitrate = argv[++i];
         else if (arg === '--force') opts.force = true;
         else if (arg === '--dry-run') opts.dryRun = true;
@@ -335,7 +386,7 @@ function parseCliArgs(argv) {
     }
     const defaults = ENGINE_DEFAULTS[opts.engine];
     if (!defaults) {
-        throw new Error(`Unknown engine "${opts.engine}". Expected piper, kokoro, or edge.`);
+        throw new Error(`Unknown engine "${opts.engine}". Expected piper, kokoro, kokoro-js, or edge.`);
     }
     opts.bin = defaults.bin;
     opts.rawExt = defaults.rawExt;
@@ -359,7 +410,7 @@ function hasSameGenerationConfig(creditsPath, opts) {
     }
 }
 
-function runCli(argv = process.argv.slice(2)) {
+async function runCli(argv = process.argv.slice(2)) {
     const opts = parseCliArgs(argv);
     const outputConfig = {
         voiceDir: DEFAULT_VOICE_DIR,
@@ -374,7 +425,7 @@ function runCli(argv = process.argv.slice(2)) {
     };
 
     if (!opts.commercialSafe) {
-        console.warn('WARNING: --engine edge is dev-only and NOT commercial-safe. Use piper or kokoro for release assets.');
+        console.warn('WARNING: --engine edge is dev-only and NOT commercial-safe. Use piper, kokoro, or kokoro-js for release assets.');
     }
 
     if (opts.initEmpty) {
@@ -397,11 +448,16 @@ function runCli(argv = process.argv.slice(2)) {
         return;
     }
 
-    if (!checkBinary(opts.bin, ['--help'])) {
-        throw new Error(`Required TTS binary "${opts.bin}" not found on PATH. Install ${opts.engine} before running.`);
+    const ffmpegBin = resolveFfmpegBin(opts);
+    if (!checkBinary(ffmpegBin, ['-version'])) {
+        throw new Error(`Required binary "${ffmpegBin}" not found. Install ffmpeg or ffmpeg-static before running.`);
     }
-    if (!checkBinary('ffmpeg', ['-version'])) {
-        throw new Error('Required binary "ffmpeg" not found on PATH. Install ffmpeg before running.');
+
+    let kokoroSynthesize = null;
+    if (opts.engine === 'kokoro-js') {
+        kokoroSynthesize = await createKokoroJsSynthesizer(opts);
+    } else if (!checkBinary(opts.bin, ['--help'])) {
+        throw new Error(`Required TTS binary "${opts.bin}" not found on PATH. Install ${opts.engine} before running.`);
     }
 
     fs.mkdirSync(elaDir, { recursive: true });
@@ -411,7 +467,8 @@ function runCli(argv = process.argv.slice(2)) {
     let skipped = 0;
 
     try {
-        for (const item of words) {
+        for (let i = 0; i < words.length; i++) {
+            const item = words[i];
             const outMp3 = path.join(DEFAULT_VOICE_DIR, item.relPath);
             if (canReuseExisting && fs.existsSync(outMp3) && fs.statSync(outMp3).size > 0) {
                 clips[item.key] = item.relPath;
@@ -419,22 +476,30 @@ function runCli(argv = process.argv.slice(2)) {
                 continue;
             }
             const rawPath = path.join(tmpDir, `${item.slug}${opts.rawExt}`);
-            synthesizeRawAudio({
-                engine: opts.engine,
-                text: item.text,
-                voice: opts.voice,
-                modelPath: opts.model,
-                rawOutPath: rawPath
-            });
+            if (kokoroSynthesize) {
+                await kokoroSynthesize(item.text, rawPath);
+            } else {
+                synthesizeRawAudio({
+                    engine: opts.engine,
+                    text: item.text,
+                    voice: opts.voice,
+                    modelPath: opts.model,
+                    rawOutPath: rawPath
+                });
+            }
             postProcessToMp3({
                 inputPath: rawPath,
                 outputPath: outMp3,
                 bitrate: opts.bitrate,
-                sampleRate: opts.sampleRate
+                sampleRate: opts.sampleRate,
+                ffmpegBin
             });
             fs.unlinkSync(rawPath);
             clips[item.key] = item.relPath;
             generated++;
+            if (generated % 50 === 0 || i === words.length - 1) {
+                console.log(`Progress: ${i + 1}/${words.length} (${generated} generated, ${skipped} skipped)`);
+            }
         }
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -448,12 +513,10 @@ function runCli(argv = process.argv.slice(2)) {
 }
 
 if (require.main === module) {
-    try {
-        runCli();
-    } catch (err) {
+    runCli().catch((err) => {
         console.error('generate-voice-clips FAILED:', err.message);
         process.exit(1);
-    }
+    });
 }
 
 module.exports = {

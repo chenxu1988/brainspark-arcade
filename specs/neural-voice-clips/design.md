@@ -1,7 +1,7 @@
 # Design — Tier 2 Pre-Generated Neural Voice Clips
 
 - **Spec:** `./requirements.md`
-- **Status:** `Approved`
+- **Status:** `Done`
 
 ## Architecture Overview
 
