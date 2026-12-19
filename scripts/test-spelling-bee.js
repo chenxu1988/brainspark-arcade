@@ -7,6 +7,9 @@ const vm = require('vm');
 
 const profilePath = path.join(__dirname, '..', 'shared', 'profile.js');
 const skillsPath = path.join(__dirname, '..', 'shared', 'skills.js');
+const audioPath = path.join(__dirname, '..', 'shared', 'audio.js');
+const voiceManifestPath = path.join(__dirname, '..', 'assets', 'voice', 'manifest.js');
+const shellPath = path.join(__dirname, '..', 'shared', 'game-shell.js');
 const bankPath = path.join(__dirname, '..', 'db', 'ela-words.js');
 const gamePath = path.join(__dirname, '..', 'games', 'spelling-bee', 'game.js');
 
@@ -209,6 +212,142 @@ test('ArcadeProfile & ArcadeSkills integration: registration, custom list isolat
         skillBreakdown: { ela_typing_spelling: { correct: 10, total: 10 } }
     });
     assert.ok(r2.profile.badges.includes('sharp_shooter'), 'Unassisted 10/10 run must unlock sharp_shooter');
+});
+
+test('DOM boot smoke test: ArcadeShell lifecycle, Esc pause/resume, Timed Mode timer, and zero boot errors', () => {
+    function makeClassList(initial = []) {
+        const set = new Set(initial);
+        return {
+            add(...cls) { cls.forEach((c) => set.add(c)); },
+            remove(...cls) { cls.forEach((c) => set.delete(c)); },
+            contains(c) { return set.has(c); },
+            toggle(c, force) {
+                if (force === undefined) {
+                    if (set.has(c)) { set.delete(c); return false; }
+                    set.add(c); return true;
+                }
+                if (force) set.add(c); else set.delete(c);
+                return Boolean(force);
+            }
+        };
+    }
+
+    function makeEl(id, dataset = {}) {
+        const listeners = {};
+        return {
+            id,
+            dataset,
+            value: '',
+            textContent: '',
+            innerText: '',
+            innerHTML: '',
+            disabled: false,
+            style: {},
+            children: [],
+            classList: makeClassList(),
+            appendChild(child) { this.children.push(child); return child; },
+            focus() {},
+            blur() {},
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            removeEventListener(type, fn) {
+                if (!listeners[type]) return;
+                listeners[type] = listeners[type].filter((f) => f !== fn);
+            },
+            dispatch(type, evt = {}) {
+                (listeners[type] || []).forEach((fn) => fn({ preventDefault() {}, currentTarget: this, target: this, ...evt }));
+            }
+        };
+    }
+
+    const elsById = new Map();
+    const docListeners = {};
+    const gradeButtons = [3, 4, 5].map((g) => makeEl(`grade-${g}`, { grade: String(g) }));
+    const documentStub = {
+        activeElement: null,
+        getElementById(id) {
+            if (!elsById.has(id)) elsById.set(id, makeEl(id));
+            return elsById.get(id);
+        },
+        querySelectorAll(sel) {
+            if (sel === '.grade-btn') return gradeButtons;
+            return [];
+        },
+        createElement(tag) { return makeEl(tag); },
+        addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); },
+        removeEventListener(type, fn) {
+            if (!docListeners[type]) return;
+            docListeners[type] = docListeners[type].filter((f) => f !== fn);
+        },
+        dispatchKey(key) {
+            (docListeners.keydown || []).forEach((fn) => fn({ key, preventDefault() {}, target: null }));
+        }
+    };
+
+    const store = new Map();
+    const activeIntervals = new Map();
+    let nextTimerId = 1;
+    const sandbox = {
+        document: documentStub,
+        localStorage: {
+            getItem(k) { return store.has(k) ? store.get(k) : null; },
+            setItem(k, v) { store.set(k, String(v)); },
+            removeItem(k) { store.delete(k); },
+            clear() { store.clear(); }
+        },
+        location: { search: '?grade=4', protocol: 'file:' },
+        URLSearchParams,
+        setTimeout: (fn) => { const id = nextTimerId++; return id; },
+        clearTimeout: () => {},
+        setInterval: (fn, ms) => {
+            assert.strictEqual(typeof fn, 'function', 'setInterval callback must be a function');
+            const id = nextTimerId++;
+            activeIntervals.set(id, { fn, ms });
+            return id;
+        },
+        clearInterval: (id) => { activeIntervals.delete(id); },
+        Promise, Date, Math, Number, String, Boolean, Array, Object, Map, Set, JSON, Error, TypeError, console
+    };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(profilePath, 'utf8'), sandbox, { filename: 'shared/profile.js' });
+    vm.runInContext(fs.readFileSync(skillsPath, 'utf8'), sandbox, { filename: 'shared/skills.js' });
+    vm.runInContext(fs.readFileSync(audioPath, 'utf8'), sandbox, { filename: 'shared/audio.js' });
+    vm.runInContext(fs.readFileSync(voiceManifestPath, 'utf8'), sandbox, { filename: 'assets/voice/manifest.js' });
+    vm.runInContext(fs.readFileSync(shellPath, 'utf8'), sandbox, { filename: 'shared/game-shell.js' });
+    vm.runInContext(fs.readFileSync(bankPath, 'utf8'), sandbox, { filename: 'db/ela-words.js' });
+    vm.runInContext(fs.readFileSync(gamePath, 'utf8'), sandbox, { filename: 'games/spelling-bee/game.js' });
+
+    const menuModal = documentStub.getElementById('menu-modal');
+    const pauseModal = documentStub.getElementById('pause-modal');
+    assert.strictEqual(menuModal.classList.contains('hidden'), false, 'Menu modal must be visible on boot');
+    assert.strictEqual(gradeButtons[1].classList.contains('active'), true, '?grade=4 deep-link must activate Grade 4');
+
+    // Enable Timed Mode and Start
+    documentStub.getElementById('mode-timed-btn').dispatch('click');
+    documentStub.getElementById('start-btn').dispatch('click');
+    assert.strictEqual(menuModal.classList.contains('hidden'), true, 'Menu modal must hide on start');
+    assert.strictEqual(activeIntervals.size, 1, 'Timed Mode must start exactly 1 countdown interval');
+
+    // Tick countdown once -> 1:59
+    Array.from(activeIntervals.values())[0].fn();
+    assert.strictEqual(documentStub.getElementById('timed-val').textContent, '1:59');
+
+    // Single Escape pauses cleanly (no double-toggle) and clears timer
+    documentStub.dispatchKey('Escape');
+    assert.strictEqual(pauseModal.classList.contains('hidden'), false, 'Single Escape must open pause modal');
+    assert.strictEqual(activeIntervals.size, 0, 'Pause must clear active countdown timer');
+
+    // Second Escape resumes cleanly and restarts timer
+    documentStub.dispatchKey('Escape');
+    assert.strictEqual(pauseModal.classList.contains('hidden'), true, 'Second Escape must close pause modal');
+    assert.strictEqual(activeIntervals.size, 1, 'Resume must restart countdown timer');
+
+    // Return to menu via pause menu button clears timer and shows menu
+    documentStub.dispatchKey('Escape');
+    documentStub.getElementById('pause-menu-btn').dispatch('click');
+    assert.strictEqual(menuModal.classList.contains('hidden'), false, 'MAIN MENU must show menu modal');
+    assert.strictEqual(activeIntervals.size, 0, 'Return to menu must clear all timers');
 });
 
 let passed = 0;

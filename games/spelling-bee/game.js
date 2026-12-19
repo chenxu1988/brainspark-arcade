@@ -122,18 +122,6 @@
         }
 
         const pool = getGradeWordPool(grade, db);
-        if (global.ArcadeShell && typeof global.ArcadeShell.buildPacedQueue === 'function' && !options.rng) {
-            const paced = global.ArcadeShell.buildPacedQueue({
-                gameId: GAME_ID,
-                grade,
-                count: Math.min(count, pool.length),
-                freshItems: pool,
-                resolveKey: (item) => item.word
-            });
-            if (Array.isArray(paced) && paced.length > 0) {
-                return paced;
-            }
-        }
         return shuffleCopy(pool, rng).slice(0, Math.min(count, pool.length));
     }
 
@@ -275,18 +263,12 @@
         }
     };
 
-    class BeeSoundManager extends global.ArcadeAudio.BaseSoundManager {
-        constructor() {
-            super({
-                bgmController: new global.ArcadeAudio.BgmPlayer(BGM_TRACKS, 'bee'),
-                soundEnabled: true,
-                bgmEnabled: true,
-                voiceEnabled: true
-            });
-        }
-    }
-
-    const sound = new BeeSoundManager();
+    const sound = new global.ArcadeAudio.BaseSoundManager({
+        bgmController: new global.ArcadeAudio.BgmPlayer(BGM_TRACKS, 'bee'),
+        soundEnabled: true,
+        bgmEnabled: true,
+        voiceEnabled: true
+    });
 
     // --- DOM References ---
     const scoreValEl = document.getElementById('score-val');
@@ -377,25 +359,31 @@
         unassistedCorrect: 0,
         streak: 0,
         missedItems: [],
-        scheduleUpdates: [],
         revealedIndices: new Set(),
         wordAssisted: false,
         awaitingNext: false,
         timeLeft: STANDARD_TIMED_SECONDS
     };
 
+    let timedCountdownHandle = null;
+
     const shell = global.ArcadeShell.create({
         gameId: GAME_ID,
         modalMode: 'hidden',
-        menuModal,
-        pauseModal,
-        endModal,
+        sound,
+        elements: {
+            menuScreen: menuModal,
+            pauseModal,
+            endModal,
+            practiceBanner: practiceBannerEl
+        },
         onPause: () => {
+            timedCountdownHandle = null;
             sound.stopSpeech();
-            sound.stopBgm();
+            sound.bgmController.stop();
         },
         onResume: () => {
-            if (sound.bgmEnabled) sound.startBgm('bee');
+            if (sound.bgmEnabled) sound.bgmController.start();
             if (runState.timedMode && runState.timeLeft > 0) {
                 startCountdownTimer();
             }
@@ -404,14 +392,31 @@
             }
         },
         onReturnToMenu: () => {
+            timedCountdownHandle = null;
             sound.stopSpeech();
-            sound.stopBgm();
+            sound.bgmController.stop();
             resetRunVisuals();
             refreshMenuState();
         }
     });
 
-    runState.grade = shell.getGrade();
+    function isPlaying() {
+        return shell.getState() === global.ArcadeShell.STATES.PLAYING;
+    }
+
+    function isPaused() {
+        return shell.getState() === global.ArcadeShell.STATES.PAUSED;
+    }
+
+    function isPracticeUrlParam() {
+        return Boolean(
+            global.ArcadeProfile &&
+            typeof global.ArcadeProfile.getPracticeParam === 'function' &&
+            global.ArcadeProfile.getPracticeParam()
+        );
+    }
+
+    runState.grade = shell.grade;
 
     function formatClock(sec) {
         const s = Math.max(0, Math.floor(sec));
@@ -463,9 +468,9 @@
             customWordsInput.value = saved.join(', ');
         }
         if (global.ArcadeShell && typeof global.ArcadeShell.renderPracticeBanner === 'function') {
-            global.ArcadeShell.renderPracticeBanner(practiceBannerEl, {
-                gameId: GAME_ID,
-                onStartPractice: () => startRun('practice')
+            global.ArcadeShell.renderPracticeBanner({
+                bannerEl: practiceBannerEl,
+                gameId: GAME_ID
             });
         }
     }
@@ -522,6 +527,16 @@
         sound.speak(item.word, force, { rate });
     }
 
+    function getUnrevealedIndices(word, revealedIndices) {
+        const unrevealed = [];
+        for (let i = 0; i < word.length; i++) {
+            if (word[i] !== '-' && !revealedIndices.has(i)) {
+                unrevealed.push(i);
+            }
+        }
+        return unrevealed;
+    }
+
     function renderLetterSlots() {
         const item = getCurrentItem();
         letterSlotsEl.innerHTML = '';
@@ -543,11 +558,7 @@
             letterSlotsEl.appendChild(tile);
         }
 
-        // Disable reveal button if all alpha letters are revealed
-        let remaining = 0;
-        for (let i = 0; i < word.length; i++) {
-            if (word[i] !== '-' && !runState.revealedIndices.has(i)) remaining++;
-        }
+        const remaining = getUnrevealedIndices(word, runState.revealedIndices).length;
         revealLetterBtn.disabled = runState.awaitingNext || remaining === 0;
     }
 
@@ -584,10 +595,13 @@
     }
 
     function startCountdownTimer() {
-        shell.clearTimer('timedCountdown');
+        if (timedCountdownHandle) {
+            shell.clearTimer(timedCountdownHandle);
+            timedCountdownHandle = null;
+        }
         if (!runState.timedMode) return;
-        shell.setInterval('timedCountdown', () => {
-            if (!shell.isPlaying()) return;
+        timedCountdownHandle = shell.setInterval(() => {
+            if (!isPlaying()) return;
             runState.timeLeft = Math.max(0, runState.timeLeft - 1);
             timedValEl.textContent = formatClock(runState.timeLeft);
             if (runState.timeLeft <= 0) {
@@ -632,7 +646,6 @@
         runState.unassistedCorrect = 0;
         runState.streak = 0;
         runState.missedItems = [];
-        runState.scheduleUpdates = [];
         runState.revealedIndices = new Set();
         runState.wordAssisted = false;
         runState.awaitingNext = false;
@@ -649,7 +662,7 @@
 
         shell.start();
         sound.playGameStart('chime');
-        if (sound.bgmEnabled) sound.startBgm('bee');
+        if (sound.bgmEnabled) sound.bgmController.start();
         if (runState.timedMode) {
             startCountdownTimer();
         }
@@ -657,15 +670,10 @@
     }
 
     function handleRevealLetter() {
-        if (!shell.isPlaying() || runState.awaitingNext) return;
+        if (!isPlaying() || runState.awaitingNext) return;
         const item = getCurrentItem();
         if (!item) return;
-        const unrevealed = [];
-        for (let i = 0; i < item.word.length; i++) {
-            if (item.word[i] !== '-' && !runState.revealedIndices.has(i)) {
-                unrevealed.push(i);
-            }
-        }
+        const unrevealed = getUnrevealedIndices(item.word, runState.revealedIndices);
         if (unrevealed.length === 0) return;
 
         // Reveal first unrevealed letter if index 0 is hidden, else pick next unrevealed
@@ -681,7 +689,7 @@
     }
 
     function handleHearDefinition() {
-        if (!shell.isPlaying()) return;
+        if (!isPlaying()) return;
         const item = getCurrentItem();
         if (!item || !item.definition) return;
         definitionTextEl.textContent = item.definition;
@@ -725,7 +733,7 @@
 
     function handleSubmitAttempt(event) {
         if (event) event.preventDefault();
-        if (!shell.isPlaying()) return;
+        if (!isPlaying()) return;
         if (runState.awaitingNext) {
             advanceToNextWord();
             return;
@@ -767,7 +775,6 @@
                 runState.unassistedCorrect += 1;
             }
             runState.streak += 1;
-            runState.scheduleUpdates.push({ key: item.word, correct: true });
 
             if (global.ArcadeProfile && typeof global.ArcadeProfile.clearMissedItem === 'function') {
                 global.ArcadeProfile.clearMissedItem(GAME_ID, item.word);
@@ -788,7 +795,6 @@
             diffLegendEl.classList.add('hidden');
         } else {
             runState.streak = 0;
-            runState.scheduleUpdates.push({ key: item.word, correct: false });
             runState.missedItems.push({
                 item: item.word,
                 prompt: item.word,
@@ -806,7 +812,10 @@
         }
 
         renderDiffTiles(diff);
-        feedbackAnswerEl.innerHTML = `Correct spelling: <strong>${item.word}</strong>`;
+        feedbackAnswerEl.textContent = 'Correct spelling: ';
+        const strongWord = document.createElement('strong');
+        strongWord.textContent = item.word;
+        feedbackAnswerEl.appendChild(strongWord);
         feedbackDefEl.textContent = item.definition ? `Definition: ${item.definition}` : '';
         nextBtn.textContent = runState.index + 1 >= runState.queue.length
             ? 'Finish Round (Enter) →'
@@ -817,7 +826,7 @@
     }
 
     function advanceToNextWord() {
-        if (!shell.isPlaying() || !runState.awaitingNext) return;
+        if (!isPlaying() || !runState.awaitingNext) return;
         sound.stopSpeech();
         runState.index += 1;
         if (runState.index >= runState.queue.length) {
@@ -829,7 +838,8 @@
 
     function endRun(isVictory, reason) {
         sound.stopSpeech();
-        sound.stopBgm();
+        sound.bgmController.stop();
+        timedCountdownHandle = null;
         shell.clearAllTimers();
         runState.awaitingNext = false;
 
@@ -855,8 +865,7 @@
                 missedItems: runState.missedItems,
                 skillBreakdown: summary.attempts > 0
                     ? { [SKILL_ID]: { correct: summary.unassistedCorrect, total: summary.attempts } }
-                    : null,
-                scheduleUpdates: runState.mode === 'grade' ? runState.scheduleUpdates : null
+                    : null
             }) || sessionResult;
         }
 
@@ -983,13 +992,13 @@
     });
 
     hearWordBtn.addEventListener('click', () => {
-        if (!shell.isPlaying()) return;
+        if (!isPlaying()) return;
         speakCurrentWord(false, true);
         if (!runState.awaitingNext) spellingInput.focus();
     });
 
     slowWordBtn.addEventListener('click', () => {
-        if (!shell.isPlaying()) return;
+        if (!isPlaying()) return;
         speakCurrentWord(true, true);
         if (!runState.awaitingNext) spellingInput.focus();
     });
@@ -1011,10 +1020,10 @@
 
     bgmToggleBtn.addEventListener('click', () => {
         sound.bgmEnabled = !sound.bgmEnabled;
-        if (sound.bgmEnabled && shell.isPlaying()) {
-            sound.startBgm('bee');
+        if (sound.bgmEnabled && isPlaying()) {
+            sound.bgmController.start();
         } else {
-            sound.stopBgm();
+            sound.bgmController.stop();
         }
         bgmToggleBtn.textContent = sound.bgmEnabled ? '🎵 Music: On' : '🎵 Music: Off';
         bgmToggleBtn.classList.toggle('active', sound.bgmEnabled);
@@ -1027,7 +1036,7 @@
     });
 
     hudPauseBtn.addEventListener('click', () => {
-        if (shell.isPlaying() || shell.isPaused()) {
+        if (isPlaying() || isPaused()) {
             shell.togglePause();
         }
     });
@@ -1062,16 +1071,9 @@
         shell.returnToMenu();
     });
 
-    // Keyboard shortcuts: Esc pause/resume (safe on menu/end), Enter to advance on diff screen
+    // Keyboard shortcut: Enter advances on diff screen (Esc pause/resume handled by ArcadeShell)
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            if (shell.isPlaying() || shell.isPaused()) {
-                e.preventDefault();
-                shell.togglePause();
-            }
-            return;
-        }
-        if (e.key === 'Enter' && shell.isPlaying() && runState.awaitingNext) {
+        if (e.key === 'Enter' && isPlaying() && runState.awaitingNext) {
             if (document.activeElement !== nextBtn) {
                 e.preventDefault();
                 advanceToNextWord();
@@ -1082,7 +1084,7 @@
     // Boot menu (or auto-launch Smart Review if ?practice=missed with missed items)
     refreshMenuState();
     updateHud();
-    if (shell.isPracticeMode()) {
+    if (isPracticeUrlParam()) {
         const missed = global.ArcadeProfile && typeof global.ArcadeProfile.getMissedItems === 'function'
             ? global.ArcadeProfile.getMissedItems(GAME_ID)
             : [];
