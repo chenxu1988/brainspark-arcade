@@ -2121,7 +2121,7 @@
 
         function refreshTrophyViews() {
             renderHub();
-            renderStickerModal();
+            renderTrophyRoomModal();
         }
 
         function attachStickerDragStart(el, stickerId) {
@@ -2419,7 +2419,7 @@
             }
         }
 
-        function renderStickerModal() {
+        function renderTrophyRoomModal() {
             const profile = window.ArcadeProfile.loadProfile();
             const catalog = Array.isArray(window.ArcadeProfile.STICKER_CATALOG) ? window.ArcadeProfile.STICKER_CATALOG : [];
             const ownedSet = new Set(Array.isArray(profile.stickers) ? profile.stickers : []);
@@ -2486,7 +2486,7 @@
                         const res = window.ArcadeProfile.purchaseSticker(sticker.id);
                         if (res && res.ok) {
                             renderHub();
-                            renderStickerModal();
+                            renderTrophyRoomModal();
                         }
                     });
                     card.appendChild(btn);
@@ -2499,7 +2499,7 @@
         function openTrophyRoomModal(initialTab = 'board') {
             selectedStickerId = null;
             setTrophyTab(initialTab);
-            renderStickerModal();
+            renderTrophyRoomModal();
             stickerModal.classList.add('active');
             stickerModal.setAttribute('aria-hidden', 'false');
         }

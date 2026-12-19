@@ -85,9 +85,9 @@
         { id: 'stk_geometry_cube', icon: '🧊', name: 'Area & Volume Cube', theme: 'Math', cost: 5, tier: 'starter' },
         { id: 'stk_liberty_quill', icon: '🪶', name: 'Constitution Quill', theme: 'History', cost: 5, tier: 'starter' },
         { id: 'stk_rocket_trophy', icon: '🏆', name: 'LAUSD Honor Star', theme: 'Arcade', cost: 5, tier: 'starter' },
-        // Mid-Tier Stickers (8–18 ⭐)
-        { id: 'stk_pacific_whale', icon: '🐋', name: 'Pacific Gray Whale', theme: 'Science', cost: 8, tier: 'mid' },
-        { id: 'stk_condor', icon: '🦅', name: 'California Condor', theme: 'Science', cost: 9, tier: 'mid' },
+        // Mid-Tier Stickers (10–18 ⭐)
+        { id: 'stk_pacific_whale', icon: '🐋', name: 'Pacific Gray Whale', theme: 'Science', cost: 10, tier: 'mid' },
+        { id: 'stk_condor', icon: '🦅', name: 'California Condor', theme: 'Science', cost: 10, tier: 'mid' },
         { id: 'stk_observatory', icon: '🔭', name: 'Griffith Telescope', theme: 'Science', cost: 10, tier: 'mid' },
         { id: 'stk_circuit_spark', icon: '⚡', name: 'Circuit Spark', theme: 'Science', cost: 10, tier: 'mid' },
         { id: 'stk_fossil_amber', icon: '🦖', name: 'La Brea Fossil', theme: 'Science', cost: 12, tier: 'mid' },
@@ -98,8 +98,8 @@
         { id: 'stk_decimal_gem', icon: '💎', name: 'Decimal Prism', theme: 'Math', cost: 14, tier: 'mid' },
         { id: 'stk_golden_gate', icon: '🌉', name: 'Golden Gate Arch', theme: 'History', cost: 16, tier: 'mid' },
         { id: 'stk_state_passport', icon: '🗺️', name: '50-State Atlas', theme: 'History', cost: 18, tier: 'mid' },
-        // Prestige Stickers (25–50 ⭐)
-        { id: 'stk_comet_rider', icon: '☄️', name: 'Halley Comet Rider', theme: 'Science', cost: 25, tier: 'prestige' },
+        // Prestige Stickers (30–50 ⭐)
+        { id: 'stk_comet_rider', icon: '☄️', name: 'Halley Comet Rider', theme: 'Science', cost: 30, tier: 'prestige' },
         { id: 'stk_aurora_crown', icon: '🌌', name: 'Aurora Borealis', theme: 'Science', cost: 30, tier: 'prestige' },
         { id: 'stk_golden_quill', icon: '✒️', name: 'Master Author Pen', theme: 'ELA', cost: 30, tier: 'prestige' },
         { id: 'stk_infinity_medal', icon: '♾️', name: 'Math Infinity Crest', theme: 'Math', cost: 35, tier: 'prestige' },
