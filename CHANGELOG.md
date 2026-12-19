@@ -4,6 +4,33 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ---
 
+## v1.5.0 — New Games, Hybrid Audio, Daylight Hub & Student Performance
+
+- **`PERF-3` — Fast Track Scoping & Helper Consolidation:**
+  - Consolidated duplicated `isSkillFastTracked()` and `updateFastTrackHud()` helpers into `shared/game-shell.js` (`ArcadeShell`) across all 12 games and added unit coverage in `scripts/test-shell.js`.
+  - Scoped Grade 5 `fastTrackG5Tier` per-skill in `games/star-market/game.js` and `games/life-math/game.js` so non-qualifying skills keep normal badges, timers, and retry rules.
+- **`PERF-1` (`FEN-70`) — Student Performance Tracking, Parent Report & Adaptive Focus (`specs/student-performance/`):**
+  - Tracked per-student **Skill Area** strengths, weaknesses, and **Performance Trends** (`improving` / `steady` / `declining`) in `shared/profile.js` across all 12 games.
+  - Upgraded **Parent Report** with analytics plus per-student **Weakness Focus** and **Fast Track** toggles (cross-grade G3->G4 / G4->G5 routing and G5 in-grade challenge tier).
+- **`UI-2` — BrainSpark Arcade Hub Rebrand & Daylight Theme (`specs/hub-rebrand/`):**
+  - Replaced legacy "Neon Typing Arcade" title and copy in `index.html`, `README.md`, and `shared/ui.css`.
+  - Added scoped `data-theme="daylight"` Bright Daylight Adventure styling in `shared/ui.css` (applied to `index.html` and `privacy.html` so dark-canvas games keep readable contrast), subject-tinted mini-stage card preview windows, pure CSS/SVG animated floating backdrop with `prefers-reduced-motion: reduce` fallback, and 1 bundled OFL local `.woff2` rounded display font in `assets/fonts/` (ADR `0005`).
+- **`UI-1` — Unified Back-to-Hub Button Parity:**
+  - Standardized all 9 games onto shared `shared/ui.css` `.arcade-btn secondary` button styling with canonical labels (`🏠 Hub` in HUD, `🏠 Back to Arcade Hub` on start menus and end modals, replacing `dino-game` inline `.hint` link and `logic-patterns` `←` arrow drift) and enforced parity in `scripts/check-all.js`.
+- **`ARCH-5` — Legacy Game Cleanup & Smart Review Deduplication:**
+  - Migrated remaining legacy games onto shipped `shared/game-shell.js`, IIFE-wrapped remaining legacy games (removing `legacyNonIifeAllowlist`), extracted shared `#practice-missed-banner` helper into `shared/game-shell.js`, and consolidated repeated `type` dispatch / legacy-key lookup in `fraction_dash` and `life_math`.
+- **`AUDIO-1` — Hybrid Audio Upgrade (`specs/hybrid-audio-upgrade/`):**
+  - Added 11 loudness-normalized CC0/CC BY 4.0 `.mp3` **Background Music** loops (Hub + 9 games + 1 shared Boss track, ≤5 MB in `assets/audio/`, provenance in `assets/audio/credits.json`) played via `file://`-safe `HTMLAudioElement` with `armAutoStart()`, JS **Audio Ducking**, and `ChiptuneSequencer` fallback.
+  - Upgraded `shared/audio.js` procedural **Sound Effects** (noise buffers, filters, harmonic layers, pitch variation, `playVictory`/`playDefeat`/`playStreak`/`playBossAlert`) and migrated `plane-game` legacy oscillator SFX (ADR `0003`).
+- **`MATH-1` — Star Market (`specs/star-market/`):**
+  - Added `games/star-market/` and `db/star-market-bank.js`: Grade 3–5 procedural Place Value, Decimals, and Two-Step Word Problems with interactive place-value / bar-model visuals, hybrid `1–4` + numeric keypad input, Chill/Timed 10-order shifts, and **Smart Review** / **Practice Drill** integration.
+- **`GEO-1` (`FEN-55`) — US 50 States & Capitals (Cross-Country Passport) (`specs/us-states/`):**
+  - Added Grade 3–5 strict `CA HSS 3.1/4.1/5.9` progression, CC0 inline SVG US map with East Coast zoom-in + full-map return, AI-generated transparent Passport/stamp/mascot sprites, Identify -> Locate -> Typed Recall ladder, and 50-State Grand Tour exam.
+- **`TRIAGE-11` (`FEN-17`) — Story Detective (Reading Comprehension) (`specs/reading-comprehension/`):**
+  - Added 36 calibrated Grade 3–5 passages, 108 questions, hybrid MCQ + Select-and-Confirm **Text Evidence** highlighting, on-demand **Voice Narration**, and question-level **Missed Items** & **Smart Review** (ADR `0004`).
+
+---
+
 ## v1.4.0 — Onboarding, Mastery Ranks & Gameplay Juice
 
 - **`T7.7` (Onboarding Strips & Per-Grade Mastery Ranks — `specs/onboarding-mastery-juice/`):**
