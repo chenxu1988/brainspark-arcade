@@ -602,6 +602,16 @@
         return failedVoiceUrls.has(resolvedUrl) ? null : resolvedUrl;
     }
 
+    function resetVoiceAudioElement(audio) {
+        if (!audio) return;
+        try {
+            audio.pause();
+            audio.currentTime = 0;
+        } catch {
+            // Ignore audio teardown errors
+        }
+    }
+
     function stopActiveVoiceClip() {
         if (typeof activeVoiceCleanup === 'function') {
             const cleanup = activeVoiceCleanup;
@@ -613,12 +623,7 @@
         if (activeVoiceAudio) {
             const audio = activeVoiceAudio;
             activeVoiceAudio = null;
-            try {
-                audio.pause();
-                audio.currentTime = 0;
-            } catch {
-                // Ignore audio teardown errors
-            }
+            resetVoiceAudioElement(audio);
         }
     }
 
@@ -627,13 +632,15 @@
             enabled = true,
             force = false,
             lang = 'en-US',
-            rate = 0.96,
+            rate,
             pitch = 1.0,
             volume = 1.0,
             voiceURI = null,
             onStart = null,
             onEnd = null
         } = options;
+        const hasCustomRate = typeof rate === 'number' && Number.isFinite(rate);
+        const speechRate = hasCustomRate ? rate : 0.96;
         const spoken = normalizeSpeechText(text);
         if ((!enabled && !force) || !spoken) {
             if (typeof onEnd === 'function') onEnd();
@@ -660,9 +667,6 @@
                 return;
             }
             try {
-                if (global.speechSynthesis.speaking || global.speechSynthesis.pending) {
-                    global.speechSynthesis.cancel();
-                }
                 if (global.speechSynthesis.paused) {
                     global.speechSynthesis.resume();
                 }
@@ -674,7 +678,7 @@
                 } else {
                     utter.lang = lang;
                 }
-                utter.rate = rate;
+                utter.rate = speechRate;
                 utter.pitch = pitch;
                 utter.volume = volume;
                 let ended = false;
@@ -704,7 +708,7 @@
             try {
                 const audio = new global.Audio(clipUrl);
                 audio.preload = 'auto';
-                const clampedRate = Math.max(0.75, Math.min(1.25, typeof rate === 'number' && Number.isFinite(rate) ? rate : 1.0));
+                const clampedRate = hasCustomRate ? Math.max(0.75, Math.min(1.25, rate)) : 1.0;
                 const clampedVol = Math.max(0, Math.min(1, typeof volume === 'number' && Number.isFinite(volume) ? volume : 1.0));
                 try {
                     audio.playbackRate = clampedRate;
@@ -739,12 +743,7 @@
                     settled = true;
                     failedVoiceUrls.add(clipUrl);
                     detach();
-                    try {
-                        audio.pause();
-                        audio.currentTime = 0;
-                    } catch {
-                        // Ignore
-                    }
+                    resetVoiceAudioElement(audio);
                     speakWithWebSpeech(true);
                 };
 
@@ -760,12 +759,7 @@
                 activeVoiceCleanup = () => {
                     settled = true;
                     detach();
-                    try {
-                        audio.pause();
-                        audio.currentTime = 0;
-                    } catch {
-                        // Ignore
-                    }
+                    resetVoiceAudioElement(audio);
                 };
 
                 if (typeof onStart === 'function') onStart();

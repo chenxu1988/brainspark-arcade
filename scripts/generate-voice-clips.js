@@ -31,18 +31,24 @@ const MAX_VOICE_BYTES = 12 * 1024 * 1024; // 12 MB hard cap (REQ-2)
 
 const ENGINE_DEFAULTS = {
     piper: {
+        bin: 'piper',
+        rawExt: '.wav',
         voice: 'en_US-lessac-medium',
         license: 'MIT',
         commercialSafe: true,
         sourceUrl: 'https://github.com/rhasspy/piper'
     },
     kokoro: {
+        bin: 'kokoro-tts',
+        rawExt: '.wav',
         voice: 'af_heart',
         license: 'Apache-2.0',
         commercialSafe: true,
         sourceUrl: 'https://github.com/hexgrad/kokoro'
     },
     edge: {
+        bin: 'edge-tts',
+        rawExt: '.mp3',
         voice: 'en-US-AriaNeural',
         license: 'DEV-ONLY-NON-COMMERCIAL',
         commercialSafe: false,
@@ -50,22 +56,34 @@ const ENGINE_DEFAULTS = {
     }
 };
 
+function loadNormalizeSpeechText() {
+    const audioPath = path.join(rootDir, 'shared', 'audio.js');
+    const sandbox = {
+        window: {},
+        document: { getElementById() { return null; }, addEventListener() {}, removeEventListener() {} },
+        URL,
+        Date,
+        Math,
+        Promise,
+        Set,
+        Object,
+        Array,
+        String,
+        Number,
+        Boolean
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(fs.readFileSync(audioPath, 'utf8'), sandbox, { filename: 'shared/audio.js' });
+    return sandbox.ArcadeAudio.normalizeSpeechText;
+}
+
+const normalizeSpeechText = loadNormalizeSpeechText();
+
 /**
- * Matches ArcadeAudio.normalizeSpeechText(text).toLowerCase()
+ * Matches ArcadeAudio.normalizeSpeechText(text).toLowerCase() directly (single source of truth).
  */
 function normalizeKey(text) {
-    return String(text || '')
-        .replace(/_{2,}/g, ' blank ')
-        .replace(/\s*×\s*/g, ' times ')
-        .replace(/\s*÷\s*/g, ' divided by ')
-        .replace(/\s*−\s*/g, ' minus ')
-        .replace(/\s*≤\s*/g, ' less than or equal to ')
-        .replace(/\s*≥\s*/g, ' greater than or equal to ')
-        .replace(/\s*≠\s*/g, ' not equal to ')
-        .replace(/\s*=\s*/g, ' equals ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .toLowerCase();
+    return normalizeSpeechText(text).toLowerCase();
 }
 
 function slugifyKey(key) {
@@ -151,6 +169,20 @@ function buildManifestSource(clips, baseDir = 'assets/voice') {
     ].join('\n');
 }
 
+function sumDirectoryAudioBytes(dirPath) {
+    if (!fs.existsSync(dirPath)) return 0;
+    let total = 0;
+    for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+        const fullPath = path.join(dirPath, entry.name);
+        if (entry.isDirectory()) {
+            total += sumDirectoryAudioBytes(fullPath);
+        } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.mp3')) {
+            total += fs.statSync(fullPath).size;
+        }
+    }
+    return total;
+}
+
 function writeVoiceOutputs({
     voiceDir = DEFAULT_VOICE_DIR,
     manifestPath = DEFAULT_MANIFEST_PATH,
@@ -165,15 +197,17 @@ function writeVoiceOutputs({
     maxBytes = MAX_VOICE_BYTES
 }) {
     const entries = Object.entries(clips);
-    let totalBytes = 0;
+    let referencedBytes = 0;
 
     for (const [key, relPath] of entries) {
         const fullPath = path.join(voiceDir, relPath);
         if (!fs.existsSync(fullPath)) {
             throw new Error(`Manifest clip missing on disk for "${key}": ${fullPath}`);
         }
-        totalBytes += fs.statSync(fullPath).size;
+        referencedBytes += fs.statSync(fullPath).size;
     }
+
+    const totalBytes = Math.max(referencedBytes, sumDirectoryAudioBytes(voiceDir));
 
     if (totalBytes > maxBytes) {
         throw new Error(
@@ -303,6 +337,8 @@ function parseCliArgs(argv) {
     if (!defaults) {
         throw new Error(`Unknown engine "${opts.engine}". Expected piper, kokoro, or edge.`);
     }
+    opts.bin = defaults.bin;
+    opts.rawExt = defaults.rawExt;
     opts.voice = opts.voice || defaults.voice;
     opts.license = defaults.license;
     opts.sourceUrl = defaults.sourceUrl;
@@ -310,46 +346,59 @@ function parseCliArgs(argv) {
     return opts;
 }
 
+function hasSameGenerationConfig(creditsPath, opts) {
+    if (!fs.existsSync(creditsPath)) return false;
+    try {
+        const prev = JSON.parse(fs.readFileSync(creditsPath, 'utf8'));
+        return prev.engine === opts.engine
+            && prev.voice === opts.voice
+            && prev.bitrate === opts.bitrate
+            && prev.sampleRate === opts.sampleRate;
+    } catch {
+        return false;
+    }
+}
+
 function runCli(argv = process.argv.slice(2)) {
     const opts = parseCliArgs(argv);
+    const outputConfig = {
+        voiceDir: DEFAULT_VOICE_DIR,
+        manifestPath: DEFAULT_MANIFEST_PATH,
+        creditsPath: DEFAULT_CREDITS_PATH,
+        engine: opts.engine,
+        voice: opts.voice,
+        license: opts.license,
+        sourceUrl: opts.sourceUrl,
+        sampleRate: opts.sampleRate,
+        bitrate: opts.bitrate
+    };
 
     if (!opts.commercialSafe) {
         console.warn('WARNING: --engine edge is dev-only and NOT commercial-safe. Use piper or kokoro for release assets.');
     }
 
     if (opts.initEmpty) {
-        const stats = writeVoiceOutputs({
-            voiceDir: DEFAULT_VOICE_DIR,
-            manifestPath: DEFAULT_MANIFEST_PATH,
-            creditsPath: DEFAULT_CREDITS_PATH,
-            clips: {},
-            engine: opts.engine,
-            voice: opts.voice,
-            license: opts.license,
-            sourceUrl: opts.sourceUrl,
-            sampleRate: opts.sampleRate,
-            bitrate: opts.bitrate
-        });
+        const stats = writeVoiceOutputs({ ...outputConfig, clips: {} });
         console.log(`Initialized empty voice manifest (${stats.clipCount} clips, ${stats.totalBytes} bytes).`);
         return;
     }
 
     const words = extractElaWords(DEFAULT_ELA_WORDS_PATH).slice(0, opts.limit);
     const elaDir = path.join(DEFAULT_VOICE_DIR, 'ela');
+    const canReuseExisting = !opts.force && hasSameGenerationConfig(DEFAULT_CREDITS_PATH, opts);
 
     if (opts.dryRun) {
         let existing = 0;
         for (const item of words) {
             const target = path.join(DEFAULT_VOICE_DIR, item.relPath);
-            if (fs.existsSync(target) && fs.statSync(target).size > 0) existing++;
+            if (canReuseExisting && fs.existsSync(target) && fs.statSync(target).size > 0) existing++;
         }
-        console.log(`Dry run: ${words.length} unique words (${existing} existing, ${words.length - existing} to generate) via ${opts.engine} (${opts.voice}).`);
+        console.log(`Dry run: ${words.length} unique words (${existing} reusable, ${words.length - existing} to generate) via ${opts.engine} (${opts.voice}).`);
         return;
     }
 
-    const ttsBin = opts.engine === 'kokoro' ? 'kokoro-tts' : (opts.engine === 'edge' ? 'edge-tts' : 'piper');
-    if (!checkBinary(ttsBin, ['--help'])) {
-        throw new Error(`Required TTS binary "${ttsBin}" not found on PATH. Install ${opts.engine} before running.`);
+    if (!checkBinary(opts.bin, ['--help'])) {
+        throw new Error(`Required TTS binary "${opts.bin}" not found on PATH. Install ${opts.engine} before running.`);
     }
     if (!checkBinary('ffmpeg', ['-version'])) {
         throw new Error('Required binary "ffmpeg" not found on PATH. Install ffmpeg before running.');
@@ -364,13 +413,12 @@ function runCli(argv = process.argv.slice(2)) {
     try {
         for (const item of words) {
             const outMp3 = path.join(DEFAULT_VOICE_DIR, item.relPath);
-            if (!opts.force && fs.existsSync(outMp3) && fs.statSync(outMp3).size > 0) {
+            if (canReuseExisting && fs.existsSync(outMp3) && fs.statSync(outMp3).size > 0) {
                 clips[item.key] = item.relPath;
                 skipped++;
                 continue;
             }
-            const rawExt = opts.engine === 'edge' ? '.mp3' : '.wav';
-            const rawPath = path.join(tmpDir, `${item.slug}${rawExt}`);
+            const rawPath = path.join(tmpDir, `${item.slug}${opts.rawExt}`);
             synthesizeRawAudio({
                 engine: opts.engine,
                 text: item.text,
@@ -392,18 +440,7 @@ function runCli(argv = process.argv.slice(2)) {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
 
-    const stats = writeVoiceOutputs({
-        voiceDir: DEFAULT_VOICE_DIR,
-        manifestPath: DEFAULT_MANIFEST_PATH,
-        creditsPath: DEFAULT_CREDITS_PATH,
-        clips,
-        engine: opts.engine,
-        voice: opts.voice,
-        license: opts.license,
-        sourceUrl: opts.sourceUrl,
-        sampleRate: opts.sampleRate,
-        bitrate: opts.bitrate
-    });
+    const stats = writeVoiceOutputs({ ...outputConfig, clips });
 
     console.log(
         `generate-voice-clips OK: ${generated} generated, ${skipped} skipped, ${stats.clipCount} total clips (${(stats.totalBytes / (1024 * 1024)).toFixed(2)} MB / 12.00 MB cap).`
@@ -426,6 +463,7 @@ module.exports = {
     slugifyKey,
     extractElaWords,
     buildManifestSource,
+    sumDirectoryAudioBytes,
     writeVoiceOutputs,
     parseCliArgs
 };

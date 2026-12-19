@@ -146,11 +146,10 @@ const COMMERCIAL_SAFE_LICENSES = new Set([
     'BSD-3-Clause'
 ]);
 
-const MAX_VOICE_BYTES = 12 * 1024 * 1024;
-
 async function runTests() {
     // --- Seam 3: Offline Generator Helpers & Asset Audit ---
     const gen = require(generatorPath);
+    const MAX_VOICE_BYTES = gen.MAX_VOICE_BYTES;
 
     // 3a. Extract deduplicated, normalized words from db/ela-words.js
     {
@@ -219,7 +218,8 @@ async function runTests() {
             assert.strictEqual(credits.clipCount, 2);
             assert.strictEqual(credits.totalBytes, 3072);
 
-            // Budget cap enforcement must throw when exceeded
+            // Budget cap enforcement must throw when directory-wide total (including orphan .mp3) exceeds maxBytes
+            fs.writeFileSync(path.join(elaDir, 'orphan.mp3'), Buffer.alloc(1024, 3));
             assert.throws(() => {
                 gen.writeVoiceOutputs({
                     voiceDir: tmpDir,
@@ -231,9 +231,9 @@ async function runTests() {
                     license: 'MIT',
                     sampleRate: 24000,
                     bitrate: '40k',
-                    maxBytes: 2000
+                    maxBytes: 3500
                 });
-            }, /budget|exceed/i, 'Must throw when total clip bytes exceed maxBytes');
+            }, /budget|exceed/i, 'Must throw when directory-wide clip bytes exceed maxBytes');
         } finally {
             fs.rmSync(tmpDir, { recursive: true, force: true });
         }
@@ -263,12 +263,13 @@ async function runTests() {
             assert(fs.existsSync(fullPath), `Missing voice clip referenced by manifest: ${relPath}`);
             totalBytes += fs.statSync(fullPath).size;
         }
-        assert(totalBytes <= MAX_VOICE_BYTES, `Voice bundle exceeds 12 MB cap: ${totalBytes} bytes`);
+        const diskTotalBytes = gen.sumDirectoryAudioBytes(voiceDir);
+        assert(diskTotalBytes <= MAX_VOICE_BYTES, `Voice directory exceeds 12 MB cap: ${diskTotalBytes} bytes`);
 
         const credits = JSON.parse(fs.readFileSync(creditsPath, 'utf8'));
         assert(COMMERCIAL_SAFE_LICENSES.has(credits.license), `Non-commercial-safe voice license: ${credits.license}`);
         assert.strictEqual(credits.clipCount, clipEntries.length, 'credits.json clipCount must match manifest.clips');
-        assert.strictEqual(credits.totalBytes, totalBytes, 'credits.json totalBytes must match disk total');
+        assert.strictEqual(credits.totalBytes, Math.max(totalBytes, diskTotalBytes), 'credits.json totalBytes must match disk total');
     }
 
     // --- Seam 1: resolveVoiceClip & registerVoiceClips ---
@@ -347,14 +348,17 @@ async function runTests() {
         assert.strictEqual(ends, 1, 'onEnd must fire when clip finishes');
         assert.strictEqual(mgr.bgmController.ducked, false, 'BGM ducking must restore after clip ends');
 
-        // Lower bound playbackRate clamping
+        // Lower bound playbackRate clamping & default 1.0x when rate is omitted
         env.ArcadeAudio.speakText('galaxy', { rate: 0.4 });
         assert.strictEqual(env.audioInstances[1].playbackRate, 0.75, 'playbackRate must clamp lower bound to 0.75');
+
+        env.ArcadeAudio.speakText('galaxy');
+        assert.strictEqual(env.audioInstances[2].playbackRate, 1.0, 'Default clip playbackRate must be 1.0 when options.rate is omitted');
 
         // Single-utterance replacement: speaking again stops previous clip & ignores stale ended event
         let staleEndFired = false;
         env.ArcadeAudio.speakText('friend', { onEnd: () => { staleEndFired = true; } });
-        const clipToInterrupt = env.audioInstances[2];
+        const clipToInterrupt = env.audioInstances[3];
         env.ArcadeAudio.speakText('galaxy');
         assert.strictEqual(clipToInterrupt.paused, true, 'New speakText must pause previous clip');
         assert.strictEqual(clipToInterrupt.currentTime, 0, 'New speakText must reset previous clip currentTime');
