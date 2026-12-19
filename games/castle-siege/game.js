@@ -200,10 +200,47 @@
         });
     }
 
+    function getCastleStandard(q, grade) {
+        if (q && typeof q.standard === 'string' && q.standard.trim()) return q.standard.trim();
+        const g = Number(grade) || 3;
+        if (g === 3) return (q && q.topic === 'geo') ? 'HSS.3.1' : 'HSS.3.4';
+        if (g === 4) return (q && q.topic === 'geo') ? 'HSS.4.1' : 'HSS.4.3';
+        return (q && q.topic === 'civics') ? 'HSS.5.7' : 'HSS.5.5';
+    }
+
+    function recordCastleOutcome(q, isCorrect) {
+        if (!q) return;
+        const g = Number(els.gradeSelect ? els.gradeSelect.value : 3) || 3;
+        const sid = getCastleSkillId(q);
+        const std = getCastleStandard(q, g);
+        if (!state.standardBreakdown) state.standardBreakdown = {};
+        if (!state.scheduleUpdates) state.scheduleUpdates = [];
+        if (std) {
+            if (!state.standardBreakdown[std]) state.standardBreakdown[std] = { correct: 0, total: 0 };
+            state.standardBreakdown[std].total += 1;
+            if (isCorrect) state.standardBreakdown[std].correct += 1;
+        }
+        const itemKey = q.templateId || q.id || q.key || formatShortPrompt(q.prompt);
+        if (itemKey) {
+            state.scheduleUpdates.push({
+                key: `castle_siege:g${g}:${itemKey}`,
+                gameId: 'castle_siege',
+                grade: g,
+                standard: std,
+                skillId: sid,
+                correct: Boolean(isCorrect)
+            });
+        }
+    }
+
     function buildPool() {
         const grade = Number(els.gradeSelect.value);
         const topic = els.topicSelect.value;
-        const bank = (window.ArcadeDB && window.ArcadeDB.historyBank) || [];
+        const staticBank = (window.ArcadeDB && window.ArcadeDB.historyBank) || [];
+        const expanded = (window.ArcadeDB && typeof window.ArcadeDB.expandHistoryTemplates === 'function')
+            ? window.ArcadeDB.expandHistoryTemplates(grade, 8, (Date.now() & 0xffff) + grade)
+            : [];
+        const bank = [...staticBank, ...expanded];
         let filtered = bank.filter(q => q.grade === grade && (topic === 'mixed' || q.topic === topic));
         if (filtered.length === 0) {
             filtered = bank.filter(q => q.grade === grade);
@@ -224,9 +261,25 @@
         const priorityPrompts = new Set(prioritized.map(q => q.prompt));
         const rest = filtered.filter(q => !priorityPrompts.has(q.prompt));
         state.allFiltered = [...prioritized, ...rest];
-        state.pool = [...shuffle(prioritized), ...shuffle(rest)];
+        if (window.ArcadeShell && typeof window.ArcadeShell.buildPacedQueue === 'function') {
+            const paced = window.ArcadeShell.buildPacedQueue({
+                gameId: 'castle_siege',
+                grade,
+                count: Math.max(20, state.allFiltered.length),
+                missedItems: prioritized,
+                freshItems: rest.map(q => ({ ...q, skillId: q.skillId || getCastleSkillId(q) })),
+                skillIds: CASTLE_SKILL_IDS,
+                practiceMode: state.practiceMissedMode,
+                resolveKey: (q) => q.templateId || q.id || q.key || formatShortPrompt(q.prompt)
+            });
+            state.pool = paced.length > 0 ? paced : [...shuffle(prioritized), ...shuffle(rest)];
+        } else {
+            state.pool = [...shuffle(prioritized), ...shuffle(rest)];
+        }
         state.retryQueue = [];
         state.masteredPrompts = new Set();
+        state.standardBreakdown = {};
+        state.scheduleUpdates = [];
     }
 
     function nextQuestion() {
@@ -359,6 +412,7 @@
         const q = state.currentQ;
 
         if (choice === q.answer) {
+            recordCastleOutcome(q, true);
             if (!state.practiceMissedMode) {
                 const sid = getCastleSkillId(q);
                 if (!state.skillBreakdown[sid]) state.skillBreakdown[sid] = { correct: 0, total: 0 };
@@ -387,6 +441,7 @@
                 }
             });
         } else {
+            recordCastleOutcome(q, false);
             if (!state.practiceMissedMode) {
                 const sid = getCastleSkillId(q);
                 if (!state.skillBreakdown[sid]) state.skillBreakdown[sid] = { correct: 0, total: 0 };
@@ -520,6 +575,7 @@
         let starsEarned = 0;
         if (window.ArcadeProfile) {
             const hasBreakdown = !state.practiceMissedMode && Object.keys(state.skillBreakdown).length > 0;
+            const hasStdBreakdown = state.standardBreakdown && Object.keys(state.standardBreakdown).length > 0;
             const res = window.ArcadeProfile.recordSession({
                 gameId: 'castle_siege',
                 grade: els.gradeSelect ? els.gradeSelect.value : '3',
@@ -534,11 +590,15 @@
                 badgeId: victory ? 'castle_hero' : null,
                 completed: victory,
                 attempts: state.attempts,
-                skillBreakdown: hasBreakdown ? state.skillBreakdown : null
+                skillBreakdown: hasBreakdown ? state.skillBreakdown : null,
+                standardBreakdown: hasStdBreakdown ? state.standardBreakdown : null,
+                scheduleUpdates: (state.scheduleUpdates && state.scheduleUpdates.length > 0) ? state.scheduleUpdates : null
             });
             starsEarned = res.starsEarned || 0;
         }
         state.skillBreakdown = {};
+        state.standardBreakdown = {};
+        state.scheduleUpdates = [];
         state.fastTrackG5Tier = false;
         window.ArcadeShell.updateFastTrackHud(false);
 

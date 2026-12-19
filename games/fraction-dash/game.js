@@ -264,6 +264,21 @@ function updateHUD() {
     document.getElementById('streak-val').innerText = streak;
 }
 
+const FRACTION_TIER_STANDARDS = {
+    3: { build: '3.NF.1', equiv: '3.NF.3', compare: '3.NF.3' },
+    4: { build: '4.NF.1', equiv: '4.NF.1', compare: '4.NF.2' },
+    5: { build: '5.NF.1', equiv: '5.NF.1', compare: '5.NF.2' }
+};
+
+function getFractionStandard(type, grade) {
+    const g = Number(grade) || 3;
+    const map = FRACTION_TIER_STANDARDS[g] || FRACTION_TIER_STANDARDS[3];
+    return map[type] || map.build;
+}
+
+let standardBreakdown = {};
+let scheduleUpdates = [];
+
 function generateOrder() {
     const selectedMode = modeSelect.value;
     const baseGrade = gradeSelect ? Number(gradeSelect.value) : 4;
@@ -293,6 +308,8 @@ function generateOrder() {
                 num,
                 denom,
                 effectiveGrade: grade,
+                standard: getFractionStandard('build', baseGrade),
+                source: 'arcade-original',
                 isFastTrack
             };
         } else if (type === 'equiv') {
@@ -318,6 +335,8 @@ function generateOrder() {
                 label: `${eq.num}/${eq.denom} = ?/${eq.targetDenom}`,
                 prompt: `${actionVerb} a pizza with ${eq.targetDenom} slices equal to ${eq.num}/${eq.denom}!`,
                 num: eq.num,
+                standard: getFractionStandard('equiv', baseGrade),
+                source: 'arcade-original',
                 denom: eq.denom,
                 targetDenom: eq.targetDenom,
                 effectiveGrade: grade,
@@ -369,6 +388,8 @@ function generateOrder() {
                 bText,
                 op,
                 effectiveGrade: grade,
+                standard: getFractionStandard('compare', baseGrade),
+                source: 'arcade-original',
                 isFastTrack
             };
         }
@@ -706,6 +727,21 @@ function handleOrderResult(isCorrect, hintText) {
     orderLocked = true;
     clearInterval(timerInterval);
     totalAttempts++;
+    const activeGrade = gradeSelect ? Number(gradeSelect.value) : 3;
+    const orderStd = (currentOrder && currentOrder.standard) || getFractionStandard(currentOrder ? currentOrder.type : 'build', activeGrade);
+    if (orderStd) {
+        if (!standardBreakdown[orderStd]) standardBreakdown[orderStd] = { correct: 0, total: 0 };
+        standardBreakdown[orderStd].total += 1;
+        if (isCorrect) standardBreakdown[orderStd].correct += 1;
+        scheduleUpdates.push({
+            key: `fraction_dash:g${activeGrade}:${orderStd}`,
+            gameId: 'fraction_dash',
+            grade: activeGrade,
+            standard: orderStd,
+            skillId: 'math_fractions',
+            correct: Boolean(isCorrect)
+        });
+    }
     if (!practiceMissedMode) {
         if (!skillBreakdown.math_fractions) skillBreakdown.math_fractions = { correct: 0, total: 0 };
         skillBreakdown.math_fractions.total += 1;
@@ -904,6 +940,7 @@ function finishShift(rushExpired = false) {
         const prev = window.ArcadeProfile.loadProfile().games.fraction_dash;
         isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
         const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
+        const hasStdBreakdown = Object.keys(standardBreakdown).length > 0;
         window.ArcadeProfile.recordSession({
             gameId: 'fraction_dash',
             grade: gradeSelect ? gradeSelect.value : '3',
@@ -914,10 +951,14 @@ function finishShift(rushExpired = false) {
             badgeId: 'fraction_chef',
             completed: totalAttempts > 0,
             attempts: totalAttempts,
-            skillBreakdown: hasBreakdown ? skillBreakdown : null
+            skillBreakdown: hasBreakdown ? skillBreakdown : null,
+            standardBreakdown: hasStdBreakdown ? standardBreakdown : null,
+            scheduleUpdates: scheduleUpdates.length > 0 ? scheduleUpdates : null
         });
     }
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     fastTrackG5Tier = false;
     window.ArcadeShell.updateFastTrackHud(false);
 
@@ -966,6 +1007,8 @@ function returnToMenu() {
     clearInterval(rushInterval);
     rushInterval = null;
     if (rushHud) rushHud.style.display = 'none';
+    standardBreakdown = {};
+    scheduleUpdates = [];
     sounds.stopSpeech();
     sounds.bgmController.stop();
     updatePizzaBanner();

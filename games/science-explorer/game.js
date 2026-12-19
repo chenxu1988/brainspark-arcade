@@ -203,15 +203,50 @@ let awaitingNext = false;
 let pausedAwaitingNext = false;
 let missedConcepts = new Set();
 let skillBreakdown = {};
+let standardBreakdown = {};
+let scheduleUpdates = [];
 let fastTrackG5Tier = false;
 const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 const SCI_SKILL_IDS = ['science_earth_space', 'science_life', 'science_physical'];
 
 function getSciSkillId(q) {
+    if (q && q.skillId) return q.skillId;
     const t = q && q.topic;
     if (t === 'foodchain') return 'science_life';
-    if (t === 'matter' || t === 'circuits') return 'science_physical';
+    if (t === 'matter' || t === 'circuits' || t === 'forces') return 'science_physical';
     return 'science_earth_space';
+}
+
+function getSciStandard(q, grade) {
+    if (q && typeof q.standard === 'string' && q.standard.trim()) return q.standard.trim();
+    const g = Number(grade) || 3;
+    const sid = getSciSkillId(q);
+    if (g === 3) return sid === 'science_physical' ? '3-PS2-1' : (sid === 'science_life' ? '3-LS1-1' : '3-ESS2-1');
+    if (g === 4) return sid === 'science_physical' ? '4-PS3-2' : (sid === 'science_life' ? '4-LS1-1' : '4-ESS2-1');
+    return sid === 'science_physical' ? '5-PS1-2' : (sid === 'science_life' ? '5-LS2-1' : '5-ESS2-1');
+}
+
+function recordSciOutcome(q, isCorrect) {
+    if (!q) return;
+    const g = Number(gradeSelect ? gradeSelect.value : 3) || 3;
+    const sid = getSciSkillId(q);
+    const std = getSciStandard(q, g);
+    if (std) {
+        if (!standardBreakdown[std]) standardBreakdown[std] = { correct: 0, total: 0 };
+        standardBreakdown[std].total += 1;
+        if (isCorrect) standardBreakdown[std].correct += 1;
+    }
+    const itemKey = q.templateId || q.id || q.key || q.prompt;
+    if (itemKey) {
+        scheduleUpdates.push({
+            key: `science_explorer:g${g}:${itemKey}`,
+            gameId: 'science_explorer',
+            grade: g,
+            standard: std,
+            skillId: sid,
+            correct: Boolean(isCorrect)
+        });
+    }
 }
 
 const topicSelect = document.getElementById('topic-select');
@@ -340,6 +375,10 @@ function shuffle(arr) {
 function buildQueue(topic, grade) {
     const g = Number(grade);
     const nextG = g < 5 ? g + 1 : g;
+    const expanded = (window.ArcadeDB && typeof window.ArcadeDB.expandScienceTemplates === 'function')
+        ? window.ArcadeDB.expandScienceTemplates(g, 10, (Date.now() & 0xffff) + g)
+        : [];
+    const combinedBank = [...SCIENCE_BANK, ...expanded];
     let prioritized = [];
     if (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems) {
         const missedEntries = window.ArcadeProfile.getMissedItems('science_explorer');
@@ -347,12 +386,37 @@ function buildQueue(topic, grade) {
             missedEntries.map(e => String((e && (e.key || e.item)) || '').split(' — ')[0].trim().toLowerCase()).filter(Boolean)
         );
         if (missedSet.size > 0) {
-            prioritized = shuffle(SCIENCE_BANK.filter(q => q.key && missedSet.has(String(q.key).trim().toLowerCase())));
+            prioritized = shuffle(combinedBank.filter(q => q.key && missedSet.has(String(q.key).trim().toLowerCase())));
         }
     }
+    const topicFilteredG = combinedBank
+        .filter(q => q.grade === g && (topic === 'mixed' || q.topic === topic))
+        .map(q => ({ ...q, skillId: q.skillId || getSciSkillId(q) }));
+
+    if (window.ArcadeShell && typeof window.ArcadeShell.buildPacedQueue === 'function') {
+        const paced = window.ArcadeShell.buildPacedQueue({
+            gameId: 'science_explorer',
+            grade: g,
+            count: 10,
+            missedItems: prioritized,
+            freshItems: topicFilteredG,
+            skillIds: SCI_SKILL_IDS,
+            practiceMode: practiceMissedMode,
+            resolveKey: (q) => q.templateId || q.id || q.key || q.prompt
+        });
+        if (paced.length > 0) {
+            totalStops = Math.min(10, paced.length);
+            return paced.slice(0, totalStops).map(q => ({
+                ...q,
+                retried: false,
+                isFastTrack: g === 5 && window.ArcadeShell.isSkillFastTracked(getSciSkillId(q), 5)
+            }));
+        }
+    }
+
     const seenPrompts = new Set(prioritized.map(q => q.prompt));
-    const strict = shuffle(SCIENCE_BANK.filter(q => (topic === 'mixed' || q.topic === topic) && q.grade === g && !seenPrompts.has(q.prompt)));
-    const strictNext = g < 5 ? shuffle(SCIENCE_BANK.filter(q => (topic === 'mixed' || q.topic === topic) && q.grade === nextG && !seenPrompts.has(q.prompt))) : [];
+    const strict = shuffle(combinedBank.filter(q => (topic === 'mixed' || q.topic === topic) && q.grade === g && !seenPrompts.has(q.prompt)));
+    const strictNext = g < 5 ? shuffle(combinedBank.filter(q => (topic === 'mixed' || q.topic === topic) && q.grade === nextG && !seenPrompts.has(q.prompt))) : [];
 
     const bySkill = { science_earth_space: [], science_life: [], science_physical: [] };
     const bySkillNext = { science_earth_space: [], science_life: [], science_physical: [] };
@@ -482,6 +546,7 @@ function handleAnswer(btn, choice) {
     btns.forEach(b => { b.disabled = true; });
 
     if (choice === currentQ.answer) {
+        recordSciOutcome(currentQ, true);
         if (!practiceMissedMode) {
             const sid = getSciSkillId(currentQ);
             if (!skillBreakdown[sid]) skillBreakdown[sid] = { correct: 0, total: 0 };
@@ -517,6 +582,7 @@ function handleAnswer(btn, choice) {
         });
         sounds.playError();
         wrongAttempts++;
+        recordSciOutcome(currentQ, false);
         if (!practiceMissedMode) {
             const sid = getSciSkillId(currentQ);
             if (!skillBreakdown[sid]) skillBreakdown[sid] = { correct: 0, total: 0 };
@@ -626,6 +692,8 @@ function startGame() {
     wrongAttempts = 0;
     missedConcepts = new Set();
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     const startG = Number(gradeSelect ? gradeSelect.value : 3);
     fastTrackG5Tier = !practiceMissedMode && startG === 5 && SCI_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, 5));
     window.ArcadeShell.updateFastTrackHud(fastTrackG5Tier);
@@ -718,6 +786,7 @@ function finishExpedition(completed = true) {
         const prev = window.ArcadeProfile.loadProfile().games.science_explorer;
         isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
         const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
+        const hasStdBreakdown = Object.keys(standardBreakdown).length > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'science_explorer',
             grade: gradeSelect ? gradeSelect.value : '3',
@@ -728,13 +797,17 @@ function finishExpedition(completed = true) {
             badgeId: completed ? 'science_whiz' : null,
             completed,
             attempts: totalAttempts,
-            skillBreakdown: hasBreakdown ? skillBreakdown : null
+            skillBreakdown: hasBreakdown ? skillBreakdown : null,
+            standardBreakdown: hasStdBreakdown ? standardBreakdown : null,
+            scheduleUpdates: scheduleUpdates.length > 0 ? scheduleUpdates : null
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
         }
     }
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     fastTrackG5Tier = false;
     window.ArcadeShell.updateFastTrackHud(false);
 

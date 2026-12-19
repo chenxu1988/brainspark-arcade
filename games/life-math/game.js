@@ -166,6 +166,21 @@ function renderClockSVG(hour, minute) {
     </svg>`;
 }
 
+const LIFE_TIER_STANDARDS = {
+    3: { time: '3.MD.1', money: '3.MD.1', area_build: '3.MD.7', perim_calc: '3.MD.8' },
+    4: { time: '4.MD.2', money: '4.MD.2', area_build: '4.MD.3', perim_calc: '4.MD.3' },
+    5: { time: '5.NBT.7', money: '5.NBT.7', area_build: '5.MD.3', perim_calc: '5.MD.3' }
+};
+
+function getLifeStandard(type, grade) {
+    const g = Number(grade) || 3;
+    const map = LIFE_TIER_STANDARDS[g] || LIFE_TIER_STANDARDS[3];
+    return map[type] || map.time;
+}
+
+let standardBreakdown = {};
+let scheduleUpdates = [];
+
 function generateChallenge() {
     const sel = modeSelect.value;
     let type = sel;
@@ -223,6 +238,8 @@ function generateChallenge() {
             minute: m,
             answer,
             choices: shuffle(Array.from(distractors)),
+            standard: getLifeStandard('time', baseGrade),
+            source: 'arcade-original',
             isFastTrack
         };
     }
@@ -247,6 +264,8 @@ function generateChallenge() {
                 targetCents: target,
                 isChange: true,
                 price,
+                standard: getLifeStandard('money', baseGrade),
+                source: 'arcade-original',
                 isFastTrack
             };
         }
@@ -257,6 +276,8 @@ function generateChallenge() {
             prompt: `Click coins to build exactly ${formatCents(target)}!`,
             targetCents: target,
             isChange: false,
+            standard: getLifeStandard('money', baseGrade),
+            source: 'arcade-original',
             isFastTrack
         };
     }
@@ -273,6 +294,8 @@ function generateChallenge() {
             label: `Area — ${targetArea} sq units`,
             prompt: `Click connected tiles on the 6×6 grid to cover an Area of ${targetArea} square units!`,
             targetArea,
+            standard: getLifeStandard('area_build', baseGrade),
+            source: 'arcade-original',
             isFastTrack
         };
     }
@@ -292,6 +315,8 @@ function generateChallenge() {
         h,
         answer: String(perim),
         choices: shuffle(Array.from(distractors).map(String)),
+        standard: getLifeStandard('perim_calc', baseGrade),
+        source: 'arcade-original',
         isFastTrack
     };
 }
@@ -831,11 +856,28 @@ function advanceFromFeedback() {
 
 function finishRound(isCorrect, hint) {
     totalAttempts++;
-    if (!practiceMissedMode && currentChallenge) {
+    if (currentChallenge) {
+        const activeGrade = gradeSelect ? Number(gradeSelect.value) : 3;
         const sid = getLifeSkillId(currentChallenge.type);
-        if (!skillBreakdown[sid]) skillBreakdown[sid] = { correct: 0, total: 0 };
-        skillBreakdown[sid].total += 1;
-        if (isCorrect) skillBreakdown[sid].correct += 1;
+        const std = currentChallenge.standard || getLifeStandard(currentChallenge.type, activeGrade);
+        if (std) {
+            if (!standardBreakdown[std]) standardBreakdown[std] = { correct: 0, total: 0 };
+            standardBreakdown[std].total += 1;
+            if (isCorrect) standardBreakdown[std].correct += 1;
+            scheduleUpdates.push({
+                key: `life_math:g${activeGrade}:${std}`,
+                gameId: 'life_math',
+                grade: activeGrade,
+                standard: std,
+                skillId: sid,
+                correct: Boolean(isCorrect)
+            });
+        }
+        if (!practiceMissedMode) {
+            if (!skillBreakdown[sid]) skillBreakdown[sid] = { correct: 0, total: 0 };
+            skillBreakdown[sid].total += 1;
+            if (isCorrect) skillBreakdown[sid].correct += 1;
+        }
     }
     let delayMs = 1150;
     if (isCorrect) {
@@ -1011,6 +1053,7 @@ function finishDash(completed = true) {
         const prev = window.ArcadeProfile.loadProfile().games.life_math;
         isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
         const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
+        const hasStdBreakdown = Object.keys(standardBreakdown).length > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'life_math',
             grade: gradeSelect ? gradeSelect.value : '3',
@@ -1021,13 +1064,17 @@ function finishDash(completed = true) {
             badgeId: completed ? 'time_master' : null,
             completed,
             attempts: totalAttempts,
-            skillBreakdown: hasBreakdown ? skillBreakdown : null
+            skillBreakdown: hasBreakdown ? skillBreakdown : null,
+            standardBreakdown: hasStdBreakdown ? standardBreakdown : null,
+            scheduleUpdates: scheduleUpdates.length > 0 ? scheduleUpdates : null
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
         }
     }
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     window.ArcadeShell.updateFastTrackHud(false);
 
     if (endTitle && endSubtitle) {

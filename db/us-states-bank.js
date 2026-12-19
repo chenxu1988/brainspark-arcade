@@ -105,6 +105,181 @@
         source: SOURCE_ID
     }));
 
+    const stateById = new Map(states.map((s) => [s.id, s]));
+    const regionNameById = new Map(REGIONS.map((r) => [r.id, r.name]));
+
+    function createUsRng(seed) {
+        let s = (Number(seed) >>> 0) || 1;
+        return function nextRand() {
+            s = (s + 0x6D2B79F5) >>> 0;
+            let t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function pickUs(arr, rng) {
+        return arr[Math.floor(rng() * arr.length) % arr.length];
+    }
+
+    function shuffleUs(arr, rng) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+        }
+        return copy;
+    }
+
+    const US_STATES_TEMPLATES = [
+        {
+            id: 'us_g3_anchor_region',
+            grade: 3,
+            standard: 'HSS.3.1',
+            source: SOURCE_ID,
+            skillId: 'social_geography',
+            slots: { stateIds: GRADE3_ANCHORS.slice() },
+            expand(rng) {
+                const st = stateById.get(pickUs(this.slots.stateIds, rng));
+                const ans = regionNameById.get(st.region);
+                const distractors = shuffleUs(REGIONS.map((r) => r.name).filter((n) => n !== ans), rng).slice(0, 3);
+                const choices = shuffleUs([ans, ...distractors], rng);
+                const explain = `${st.name} (${st.id}) is located in the ${ans} region of the United States.`;
+                return {
+                    id: `${this.id}:${st.id}`,
+                    templateId: this.id,
+                    stateId: st.id,
+                    grade: this.grade,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which U.S. region is ${st.name} located in?`,
+                    choices,
+                    answer: ans,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'us_g4_capital_match',
+            grade: 4,
+            standard: 'HSS.4.1',
+            source: SOURCE_ID,
+            skillId: 'social_geography',
+            slots: { stateIds: GRADE4_CAPITALS.slice() },
+            expand(rng) {
+                const st = stateById.get(pickUs(this.slots.stateIds, rng));
+                const otherCaps = shuffleUs(
+                    GRADE4_CAPITALS.filter((id) => id !== st.id).map((id) => stateById.get(id).capital),
+                    rng
+                ).slice(0, 3);
+                const choices = shuffleUs([st.capital, ...otherCaps], rng);
+                const explain = `${st.capital} is the state capital of ${st.name}.`;
+                return {
+                    id: `${this.id}:${st.id}`,
+                    templateId: this.id,
+                    stateId: st.id,
+                    grade: this.grade,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `What is the state capital of ${st.name}?`,
+                    choices,
+                    answer: st.capital,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'us_g4_border_neighbor',
+            grade: 4,
+            standard: 'HSS.4.1',
+            source: SOURCE_ID,
+            skillId: 'social_geography',
+            slots: { stateIds: states.filter((s) => s.neighbors.length > 0).map((s) => s.id) },
+            expand(rng) {
+                const st = stateById.get(pickUs(this.slots.stateIds, rng));
+                const neighborId = pickUs(st.neighbors, rng);
+                const neighbor = stateById.get(neighborId);
+                const nonNeighbors = shuffleUs(
+                    states.filter((s) => s.id !== st.id && !st.neighbors.includes(s.id)).map((s) => s.name),
+                    rng
+                ).slice(0, 3);
+                const choices = shuffleUs([neighbor.name, ...nonNeighbors], rng);
+                const explain = `${neighbor.name} shares a land border with ${st.name}.`;
+                return {
+                    id: `${this.id}:${st.id}_${neighbor.id}`,
+                    templateId: this.id,
+                    stateId: st.id,
+                    grade: this.grade,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which state shares a border directly with ${st.name}?`,
+                    choices,
+                    answer: neighbor.name,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'us_g5_all_capitals',
+            grade: 5,
+            standard: 'HSS.5.9',
+            source: SOURCE_ID,
+            skillId: 'social_geography',
+            slots: { stateIds: states.map((s) => s.id) },
+            expand(rng) {
+                const st = stateById.get(pickUs(this.slots.stateIds, rng));
+                const otherCaps = shuffleUs(
+                    states.filter((s) => s.id !== st.id).map((s) => s.capital),
+                    rng
+                ).slice(0, 3);
+                const choices = shuffleUs([st.capital, ...otherCaps], rng);
+                const explain = `${st.capital} is the capital of ${st.name} (${regionNameById.get(st.region)} region).`;
+                return {
+                    id: `${this.id}:${st.id}`,
+                    templateId: this.id,
+                    stateId: st.id,
+                    grade: this.grade,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which city is the state capital of ${st.name}?`,
+                    choices,
+                    answer: st.capital,
+                    explain,
+                    explanation: explain
+                };
+            }
+        }
+    ];
+
+    function expandUsStatesTemplates(grade, count = 10, seed = 505) {
+        const g = Number(grade);
+        const matching = US_STATES_TEMPLATES.filter((t) => t.grade === g);
+        if (matching.length === 0) return [];
+        const rng = createUsRng(seed + g * 61);
+        const out = [];
+        const seen = new Set();
+        let guard = 0;
+        while (out.length < count && guard < count * 12) {
+            const tpl = matching[guard % matching.length];
+            const item = tpl.expand(rng);
+            guard++;
+            if (item && !seen.has(item.prompt)) {
+                seen.add(item.prompt);
+                out.push(item);
+            }
+        }
+        return out;
+    }
+
     global.ArcadeDB.usStatesBank = {
         meta: {
             source: SOURCE_ID,
@@ -119,4 +294,6 @@
         grade4Capitals: GRADE4_CAPITALS,
         states
     };
+    global.ArcadeDB.usStatesTemplates = US_STATES_TEMPLATES;
+    global.ArcadeDB.expandUsStatesTemplates = expandUsStatesTemplates;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2297,9 +2297,329 @@
         }
     ];
 
+    function createReadingRng(seed) {
+        let s = (Number(seed) >>> 0) || 1;
+        return function nextRand() {
+            s = (s + 0x6D2B79F5) >>> 0;
+            let t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function pickReading(arr, rng) {
+        return arr[Math.floor(rng() * arr.length) % arr.length];
+    }
+
+    function shuffleReading(arr, rng) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+        }
+        return copy;
+    }
+
+    const READING_TEMPLATES = [
+        {
+            id: 'rd_g3_rl_central_message',
+            grade: 3,
+            genre: 'RL',
+            standard: 'RL.3.2',
+            source: 'arcade-original',
+            skillId: 'ela_reading',
+            slots: {
+                cases: [
+                    {
+                        scenario: 'Leo practiced tying his hiking boots every evening until he could help his younger sister tie hers on camp day.',
+                        answer: 'Steady practice helps you grow and support others.',
+                        distractors: ['Hiking boots are always too tight at camp.', 'Older brothers should never go camping.', 'Learning a new skill happens in one second.']
+                    },
+                    {
+                        scenario: 'When rain flooded the garden path, Maya and her neighbors laid flat stones together so everyone could reach the tomatoes.',
+                        answer: 'Working together solves problems for the whole community.',
+                        distractors: ['Tomatoes only grow during heavy rainstorms.', 'Flat stones should stay hidden under mud.', 'Neighbors should garden alone on sunny days.']
+                    },
+                    {
+                        scenario: 'Sam returned a lost library book he found on the bench, and the librarian thanked him for protecting a story others wanted to read.',
+                        answer: 'Honesty and care help everyone share resources fairly.',
+                        distractors: ['Library benches are only for holding heavy books.', 'Stories disappear if left outside overnight.', 'Librarians prefer buying brand-new benches.']
+                    }
+                ]
+            },
+            expand(rng) {
+                const c = pickReading(this.slots.cases, rng);
+                const choices = shuffleReading([c.answer, ...c.distractors], rng);
+                const explain = `The characters' actions show the central message: ${c.answer}`;
+                return {
+                    id: `${this.id}:${c.scenario.slice(0, 16).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    genre: this.genre,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Read: "${c.scenario}" What is the central message of this story?`,
+                    choices,
+                    answer: c.answer,
+                    answerIndex: choices.indexOf(c.answer),
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'rd_g3_ri_key_detail',
+            grade: 3,
+            genre: 'RI',
+            standard: 'RI.3.1',
+            source: 'arcade-original',
+            skillId: 'ela_reading',
+            slots: {
+                cases: [
+                    {
+                        scenario: 'Sea otters wrap themselves in giant kelp fronds before napping so ocean currents do not carry them away.',
+                        question: 'Why do sea otters wrap themselves in kelp before napping?',
+                        answer: 'To keep ocean currents from carrying them away',
+                        distractors: ['To hide from bright midday sunlight', 'To catch flying seabirds near shore', 'To make the cold water warmer']
+                    },
+                    {
+                        scenario: 'Honeybees perform a figure-eight waggle dance inside the hive to tell other bees the direction and distance to blooming flowers.',
+                        question: 'What information does a honeybee waggle dance share?',
+                        answer: 'The direction and distance to blooming flowers',
+                        distractors: ['The temperature of winter snow outside', 'The weight of every honeycomb cell', 'The age of the oldest bee in the hive']
+                    },
+                    {
+                        scenario: 'Desert kangaroo rats get almost all the moisture they need from the seeds they eat and rarely drink liquid water.',
+                        question: 'How do kangaroo rats get most of the water they need?',
+                        answer: 'From the seeds that they eat in the desert',
+                        distractors: ['By swimming in deep desert lakes', 'By collecting morning rain in jars', 'By drinking salty ocean water']
+                    }
+                ]
+            },
+            expand(rng) {
+                const c = pickReading(this.slots.cases, rng);
+                const choices = shuffleReading([c.answer, ...c.distractors], rng);
+                const explain = `The text explicitly states: ${c.answer.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${c.scenario.slice(0, 16).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    genre: this.genre,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Read: "${c.scenario}" ${c.question}`,
+                    choices,
+                    answer: c.answer,
+                    answerIndex: choices.indexOf(c.answer),
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'rd_g4_rl_inference',
+            grade: 4,
+            genre: 'RL',
+            standard: 'RL.4.1',
+            source: 'arcade-original',
+            skillId: 'ela_reading',
+            slots: {
+                cases: [
+                    {
+                        scenario: 'Nora checked her compass twice, tightened her pack straps, and smiled as the fog lifted off the mountain trail.',
+                        answer: 'Nora feels prepared and eager to begin her hike.',
+                        distractors: ['Nora forgot her map at home and wants to quit.', 'Nora is afraid of walking on clear trails.', 'Nora plans to stay inside the cabin all day.']
+                    },
+                    {
+                        scenario: 'Devon glanced at the ticking gym clock, took a slow breath, and dribbled calmly past the defender before passing to an open teammate.',
+                        answer: 'Devon stays composed under pressure and trusts his team.',
+                        distractors: ['Devon wants to keep the ball to himself.', 'Devon does not notice the remaining time.', 'Devon prefers watching from the bench.']
+                    },
+                    {
+                        scenario: 'Grandma taped every faded postcard into a linen scrapbook and wrote each city name carefully underneath.',
+                        answer: 'Grandma treasures her travel memories and wants to preserve them.',
+                        distractors: ['Grandma plans to throw the old postcards away.', 'Grandma dislikes writing down place names.', 'Grandma lost all of her vacation photos.']
+                    }
+                ]
+            },
+            expand(rng) {
+                const c = pickReading(this.slots.cases, rng);
+                const choices = shuffleReading([c.answer, ...c.distractors], rng);
+                const explain = `The specific actions in the passage support this inference: ${c.answer}`;
+                return {
+                    id: `${this.id}:${c.scenario.slice(0, 16).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    genre: this.genre,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Read: "${c.scenario}" Which inference is best supported by the details?`,
+                    choices,
+                    answer: c.answer,
+                    answerIndex: choices.indexOf(c.answer),
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'rd_g4_ri_main_idea',
+            grade: 4,
+            genre: 'RI',
+            standard: 'RI.4.2',
+            source: 'arcade-original',
+            skillId: 'ela_reading',
+            slots: {
+                cases: [
+                    {
+                        scenario: 'California coast redwoods absorb fog through their needles, store water in thick bark, and grow taller than thirty-story buildings.',
+                        answer: 'Coast redwoods have specialized traits that help them thrive and grow huge.',
+                        distractors: ['Coast redwoods only grow in dry desert sand.', 'Tall city buildings are made entirely of redwood bark.', 'Ocean fog disappears whenever redwood trees are near.']
+                    },
+                    {
+                        scenario: 'Solar panels on school roofs turn sunlight into electricity, lower monthly power bills, and teach students about clean energy.',
+                        answer: 'School solar panels provide clean power, savings, and hands-on learning.',
+                        distractors: ['School roofs cannot hold lightweight solar panels.', 'Clean energy only works during cloudy winter nights.', 'Students must climb onto roofs to read power bills.']
+                    }
+                ]
+            },
+            expand(rng) {
+                const c = pickReading(this.slots.cases, rng);
+                const choices = shuffleReading([c.answer, ...c.distractors], rng);
+                const explain = `All details in the excerpt combine to support the main idea: ${c.answer}`;
+                return {
+                    id: `${this.id}:${c.scenario.slice(0, 16).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    genre: this.genre,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Read: "${c.scenario}" Which sentence best states the main idea?`,
+                    choices,
+                    answer: c.answer,
+                    answerIndex: choices.indexOf(c.answer),
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'rd_g5_rl_theme_response',
+            grade: 5,
+            genre: 'RL',
+            standard: 'RL.5.2',
+            source: 'arcade-original',
+            skillId: 'ela_reading',
+            slots: {
+                cases: [
+                    {
+                        scenario: 'After her prototype bridge collapsed under the test weight, Priya measured the weak joint, redesigned the trusses, and tested again until it held.',
+                        answer: 'Treating setbacks as data leads to stronger solutions.',
+                        distractors: ['Bridges should never be tested with heavy weights.', 'First drafts always succeed without any changes.', 'Measuring weak joints wastes valuable build time.']
+                    },
+                    {
+                        scenario: 'Though nervous about speaking to the town council, Mateo rehearsed his notes on bike lanes and spoke clearly on behalf of his neighborhood.',
+                        answer: 'Courage and preparation empower young people to improve their community.',
+                        distractors: ['Town councils never listen to student speakers.', 'Bike lanes are easier to build without planning.', 'Public speaking requires no practice at all.']
+                    }
+                ]
+            },
+            expand(rng) {
+                const c = pickReading(this.slots.cases, rng);
+                const choices = shuffleReading([c.answer, ...c.distractors], rng);
+                const explain = `The character's response to a challenge reveals the theme: ${c.answer}`;
+                return {
+                    id: `${this.id}:${c.scenario.slice(0, 16).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    genre: this.genre,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Read: "${c.scenario}" Which theme is best developed by the character's response?`,
+                    choices,
+                    answer: c.answer,
+                    answerIndex: choices.indexOf(c.answer),
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'rd_g5_ri_quote_evidence',
+            grade: 5,
+            genre: 'RI',
+            standard: 'RI.5.1',
+            source: 'arcade-original',
+            skillId: 'ela_reading',
+            slots: {
+                cases: [
+                    {
+                        scenario: 'Wetlands act like natural sponges by soaking up floodwater during heavy storms and filtering mud before water reaches the bay.',
+                        answer: 'Wetlands reduce flooding and improve water quality at the same time.',
+                        distractors: ['Wetlands increase mud flow during calm summer days.', 'Stormwater bypasses wetlands completely on its way to bays.', 'Natural sponges are harvested from coastal bays.']
+                    },
+                    {
+                        scenario: 'Space telescopes orbit high above Earth\'s atmosphere so clouds and city lights cannot blur distant starlight.',
+                        answer: 'Orbiting above the atmosphere allows space telescopes to capture sharper images.',
+                        distractors: ['City lights shine brighter in deep outer space.', 'Clouds help ground telescopes magnify distant stars.', 'Space telescopes only photograph Earth\'s weather.']
+                    }
+                ]
+            },
+            expand(rng) {
+                const c = pickReading(this.slots.cases, rng);
+                const choices = shuffleReading([c.answer, ...c.distractors], rng);
+                const explain = `The informational text directly supports this conclusion: ${c.answer}`;
+                return {
+                    id: `${this.id}:${c.scenario.slice(0, 16).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    genre: this.genre,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Read: "${c.scenario}" Which conclusion is best supported by the text?`,
+                    choices,
+                    answer: c.answer,
+                    answerIndex: choices.indexOf(c.answer),
+                    explain,
+                    explanation: explain
+                };
+            }
+        }
+    ];
+
+    function expandReadingTemplates(grade, count = 6, seed = 202) {
+        const g = Number(grade);
+        const matching = READING_TEMPLATES.filter((t) => t.grade === g);
+        if (matching.length === 0) return [];
+        const rng = createReadingRng(seed + g * 131);
+        const out = [];
+        const seen = new Set();
+        let guard = 0;
+        while (out.length < count && guard < count * 12) {
+            const tpl = matching[guard % matching.length];
+            const item = tpl.expand(rng);
+            guard++;
+            if (item && !seen.has(item.prompt)) {
+                seen.add(item.prompt);
+                out.push(item);
+            }
+        }
+        return out;
+    }
+
     global.ArcadeDB.readingBank = {
         3: GRADE_3_PASSAGES,
         4: GRADE_4_PASSAGES,
         5: GRADE_5_PASSAGES
     };
+    global.ArcadeDB.readingTemplates = READING_TEMPLATES;
+    global.ArcadeDB.expandReadingTemplates = expandReadingTemplates;
 })(typeof window !== 'undefined' ? window : globalThis);

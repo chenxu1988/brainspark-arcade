@@ -557,6 +557,139 @@ if (!usBank || !Array.isArray(usBank.states)) {
     }
 }
 
+// 9. Check CURRIC-2 Parameterized Question Templates across ELA, Science, History, and US States
+function createValRng(seed) {
+    let s = (Number(seed) >>> 0) || 1;
+    return function nextRand() {
+        s = (s + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+const templateBanks = [
+    { name: 'wordQuestTemplates', list: db.wordQuestTemplates, expandFn: db.expandWordQuestTemplates },
+    { name: 'readingTemplates', list: db.readingTemplates, expandFn: db.expandReadingTemplates },
+    { name: 'scienceTemplates', list: db.scienceTemplates, expandFn: db.expandScienceTemplates },
+    { name: 'historyTemplates', list: db.historyTemplates, expandFn: db.expandHistoryTemplates },
+    { name: 'usStatesTemplates', list: db.usStatesTemplates, expandFn: db.expandUsStatesTemplates }
+];
+
+let totalQuestionTemplates = 0;
+templateBanks.forEach(({ name, list, expandFn }) => {
+    if (!Array.isArray(list) || list.length === 0) {
+        fail(`${name}: missing or empty Question Templates array`);
+        return;
+    }
+    if (typeof expandFn !== 'function') {
+        fail(`${name}: missing expander helper function`);
+    }
+    const gradesSeen = new Set();
+    const idsSeen = new Set();
+
+    list.forEach((tpl, idx) => {
+        totalQuestionTemplates++;
+        const pfx = `${name}[${idx}] (${tpl && tpl.id || 'no-id'})`;
+        if (!tpl || typeof tpl !== 'object') { fail(`${pfx}: invalid template object`); return; }
+        if (!tpl.id || idsSeen.has(tpl.id)) fail(`${pfx}: missing or duplicate template id`);
+        idsSeen.add(tpl.id);
+        if (![3, 4, 5].includes(tpl.grade)) fail(`${pfx}: invalid grade "${tpl.grade}"`);
+        else gradesSeen.add(tpl.grade);
+        if (!tpl.skillId || !skillsApi || !skillsApi.getSkill(tpl.skillId)) {
+            fail(`${pfx}: unknown or missing skillId "${tpl.skillId}"`);
+        }
+        validateProvenance(name, pfx, tpl.grade, tpl.standard, tpl.source, true);
+        if (!tpl.slots || typeof tpl.slots !== 'object' || Object.keys(tpl.slots).length === 0) {
+            fail(`${pfx}: missing or empty slots object`);
+        } else {
+            Object.entries(tpl.slots).forEach(([slotName, arr]) => {
+                if (!Array.isArray(arr) || arr.length === 0) {
+                    fail(`${pfx}: slot "${slotName}" must be a non-empty array`);
+                }
+            });
+        }
+        if (typeof tpl.expand !== 'function') {
+            fail(`${pfx}: missing expand(rng) function`);
+            return;
+        }
+        // Determinism + sample expansion checks
+        const sampleA = tpl.expand(createValRng(42 + idx));
+        const sampleB = tpl.expand(createValRng(42 + idx));
+        if (!sampleA || !sampleB || sampleA.prompt !== sampleB.prompt || sampleA.answer !== sampleB.answer) {
+            fail(`${pfx}: expand(rng) is not deterministic for identical seed`);
+        }
+        for (let s = 0; s < 3; s++) {
+            const item = tpl.expand(createValRng(100 + idx * 17 + s));
+            if (!item || item.grade !== tpl.grade) fail(`${pfx}: expanded item grade mismatch`);
+            if (item.standard !== tpl.standard || item.source !== tpl.source) fail(`${pfx}: expanded item standard/source mismatch`);
+            if (!item.prompt || !Array.isArray(item.choices) || item.choices.length !== 4 || new Set(item.choices).size !== 4) {
+                fail(`${pfx}: expanded item must have 4 unique choices`);
+            } else if (!item.choices.includes(item.answer)) {
+                fail(`${pfx}: expanded item answer "${item.answer}" not in choices`);
+            } else {
+                lintMcqItem(`${pfx}.sample[${s}]`, item.choices, item.answer, item.explanation || item.explain, item.source);
+            }
+        }
+    });
+
+    if (!gradesSeen.has(3) || !gradesSeen.has(4) || !gradesSeen.has(5)) {
+        fail(`${name}: must cover Grades 3, 4, and 5 (got [${Array.from(gradesSeen).join(',')}])`);
+    }
+    if (typeof expandFn === 'function') {
+        for (const g of [3, 4, 5]) {
+            const expanded = expandFn(g, 4, 777);
+            if (!Array.isArray(expanded) || expanded.length === 0) {
+                fail(`${name}: expander returned empty list for Grade ${g}`);
+            } else if (expanded.some((it) => it.grade !== g)) {
+                fail(`${name}: expander leaked cross-grade item into Grade ${g}`);
+            }
+        }
+    }
+});
+
+// 10. Verify procedural math tier standard mappings in games/* against standards-catalog.json
+const mathTierFiles = [
+    { slug: 'astro-math', constName: 'ASTRO_TIER_STANDARDS' },
+    { slug: 'fraction-dash', constName: 'FRACTION_TIER_STANDARDS' },
+    { slug: 'life-math', constName: 'LIFE_TIER_STANDARDS' },
+    { slug: 'logic-patterns', constName: 'LOGIC_TIER_STANDARDS' }
+];
+mathTierFiles.forEach(({ slug, constName }) => {
+    const filePath = path.join(__dirname, '..', 'games', slug, 'game.js');
+    if (!fs.existsSync(filePath)) {
+        fail(`games/${slug}/game.js: missing file for tier standard check`);
+        return;
+    }
+    const src = fs.readFileSync(filePath, 'utf8');
+    const match = src.match(new RegExp(`const\\s+${constName}\\s*=\\s*(\\{[\\s\\S]*?\\});`));
+    if (!match) {
+        fail(`games/${slug}/game.js: missing ${constName} tier mapping`);
+        return;
+    }
+    let tierMap;
+    try {
+        tierMap = vm.runInNewContext(`(${match[1]})`);
+    } catch (err) {
+        fail(`games/${slug}/game.js: failed to parse ${constName}: ${err.message}`);
+        return;
+    }
+    for (const g of [3, 4, 5]) {
+        const entry = tierMap[g];
+        if (!entry) {
+            fail(`games/${slug}/game.js: ${constName} missing Grade ${g}`);
+            continue;
+        }
+        if (typeof entry === 'string') {
+            validateStandardValue(`games/${slug} ${constName}[G${g}]`, g, entry, true);
+        } else if (typeof entry === 'object') {
+            Object.entries(entry).forEach(([tierKey, code]) => {
+                validateStandardValue(`games/${slug} ${constName}[G${g}].${tierKey}`, g, code, true);
+            });
+        }
+    }
+});
+
 checkEnsureBankSeam().then(() => {
     if (failures > 0) {
         process.exit(1);

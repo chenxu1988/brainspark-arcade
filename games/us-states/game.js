@@ -559,6 +559,8 @@
     let runMissedEntries = [];
     let runDrillItems = [];
     let skillBreakdown = {};
+    let standardBreakdown = {};
+    let scheduleUpdates = [];
     let fastTrackG5Tier = false;
     let isTimedRun = false;
     let remainingSeconds = 0;
@@ -894,6 +896,8 @@
     // -------------------------------------------------------------------------
     function startRun(config) {
         cleanupRuntimeState();
+        standardBreakdown = {};
+        scheduleUpdates = [];
         const grade = Number(config.grade || selectedGrade);
         const isExam = config.runType === 'exam_locate' || config.runType === 'exam_recall';
         const isDrill = config.runType === 'practice_drill';
@@ -917,6 +921,20 @@
             missedItems: config.missedItems,
             drillItems: config.drillItems
         });
+
+        if (!isExam && !isDrill && global.ArcadeShell && typeof global.ArcadeShell.buildPacedQueue === 'function' && queue.length > 1) {
+            const paced = global.ArcadeShell.buildPacedQueue({
+                gameId: 'us_states',
+                grade,
+                count: queue.length,
+                freshItems: queue.map((it) => ({ ...it, grade, skillId: 'social_geography' })),
+                practiceMode: config.runType === 'smart_review',
+                resolveKey: (it) => `${it.state && it.state.id}:${it.skill || 'locate'}`
+            });
+            if (paced.length === queue.length) {
+                queue = paced;
+            }
+        }
 
         if (ftActive && (grade === 3 || grade === 4) && !isExam && config.runType !== 'smart_review') {
             const nextGrade = grade + 1;
@@ -1261,6 +1279,24 @@
             if (!skillBreakdown.social_geography) skillBreakdown.social_geography = { correct: 0, total: 0 };
             skillBreakdown.social_geography.total += 1;
             if (correct) skillBreakdown.social_geography.correct += 1;
+            const gNum = Number((lastRunConfig && lastRunConfig.grade) || selectedGrade) || 5;
+            const std = (item.state && item.state.standard && item.state.standard[gNum])
+                || (gNum === 3 ? 'HSS.3.1' : (gNum === 4 ? 'HSS.4.1' : 'HSS.5.9'));
+            if (std) {
+                if (!standardBreakdown[std]) standardBreakdown[std] = { correct: 0, total: 0 };
+                standardBreakdown[std].total += 1;
+                if (correct) standardBreakdown[std].correct += 1;
+            }
+            if (item.state && item.state.id) {
+                scheduleUpdates.push({
+                    key: `us_states:g${gNum}:${item.state.id}:${item.skill || 'locate'}`,
+                    gameId: 'us_states',
+                    grade: gNum,
+                    standard: std,
+                    skillId: 'social_geography',
+                    correct: Boolean(correct)
+                });
+            }
         }
 
         if (correct) {
@@ -1372,6 +1408,7 @@
         let stampAwarded = false;
         if (!isDrill && global.ArcadeProfile) {
             const hasBreakdown = Object.keys(skillBreakdown).length > 0;
+            const hasStdBreakdown = Object.keys(standardBreakdown).length > 0;
             global.ArcadeProfile.recordSession({
                 gameId: 'us_states',
                 score,
@@ -1382,7 +1419,9 @@
                 badgeId: 'us_navigator',
                 missedItems: runMissedEntries,
                 masteryThresholds: { bronze: 70, silver: 80, gold: 90 },
-                skillBreakdown: hasBreakdown ? skillBreakdown : null
+                skillBreakdown: hasBreakdown ? skillBreakdown : null,
+                standardBreakdown: hasStdBreakdown ? standardBreakdown : null,
+                scheduleUpdates: scheduleUpdates.length > 0 ? scheduleUpdates : null
             });
 
             if (outcome.completed && outcome.tier) {

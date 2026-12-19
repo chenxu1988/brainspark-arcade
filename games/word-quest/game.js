@@ -90,12 +90,45 @@ let shieldActive = false;
 let fiftyFiftyUsedThisQ = false;
 let missedKeys = new Set();
 let skillBreakdown = {};
+let standardBreakdown = {};
+let scheduleUpdates = [];
 let fastTrackG5Tier = false;
 const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 const WQ_SKILL_IDS = ['ela_vocabulary', 'ela_grammar'];
 
 function getWqSkillId(q) {
     return (q && q.mode === 'grammar') ? 'ela_grammar' : 'ela_vocabulary';
+}
+
+function getWqStandard(q, grade) {
+    if (q && typeof q.standard === 'string' && q.standard.trim()) return q.standard.trim();
+    const g = Number(grade) || 3;
+    if (q && q.mode === 'grammar') return `L.${g}.1`;
+    if (q && q.mode === 'synonyms') return `L.${g}.5`;
+    return `L.${g}.4`;
+}
+
+function recordWqOutcome(q, isCorrect) {
+    if (!q) return;
+    const g = Number(gradeSelect ? gradeSelect.value : 3) || 3;
+    const sid = getWqSkillId(q);
+    const std = getWqStandard(q, g);
+    if (std) {
+        if (!standardBreakdown[std]) standardBreakdown[std] = { correct: 0, total: 0 };
+        standardBreakdown[std].total += 1;
+        if (isCorrect) standardBreakdown[std].correct += 1;
+    }
+    const itemKey = q.templateId || q.id || q.key || q.prompt;
+    if (itemKey) {
+        scheduleUpdates.push({
+            key: `word_quest:g${g}:${itemKey}`,
+            gameId: 'word_quest',
+            grade: g,
+            standard: std,
+            skillId: sid,
+            correct: Boolean(isCorrect)
+        });
+    }
 }
 
 const startScreen = document.getElementById('start-screen');
@@ -126,6 +159,10 @@ function shuffleArray(arr) {
 function buildQuestQueue(mode, grade) {
     const g = Number(grade);
     const nextG = g < 5 ? g + 1 : g;
+    const expanded = (window.ArcadeDB && typeof window.ArcadeDB.expandWordQuestTemplates === 'function')
+        ? window.ArcadeDB.expandWordQuestTemplates(g, 12, (Date.now() & 0xffff) + g)
+        : [];
+    const combinedBank = [...QUEST_BANK, ...expanded];
     let prioritized = [];
     if (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems) {
         const missedEntries = window.ArcadeProfile.getMissedItems('word_quest');
@@ -133,16 +170,41 @@ function buildQuestQueue(mode, grade) {
             missedEntries.map(e => String((e && (e.key || e.item)) || '').split(' — ')[0].trim().toLowerCase()).filter(Boolean)
         );
         if (missedSet.size > 0) {
-            prioritized = shuffleArray(QUEST_BANK.filter(q => q.key && missedSet.has(String(q.key).trim().toLowerCase())));
+            prioritized = shuffleArray(combinedBank.filter(q => q.key && missedSet.has(String(q.key).trim().toLowerCase())));
         }
     }
+    const modeFilteredG = combinedBank
+        .filter(q => q.grade === g && (mode === 'mixed' || q.mode === mode))
+        .map(q => ({ ...q, skillId: q.skillId || getWqSkillId(q) }));
+
+    if (window.ArcadeShell && typeof window.ArcadeShell.buildPacedQueue === 'function') {
+        const paced = window.ArcadeShell.buildPacedQueue({
+            gameId: 'word_quest',
+            grade: g,
+            count: 10,
+            missedItems: prioritized,
+            freshItems: modeFilteredG,
+            skillIds: WQ_SKILL_IDS,
+            practiceMode: practiceMissedMode,
+            resolveKey: (q) => q.templateId || q.id || q.key || q.prompt
+        });
+        if (paced.length > 0) {
+            totalPlanks = Math.min(10, paced.length);
+            return paced.slice(0, totalPlanks).map(q => ({
+                ...q,
+                retried: false,
+                isFastTrack: g === 5 && window.ArcadeShell.isSkillFastTracked(getWqSkillId(q), 5)
+            }));
+        }
+    }
+
     const seenPrompts = new Set(prioritized.map(q => q.prompt));
-    const vocabPool = shuffleArray(QUEST_BANK.filter(q => q.grade === g && q.mode !== 'grammar' && !seenPrompts.has(q.prompt)));
-    const grammarPool = shuffleArray(QUEST_BANK.filter(q => q.grade === g && q.mode === 'grammar' && !seenPrompts.has(q.prompt)));
-    const vocabNext = g < 5 ? shuffleArray(QUEST_BANK.filter(q => q.grade === nextG && q.mode !== 'grammar' && !seenPrompts.has(q.prompt))) : [];
-    const grammarNext = g < 5 ? shuffleArray(QUEST_BANK.filter(q => q.grade === nextG && q.mode === 'grammar' && !seenPrompts.has(q.prompt))) : [];
-    const strict = shuffleArray(QUEST_BANK.filter(q => (mode === 'mixed' || q.mode === mode) && q.grade === g && !seenPrompts.has(q.prompt)));
-    const strictNext = g < 5 ? shuffleArray(QUEST_BANK.filter(q => (mode === 'mixed' || q.mode === mode) && q.grade === nextG && !seenPrompts.has(q.prompt))) : [];
+    const vocabPool = shuffleArray(combinedBank.filter(q => q.grade === g && q.mode !== 'grammar' && !seenPrompts.has(q.prompt)));
+    const grammarPool = shuffleArray(combinedBank.filter(q => q.grade === g && q.mode === 'grammar' && !seenPrompts.has(q.prompt)));
+    const vocabNext = g < 5 ? shuffleArray(combinedBank.filter(q => q.grade === nextG && q.mode !== 'grammar' && !seenPrompts.has(q.prompt))) : [];
+    const grammarNext = g < 5 ? shuffleArray(combinedBank.filter(q => q.grade === nextG && q.mode === 'grammar' && !seenPrompts.has(q.prompt))) : [];
+    const strict = shuffleArray(combinedBank.filter(q => (mode === 'mixed' || q.mode === mode) && q.grade === g && !seenPrompts.has(q.prompt)));
+    const strictNext = g < 5 ? shuffleArray(combinedBank.filter(q => (mode === 'mixed' || q.mode === mode) && q.grade === nextG && !seenPrompts.has(q.prompt))) : [];
 
     const filled = [...prioritized];
     const used = new Set(filled.map(q => q.prompt));
@@ -302,6 +364,7 @@ function handleChoice(btn, choice) {
     buttons.forEach(b => { b.disabled = true; });
 
     if (choice === currentQuestion.answer) {
+        recordWqOutcome(currentQuestion, true);
         if (!practiceMissedMode) {
             const sid = getWqSkillId(currentQuestion);
             if (!skillBreakdown[sid]) skillBreakdown[sid] = { correct: 0, total: 0 };
@@ -337,6 +400,7 @@ function handleChoice(btn, choice) {
         });
         sounds.playError();
         wrongAttempts++;
+        recordWqOutcome(currentQuestion, false);
         if (!practiceMissedMode) {
             const sid = getWqSkillId(currentQuestion);
             if (!skillBreakdown[sid]) skillBreakdown[sid] = { correct: 0, total: 0 };
@@ -446,6 +510,8 @@ function startGame() {
     wrongAttempts = 0;
     missedKeys = new Set();
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     const startG = Number(gradeSelect ? gradeSelect.value : 3);
     fastTrackG5Tier = !practiceMissedMode && startG === 5 && WQ_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, 5));
     window.ArcadeShell.updateFastTrackHud(fastTrackG5Tier);
@@ -542,6 +608,7 @@ function finishQuest(completed = true) {
         const prev = window.ArcadeProfile.loadProfile().games.word_quest;
         isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
         const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
+        const hasStdBreakdown = Object.keys(standardBreakdown).length > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'word_quest',
             grade: gradeSelect ? gradeSelect.value : '3',
@@ -552,12 +619,16 @@ function finishQuest(completed = true) {
             badgeId: completed ? 'word_wizard' : null,
             completed,
             attempts: totalAttempts,
-            skillBreakdown: hasBreakdown ? skillBreakdown : null
+            skillBreakdown: hasBreakdown ? skillBreakdown : null,
+            standardBreakdown: hasStdBreakdown ? standardBreakdown : null,
+            scheduleUpdates: scheduleUpdates.length > 0 ? scheduleUpdates : null
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
         }
     }
+    standardBreakdown = {};
+    scheduleUpdates = [];
     skillBreakdown = {};
     fastTrackG5Tier = false;
     window.ArcadeShell.updateFastTrackHud(false);

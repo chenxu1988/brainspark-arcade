@@ -577,6 +577,23 @@
             if (!runtime.skillBreakdown.ela_reading) runtime.skillBreakdown.ela_reading = { correct: 0, total: 0 };
             runtime.skillBreakdown.ela_reading.total += 1;
             if (verdict.correct) runtime.skillBreakdown.ela_reading.correct += 1;
+            const std = question && question.standard ? String(question.standard).trim() : '';
+            const gNum = Number(shell.getGrade()) || 3;
+            if (!runtime.standardBreakdown) runtime.standardBreakdown = {};
+            if (!runtime.scheduleUpdates) runtime.scheduleUpdates = [];
+            if (std) {
+                if (!runtime.standardBreakdown[std]) runtime.standardBreakdown[std] = { correct: 0, total: 0 };
+                runtime.standardBreakdown[std].total += 1;
+                if (verdict.correct) runtime.standardBreakdown[std].correct += 1;
+            }
+            runtime.scheduleUpdates.push({
+                key: `${GAME_ID}:g${gNum}:${passage.id}:${question.id}`,
+                gameId: GAME_ID,
+                grade: gNum,
+                standard: std,
+                skillId: 'ela_reading',
+                correct: Boolean(verdict.correct)
+            });
         }
 
         let bonusNote = '';
@@ -692,7 +709,9 @@
                 grade: shell.getGrade(),
                 badgeId: 'story_detective',
                 missedItems: runtime.runMissed.map((m) => m.entry),
-                skillBreakdown: hasBreakdown ? runtime.skillBreakdown : null
+                skillBreakdown: hasBreakdown ? runtime.skillBreakdown : null,
+                standardBreakdown: (runtime.standardBreakdown && Object.keys(runtime.standardBreakdown).length > 0) ? runtime.standardBreakdown : null,
+                scheduleUpdates: (runtime.scheduleUpdates && runtime.scheduleUpdates.length > 0) ? runtime.scheduleUpdates : null
             });
             if (sessionRes && typeof sessionRes.starsEarned === 'number') {
                 stars = sessionRes.starsEarned;
@@ -702,6 +721,8 @@
             }
         }
         runtime.skillBreakdown = {};
+        runtime.standardBreakdown = {};
+        runtime.scheduleUpdates = [];
         runtime.fastTrackG5Tier = false;
         global.ArcadeShell.updateFastTrackHud(false);
 
@@ -775,6 +796,8 @@
         runtime.caseCorrectTracker = new Map();
         runtime.renderedPassageId = null;
         runtime.skillBreakdown = {};
+        runtime.standardBreakdown = {};
+        runtime.scheduleUpdates = [];
         const gNum = Number(grade);
         const ftActive = !isDrill && global.ArcadeShell.isSkillFastTracked('ela_reading', gNum);
         runtime.fastTrackG5Tier = gNum === 5 && ftActive;
@@ -835,7 +858,35 @@
             runtime.runMissed = [];
             runtime.timedMode = Boolean(els.timedModeToggle && els.timedModeToggle.checked);
         } else {
-            runtime.runSteps = buildNormalQueue(bank, grade, genreFilter);
+            if (global.ArcadeShell && typeof global.ArcadeShell.buildPacedQueue === 'function') {
+                const gradePassages = getPassagesForGrade(bank, gNum, genreFilter);
+                const pacedPassages = global.ArcadeShell.buildPacedQueue({
+                    gameId: GAME_ID,
+                    grade: gNum,
+                    count: 3,
+                    freshItems: gradePassages.map((p) => ({ ...p, skillId: 'ela_reading' })),
+                    practiceMode: false,
+                    resolveKey: (p) => p.id,
+                    resolveDueItem: (entry) => {
+                        const parts = String(entry.key || '').split(':');
+                        const pId = parts[2];
+                        return gradePassages.find((p) => p.id === pId) || null;
+                    }
+                });
+                if (pacedPassages.length > 0) {
+                    const steps = [];
+                    pacedPassages.forEach((passage, pIdx) => {
+                        passage.questions.forEach((question, qIdx) => {
+                            steps.push(makeStep(passage, question, pIdx, qIdx, passage.questions.length, false));
+                        });
+                    });
+                    runtime.runSteps = steps;
+                } else {
+                    runtime.runSteps = buildNormalQueue(bank, grade, genreFilter);
+                }
+            } else {
+                runtime.runSteps = buildNormalQueue(bank, grade, genreFilter);
+            }
             runtime.runMissed = [];
             runtime.timedMode = Boolean(els.timedModeToggle && els.timedModeToggle.checked);
         }

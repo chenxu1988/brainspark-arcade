@@ -1716,4 +1716,270 @@
             explain: 'Every decade, the U.S. Census counts residents so House seats and federal funds are distributed fairly.'
         }
     ];
+
+    function createHistRng(seed) {
+        let s = (Number(seed) >>> 0) || 1;
+        return function nextRand() {
+            s = (s + 0x6D2B79F5) >>> 0;
+            let t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function pickHist(arr, rng) {
+        return arr[Math.floor(rng() * arr.length) % arr.length];
+    }
+
+    function shuffleHist(arr, rng) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+        }
+        return copy;
+    }
+
+    const HISTORY_TEMPLATES = [
+        {
+            id: 'hist_g3_civics_community',
+            grade: 3,
+            topic: 'civics',
+            standard: 'HSS.3.4',
+            source: 'arcade-original',
+            skillId: 'social_history_civics',
+            slots: {
+                roles: [
+                    { role: 'City Mayor', duty: 'Leads the city government and works with the city council', distractors: ['Commands the entire U.S. Navy', 'Writes federal treaties with foreign nations', 'Prints national paper money'] },
+                    { role: 'Public Library', duty: 'Provides free books, computers, and learning spaces for residents', distractors: ['Collects federal income taxes', 'Builds interstate highways across states', 'Inspects international cargo ships'] },
+                    { role: 'Local School Board', duty: 'Sets policies and budgets for public schools in the district', distractors: ['Approves U.S. Supreme Court justices', 'Controls national park borders', 'Operates commercial airlines'] },
+                    { role: 'Community Volunteer', duty: 'Helps neighbors and improves local parks without pay', distractors: ['Passes state criminal laws alone', 'Assigns national postal zip codes', 'Commands state highway patrols'] }
+                ]
+            },
+            expand(rng) {
+                const r = pickHist(this.slots.roles, rng);
+                const choices = shuffleHist([r.duty, ...r.distractors], rng);
+                const explain = `In a local community, the ${r.role} ${r.duty.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${r.role.replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    key: `g3_civ_${r.role.replace(/\s+/g, '_')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `How does a ${r.role} serve a local community?`,
+                    choices,
+                    answer: r.duty,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'hist_g3_economics_choices',
+            grade: 3,
+            topic: 'civics',
+            standard: 'HSS.3.5',
+            source: 'arcade-original',
+            skillId: 'social_history_civics',
+            slots: {
+                cases: [
+                    { term: 'Opportunity cost', clue: 'Maya has $5 and buys a soccer ball instead of a storybook; the storybook she gave up', distractors: ['Sales tax', 'Natural resource', 'Bar graph'] },
+                    { term: 'Producer', clue: 'A local baker who makes fresh bread to sell at the farmers market', distractors: ['Consumer', 'Importer', 'Historian'] },
+                    { term: 'Consumer', clue: 'A family buying oranges and honey at a neighborhood market', distractors: ['Producer', 'Manufacturer', 'Governor'] },
+                    { term: 'Scarcity', clue: 'When a town has fewer bicycles than the number of people who want to buy them', distractors: ['Surplus', 'Exports', 'Elevation'] }
+                ]
+            },
+            expand(rng) {
+                const c = pickHist(this.slots.cases, rng);
+                const choices = shuffleHist([c.term, ...c.distractors], rng);
+                const explain = `"${c.term}" describes: ${c.clue.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${c.term.replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    key: `g3_econ_${c.term.replace(/\s+/g, '_')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which economic term best matches this example: "${c.clue}"?`,
+                    choices,
+                    answer: c.term,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'hist_g4_ca_regions',
+            grade: 4,
+            topic: 'geo',
+            standard: 'HSS.4.1',
+            source: 'arcade-original',
+            skillId: 'social_geography',
+            slots: {
+                regions: [
+                    { region: 'Central Valley', fact: 'Rich farmland between the Coast Ranges and Sierra Nevada that grows fruits and vegetables', distractors: ['Pacific Ocean shipping ports and misty redwood cliffs', 'Hot dry basins like Death Valley and the Mojave', 'Snowy granite peaks including Mount Whitney'] },
+                    { region: 'Sierra Nevada Mountains', fact: 'High snow-capped mountain range supplying snowmelt water to California rivers', distractors: ['Flat coastal beaches stretching from San Diego to Eureka', 'Dry desert sand dunes near the Arizona border', 'Flat agricultural plains near Fresno and Bakersfield'] },
+                    { region: 'Coastal Region', fact: 'Pacific Ocean shoreline known for harbors, fishing, and mild ocean breezes', distractors: ['Inland desert basins with very little annual rainfall', 'Alpine granite peaks above ten thousand feet', 'Landlocked farmland far from ocean ports'] },
+                    { region: 'Desert Region', fact: 'Southeastern California area with arid climate, cacti, and Joshua Tree', distractors: ['Foggy northern redwood forests along the coast', 'High alpine ski slopes near Lake Tahoe', 'Rich river delta marshes around Sacramento'] }
+                ]
+            },
+            expand(rng) {
+                const r = pickHist(this.slots.regions, rng);
+                const choices = shuffleHist([r.fact, ...r.distractors], rng);
+                const explain = `California's ${r.region} is known for: ${r.fact.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${r.region.replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    key: `ca_reg_${r.region.replace(/\s+/g, '_')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which description best fits California's ${r.region}?`,
+                    choices,
+                    answer: r.fact,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'hist_g4_ca_milestones',
+            grade: 4,
+            topic: 'ca_history',
+            standard: 'HSS.4.3',
+            source: 'arcade-original',
+            skillId: 'social_history_civics',
+            slots: {
+                events: [
+                    { event: 'Discovery of gold at Sutter\'s Mill', year: '1848', distractors: ['1776', '1906', '1969'], explain: 'James Marshall found gold at Sutter\'s Mill in January 1848, sparking the Gold Rush.' },
+                    { event: 'California became the 31st U.S. state', year: '1850', distractors: ['1821', '1888', '1920'], explain: 'California entered the Union as a free state on September 9, 1850.' },
+                    { event: 'Transcontinental Railroad completed at Promontory Summit', year: '1869', distractors: ['1846', '1915', '1787'], explain: 'Completed in 1869, the railroad linked California to the eastern United States.' },
+                    { event: 'Bear Flag Revolt in Sonoma', year: '1846', distractors: ['1769', '1899', '1945'], explain: 'In June 1846, settlers raised the Bear Flag in Sonoma during the Mexican-American War.' }
+                ]
+            },
+            expand(rng) {
+                const e = pickHist(this.slots.events, rng);
+                const choices = shuffleHist([e.year, ...e.distractors], rng);
+                return {
+                    id: `${this.id}:${e.year}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    key: `ca_yr_${e.year}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `In what year did this California history milestone occur: "${e.event}"?`,
+                    choices,
+                    answer: e.year,
+                    explain: e.explain,
+                    explanation: e.explain
+                };
+            }
+        },
+        {
+            id: 'hist_g5_revolution_causes',
+            grade: 5,
+            topic: 'us_history',
+            standard: 'HSS.5.5',
+            source: 'arcade-original',
+            skillId: 'social_history_civics',
+            slots: {
+                events: [
+                    { event: 'Stamp Act of 1765', impact: 'Taxed printed paper goods and united colonists against taxation without representation', distractors: ['Ended the Revolutionary War with Great Britain', 'Created the three branches of the U.S. Constitution', 'Purchased the Louisiana Territory from France'] },
+                    { event: 'Boston Tea Party of 1773', impact: 'Colonists protested British tea taxes by dumping tea chests into Boston Harbor', distractors: ['Established the first permanent settlement at Jamestown', 'Signed the Bill of Rights in Philadelphia', 'Sent Lewis and Clark across the Rocky Mountains'] },
+                    { event: 'Declaration of Independence (1776)', impact: 'Explained why the thirteen colonies were separating from British rule', distractors: ['Set up the British Parliament in London', 'Created the first transcontinental telegraph line', 'Ended the French and Indian War in 1763'] },
+                    { event: 'Battles of Lexington and Concord (1775)', impact: 'Marked the opening armed clashes of the American Revolution', distractors: ['Ratified the U.S. Constitution across all states', 'Opened the Oregon Trail to western wagons', 'Built the Erie Canal across New York'] }
+                ]
+            },
+            expand(rng) {
+                const e = pickHist(this.slots.events, rng);
+                const choices = shuffleHist([e.impact, ...e.distractors], rng);
+                const explain = `The ${e.event} is significant because it ${e.impact.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${e.event.slice(0, 14).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    key: `rev_${e.event.slice(0, 12)}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Why was the ${e.event} a turning point before or during the American Revolution?`,
+                    choices,
+                    answer: e.impact,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'hist_g5_constitution_branches',
+            grade: 5,
+            topic: 'civics',
+            standard: 'HSS.5.7',
+            source: 'arcade-original',
+            skillId: 'social_history_civics',
+            slots: {
+                powers: [
+                    { action: 'Writes and passes federal laws in Congress', branch: 'Legislative Branch', distractors: ['Executive Branch', 'Judicial Branch', 'State Militia'] },
+                    { action: 'Enforces federal laws and leads the executive departments', branch: 'Executive Branch', distractors: ['Legislative Branch', 'Judicial Branch', 'Colonial Assembly'] },
+                    { action: 'Interprets the Constitution and reviews federal court cases', branch: 'Judicial Branch', distractors: ['Legislative Branch', 'Executive Branch', 'Town Council'] },
+                    { action: 'Can veto a bill passed by Congress as a check on power', branch: 'Executive Branch', distractors: ['Judicial Branch', 'Legislative Branch', 'House of Burgesses'] }
+                ]
+            },
+            expand(rng) {
+                const p = pickHist(this.slots.powers, rng);
+                const choices = shuffleHist([p.branch, ...p.distractors], rng);
+                const explain = `Under the U.S. Constitution, the ${p.branch} ${p.action.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${p.action.slice(0, 14).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    key: `const_${p.branch.replace(/\s+/g, '_')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which branch of the U.S. federal government: "${p.action}"?`,
+                    choices,
+                    answer: p.branch,
+                    explain,
+                    explanation: explain
+                };
+            }
+        }
+    ];
+
+    function expandHistoryTemplates(grade, count = 8, seed = 404) {
+        const g = Number(grade);
+        const matching = HISTORY_TEMPLATES.filter((t) => t.grade === g);
+        if (matching.length === 0) return [];
+        const rng = createHistRng(seed + g * 73);
+        const out = [];
+        const seen = new Set();
+        let guard = 0;
+        while (out.length < count && guard < count * 12) {
+            const tpl = matching[guard % matching.length];
+            const item = tpl.expand(rng);
+            guard++;
+            if (item && !seen.has(item.prompt)) {
+                seen.add(item.prompt);
+                out.push(item);
+            }
+        }
+        return out;
+    }
+
+    global.ArcadeDB.historyTemplates = HISTORY_TEMPLATES;
+    global.ArcadeDB.expandHistoryTemplates = expandHistoryTemplates;
 })(window);

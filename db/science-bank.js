@@ -405,6 +405,400 @@ const SCIENCE_BANK = [
     { grade: 5, topic: 'circuits', label: 'CIRCUITS', key: 'Energy conservation circuit', prompt: 'When a battery runs a toy car until the battery dies, what happened to the battery’s energy?', choices: ['It transformed into motion, sound, and heat in the surroundings', 'It was completely destroyed into nothing', 'It vanished out of the universe', 'It turned into solid plastic'], answer: 'It transformed into motion, sound, and heat in the surroundings', explain: 'Energy is conserved—it is not destroyed, but transforms into motion, sound, and thermal energy.' }
 ];
 
+    function createSciRng(seed) {
+        let s = (Number(seed) >>> 0) || 1;
+        return function nextRand() {
+            s = (s + 0x6D2B79F5) >>> 0;
+            let t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function pickSci(arr, rng) {
+        return arr[Math.floor(rng() * arr.length) % arr.length];
+    }
+
+    function shuffleSci(arr, rng) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+        }
+        return copy;
+    }
+
+    const SCIENCE_TEMPLATES = [
+        {
+            id: 'sci_g3_forces_motion',
+            grade: 3,
+            topic: 'forces',
+            label: 'FORCES & MOTION',
+            standard: '3-PS2-1',
+            source: 'arcade-original',
+            skillId: 'science_physical',
+            slots: {
+                pairs: [
+                    { object: 'wooden wagon', leftN: 12, rightN: 12, outcome: 'Stays still because the forces are balanced', distractors: ['Accelerates rapidly to the right', 'Lifts straight up into the air', 'Spins in a tight circle'] },
+                    { object: 'soccer ball', leftN: 5, rightN: 14, outcome: 'Moves right because the forces are unbalanced', distractors: ['Stays motionless in the middle', 'Moves left toward the weaker push', 'Drops through the flat ground'] },
+                    { object: 'toy sled', leftN: 18, rightN: 6, outcome: 'Moves left because the forces are unbalanced', distractors: ['Stays completely still on the snow', 'Moves right with zero friction', 'Stops before any push begins'] },
+                    { object: 'book crate', leftN: 20, rightN: 20, outcome: 'Does not move because opposite pushes balance', distractors: ['Slides quickly toward the right wall', 'Slides quickly toward the left wall', 'Floats gently above the floor'] }
+                ]
+            },
+            expand(rng) {
+                const p = pickSci(this.slots.pairs, rng);
+                const choices = shuffleSci([p.outcome, ...p.distractors], rng);
+                const explain = `Compare ${p.leftN} units left vs ${p.rightN} units right: equal opposite forces balance, while unequal forces change motion.`;
+                return {
+                    id: `${this.id}:${p.object.replace(/\s+/g, '_')}_${p.leftN}_${p.rightN}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    label: this.label,
+                    key: `force_${p.object.replace(/\s+/g, '_')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `A ${p.object} is pushed with ${p.leftN} units to the left and ${p.rightN} units to the right. What happens?`,
+                    choices,
+                    answer: p.outcome,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'sci_g3_life_cycles_traits',
+            grade: 3,
+            topic: 'foodchain',
+            label: 'LIFE SCIENCE',
+            standard: '3-LS1-1',
+            source: 'arcade-original',
+            skillId: 'science_life',
+            slots: {
+                organisms: [
+                    { name: 'monarch butterfly', stage: 'chrysalis (pupa)', answer: 'Adult butterfly', distractors: ['Tiny seed', 'Tadpole with gills', 'Pine cone'] },
+                    { name: 'frog', stage: 'tadpole', answer: 'Adult frog with legs', distractors: ['Caterpillar', 'Flowering sprout', 'Adult beetle'] },
+                    { name: 'sunflower plant', stage: 'seedling', answer: 'Mature flowering plant', distractors: ['Insect cocoon', 'Baby reptile', 'Salty mineral'] },
+                    { name: 'ladybug', stage: 'larva', answer: 'Pupa then adult beetle', distractors: ['Nestling songbird', 'Green fern spore', 'Young river minnow'] }
+                ]
+            },
+            expand(rng) {
+                const o = pickSci(this.slots.organisms, rng);
+                const choices = shuffleSci([o.answer, ...o.distractors], rng);
+                const explain = `In the ${o.name} life cycle, the ${o.stage} stage develops next into ${o.answer.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${o.name.replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    label: this.label,
+                    key: `lifecycle_${o.name.replace(/\s+/g, '_')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `In the life cycle of a ${o.name}, what stage follows the ${o.stage} stage?`,
+                    choices,
+                    answer: o.answer,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'sci_g3_weather_data',
+            grade: 3,
+            topic: 'watercycle',
+            label: 'WEATHER & CLIMATE',
+            standard: '3-ESS2-1',
+            source: 'arcade-original',
+            skillId: 'science_earth_space',
+            slots: {
+                tools: [
+                    { tool: 'rain gauge', measures: 'Amount of rainfall', distractors: ['Wind direction', 'Air temperature', 'Cloud altitude'] },
+                    { tool: 'thermometer', measures: 'Air temperature', distractors: ['Wind speed', 'Rainfall depth', 'Soil weight'] },
+                    { tool: 'wind vane', measures: 'Wind direction', distractors: ['Ocean tide height', 'Air temperature', 'Daily rainfall'] },
+                    { tool: 'anemometer', measures: 'Wind speed', distractors: ['Rock hardness', 'Air temperature', 'Snow color'] }
+                ]
+            },
+            expand(rng) {
+                const t = pickSci(this.slots.tools, rng);
+                const choices = shuffleSci([t.measures, ...t.distractors], rng);
+                const explain = `Meteorologists use a ${t.tool} to record ${t.measures.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${t.tool.replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    label: this.label,
+                    key: `weather_${t.tool.replace(/\s+/g, '_')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which weather measurement does a ${t.tool} record?`,
+                    choices,
+                    answer: t.measures,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'sci_g4_energy_transfer',
+            grade: 4,
+            topic: 'circuits',
+            label: 'ENERGY TRANSFER',
+            standard: '4-PS3-2',
+            source: 'arcade-original',
+            skillId: 'science_physical',
+            slots: {
+                devices: [
+                    { device: 'solar-powered calculator', from: 'Light energy', to: 'Electrical energy', distractors: ['Sound energy', 'Magnetic rocks', 'Fossil fuel'] },
+                    { device: 'electric toaster', from: 'Electrical energy', to: 'Thermal (heat) energy', distractors: ['Nuclear energy', 'Gravitational pull', 'Sound waves only'] },
+                    { device: 'hand-crank flashlight', from: 'Motion energy', to: 'Electrical and light energy', distractors: ['Chemical food energy', 'Frozen water energy', 'Wind erosion only'] },
+                    { device: 'battery-powered speaker', from: 'Electrical energy', to: 'Sound energy', distractors: ['Solar radiation', 'Plant nutrients', 'Tectonic pressure'] }
+                ]
+            },
+            expand(rng) {
+                const d = pickSci(this.slots.devices, rng);
+                const choices = shuffleSci([d.to, ...d.distractors], rng);
+                const explain = `A ${d.device} converts ${d.from.toLowerCase()} into ${d.to.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${d.device.replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    label: this.label,
+                    key: `energy_${d.device.replace(/\s+/g, '_')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `A ${d.device} converts ${d.from} primarily into which form of energy?`,
+                    choices,
+                    answer: d.to,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'sci_g4_structures_survival',
+            grade: 4,
+            topic: 'foodchain',
+            label: 'ADAPTATIONS',
+            standard: '4-LS1-1',
+            source: 'arcade-original',
+            skillId: 'science_life',
+            slots: {
+                traits: [
+                    { organism: 'desert cactus', structure: 'thick waxy stem', function: 'Stores water and reduces evaporation', distractors: ['Attracts deep ocean currents', 'Helps the plant swim upstream', 'Produces loud warning calls'] },
+                    { organism: 'great horned owl', structure: 'fringed wing feathers', function: 'Allows nearly silent flight when hunting', distractors: ['Stores rainwater for dry months', 'Reflects sunlight to grow leaves', 'Digs deep tunnels under rocks'] },
+                    { organism: 'sea otter', structure: 'dense waterproof fur', function: 'Traps warmth in cold Pacific Ocean water', distractors: ['Captures sunlight for photosynthesis', 'Helps the otter glide through desert air', 'Grinds hard granite boulders'] },
+                    { organism: 'hummingbird', structure: 'long slender beak', function: 'Reaches nectar deep inside tubular flowers', distractors: ['Cracks thick tree bark for shelter', 'Filters mud from ocean trenches', 'Stores snow for winter hibernation'] }
+                ]
+            },
+            expand(rng) {
+                const t = pickSci(this.slots.traits, rng);
+                const choices = shuffleSci([t.function, ...t.distractors], rng);
+                const explain = `A ${t.organism}'s ${t.structure} helps it survive because it ${t.function.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${t.organism.replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    label: this.label,
+                    key: `struct_${t.organism.replace(/\s+/g, '_')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `How does a ${t.organism}'s ${t.structure} support its survival?`,
+                    choices,
+                    answer: t.function,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'sci_g4_weathering_erosion',
+            grade: 4,
+            topic: 'watercycle',
+            label: 'EARTH PROCESSES',
+            standard: '4-ESS2-1',
+            source: 'arcade-original',
+            skillId: 'science_earth_space',
+            slots: {
+                events: [
+                    { event: 'Water freezes inside a rock crack and splits the rock apart', process: 'Weathering', distractors: ['Condensation', 'Photosynthesis', 'Magnetism'] },
+                    { event: 'A fast-moving river carries pebbles and sand downstream', process: 'Erosion', distractors: ['Evaporation', 'Reflection', 'Pollination'] },
+                    { event: 'Slow river water drops silt at a delta near the ocean', process: 'Deposition', distractors: ['Melting', 'Combustion', 'Orbiting'] },
+                    { event: 'Strong desert wind blows fine sand across a canyon', process: 'Erosion', distractors: ['Freezing', 'Germination', 'Circuit flow'] }
+                ]
+            },
+            expand(rng) {
+                const e = pickSci(this.slots.events, rng);
+                const choices = shuffleSci([e.process, ...e.distractors], rng);
+                const explain = `Weathering breaks rock down, erosion moves sediment, and deposition drops it in a new place.`;
+                return {
+                    id: `${this.id}:${e.process.toLowerCase()}_${e.event.slice(0, 12).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    label: this.label,
+                    key: `earth_${e.process.toLowerCase()}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which Earth process is shown when: "${e.event}"?`,
+                    choices,
+                    answer: e.process,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'sci_g5_conservation_matter',
+            grade: 5,
+            topic: 'matter',
+            label: 'MATTER & MASS',
+            standard: '5-PS1-2',
+            source: 'arcade-original',
+            skillId: 'science_physical',
+            slots: {
+                mixes: [
+                    { a: '150 g of warm water', b: '25 g of salt', total: '175 g', distractors: ['150 g', '125 g', '200 g'] },
+                    { a: '200 g of iced tea', b: '30 g of sugar', total: '230 g', distractors: ['200 g', '170 g', '260 g'] },
+                    { a: '120 g of solid ice in a sealed jar', b: 'melts completely into liquid water', total: '120 g', distractors: ['60 g', '180 g', '240 g'] },
+                    { a: '85 g of baking soda and vinegar in a sealed flask', b: 'fizzes into gas inside the sealed flask', total: '85 g', distractors: ['40 g', '120 g', '170 g'] }
+                ]
+            },
+            expand(rng) {
+                const m = pickSci(this.slots.mixes, rng);
+                const choices = shuffleSci([m.total, ...m.distractors], rng);
+                const prompt = m.b.includes('g of')
+                    ? `A student dissolves ${m.b} completely into ${m.a}. What is the total mass of the mixture?`
+                    : `When ${m.a} ${m.b}, what is the total mass of the matter inside?`;
+                const explain = `Matter is conserved during dissolving, melting, or sealed reactions, so total mass stays ${m.total}.`;
+                return {
+                    id: `${this.id}:${m.total.replace(/\s+/g, '')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    label: this.label,
+                    key: `mass_${m.total.replace(/\s+/g, '')}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt,
+                    choices,
+                    answer: m.total,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'sci_g5_earth_systems',
+            grade: 5,
+            topic: 'watercycle',
+            label: 'EARTH SYSTEMS',
+            standard: '5-ESS2-1',
+            source: 'arcade-original',
+            skillId: 'science_earth_space',
+            slots: {
+                interactions: [
+                    { desc: 'Ocean waves carving sea cliffs along the California coast', pair: 'Hydrosphere and Geosphere', distractors: ['Atmosphere and Magnetosphere', 'Biosphere and Core', 'Stars and Hydrosphere'] },
+                    { desc: 'Rain falling from storm clouds to water redwood forest trees', pair: 'Atmosphere, Hydrosphere, and Biosphere', distractors: ['Geosphere and Solar Corona', 'Only the Geosphere', 'Magnetism and Gravity'] },
+                    { desc: 'Strong winds carrying volcanic ash high across the sky', pair: 'Geosphere and Atmosphere', distractors: ['Hydrosphere and Biosphere', 'Biosphere and Moon', 'Only the Hydrosphere'] },
+                    { desc: 'Tree roots breaking apart rocky soil on a hillside', pair: 'Biosphere and Geosphere', distractors: ['Atmosphere and Hydrosphere', 'Only the Atmosphere', 'Solar Wind and Core'] }
+                ]
+            },
+            expand(rng) {
+                const it = pickSci(this.slots.interactions, rng);
+                const choices = shuffleSci([it.pair, ...it.distractors], rng);
+                const explain = `This example shows direct interaction between the ${it.pair.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${it.pair.slice(0, 16).replace(/[\s,]+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    label: this.label,
+                    key: `spheres_${it.pair.slice(0, 12)}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which Earth spheres are interacting in this example: "${it.desc}"?`,
+                    choices,
+                    answer: it.pair,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'sci_g5_ecosystem_matter',
+            grade: 5,
+            topic: 'foodchain',
+            label: 'ECOSYSTEMS',
+            standard: '5-LS2-1',
+            source: 'arcade-original',
+            skillId: 'science_life',
+            slots: {
+                roles: [
+                    { organism: 'kelp forest algae', role: 'Producer', explain: 'Algae use sunlight, water, and carbon dioxide to produce food.' },
+                    { organism: 'sea urchin eating kelp', role: 'Primary consumer', explain: 'Sea urchins eat producers, making them primary consumers.' },
+                    { organism: 'mushroom on a fallen log', role: 'Decomposer', explain: 'Fungi break down dead matter and return nutrients to soil.' },
+                    { organism: 'red-tailed hawk hunting mice', role: 'Secondary consumer', explain: 'Hawks eat plant-eating animals, transferring matter up the food web.' }
+                ]
+            },
+            expand(rng) {
+                const r = pickSci(this.slots.roles, rng);
+                const choices = shuffleSci(['Producer', 'Primary consumer', 'Decomposer', 'Secondary consumer'], rng);
+                return {
+                    id: `${this.id}:${r.organism.slice(0, 14).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    topic: this.topic,
+                    label: this.label,
+                    key: `eco_${r.role.slice(0, 10)}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `What role does a "${r.organism}" play in moving matter through an ecosystem?`,
+                    choices,
+                    answer: r.role,
+                    explain: r.explain,
+                    explanation: r.explain
+                };
+            }
+        }
+    ];
+
+    function expandScienceTemplates(grade, count = 10, seed = 303) {
+        const g = Number(grade);
+        const matching = SCIENCE_TEMPLATES.filter((t) => t.grade === g);
+        if (matching.length === 0) return [];
+        const rng = createSciRng(seed + g * 89);
+        const out = [];
+        const seen = new Set();
+        let guard = 0;
+        while (out.length < count && guard < count * 12) {
+            const tpl = matching[guard % matching.length];
+            const item = tpl.expand(rng);
+            guard++;
+            if (item && !seen.has(item.prompt)) {
+                seen.add(item.prompt);
+                out.push(item);
+            }
+        }
+        return out;
+    }
+
     global.ArcadeDB.scienceBank = SCIENCE_BANK;
+    global.ArcadeDB.scienceTemplates = SCIENCE_TEMPLATES;
+    global.ArcadeDB.expandScienceTemplates = expandScienceTemplates;
 
 })(window);

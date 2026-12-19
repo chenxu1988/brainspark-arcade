@@ -141,17 +141,31 @@ function pickNextTopic(selectedTopic) {
     return topics[Math.floor(Math.random() * topics.length)];
 }
 
-function generateMathProblem(selectedTopic, forcedBoost = null) {
+    const ASTRO_TIER_STANDARDS = {
+        3: { addsub: '3.NBT.2', multiply: '3.OA.7', divide: '3.OA.7', orderops: '3.OA.8' },
+        4: { addsub: '4.NBT.4', multiply: '4.NBT.5', divide: '4.NBT.6', orderops: '4.OA.3' },
+        5: { addsub: '5.NBT.7', multiply: '5.NBT.7', divide: '5.NBT.7', orderops: '5.OA.1' }
+    };
+
+    function getAstroStandard(topic, grade) {
+        const g = Number(grade) || 3;
+        const map = ASTRO_TIER_STANDARDS[g] || ASTRO_TIER_STANDARDS[3];
+        return map[topic] || map.multiply;
+    }
+
+    function generateMathProblem(selectedTopic, forcedBoost = null) {
     const topic = pickNextTopic(selectedTopic);
     const skillId = TOPIC_TO_SKILL[topic] || 'math_multiplication';
     const activeGrade = getAstroActiveGrade();
+    const standard = getAstroStandard(topic, activeGrade);
+    const source = 'arcade-original';
     const ftActive = window.ArcadeShell.isSkillFastTracked(skillId, activeGrade);
     const useBoost = forcedBoost !== null
         ? forcedBoost
         : (ftActive && (activeGrade === '5' || Math.random() < 0.5));
 
     if (useBoost && activeGrade === '5' && topic === 'orderops') {
-        return generateG5ChallengeOrderOps();
+        return { ...generateG5ChallengeOrderOps(), standard, source };
     }
 
     const boostMult = (useBoost && (activeGrade === '3' || activeGrade === '4'));
@@ -167,6 +181,8 @@ function generateMathProblem(selectedTopic, forcedBoost = null) {
             cols: b,
             hint: `Hint: ${a} rows of ${b} dots`,
             skillId,
+            standard,
+            source,
             isFastTrack: useBoost
         };
     }
@@ -182,6 +198,8 @@ function generateMathProblem(selectedTopic, forcedBoost = null) {
             cols: ans,
             hint: `Hint: Think ${b} × ? = ${a}`,
             skillId,
+            standard,
+            source,
             isFastTrack: useBoost
         };
     }
@@ -195,6 +213,8 @@ function generateMathProblem(selectedTopic, forcedBoost = null) {
                 answer: a + b,
                 hint: `Hint: Add tens (${Math.floor(a / 10) * 10} + ${Math.floor(b / 10) * 10}), then ones!`,
                 skillId,
+                standard,
+                source,
                 isFastTrack: useBoost
             };
         }
@@ -206,6 +226,8 @@ function generateMathProblem(selectedTopic, forcedBoost = null) {
             answer: ans,
             hint: `Hint: Count up from ${b} to ${a}.`,
             skillId,
+            standard,
+            source,
             isFastTrack: useBoost
         };
     }
@@ -219,6 +241,8 @@ function generateMathProblem(selectedTopic, forcedBoost = null) {
             answer: c + (a * b),
             hint: `Hint: Multiply ${a} × ${b} = ${a * b} first, then add ${c}.`,
             skillId,
+            standard,
+            source,
             isFastTrack: useBoost
         };
     }
@@ -227,6 +251,8 @@ function generateMathProblem(selectedTopic, forcedBoost = null) {
         answer: (c + a) * b,
         hint: `Hint: Solve (${c} + ${a} = ${c + a}) inside parentheses first!`,
         skillId,
+        standard,
+        source,
         isFastTrack: useBoost
     };
 }
@@ -246,6 +272,8 @@ let meteorIdCounter = 0;
 let missedFacts = new Map();
 let missedQueue = [];
 let skillBreakdown = {};
+let standardBreakdown = {};
+let scheduleUpdates = [];
 let fastTrackG5Tier = false;
 const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 let activeDifficulty = DIFFICULTY_PRESETS.normal;
@@ -295,9 +323,25 @@ function inferSkillIdFromText(text) {
     return TOPIC_TO_SKILL[topicSelect ? topicSelect.value : 'multiply'] || 'math_multiplication';
 }
 
-function recordSkillAttempt(skillId, isCorrect) {
-    if (practiceMissedMode) return;
+function recordSkillAttempt(skillId, isCorrect, standardCode = null) {
     const id = skillId || 'math_multiplication';
+    const activeGrade = Number(getAstroActiveGrade()) || 3;
+    const topicKey = SKILL_TO_TOPIC[id] || 'multiply';
+    const std = standardCode || getAstroStandard(topicKey, activeGrade);
+    if (std) {
+        if (!standardBreakdown[std]) standardBreakdown[std] = { correct: 0, total: 0 };
+        standardBreakdown[std].total += 1;
+        if (isCorrect) standardBreakdown[std].correct += 1;
+        scheduleUpdates.push({
+            key: `astro_math:g${activeGrade}:${std}`,
+            gameId: 'astro_math',
+            grade: activeGrade,
+            standard: std,
+            skillId: id,
+            correct: Boolean(isCorrect)
+        });
+    }
+    if (practiceMissedMode) return;
     if (!skillBreakdown[id]) skillBreakdown[id] = { correct: 0, total: 0 };
     skillBreakdown[id].total += 1;
     if (isCorrect) skillBreakdown[id].correct += 1;
@@ -683,7 +727,7 @@ function gameLoop(timestamp) {
 
         if (m.y >= hitThreshold) {
             const wasBoss = m.isBossProblem;
-            recordSkillAttempt(m.skillId, false);
+            recordSkillAttempt(m.skillId, false, m.standard);
             const serialized = serializeMissedFact(m);
             missedFacts.set(serialized.key, serialized);
             showHint(`${m.text.replace('?', m.answer)} — ${m.hint}`);
@@ -748,7 +792,7 @@ function submitAnswer() {
         spawnFloatingText(pos.x, pos.y, `+${pts}`);
 
         const wasBoss = target.isBossProblem;
-        recordSkillAttempt(target.skillId, true);
+        recordSkillAttempt(target.skillId, true, target.standard);
         clearMissedMatch(target);
         target.element.remove();
         meteors = meteors.filter(m => m.id !== target.id);
@@ -890,6 +934,7 @@ function endGame() {
         isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
         const activeGrade = getAstroActiveGrade();
         const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
+        const hasStdBreakdown = Object.keys(standardBreakdown).length > 0;
         window.ArcadeProfile.recordSession({
             gameId: 'astro_math',
             grade: activeGrade,
@@ -901,10 +946,14 @@ function endGame() {
             badgeId: 'math_whiz',
             completed: totalAttempts > 0 && score > 0,
             attempts: totalAttempts,
-            skillBreakdown: hasBreakdown ? skillBreakdown : null
+            skillBreakdown: hasBreakdown ? skillBreakdown : null,
+            standardBreakdown: hasStdBreakdown ? standardBreakdown : null,
+            scheduleUpdates: scheduleUpdates.length > 0 ? scheduleUpdates : null
         });
     }
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     window.ArcadeShell.updateFastTrackHud(false);
 
     document.getElementById('final-score-val').innerText = score;
@@ -941,6 +990,8 @@ function returnToMenu() {
     cancelAnimationFrame(animFrameId);
     mathBoss.classList.remove('active');
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     fastTrackG5Tier = false;
     window.ArcadeShell.updateFastTrackHud(false);
     sounds.stopSpeech();

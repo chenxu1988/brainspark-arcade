@@ -92,6 +92,31 @@
         soundToggle: document.getElementById('sound-toggle')
     };
 
+    const LOGIC_TIER_STANDARDS = { 3: '3.OA.9', 4: '4.OA.5', 5: '5.OA.3' };
+
+    function getLogicStandard(station, grade) {
+        if (station && typeof station.standard === 'string' && station.standard.trim()) {
+            return station.standard.trim();
+        }
+        return LOGIC_TIER_STANDARDS[Number(grade)] || '3.OA.9';
+    }
+
+    function recordLogicStandard(station, isCorrect) {
+        const gNum = Number(shell.grade) || 3;
+        const std = getLogicStandard(station, gNum);
+        if (!state.standardBreakdown[std]) state.standardBreakdown[std] = { correct: 0, total: 0 };
+        state.standardBreakdown[std].total += 1;
+        if (isCorrect) state.standardBreakdown[std].correct += 1;
+        state.scheduleUpdates.push({
+            key: `logic_patterns:g${gNum}:${std}`,
+            gameId: 'logic_patterns',
+            grade: gNum,
+            standard: std,
+            skillId: 'math_logic_patterns',
+            correct: Boolean(isCorrect)
+        });
+    }
+
     const state = {
         mode: 'chill',
         stations: [],
@@ -107,6 +132,8 @@
         timerHandle: null,
         missed: [],
         skillBreakdown: {},
+        standardBreakdown: {},
+        scheduleUpdates: [],
         fastTrackG5Tier: false,
         practiceMissedMode: Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam())
     };
@@ -432,6 +459,7 @@
         state.locked = true;
         clearStationTimer();
         state.attempts++;
+        recordLogicStandard(station, false);
         if (!state.practiceMissedMode) {
             if (!state.skillBreakdown.math_logic_patterns) state.skillBreakdown.math_logic_patterns = { correct: 0, total: 0 };
             state.skillBreakdown.math_logic_patterns.total += 1;
@@ -452,6 +480,7 @@
         if (!station) return;
 
         state.attempts++;
+        recordLogicStandard(station, choice === station.answer);
         if (!state.practiceMissedMode) {
             if (!state.skillBreakdown.math_logic_patterns) state.skillBreakdown.math_logic_patterns = { correct: 0, total: 0 };
             state.skillBreakdown.math_logic_patterns.total += 1;
@@ -556,6 +585,8 @@
         const ftActive = !state.practiceMissedMode && window.ArcadeShell.isSkillFastTracked('math_logic_patterns', gNum);
         state.fastTrackG5Tier = gNum === 5 && ftActive;
         state.skillBreakdown = {};
+        state.standardBreakdown = {};
+        state.scheduleUpdates = [];
         window.ArcadeShell.updateFastTrackHud(state.fastTrackG5Tier);
 
         let stations = logicDb
@@ -642,6 +673,8 @@
         onReturnToMenu() {
             state.timerHandle = null;
             state.skillBreakdown = {};
+            state.standardBreakdown = {};
+            state.scheduleUpdates = [];
             state.fastTrackG5Tier = false;
             window.ArcadeShell.updateFastTrackHud(false);
             if (sound.bgmController) sound.bgmController.stop();
@@ -675,6 +708,7 @@
             let starsEarned = 0;
             if (window.ArcadeProfile) {
                 const hasBreakdown = !state.practiceMissedMode && Object.keys(state.skillBreakdown).length > 0;
+                const hasStdBreakdown = Object.keys(state.standardBreakdown).length > 0;
                 const rec = window.ArcadeProfile.recordSession({
                     gameId: 'logic_patterns',
                     grade: String(shell.grade),
@@ -685,11 +719,15 @@
                     completed: true,
                     attempts: result.attempts,
                     masteryThresholds: { bronze: 0, silver: 75, gold: 90 },
-                    skillBreakdown: hasBreakdown ? state.skillBreakdown : null
+                    skillBreakdown: hasBreakdown ? state.skillBreakdown : null,
+                    standardBreakdown: hasStdBreakdown ? state.standardBreakdown : null,
+                    scheduleUpdates: state.scheduleUpdates.length > 0 ? state.scheduleUpdates : null
                 });
                 starsEarned = (rec.starsEarned || 0) + (rec.questStarsEarned || 0);
             }
             state.skillBreakdown = {};
+            state.standardBreakdown = {};
+            state.scheduleUpdates = [];
             state.fastTrackG5Tier = false;
             window.ArcadeShell.updateFastTrackHud(false);
 

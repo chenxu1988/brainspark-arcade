@@ -342,6 +342,411 @@ const QUEST_BANK = [
     { grade: 5, mode: 'affixes', category: 'PREFIXES & SUFFIXES', key: 'audible', standard: 'L.5.4', source: 'princeton-wordnet', prompt: 'What does the Latin root "aud" mean in "audible"?', choices: ['Hear or sound', 'Move or push', 'Light or glow', 'Time or clock'], answer: 'Hear or sound', explain: 'The root "aud" relates to hearing; audible means loud enough to be heard.' }
 ];
 
+    function createSeededRng(seed) {
+        let s = (Number(seed) >>> 0) || 1;
+        return function nextRand() {
+            s = (s + 0x6D2B79F5) >>> 0;
+            let t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function pickOne(arr, rng) {
+        return arr[Math.floor(rng() * arr.length) % arr.length];
+    }
+
+    function shuffleCopy(arr, rng) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+        }
+        return copy;
+    }
+
+    const WORD_QUEST_TEMPLATES = [
+        {
+            id: 'wq_g3_prefix_meaning',
+            grade: 3,
+            mode: 'affixes',
+            category: 'PREFIXES & SUFFIXES',
+            standard: 'L.3.4',
+            source: 'arcade-original',
+            skillId: 'ela_vocabulary',
+            slots: {
+                items: [
+                    { word: 'unlock', prefix: 'un-', meaning: 'open a lock', distractors: ['lock again', 'lock before', 'lock badly'] },
+                    { word: 'reread', prefix: 're-', meaning: 'read again', distractors: ['not read', 'read before', 'stop reading'] },
+                    { word: 'preview', prefix: 'pre-', meaning: 'view before', distractors: ['view again', 'not view', 'view slowly'] },
+                    { word: 'unfair', prefix: 'un-', meaning: 'not fair', distractors: ['fair again', 'very fair', 'before fair'] },
+                    { word: 'rebuild', prefix: 're-', meaning: 'build again', distractors: ['not build', 'build under', 'build badly'] },
+                    { word: 'preheat', prefix: 'pre-', meaning: 'heat before', distractors: ['heat again', 'cool down', 'not heat'] },
+                    { word: 'untie', prefix: 'un-', meaning: 'undo a knot', distractors: ['tie again', 'tie before', 'tie tightly'] },
+                    { word: 'replay', prefix: 're-', meaning: 'play again', distractors: ['never play', 'play before', 'stop playing'] }
+                ]
+            },
+            expand(rng) {
+                const it = pickOne(this.slots.items, rng);
+                const choices = shuffleCopy([it.meaning, ...it.distractors], rng);
+                const explain = `The prefix "${it.prefix}" gives "${it.word}" the meaning "${it.meaning}".`;
+                return {
+                    id: `${this.id}:${it.word}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    mode: this.mode,
+                    category: this.category,
+                    key: it.word,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Using the prefix "${it.prefix}", what does "${it.word}" mean?`,
+                    choices,
+                    answer: it.meaning,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'wq_g3_parts_of_speech',
+            grade: 3,
+            mode: 'grammar',
+            category: 'PARTS OF SPEECH',
+            standard: 'L.3.1',
+            source: 'arcade-original',
+            skillId: 'ela_grammar',
+            slots: {
+                sentences: [
+                    { sentence: 'The bright comet streaked across the sky.', target: 'bright', answer: 'Adjective', explain: '"bright" describes the noun "comet", so it is an adjective.' },
+                    { sentence: 'Three dolphins leaped over the warm waves.', target: 'leaped', answer: 'Verb', explain: '"leaped" shows an action, so it is a verb.' },
+                    { sentence: 'A quiet owl perched on the oak branch.', target: 'branch', answer: 'Noun', explain: '"branch" names a thing, so it is a noun.' },
+                    { sentence: 'Maya painted a colorful mural at school.', target: 'colorful', answer: 'Adjective', explain: '"colorful" describes the noun "mural", so it is an adjective.' },
+                    { sentence: 'The train rumbled through the rocky tunnel.', target: 'rumbled', answer: 'Verb', explain: '"rumbled" tells what the train did, so it is a verb.' },
+                    { sentence: 'Our class planted sunflowers near the fence.', target: 'sunflowers', answer: 'Noun', explain: '"sunflowers" names living things, so it is a noun.' }
+                ]
+            },
+            expand(rng) {
+                const it = pickOne(this.slots.sentences, rng);
+                const choices = shuffleCopy(['Noun', 'Verb', 'Adjective', 'Adverb'], rng);
+                return {
+                    id: `${this.id}:${it.target}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    mode: this.mode,
+                    category: this.category,
+                    key: `pos_${it.target}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `In "${it.sentence}", what part of speech is "${it.target}"?`,
+                    choices,
+                    answer: it.answer,
+                    explain: it.explain,
+                    explanation: it.explain
+                };
+            }
+        },
+        {
+            id: 'wq_g3_synonym_antonym',
+            grade: 3,
+            mode: 'synonyms',
+            category: 'SYNONYMS',
+            standard: 'L.3.5',
+            source: 'arcade-original',
+            skillId: 'ela_vocabulary',
+            slots: {
+                pairs: [
+                    { kind: 'SYNONYM', word: 'rapid', answer: 'Swift', distractors: ['Sluggish', 'Damp', 'Heavy'] },
+                    { kind: 'SYNONYM', word: 'chilly', answer: 'Cold', distractors: ['Warm', 'Loud', 'Flat'] },
+                    { kind: 'ANTONYM', word: 'polite', answer: 'Rude', distractors: ['Kind', 'Calm', 'Neat'] },
+                    { kind: 'ANTONYM', word: 'shallow', answer: 'Deep', distractors: ['Wide', 'Clear', 'Smooth'] },
+                    { kind: 'SYNONYM', word: 'gleaming', answer: 'Shiny', distractors: ['Dusty', 'Soft', 'Narrow'] },
+                    { kind: 'ANTONYM', word: 'timid', answer: 'Bold', distractors: ['Shy', 'Quiet', 'Small'] }
+                ]
+            },
+            expand(rng) {
+                const it = pickOne(this.slots.pairs, rng);
+                const choices = shuffleCopy([it.answer, ...it.distractors], rng);
+                const rel = it.kind === 'SYNONYM' ? 'same meaning' : 'opposite meaning';
+                const explain = `"${it.answer}" has the ${rel} as "${it.word}".`;
+                return {
+                    id: `${this.id}:${it.kind.toLowerCase()}_${it.word}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    mode: this.mode,
+                    category: it.kind === 'SYNONYM' ? 'SYNONYMS' : 'ANTONYMS',
+                    key: `${it.kind.toLowerCase()}_${it.word}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Which word is a ${it.kind} (${rel}) for "${it.word}"?`,
+                    choices,
+                    answer: it.answer,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'wq_g4_affix_root',
+            grade: 4,
+            mode: 'affixes',
+            category: 'PREFIXES & SUFFIXES',
+            standard: 'L.4.4',
+            source: 'arcade-original',
+            skillId: 'ela_vocabulary',
+            slots: {
+                items: [
+                    { word: 'portable', part: 'port', meaning: 'carry', distractors: ['write', 'see', 'hear'] },
+                    { word: 'telegraph', part: 'graph', meaning: 'write or draw', distractors: ['listen or hear', 'move or push', 'count or weigh'] },
+                    { word: 'spectator', part: 'spect', meaning: 'look or watch', distractors: ['speak or say', 'break or bend', 'build or shape'] },
+                    { word: 'disappear', part: 'dis-', meaning: 'opposite of or not', distractors: ['before in time', 'under or below', 'across or over'] },
+                    { word: 'misplace', part: 'mis-', meaning: 'wrongly or badly', distractors: ['together with', 'again or back', 'full of or like'] },
+                    { word: 'construct', part: 'struct', meaning: 'build', distractors: ['throw', 'pull', 'speak'] }
+                ]
+            },
+            expand(rng) {
+                const it = pickOne(this.slots.items, rng);
+                const choices = shuffleCopy([it.meaning, ...it.distractors], rng);
+                const explain = `In "${it.word}", the root or affix "${it.part}" means "${it.meaning}".`;
+                return {
+                    id: `${this.id}:${it.word}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    mode: this.mode,
+                    category: this.category,
+                    key: it.word,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `What does the word part "${it.part}" mean in "${it.word}"?`,
+                    choices,
+                    answer: it.meaning,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'wq_g4_relative_grammar',
+            grade: 4,
+            mode: 'grammar',
+            category: 'PARTS OF SPEECH',
+            standard: 'L.4.1',
+            source: 'arcade-original',
+            skillId: 'ela_grammar',
+            slots: {
+                items: [
+                    { sentence: 'The inventor ___ designed the solar glider won first prize.', answer: 'who', distractors: ['which', 'where', 'whose'], explain: 'Use "who" to refer to a person.' },
+                    { sentence: 'We visited the observatory ___ astronomers study distant galaxies.', answer: 'where', distractors: ['who', 'whom', 'whose'], explain: 'Use "where" to refer to a place.' },
+                    { sentence: 'The telescope ___ sits on the roof has a wide brass lens.', answer: 'that', distractors: ['who', 'when', 'where'], explain: 'Use "that" or "which" for an object.' },
+                    { sentence: 'Remember the morning ___ the eclipse darkened the playground?', answer: 'when', distractors: ['who', 'which', 'whose'], explain: 'Use "when" to refer to a time.' },
+                    { sentence: 'The student ___ science poster earned a ribbon thanked her team.', answer: 'whose', distractors: ['when', 'where', 'which'], explain: 'Use "whose" to show possession.' }
+                ]
+            },
+            expand(rng) {
+                const it = pickOne(this.slots.items, rng);
+                const choices = shuffleCopy([it.answer, ...it.distractors], rng);
+                return {
+                    id: `${this.id}:${it.answer}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    mode: this.mode,
+                    category: this.category,
+                    key: `rel_${it.answer}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Choose the best word to complete the sentence: "${it.sentence}"`,
+                    choices,
+                    answer: it.answer,
+                    explain: it.explain,
+                    explanation: it.explain
+                };
+            }
+        },
+        {
+            id: 'wq_g4_figurative_nuance',
+            grade: 4,
+            mode: 'synonyms',
+            category: 'FIGURATIVE LANGUAGE',
+            standard: 'L.4.5',
+            source: 'arcade-original',
+            skillId: 'ela_vocabulary',
+            slots: {
+                items: [
+                    { phrase: 'as steady as a lighthouse', answer: 'Calm and dependable', distractors: ['Tall and noisy', 'Bright and fragile', 'Cold and distant'] },
+                    { phrase: 'a blanket of fresh snow', answer: 'Thick layer covering everything', distractors: ['Warm wool coat indoors', 'Fast melting river stream', 'Tiny patch of dry ice'] },
+                    { phrase: 'lightning-fast runner', answer: 'Moves with great speed', distractors: ['Runs only during storms', 'Carries a bright lantern', 'Jumps over high fences'] },
+                    { phrase: 'busy as a beehive', answer: 'Full of lively activity', distractors: ['Covered in yellow stripes', 'Quiet during the summer', 'Filled with sweet honey'] },
+                    { phrase: 'a heart of gold', answer: 'Very kind and generous', distractors: ['Heavy and hard to lift', 'Shining in bright sunlight', 'Always chasing treasure'] }
+                ]
+            },
+            expand(rng) {
+                const it = pickOne(this.slots.items, rng);
+                const choices = shuffleCopy([it.answer, ...it.distractors], rng);
+                const explain = `Figuratively, "${it.phrase}" means "${it.answer.toLowerCase()}".`;
+                return {
+                    id: `${this.id}:${it.phrase.slice(0, 18).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    mode: this.mode,
+                    category: this.category,
+                    key: `fig_${it.phrase.slice(0, 14)}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `What does the figurative phrase "${it.phrase}" mean?`,
+                    choices,
+                    answer: it.answer,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'wq_g5_greek_latin_roots',
+            grade: 5,
+            mode: 'affixes',
+            category: 'PREFIXES & SUFFIXES',
+            standard: 'L.5.4',
+            source: 'arcade-original',
+            skillId: 'ela_vocabulary',
+            slots: {
+                items: [
+                    { word: 'chronology', root: 'chron', meaning: 'time', distractors: ['water', 'sound', 'earth'] },
+                    { word: 'hydroelectric', root: 'hydro', meaning: 'water', distractors: ['light', 'heat', 'air'] },
+                    { word: 'thermometer', root: 'therm', meaning: 'heat', distractors: ['weight', 'speed', 'color'] },
+                    { word: 'symphony', root: 'phon', meaning: 'sound', distractors: ['star', 'shape', 'life'] },
+                    { word: 'astronomy', root: 'astro', meaning: 'star', distractors: ['stone', 'plant', 'wind'] },
+                    { word: 'perimeter', root: 'meter', meaning: 'measure', distractors: ['circle', 'build', 'carry'] }
+                ]
+            },
+            expand(rng) {
+                const it = pickOne(this.slots.items, rng);
+                const choices = shuffleCopy([it.meaning, ...it.distractors], rng);
+                const explain = `The Greek root "${it.root}" in "${it.word}" means "${it.meaning}".`;
+                return {
+                    id: `${this.id}:${it.word}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    mode: this.mode,
+                    category: this.category,
+                    key: it.word,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `What does the Greek/Latin root "${it.root}" mean in "${it.word}"?`,
+                    choices,
+                    answer: it.meaning,
+                    explain,
+                    explanation: explain
+                };
+            }
+        },
+        {
+            id: 'wq_g5_correlative_conjunctions',
+            grade: 5,
+            mode: 'grammar',
+            category: 'PARTS OF SPEECH',
+            standard: 'L.5.1',
+            source: 'arcade-original',
+            skillId: 'ela_grammar',
+            slots: {
+                items: [
+                    { sentence: 'Neither the rain ___ the wind stopped the science fair.', answer: 'nor', distractors: ['or', 'and', 'but'], explain: '"Neither" pairs with "nor" as a correlative conjunction.' },
+                    { sentence: 'Either we build a bridge ___ we design a sturdy raft.', answer: 'or', distractors: ['nor', 'yet', 'so'], explain: '"Either" pairs with "or" to show two choices.' },
+                    { sentence: 'Both the rover ___ the lander collected soil samples.', answer: 'and', distractors: ['or', 'nor', 'but'], explain: '"Both" pairs with "and" to join two items.' },
+                    { sentence: 'Not only did she code the robot, ___ she also tested its sensors.', answer: 'but', distractors: ['nor', 'or', 'for'], explain: '"Not only" pairs with "but also".' },
+                    { sentence: 'By noon, the explorers ___ already mapped the canyon trail.', answer: 'had', distractors: ['has', 'was', 'are'], explain: 'Past perfect tense uses "had" + past participle ("had mapped").' }
+                ]
+            },
+            expand(rng) {
+                const it = pickOne(this.slots.items, rng);
+                const choices = shuffleCopy([it.answer, ...it.distractors], rng);
+                return {
+                    id: `${this.id}:${it.answer}_${it.sentence.slice(0, 10).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    mode: this.mode,
+                    category: this.category,
+                    key: `g5_conj_${it.answer}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `Choose the word that correctly completes the sentence: "${it.sentence}"`,
+                    choices,
+                    answer: it.answer,
+                    explain: it.explain,
+                    explanation: it.explain
+                };
+            }
+        },
+        {
+            id: 'wq_g5_idioms_proverbs',
+            grade: 5,
+            mode: 'synonyms',
+            category: 'FIGURATIVE LANGUAGE',
+            standard: 'L.5.5',
+            source: 'arcade-original',
+            skillId: 'ela_vocabulary',
+            slots: {
+                items: [
+                    { phrase: 'a stitch in time saves nine', answer: 'Fixing small problems early prevents bigger ones', distractors: ['Sewing clothes takes exactly nine minutes', 'Always count stitches before cutting fabric', 'Waiting until later makes repairs easier'] },
+                    { phrase: 'back to the drawing board', answer: 'Start a plan over with fresh ideas', distractors: ['Return art supplies to the classroom shelf', 'Draw a picture before reading instructions', 'Copy an older diagram without changing it'] },
+                    { phrase: 'actions speak louder than words', answer: 'What you do matters more than promises', distractors: ['Talking quietly is better than shouting', 'Speeches should be read in a loud voice', 'Writing notes is faster than speaking'] },
+                    { phrase: 'hit the nail on the head', answer: 'Describe the exact truth or solution', distractors: ['Use a hammer carefully during woodshop', 'Guess an answer without checking facts', 'Miss an easy target on the first try'] }
+                ]
+            },
+            expand(rng) {
+                const it = pickOne(this.slots.items, rng);
+                const choices = shuffleCopy([it.answer, ...it.distractors], rng);
+                const explain = `The expression "${it.phrase}" means: ${it.answer.toLowerCase()}.`;
+                return {
+                    id: `${this.id}:${it.phrase.slice(0, 16).replace(/\s+/g, '_')}`,
+                    templateId: this.id,
+                    grade: this.grade,
+                    mode: this.mode,
+                    category: this.category,
+                    key: `idiom_${it.phrase.slice(0, 12)}`,
+                    standard: this.standard,
+                    source: this.source,
+                    skillId: this.skillId,
+                    prompt: `What does the idiom or proverb "${it.phrase}" mean?`,
+                    choices,
+                    answer: it.answer,
+                    explain,
+                    explanation: explain
+                };
+            }
+        }
+    ];
+
+    function expandWordQuestTemplates(grade, count = 12, seed = 101) {
+        const g = Number(grade);
+        const matching = WORD_QUEST_TEMPLATES.filter((t) => t.grade === g);
+        if (matching.length === 0) return [];
+        const rng = createSeededRng(seed + g * 97);
+        const out = [];
+        const seen = new Set();
+        let guard = 0;
+        while (out.length < count && guard < count * 12) {
+            const tpl = matching[guard % matching.length];
+            const item = tpl.expand(rng);
+            guard++;
+            if (item && !seen.has(item.prompt)) {
+                seen.add(item.prompt);
+                out.push(item);
+            }
+        }
+        return out;
+    }
+
     global.ArcadeDB.wordQuestBank = QUEST_BANK;
+    global.ArcadeDB.wordQuestTemplates = WORD_QUEST_TEMPLATES;
+    global.ArcadeDB.expandWordQuestTemplates = expandWordQuestTemplates;
 
 })(window);
