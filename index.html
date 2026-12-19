@@ -2102,11 +2102,36 @@
         let activeTrophyTab = 'board';
         let selectedStickerId = null;
 
+        const TIER_LABELS = { starter: 'Starter', mid: 'Mid-Tier', prestige: 'Prestige' };
+
         function getBoardThemeMeta(themeId) {
             const themes = (window.ArcadeProfile && Array.isArray(window.ArcadeProfile.BOARD_THEMES))
                 ? window.ArcadeProfile.BOARD_THEMES
                 : [];
             return themes.find(t => t.id === themeId) || themes[0] || { id: 'coast', icon: '🏖️', name: 'California Coast', cost: 0 };
+        }
+
+        function getProfileStickerBoard(profile) {
+            const slotCount = (window.ArcadeProfile && Number(window.ArcadeProfile.STICKER_BOARD_SLOTS)) || 8;
+            const defaultTheme = getBoardThemeMeta(null).id;
+            const raw = profile && profile.stickerBoard;
+            if (raw && typeof raw === 'object' && Array.isArray(raw.slots)) return raw;
+            return { theme: defaultTheme, unlockedThemes: [defaultTheme], slots: Array(slotCount).fill(null) };
+        }
+
+        function refreshTrophyViews() {
+            renderHub();
+            renderStickerModal();
+        }
+
+        function attachStickerDragStart(el, stickerId) {
+            el.draggable = true;
+            el.addEventListener('dragstart', (e) => {
+                if (e.dataTransfer) {
+                    e.dataTransfer.setData('text/plain', stickerId);
+                    e.dataTransfer.effectAllowed = 'move';
+                }
+            });
         }
 
         function getStickerMeta(stickerId) {
@@ -2122,14 +2147,14 @@
             const metaEl = document.getElementById('trophy-strip-meta');
             if (!slotsEl || !window.ArcadeProfile) return;
             const profile = profileInput || window.ArcadeProfile.loadProfile();
-            const board = profile.stickerBoard || { theme: 'coast', unlockedThemes: ['coast'], slots: Array(8).fill(null) };
+            const board = getProfileStickerBoard(profile);
             const themeMeta = getBoardThemeMeta(board.theme);
             const catalog = Array.isArray(window.ArcadeProfile.STICKER_CATALOG) ? window.ArcadeProfile.STICKER_CATALOG : [];
             const ownedCount = Array.isArray(profile.stickers) ? profile.stickers.length : 0;
-            const placedCount = (board.slots || []).filter(Boolean).length;
+            const placedCount = board.slots.filter(Boolean).length;
 
             if (themeEl) themeEl.textContent = `${themeMeta.icon} ${themeMeta.name}`;
-            if (metaEl) metaEl.textContent = `${placedCount}/${(board.slots || []).length || 8} placed · ${ownedCount}/${catalog.length} stickers`;
+            if (metaEl) metaEl.textContent = `${placedCount}/${board.slots.length} placed · ${ownedCount}/${catalog.length} stickers`;
 
             slotsEl.dataset.boardTheme = themeMeta.id;
             slotsEl.innerHTML = '';
@@ -2158,8 +2183,8 @@
 
         function renderTrophyBoardTab(profile) {
             const themes = Array.isArray(window.ArcadeProfile.BOARD_THEMES) ? window.ArcadeProfile.BOARD_THEMES : [];
-            const board = profile.stickerBoard || { theme: 'coast', unlockedThemes: ['coast'], slots: Array(8).fill(null) };
-            const unlockedThemes = new Set(board.unlockedThemes || ['coast']);
+            const board = getProfileStickerBoard(profile);
+            const unlockedThemes = new Set(board.unlockedThemes || [board.theme]);
             const activeTheme = getBoardThemeMeta(board.theme);
 
             if (selectedStickerId && !(profile.stickers || []).includes(selectedStickerId)) {
@@ -2181,8 +2206,7 @@
                         btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
                         btn.addEventListener('click', () => {
                             window.ArcadeProfile.setStickerBoardTheme(theme.id);
-                            renderHub();
-                            renderStickerModal();
+                            refreshTrophyViews();
                         });
                     } else {
                         btn.textContent = `${theme.icon} ${theme.name} (${theme.cost} ⭐)`;
@@ -2190,10 +2214,7 @@
                         btn.title = theme.desc || `Unlock ${theme.name}`;
                         btn.addEventListener('click', () => {
                             const res = window.ArcadeProfile.purchaseBoardTheme(theme.id);
-                            if (res && res.ok) {
-                                renderHub();
-                                renderStickerModal();
-                            }
+                            if (res && res.ok) refreshTrophyViews();
                         });
                     }
                     themeBar.appendChild(btn);
@@ -2205,7 +2226,7 @@
             const stageTitle = document.getElementById('board-stage-title');
             const stageCount = document.getElementById('board-stage-count');
             const slotsContainer = document.getElementById('sticker-board-slots');
-            const placedCount = (board.slots || []).filter(Boolean).length;
+            const placedCount = board.slots.filter(Boolean).length;
             if (stage) stage.dataset.boardTheme = activeTheme.id;
             if (stageTitle) stageTitle.textContent = `${activeTheme.icon} ${activeTheme.name}`;
             if (stageCount) stageCount.textContent = `${placedCount}/${board.slots.length} Placed`;
@@ -2220,7 +2241,7 @@
                     slotBtn.dataset.slotIndex = String(idx);
 
                     if (meta) {
-                        slotBtn.draggable = true;
+                        attachStickerDragStart(slotBtn, meta.id);
                         slotBtn.setAttribute('aria-label', selectedStickerId
                             ? `Slot ${idx + 1}, currently ${meta.name}. Press Enter to place selected sticker here.`
                             : `Slot ${idx + 1}: ${meta.name}. Press Enter to remove from board.`);
@@ -2232,13 +2253,6 @@
                         labelEl.textContent = meta.name;
                         slotBtn.appendChild(emojiEl);
                         slotBtn.appendChild(labelEl);
-
-                        slotBtn.addEventListener('dragstart', (e) => {
-                            if (e.dataTransfer) {
-                                e.dataTransfer.setData('text/plain', meta.id);
-                                e.dataTransfer.effectAllowed = 'move';
-                            }
-                        });
                     } else {
                         slotBtn.setAttribute('aria-label', selectedStickerId
                             ? `Empty Slot ${idx + 1}. Press Enter to place selected sticker here.`
@@ -2259,15 +2273,11 @@
                             const res = window.ArcadeProfile.placeStickerOnBoard(idx, selectedStickerId);
                             if (res && res.ok) {
                                 selectedStickerId = null;
-                                renderHub();
-                                renderStickerModal();
+                                refreshTrophyViews();
                             }
                         } else if (meta) {
                             const res = window.ArcadeProfile.removeStickerFromBoard(idx);
-                            if (res && res.ok) {
-                                renderHub();
-                                renderStickerModal();
-                            }
+                            if (res && res.ok) refreshTrophyViews();
                         }
                     });
 
@@ -2286,8 +2296,7 @@
                             const res = window.ArcadeProfile.placeStickerOnBoard(idx, droppedId);
                             if (res && res.ok) {
                                 selectedStickerId = null;
-                                renderHub();
-                                renderStickerModal();
+                                refreshTrophyViews();
                             }
                         }
                     });
@@ -2314,7 +2323,7 @@
             if (tray) {
                 tray.innerHTML = '';
                 const ownedIds = Array.isArray(profile.stickers) ? profile.stickers : [];
-                const placedSet = new Set((board.slots || []).filter(Boolean));
+                const placedSet = new Set(board.slots.filter(Boolean));
                 if (ownedIds.length === 0) {
                     const empty = document.createElement('span');
                     empty.style.cssText = 'font-size:0.85rem;color:var(--arcade-muted);';
@@ -2329,18 +2338,12 @@
                         const btn = document.createElement('button');
                         btn.type = 'button';
                         btn.className = `tray-sticker-btn${isSelected ? ' selected' : ''}${isPlaced ? ' placed' : ''}`;
-                        btn.draggable = true;
+                        attachStickerDragStart(btn, sid);
                         btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
                         btn.textContent = `${meta.icon} ${meta.name}${isPlaced ? ' ★' : ''}`;
                         btn.addEventListener('click', () => {
                             selectedStickerId = isSelected ? null : sid;
                             renderTrophyBoardTab(profile);
-                        });
-                        btn.addEventListener('dragstart', (e) => {
-                            if (e.dataTransfer) {
-                                e.dataTransfer.setData('text/plain', sid);
-                                e.dataTransfer.effectAllowed = 'move';
-                            }
                         });
                         tray.appendChild(btn);
                     });
@@ -2450,7 +2453,7 @@
                 const tierEl = document.createElement('span');
                 const tier = sticker.tier || 'starter';
                 tierEl.className = `sticker-tier-badge tier-${tier}`;
-                tierEl.textContent = tier === 'prestige' ? 'Prestige' : (tier === 'mid' ? 'Mid-Tier' : 'Starter');
+                tierEl.textContent = TIER_LABELS[tier] || TIER_LABELS.starter;
 
                 card.appendChild(iconEl);
                 card.appendChild(nameEl);
@@ -2534,12 +2537,7 @@
         }
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && stickerModal && stickerModal.classList.contains('active')) {
-                if (selectedStickerId) {
-                    selectedStickerId = null;
-                    renderTrophyBoardTab(window.ArcadeProfile.loadProfile());
-                } else {
-                    closeTrophyRoomModal();
-                }
+                closeTrophyRoomModal();
             }
         });
 
