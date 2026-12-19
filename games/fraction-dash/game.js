@@ -877,6 +877,8 @@ function startGame() {
     fastTrackG5Tier = !practiceMissedMode && grade === 5 && window.ArcadeShell.isSkillFastTracked('math_fractions', 5);
     activeOrderTimeMs = fastTrackG5Tier ? ORDER_TIME_MS_FT5 : ORDER_TIME_MS;
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     window.ArcadeShell.updateFastTrackHud(fastTrackG5Tier);
     syncDenomButtonsForGrade(grade);
     endlessRushMode = !!(endlessToggle && endlessToggle.checked);

@@ -808,7 +808,23 @@
             runtime.runMissed = [];
             runtime.timedMode = false;
         } else if (isPracticeParam && global.ArcadeProfile && typeof global.ArcadeProfile.getMissedItems === 'function') {
-            const savedMissed = global.ArcadeProfile.getMissedItems(GAME_ID);
+            const savedMissed = global.ArcadeProfile.getMissedItems(GAME_ID).slice();
+            if (typeof global.ArcadeProfile.getDueScheduleItems === 'function') {
+                const dueEntries = global.ArcadeProfile.getDueScheduleItems({ gameId: GAME_ID, grade: gNum });
+                const seenKeys = new Set(savedMissed.map((m) => String(m && m.key || '')));
+                dueEntries.forEach((entry) => {
+                    const parts = String(entry.key || '').split(':');
+                    const pId = parts[2];
+                    const qId = parts[3];
+                    if (pId && qId) {
+                        const mk = makeMissedKey(pId, qId);
+                        if (!seenKeys.has(mk)) {
+                            seenKeys.add(mk);
+                            savedMissed.push({ key: mk, item: mk });
+                        }
+                    }
+                });
+            }
             runtime.runSteps = buildSmartReviewQueue(bank, grade, savedMissed, genreFilter);
             runtime.isSmartReviewRun = runtime.runSteps.some((s) => s.isSmartReview);
             runtime.runMissed = [];

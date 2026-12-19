@@ -923,11 +923,16 @@
         });
 
         if (!isExam && !isDrill && global.ArcadeShell && typeof global.ArcadeShell.buildPacedQueue === 'function' && queue.length > 1) {
+            const missedPart = queue.filter((it) => it.isMissedReview);
+            const freshPart = queue
+                .filter((it) => !it.isMissedReview)
+                .map((it) => ({ ...it, grade, skillId: 'social_geography' }));
             const paced = global.ArcadeShell.buildPacedQueue({
                 gameId: 'us_states',
                 grade,
                 count: queue.length,
-                freshItems: queue.map((it) => ({ ...it, grade, skillId: 'social_geography' })),
+                missedItems: missedPart.map((it) => ({ ...it, grade, skillId: 'social_geography' })),
+                freshItems: freshPart,
                 practiceMode: config.runType === 'smart_review',
                 resolveKey: (it) => `${it.state && it.state.id}:${it.skill || 'locate'}`
             });

@@ -593,6 +593,25 @@
             ? logicDb.generateRun(gNum, { count: TOTAL_STATIONS, missedEntries, recentKeys })
             : [];
 
+        if (window.ArcadeShell && typeof window.ArcadeShell.buildPacedQueue === 'function' && stations.length > 0) {
+            const missedPart = stations.filter((s) => s.isMissedReplay);
+            const freshPart = stations
+                .filter((s) => !s.isMissedReplay)
+                .map((s) => ({ ...s, grade: gNum, skillId: 'math_logic_patterns' }));
+            const paced = window.ArcadeShell.buildPacedQueue({
+                gameId: 'logic_patterns',
+                grade: gNum,
+                count: TOTAL_STATIONS,
+                missedItems: missedPart,
+                freshItems: freshPart,
+                practiceMode: state.practiceMissedMode,
+                resolveKey: (s) => s.key
+            });
+            if (paced.length > 0) {
+                stations = paced;
+            }
+        }
+
         if (logicDb && (gNum === 3 || gNum === 4) && ftActive) {
             const nextStations = logicDb.generateRun(gNum + 1, { count: TOTAL_STATIONS, recentKeys });
             stations = stations.map((s, idx) => {

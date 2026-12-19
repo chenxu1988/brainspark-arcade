@@ -949,6 +949,8 @@ function scheduleNextChallenge(delayMs) {
 
 function startGame() {
     clearNextChallengeTimer();
+    standardBreakdown = {};
+    scheduleUpdates = [];
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('chime');
     if (window.ArcadeProfile && visualWorkspace) {
@@ -1136,6 +1138,8 @@ function returnToMenu() {
     clearNextChallengeTimer();
     stopTimedRun();
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     window.ArcadeShell.updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();

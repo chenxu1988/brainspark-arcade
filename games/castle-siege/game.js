@@ -262,17 +262,21 @@
         const rest = filtered.filter(q => !priorityPrompts.has(q.prompt));
         state.allFiltered = [...prioritized, ...rest];
         if (window.ArcadeShell && typeof window.ArcadeShell.buildPacedQueue === 'function') {
+            const sessionCount = Math.min(20, state.allFiltered.length);
             const paced = window.ArcadeShell.buildPacedQueue({
                 gameId: 'castle_siege',
                 grade,
-                count: Math.max(20, state.allFiltered.length),
+                count: sessionCount,
                 missedItems: prioritized,
                 freshItems: rest.map(q => ({ ...q, skillId: q.skillId || getCastleSkillId(q) })),
                 skillIds: CASTLE_SKILL_IDS,
                 practiceMode: state.practiceMissedMode,
                 resolveKey: (q) => q.templateId || q.id || q.key || formatShortPrompt(q.prompt)
             });
-            state.pool = paced.length > 0 ? paced : [...shuffle(prioritized), ...shuffle(rest)];
+            const pacedPrompts = new Set(paced.map(q => q.prompt));
+            const remaining = shuffle(state.allFiltered.filter(q => !pacedPrompts.has(q.prompt)));
+            const front = state.practiceMissedMode ? paced : shuffle(paced);
+            state.pool = front.length > 0 ? [...front, ...remaining] : [...shuffle(prioritized), ...shuffle(rest)];
         } else {
             state.pool = [...shuffle(prioritized), ...shuffle(rest)];
         }

@@ -141,19 +141,19 @@ function pickNextTopic(selectedTopic) {
     return topics[Math.floor(Math.random() * topics.length)];
 }
 
-    const ASTRO_TIER_STANDARDS = {
-        3: { addsub: '3.NBT.2', multiply: '3.OA.7', divide: '3.OA.7', orderops: '3.OA.8' },
-        4: { addsub: '4.NBT.4', multiply: '4.NBT.5', divide: '4.NBT.6', orderops: '4.OA.3' },
-        5: { addsub: '5.NBT.7', multiply: '5.NBT.7', divide: '5.NBT.7', orderops: '5.OA.1' }
-    };
+const ASTRO_TIER_STANDARDS = {
+    3: { addsub: '3.NBT.2', multiply: '3.OA.7', divide: '3.OA.7', orderops: '3.OA.8' },
+    4: { addsub: '4.NBT.4', multiply: '4.NBT.5', divide: '4.NBT.6', orderops: '4.OA.3' },
+    5: { addsub: '5.NBT.7', multiply: '5.NBT.7', divide: '5.NBT.7', orderops: '5.OA.1' }
+};
 
-    function getAstroStandard(topic, grade) {
-        const g = Number(grade) || 3;
-        const map = ASTRO_TIER_STANDARDS[g] || ASTRO_TIER_STANDARDS[3];
-        return map[topic] || map.multiply;
-    }
+function getAstroStandard(topic, grade) {
+    const g = Number(grade) || 3;
+    const map = ASTRO_TIER_STANDARDS[g] || ASTRO_TIER_STANDARDS[3];
+    return map[topic] || map.multiply;
+}
 
-    function generateMathProblem(selectedTopic, forcedBoost = null) {
+function generateMathProblem(selectedTopic, forcedBoost = null) {
     const topic = pickNextTopic(selectedTopic);
     const skillId = TOPIC_TO_SKILL[topic] || 'math_multiplication';
     const activeGrade = getAstroActiveGrade();
@@ -857,6 +857,8 @@ function startGame() {
     meteors = [];
     missedFacts = new Map();
     skillBreakdown = {};
+    standardBreakdown = {};
+    scheduleUpdates = [];
     window.ArcadeShell.updateFastTrackHud(fastTrackG5Tier);
     missedQueue = (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
         ? buildMissedQueue(window.ArcadeProfile.getMissedItems('astro_math'))
