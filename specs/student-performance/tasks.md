@@ -1,7 +1,7 @@
 # Tasks — Student Performance Tracking, Parent Report & Adaptive Focus
 
 - **Spec:** `./requirements.md` | `./design.md`
-- **Status:** `Not Started`
+- **Status:** `Done`
 
 ## Implementation Checklist
 
@@ -20,4 +20,4 @@
   - `games/story-detective/game.js` (1–2/3 `grade + 1` passages)
   - `games/us-states/game.js` (fix `getGradeParam(5)` string bug; `recall` stays G4+ only) (`REQ-2`, `REQ-3`, `REQ-7`, `REQ-8`, `REQ-9`).
 - [x] **Task 8 (Typing Games):** Wire accuracy-based `ela_typing_spelling` emission (`grade: null` for `plane` `scifi`/`custom`), G3/G4 50/50 Fast Track, and Grade 5 challenge tier in `games/plane-game/game.js` and `games/dino-game/game.js` (`REQ-2`, `REQ-3`, `REQ-7`, `REQ-8`).
-- [ ] **Task 9 (Full Verification & Audit):** Run `node scripts/check-all.js`, smoke-test Hub **Parent Report** (empty/rated/mobile) and representative runs across game categories, and audit every `REQ-1`–`REQ-12` against the diff (`REQ-12`).
+- [x] **Task 9 (Full Verification & Audit):** Run `node scripts/check-all.js`, smoke-test Hub **Parent Report** (empty/rated/mobile) and representative runs across game categories, and audit every `REQ-1`–`REQ-12` against the diff (`REQ-12`).

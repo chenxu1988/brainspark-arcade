@@ -885,7 +885,6 @@ function endGame() {
     clearBossTimer();
     cancelAnimationFrame(animFrameId);
     mathBoss.classList.remove('active');
-    skillBreakdown = {};
     fastTrackG5Tier = false;
     updateFastTrackHud(false);
     sounds.stopSpeech();

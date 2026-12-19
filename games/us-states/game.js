@@ -1034,9 +1034,6 @@
 
         phase = 'ANSWERING';
         hintLevel = 0;
-        skillBreakdown = {};
-        fastTrackG5Tier = false;
-        updateFastTrackHud(false);
         clearMapHighlights();
         els.feedbackCard.classList.add('hidden');
         els.feedbackCard.classList.remove('ok', 'close', 'err');
