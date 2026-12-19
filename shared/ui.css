@@ -1,4 +1,11 @@
-/* Shared UI tokens, pills, badges, modals, and responsive helpers for Neon Typing Arcade */
+/* Shared UI tokens, pills, badges, modals, and responsive helpers for BrainSpark Arcade */
+@font-face {
+    font-family: 'Fredoka';
+    font-style: normal;
+    font-weight: 500 700;
+    font-display: swap;
+    src: url('../assets/fonts/fredoka-latin.woff2') format('woff2');
+}
 :root {
     --arcade-bg: #070314;
     --arcade-card: #0f0a2a;
@@ -1324,4 +1331,522 @@
 
 .fast-track-hud-badge.hidden {
     display: none;
+}
+
+/* ==========================================================================
+   BrainSpark Arcade — Scoped Daylight Theme (ADR 0005)
+   Opt-in via <html data-theme="daylight">. Default dark :root tokens stay
+   unchanged so legacy dark-canvas games preserve full contrast.
+   ========================================================================== */
+html[data-theme="daylight"] {
+    --arcade-bg: #dff2ff;
+    --arcade-card: #fffdf8;
+    --arcade-blue: #0284c7;
+    --arcade-pink: #e11d62;
+    --arcade-yellow: #b45309;
+    --arcade-green: #15803d;
+    --arcade-red: #dc2626;
+    --arcade-text: #18304d;
+    --arcade-muted: #4a6482;
+    --daylight-border: #1e3a5f;
+    --daylight-border-soft: rgba(30, 58, 95, 0.22);
+    --daylight-shadow: 0 6px 0 rgba(30, 58, 95, 0.12);
+    --font-display: 'Fredoka', 'Nunito', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+    --font-body: 'Segoe UI', 'Nunito', system-ui, -apple-system, sans-serif;
+}
+
+html[data-theme="daylight"] body {
+    color: var(--arcade-text);
+    font-family: var(--font-body);
+}
+
+html[data-theme="daylight"] h1,
+html[data-theme="daylight"] h2,
+html[data-theme="daylight"] .play-cta,
+html[data-theme="daylight"] .spotlight-title,
+html[data-theme="daylight"] .spotlight-cta,
+html[data-theme="daylight"] .arcade-btn,
+html[data-theme="daylight"] .arcade-tab {
+    font-family: var(--font-display);
+}
+
+/* Pills & Status Badges */
+html[data-theme="daylight"] .arcade-pill {
+    background: #ffffff;
+    border: 2px solid #7dd3fc;
+    color: #0369a1;
+    box-shadow: 0 2px 0 rgba(30, 58, 95, 0.08);
+}
+
+html[data-theme="daylight"] .arcade-star-pill {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+}
+
+html[data-theme="daylight"] .arcade-streak-pill {
+    background: #ffe4e6;
+    border-color: #fb7185;
+    color: #be123c;
+}
+
+html[data-theme="daylight"] .streak-grace-badge {
+    background: #dcfce7;
+    border: 2px solid #4ade80;
+    color: #166534;
+}
+
+html[data-theme="daylight"] .streak-grace-badge.used {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+}
+
+html[data-theme="daylight"] .arcade-rank-pill {
+    background: linear-gradient(90deg, #f3e8ff, #e0f2fe);
+    border: 2px solid #a855f7;
+    color: #581c87;
+}
+
+html[data-theme="daylight"] .arcade-rank-pill .rank-label {
+    color: #3b0764;
+}
+
+html[data-theme="daylight"] .arcade-rank-pill .rank-xp-text {
+    color: #0369a1;
+}
+
+html[data-theme="daylight"] .arcade-xp-bar {
+    background: rgba(30, 58, 95, 0.14);
+    border-color: rgba(30, 58, 95, 0.2);
+}
+
+html[data-theme="daylight"] .arcade-xp-fill {
+    background: linear-gradient(90deg, #9333ea, #0284c7, #f59e0b);
+    box-shadow: none;
+}
+
+/* Badges Row */
+html[data-theme="daylight"] .arcade-badge {
+    background: #fffbeb;
+    border: 2px solid #f59e0b;
+    color: #78350f;
+}
+
+html[data-theme="daylight"] .arcade-badge.locked {
+    opacity: 0.62;
+    filter: grayscale(70%);
+    background: rgba(255, 255, 255, 0.55);
+    border: 2px dashed rgba(30, 58, 95, 0.24);
+    color: var(--arcade-muted);
+}
+
+/* Filter Tabs */
+html[data-theme="daylight"] .arcade-tab {
+    background: rgba(255, 255, 255, 0.85);
+    border: 2px solid var(--daylight-border-soft);
+    color: var(--arcade-text);
+    box-shadow: 0 3px 0 rgba(30, 58, 95, 0.08);
+}
+
+html[data-theme="daylight"] .arcade-tab:hover {
+    background: #ffffff;
+    border-color: var(--arcade-blue);
+    color: var(--arcade-blue);
+}
+
+html[data-theme="daylight"] .arcade-tab.active {
+    background: var(--arcade-blue);
+    border-color: #0369a1;
+    color: #ffffff;
+    box-shadow: 0 3px 0 #075985;
+}
+
+/* Shared Buttons */
+html[data-theme="daylight"] .arcade-btn {
+    background: #ffffff;
+    border: 2.5px solid var(--arcade-blue);
+    color: var(--arcade-blue);
+    box-shadow: 0 3px 0 rgba(2, 132, 199, 0.22);
+    letter-spacing: 0.5px;
+}
+
+html[data-theme="daylight"] .arcade-btn:hover {
+    background: var(--arcade-blue);
+    color: #ffffff;
+    box-shadow: 0 3px 0 #075985;
+}
+
+html[data-theme="daylight"] .arcade-btn.secondary {
+    border-color: var(--arcade-pink);
+    color: var(--arcade-pink);
+    box-shadow: 0 3px 0 rgba(225, 29, 98, 0.2);
+}
+
+html[data-theme="daylight"] .arcade-btn.secondary:hover {
+    background: var(--arcade-pink);
+    color: #ffffff;
+    box-shadow: 0 3px 0 #9f1239;
+}
+
+html[data-theme="daylight"] .arcade-btn.secondary.active {
+    background: #ffe4e6;
+    border-color: #be123c;
+    color: #9f1239;
+}
+
+html[data-theme="daylight"] #bgm-toggle.needs-unlock {
+    background: #fef3c7;
+    border-color: #d97706;
+    color: #92400e;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+}
+
+/* Shared Modals */
+html[data-theme="daylight"] .arcade-modal {
+    background: rgba(15, 35, 66, 0.52);
+    backdrop-filter: blur(4px);
+}
+
+html[data-theme="daylight"] .arcade-modal-card {
+    background: #fffdf8;
+    border: 3px solid var(--daylight-border);
+    box-shadow: 0 12px 0 rgba(30, 58, 95, 0.16), 0 24px 48px rgba(15, 35, 66, 0.25);
+    color: var(--arcade-text);
+}
+
+html[data-theme="daylight"] .arcade-stat-box {
+    background: #f0f9ff;
+    border: 2px solid #bae6fd;
+}
+
+html[data-theme="daylight"] .arcade-stat-box .value {
+    color: #0369a1;
+}
+
+/* Mastery & Adaptive Chips */
+html[data-theme="daylight"] .mastery-chip {
+    background: #f1f5f9;
+    border: 1.5px solid #cbd5e1;
+    color: #475569;
+}
+
+html[data-theme="daylight"] .mastery-chip.rank-bronze {
+    background: #ffedd5;
+    border-color: #d97706;
+    color: #9a3412;
+}
+
+html[data-theme="daylight"] .mastery-chip.rank-silver {
+    background: #e2e8f0;
+    border-color: #64748b;
+    color: #334155;
+}
+
+html[data-theme="daylight"] .mastery-chip.rank-gold {
+    background: #fef3c7;
+    border-color: #eab308;
+    color: #854d0e;
+}
+
+html[data-theme="daylight"] .mastery-chip.active-grade {
+    background: #e0f2fe;
+    border-color: #0284c7;
+    color: #0c4a6e;
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25);
+}
+
+html[data-theme="daylight"] .adaptive-badge.focus-pick {
+    background: #ffe4e6;
+    border: 1.5px solid #fb7185;
+    color: #be123c;
+}
+
+html[data-theme="daylight"] .adaptive-badge.fast-track {
+    background: #fef3c7;
+    border: 1.5px solid #f59e0b;
+    color: #92400e;
+}
+
+/* Hero Spotlight & Daily Quests Drawer */
+html[data-theme="daylight"] .hero-spotlight {
+    background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 100%);
+    border: 3px solid var(--daylight-border);
+    box-shadow: var(--daylight-shadow);
+}
+
+html[data-theme="daylight"] .hero-spotlight.all-done {
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    border-color: #d97706;
+    box-shadow: 0 6px 0 rgba(217, 119, 6, 0.2);
+}
+
+html[data-theme="daylight"] .quest-meter {
+    background: #ffffff;
+    border: 2px solid #bae6fd;
+}
+
+html[data-theme="daylight"] .quest-dot {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+html[data-theme="daylight"] .quest-dot.done {
+    background: #22c55e;
+    border-color: #15803d;
+    box-shadow: none;
+}
+
+html[data-theme="daylight"] .quest-meter-text {
+    color: #92400e;
+}
+
+html[data-theme="daylight"] .spotlight-toggle-btn {
+    background: #ffffff;
+    border: 2px solid #0284c7;
+    color: #0369a1;
+}
+
+html[data-theme="daylight"] .spotlight-toggle-btn:hover {
+    background: #e0f2fe;
+    color: #0c4a6e;
+}
+
+html[data-theme="daylight"] .spotlight-icon {
+    background: #fffbeb;
+    border: 2px solid #f59e0b;
+}
+
+html[data-theme="daylight"] .spotlight-tag {
+    background: #ffe4e6;
+    border-color: #fb7185;
+    color: #be123c;
+}
+
+html[data-theme="daylight"] .spotlight-reward {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+}
+
+html[data-theme="daylight"] .spotlight-title {
+    color: var(--arcade-text);
+}
+
+html[data-theme="daylight"] .spotlight-cta {
+    background: #0284c7;
+    border-color: #0369a1;
+    color: #ffffff;
+    box-shadow: 0 4px 0 #075985;
+}
+
+html[data-theme="daylight"] .spotlight-cta:hover {
+    box-shadow: 0 6px 0 #075985;
+}
+
+html[data-theme="daylight"] .smart-review-link {
+    background: #ffe4e6;
+    border: 2px solid #fb7185;
+    color: #be123c;
+}
+
+html[data-theme="daylight"] .smart-review-link:hover {
+    background: #e11d62;
+    border-color: #9f1239;
+    color: #ffffff;
+}
+
+html[data-theme="daylight"] .spotlight-cta.smart-review-cta {
+    background: #e11d62;
+    border-color: #9f1239;
+    color: #ffffff;
+    box-shadow: 0 4px 0 #881337;
+}
+
+html[data-theme="daylight"] .quest-drawer {
+    border-top: 2px dashed rgba(30, 58, 95, 0.18);
+}
+
+html[data-theme="daylight"] .quest-card {
+    background: #ffffff;
+    border: 2px solid #bae6fd;
+}
+
+html[data-theme="daylight"] .quest-card.done {
+    background: #f0fdf4;
+    border-color: #4ade80;
+}
+
+html[data-theme="daylight"] .quest-card-title {
+    color: var(--arcade-text);
+}
+
+html[data-theme="daylight"] .quest-launch-link {
+    background: #e0f2fe;
+    border: 2px solid #0284c7;
+    color: #0369a1;
+}
+
+html[data-theme="daylight"] .quest-launch-link:hover {
+    background: #0284c7;
+    color: #ffffff;
+}
+
+html[data-theme="daylight"] .quest-done-pill {
+    background: #dcfce7;
+    border-color: #4ade80;
+    color: #166534;
+}
+
+/* Sticker Album & Star Shop */
+html[data-theme="daylight"] .sticker-card {
+    background: #ffffff;
+    border: 2px solid #cbd5e1;
+}
+
+html[data-theme="daylight"] .sticker-card.unlocked {
+    background: linear-gradient(145deg, #fffbeb, #e0f2fe);
+    border-color: #f59e0b;
+    box-shadow: 0 3px 0 rgba(245, 158, 11, 0.25);
+}
+
+html[data-theme="daylight"] .sticker-card.locked {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
+html[data-theme="daylight"] .sticker-name {
+    color: var(--arcade-text);
+}
+
+html[data-theme="daylight"] .sticker-owned-pill {
+    background: #dcfce7;
+    border-color: #4ade80;
+    color: #166534;
+}
+
+html[data-theme="daylight"] .shop-section-title {
+    color: #0369a1;
+    border-bottom-color: #bae6fd;
+}
+
+/* Smart Review & Parent Report */
+html[data-theme="daylight"] .practice-missed-banner {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+}
+
+html[data-theme="daylight"] .report-rank-card {
+    background: linear-gradient(135deg, #f3e8ff, #e0f2fe);
+    border: 2px solid #a855f7;
+}
+
+html[data-theme="daylight"] .report-rank-name {
+    color: #3b0764;
+}
+
+html[data-theme="daylight"] .report-rank-xp {
+    color: #0369a1;
+}
+
+html[data-theme="daylight"] .report-student-pill {
+    background: #e0f2fe;
+    border: 2px solid #7dd3fc;
+    color: #0c4a6e;
+}
+
+html[data-theme="daylight"] .report-early-box {
+    background: #f0f9ff;
+    border: 2px dashed #38bdf8;
+}
+
+html[data-theme="daylight"] .report-early-title {
+    color: var(--arcade-text);
+}
+
+html[data-theme="daylight"] .report-triage-col {
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+}
+
+html[data-theme="daylight"] .report-triage-col.weak {
+    background: #fff1f2;
+    border-color: #fda4af;
+}
+
+html[data-theme="daylight"] .report-triage-col.strong {
+    background: #f0fdf4;
+    border-color: #86efac;
+}
+
+html[data-theme="daylight"] .report-triage-col h3,
+html[data-theme="daylight"] .report-triage-item-title {
+    color: var(--arcade-text);
+}
+
+html[data-theme="daylight"] .report-triage-item {
+    background: #ffffff;
+    border: 1.5px solid rgba(30, 58, 95, 0.12);
+}
+
+html[data-theme="daylight"] .report-control-card {
+    background: #f0f9ff;
+    border: 2px solid #bae6fd;
+}
+
+html[data-theme="daylight"] .report-switch-btn {
+    background: #cbd5e1;
+    border-color: #94a3b8;
+}
+
+html[data-theme="daylight"] .report-switch-btn[aria-checked="true"] {
+    background: #0284c7;
+    border-color: #0369a1;
+}
+
+html[data-theme="daylight"] .report-switch-btn[aria-checked="true"].fast {
+    background: #f59e0b;
+    border-color: #b45309;
+}
+
+html[data-theme="daylight"] .report-switch-btn[aria-checked="true"]::after {
+    background: #ffffff;
+}
+
+html[data-theme="daylight"] .skill-badge-strong {
+    background: #dcfce7;
+    color: #166534;
+    border-color: #4ade80;
+}
+
+html[data-theme="daylight"] .skill-badge-dev {
+    background: #fef3c7;
+    color: #92400e;
+    border-color: #f59e0b;
+}
+
+html[data-theme="daylight"] .skill-badge-weak {
+    background: #ffe4e6;
+    color: #be123c;
+    border-color: #fb7185;
+}
+
+html[data-theme="daylight"] .skill-badge-unrated {
+    background: #f1f5f9;
+    color: #475569;
+    border-color: #cbd5e1;
+}
+
+html[data-theme="daylight"] .skill-trend-up { color: #15803d; }
+html[data-theme="daylight"] .skill-trend-down { color: #be123c; }
+html[data-theme="daylight"] .skill-trend-none { color: #94a3b8; }
+
+html[data-theme="daylight"] .report-skills-table th {
+    border-bottom: 2px solid #cbd5e1;
+}
+
+html[data-theme="daylight"] .report-skills-table td {
+    border-bottom: 1px solid #e2e8f0;
+    color: var(--arcade-text);
 }

@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="daylight">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Notice — LAUSD Grade 3+ Arcade</title>
+    <title>Privacy Notice — BrainSpark Arcade</title>
     <link rel="stylesheet" href="shared/ui.css">
     <style>
         * { box-sizing: border-box; }
         body {
             margin: 0;
             min-height: 100vh;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: radial-gradient(circle at top, #171042 0%, var(--arcade-bg) 70%);
-            color: #fff;
+            font-family: var(--font-body, 'Segoe UI', system-ui, sans-serif);
+            background: linear-gradient(180deg, #b8e7ff 0%, #e6f6ff 45%, #fff8e8 100%);
+            color: var(--arcade-text);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -21,10 +21,10 @@
         .privacy-container {
             width: min(820px, 100%);
             background: var(--arcade-card);
-            border: 2px solid rgba(0, 240, 255, 0.35);
-            border-radius: 18px;
+            border: 3px solid var(--daylight-border);
+            border-radius: 20px;
             padding: 28px 26px;
-            box-shadow: 0 0 28px rgba(0, 240, 255, 0.14);
+            box-shadow: 0 8px 0 rgba(30, 58, 95, 0.14);
         }
         .back-link {
             display: inline-flex;
@@ -32,16 +32,17 @@
             gap: 6px;
             color: var(--arcade-blue);
             text-decoration: none;
-            font-weight: 800;
-            font-size: 0.92rem;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.94rem;
             margin-bottom: 16px;
         }
         .back-link:hover { text-decoration: underline; }
         h1 {
             margin: 0 0 8px;
             font-size: clamp(1.6rem, 4vw, 2.2rem);
-            color: var(--arcade-blue);
-            letter-spacing: 1px;
+            color: #0c4a6e;
+            letter-spacing: 0.5px;
         }
         .subtitle {
             margin: 0 0 22px;
@@ -60,18 +61,18 @@
             font-weight: 800;
             padding: 5px 12px;
             border-radius: 999px;
-            background: rgba(0, 240, 255, 0.12);
-            border: 1px solid rgba(0, 240, 255, 0.45);
-            color: #d6f9ff;
+            background: #e0f2fe;
+            border: 2px solid #7dd3fc;
+            color: #0c4a6e;
         }
         h2 {
             margin: 22px 0 8px;
             font-size: 1.15rem;
-            color: var(--arcade-yellow);
-            letter-spacing: 0.5px;
+            color: #0369a1;
+            letter-spacing: 0.3px;
         }
         p, li {
-            color: #d7d4ee;
+            color: var(--arcade-text);
             font-size: 0.95rem;
             line-height: 1.65;
         }
@@ -83,15 +84,15 @@
         .adult-box {
             margin-top: 24px;
             padding: 16px 18px;
-            border-radius: 12px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 235, 59, 0.3);
+            border-radius: 14px;
+            background: #fffbeb;
+            border: 2px solid #f59e0b;
         }
-        .adult-box h2 { margin-top: 0; }
+        .adult-box h2 { margin-top: 0; color: #92400e; }
         .meta-foot {
             margin-top: 24px;
             padding-top: 14px;
-            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-top: 2px dashed rgba(30, 58, 95, 0.18);
             color: var(--arcade-muted);
             font-size: 0.85rem;
             display: flex;
@@ -106,7 +107,7 @@
         <a class="back-link" href="index.html">← Back to Arcade Hub</a>
         <h1>🔒 Privacy Notice &amp; Classroom Safety</h1>
         <p class="subtitle">
-            LAUSD Grade 3+ Arcade is built for elementary classrooms and families: zero student personal information, zero ads, zero third-party trackers, and 100% free core learning games.
+            BrainSpark Arcade (LAUSD Grade 3–5) is built for elementary classrooms and families: zero student personal information, zero ads, zero third-party trackers, and 100% free core learning games.
         </p>
 
         <div class="badge-row">
@@ -148,7 +149,7 @@
         </section>
 
         <div class="meta-foot">
-            <span>LAUSD Grade 3+ Educational Arcade — Phase 1 Static Edition</span>
+            <span>BrainSpark Arcade (LAUSD Grade 3–5) — Phase 1 Static Edition</span>
             <a class="back-link" style="margin:0;" href="index.html">Return to Games →</a>
         </div>
     </main>

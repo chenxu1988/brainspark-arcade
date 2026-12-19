@@ -1,35 +1,109 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="daylight">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Neon Typing Arcade — LAUSD Grade 3+</title>
+    <title>BrainSpark Arcade — LAUSD Grade 3–5</title>
     <link rel="stylesheet" href="shared/ui.css">
     <style>
         * { box-sizing: border-box; }
         body {
             margin: 0;
             min-height: 100vh;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: radial-gradient(circle at top, #171042 0%, var(--arcade-bg) 70%);
-            color: #fff;
+            font-family: var(--font-body, 'Segoe UI', system-ui, sans-serif);
+            background: linear-gradient(180deg, #b8e7ff 0%, #e6f6ff 42%, #fff8e8 100%);
+            color: var(--arcade-text);
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding: 28px 18px 40px;
+            padding: 28px 18px 44px;
+            position: relative;
+            overflow-x: hidden;
+        }
+        /* Pure CSS/SVG Animated Daylight Backdrop (zero JS loop, Chromebook-safe) */
+        .daylight-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .bg-cloud {
+            position: absolute;
+            fill: rgba(255, 255, 255, 0.78);
+            animation: cloudDrift linear infinite;
+            will-change: transform;
+        }
+        .bg-cloud.c1 { top: 6%; left: -180px; width: 170px; animation-duration: 62s; }
+        .bg-cloud.c2 { top: 18%; left: -220px; width: 210px; opacity: 0.68; animation-duration: 84s; animation-delay: -26s; }
+        .bg-cloud.c3 { top: 52%; left: -160px; width: 150px; opacity: 0.55; animation-duration: 74s; animation-delay: -44s; }
+        .bg-cloud.c4 { top: 76%; left: -200px; width: 185px; opacity: 0.5; animation-duration: 92s; animation-delay: -12s; }
+        @keyframes cloudDrift {
+            from { transform: translateX(0); }
+            to { transform: translateX(calc(100vw + 420px)); }
+        }
+        .bg-float {
+            position: absolute;
+            font-size: 1.8rem;
+            opacity: 0.2;
+            user-select: none;
+            animation: gentleFloat ease-in-out infinite;
+            will-change: transform;
+        }
+        .bg-float.f1 { top: 12%; left: 6%; animation-duration: 9s; }
+        .bg-float.f2 { top: 15%; right: 8%; font-size: 1.6rem; animation-duration: 11s; animation-delay: -3s; }
+        .bg-float.f3 { top: 38%; left: 3%; font-size: 1.5rem; animation-duration: 12s; animation-delay: -5s; }
+        .bg-float.f4 { top: 44%; right: 4%; font-size: 1.7rem; animation-duration: 10s; animation-delay: -2s; }
+        .bg-float.f5 { top: 68%; left: 5%; font-size: 1.6rem; animation-duration: 13s; animation-delay: -6s; }
+        .bg-float.f6 { top: 78%; right: 6%; font-size: 1.8rem; animation-duration: 11s; animation-delay: -4s; }
+        @keyframes gentleFloat {
+            0%, 100% { transform: translateY(0) rotate(-6deg); }
+            50% { transform: translateY(-14px) rotate(6deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .bg-cloud, .bg-float { animation: none; }
+            .bg-cloud.c1 { left: 10%; }
+            .bg-cloud.c2 { left: 62%; }
+            .bg-cloud.c3 { left: 22%; }
+            .bg-cloud.c4 { left: 74%; }
+        }
+        body > *:not(.daylight-backdrop):not(.arcade-modal) {
+            position: relative;
+            z-index: 1;
+        }
+        .hub-hero {
+            text-align: center;
+            margin-bottom: 18px;
+        }
+        .hub-eyebrow {
+            display: inline-block;
+            margin-bottom: 8px;
+            padding: 4px 14px;
+            border-radius: 999px;
+            background: #fef3c7;
+            border: 2px solid #f59e0b;
+            color: #92400e;
+            font-family: var(--font-display);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            box-shadow: 0 2px 0 rgba(217, 119, 6, 0.22);
         }
         h1 {
             margin: 0 0 8px;
-            font-size: clamp(2rem, 5vw, 3rem);
-            letter-spacing: 3px;
+            font-size: clamp(2.15rem, 5.2vw, 3.25rem);
+            font-weight: 700;
+            letter-spacing: 1.5px;
             text-align: center;
-            color: var(--arcade-blue);
-            text-shadow: 0 0 14px rgba(0, 240, 255, 0.55);
+            color: #0c4a6e;
+            text-shadow: 0 3px 0 rgba(255, 255, 255, 0.9), 0 5px 0 rgba(2, 132, 199, 0.22);
         }
         .tagline {
-            margin: 0 0 20px;
+            margin: 0;
             color: var(--arcade-muted);
             font-size: 1.02rem;
+            font-weight: 600;
             text-align: center;
         }
         .profile-bar {
@@ -45,9 +119,10 @@
             width: min(var(--hub-max-width), 100%);
             margin-bottom: 22px;
             padding: 12px 16px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.72);
+            border: 2px solid rgba(30, 58, 95, 0.14);
+            border-radius: 16px;
+            box-shadow: 0 3px 0 rgba(30, 58, 95, 0.06);
         }
         .filter-row {
             margin-bottom: 22px;
@@ -70,45 +145,74 @@
         }
         .card {
             background: var(--arcade-card);
-            border: 3px solid var(--arcade-blue);
-            border-radius: 18px;
-            padding: 24px;
+            border: 3px solid var(--daylight-border);
+            border-radius: 20px;
+            padding: 20px;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 11px;
             text-decoration: none;
-            color: inherit;
-            box-shadow: 0 0 28px rgba(0, 240, 255, 0.18);
-            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+            color: var(--arcade-text);
+            box-shadow: 0 6px 0 rgba(30, 58, 95, 0.14);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
         }
         .card.hidden {
             display: none;
         }
         .card:hover {
-            transform: translateY(-5px);
-            border-color: var(--arcade-pink);
-            box-shadow: 0 0 34px rgba(255, 0, 127, 0.32);
+            transform: translateY(-4px);
+            border-color: var(--arcade-blue);
+            box-shadow: 0 10px 0 rgba(2, 132, 199, 0.22);
         }
         .card.dino {
-            border-color: #4caf50;
-            box-shadow: 0 0 28px rgba(76, 175, 80, 0.2);
+            border-color: #15803d;
+            box-shadow: 0 6px 0 rgba(21, 128, 61, 0.18);
         }
         .card.dino:hover {
-            border-color: var(--arcade-yellow);
-            box-shadow: 0 0 34px rgba(255, 235, 59, 0.3);
+            border-color: #16a34a;
+            box-shadow: 0 10px 0 rgba(22, 163, 74, 0.24);
         }
+        /* Subject-tinted mini-stage windows keep existing PNG sprites crisp */
         .card-preview {
-            height: 110px;
+            height: 118px;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: rgba(0, 0, 0, 0.28);
-            border-radius: 12px;
+            border-radius: 14px;
+            border: 2.5px solid rgba(24, 48, 77, 0.15);
+            overflow: hidden;
+            position: relative;
+            background: #e0f2fe;
+        }
+        .card-preview[data-stage="space"] {
+            background:
+                radial-gradient(circle at 18% 26%, rgba(255, 255, 255, 0.85) 1.2px, transparent 1.8px),
+                radial-gradient(circle at 76% 22%, rgba(255, 255, 255, 0.75) 1.4px, transparent 2px),
+                radial-gradient(circle at 64% 78%, rgba(255, 255, 255, 0.6) 1px, transparent 1.8px),
+                radial-gradient(circle at 30% 72%, rgba(125, 211, 252, 0.65) 1.2px, transparent 1.8px),
+                linear-gradient(155deg, #0f1f46 0%, #1e3a78 60%, #2a4d96 100%);
+            border-color: rgba(15, 31, 70, 0.35);
+        }
+        .card-preview[data-stage="meadow"] {
+            background: linear-gradient(180deg, #b8f1ff 0%, #d8f5d2 58%, #8ce0a3 100%);
+        }
+        .card-preview[data-stage="sky"] {
+            background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 65%, #f0f9ff 100%);
+        }
+        .card-preview[data-stage="warm"] {
+            background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
         }
         .card-preview img {
-            max-height: 86px;
+            max-height: 92px;
             object-fit: contain;
-            filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.7));
+            filter: drop-shadow(0 4px 8px rgba(15, 35, 66, 0.25));
+            transition: transform 0.2s ease;
+        }
+        .card-preview[data-stage="space"] img {
+            filter: drop-shadow(0 0 12px rgba(0, 240, 255, 0.58));
+        }
+        .card:hover .card-preview img {
+            transform: scale(1.06) translateY(-2px);
         }
         .card-tags {
             display: flex;
@@ -120,42 +224,46 @@
             font-weight: 800;
             padding: 3px 9px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.08);
-            color: #d6d3f0;
+            background: #e0f2fe;
+            border: 1px solid #bae6fd;
+            color: #0c4a6e;
         }
         .card h2 {
             margin: 2px 0 0;
-            font-size: 1.35rem;
-            letter-spacing: 1px;
+            font-size: 1.32rem;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: var(--arcade-text);
         }
         .card p {
             margin: 0;
-            color: #b9b5d8;
+            color: var(--arcade-muted);
             line-height: 1.5;
-            font-size: 0.94rem;
+            font-size: 0.93rem;
             flex: 1;
         }
         .stats-pill {
-            font-size: 0.85rem;
-            font-weight: bold;
-            color: var(--arcade-yellow);
-            background: rgba(255, 235, 59, 0.08);
-            border: 1px solid rgba(255, 235, 59, 0.35);
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: #92400e;
+            background: #fef3c7;
+            border: 1.5px solid #f59e0b;
             border-radius: 14px;
-            padding: 5px 12px;
+            padding: 4px 12px;
             align-self: flex-start;
         }
         .play-cta {
             margin-top: 4px;
-            font-weight: 900;
-            letter-spacing: 1.5px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
             color: var(--arcade-blue);
         }
         .card.dino .play-cta {
-            color: #81c784;
+            color: #15803d;
         }
         .report-section-title {
-            font-size: 0.85rem;
+            font-size: 0.82rem;
+            font-weight: 800;
             letter-spacing: 1px;
             color: var(--arcade-muted);
             margin: 16px 0 8px;
@@ -171,8 +279,9 @@
             border-radius: 12px;
             font-size: 0.82rem;
             font-weight: 700;
-            background: rgba(255, 0, 127, 0.15);
-            border: 1px solid rgba(255, 0, 127, 0.5);
+            background: #ffe4e6;
+            border: 1.5px solid #fb7185;
+            color: #be123c;
         }
         .practice-banner {
             display: none;
@@ -183,18 +292,19 @@
             margin: 0 auto 18px;
             padding: 10px 16px;
             width: min(var(--hub-max-width), 100%);
-            background: rgba(255, 0, 127, 0.12);
-            border: 1px solid rgba(255, 0, 127, 0.45);
-            border-radius: 14px;
+            background: #fff1f2;
+            border: 2px solid #fb7185;
+            border-radius: 16px;
+            box-shadow: 0 3px 0 rgba(225, 29, 98, 0.12);
         }
         .practice-banner.active {
             display: flex;
         }
         .practice-banner-label {
-            font-size: 0.85rem;
+            font-size: 0.86rem;
             font-weight: 800;
-            color: #ff80ab;
-            letter-spacing: 0.5px;
+            color: #be123c;
+            letter-spacing: 0.4px;
         }
         .practice-link-btn {
             display: inline-flex;
@@ -205,14 +315,15 @@
             font-size: 0.82rem;
             font-weight: 800;
             text-decoration: none;
-            color: #fff;
-            background: rgba(0, 240, 255, 0.14);
-            border: 1px solid rgba(0, 240, 255, 0.55);
-            transition: transform 0.15s, background 0.15s;
+            color: #0369a1;
+            background: #ffffff;
+            border: 2px solid #0284c7;
+            transition: transform 0.15s, background 0.15s, color 0.15s;
         }
         .practice-link-btn:hover {
             transform: translateY(-1px);
-            background: rgba(0, 240, 255, 0.28);
+            background: #0284c7;
+            color: #ffffff;
         }
         .modal-actions {
             display: flex;
@@ -228,9 +339,9 @@
             margin-top: 16px;
         }
         .shop-item {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(0, 240, 255, 0.28);
-            border-radius: 12px;
+            background: #ffffff;
+            border: 2px solid #bae6fd;
+            border-radius: 14px;
             padding: 12px;
             display: flex;
             flex-direction: column;
@@ -239,23 +350,25 @@
             text-align: center;
         }
         .shop-item.equipped {
-            border-color: var(--arcade-yellow);
-            box-shadow: 0 0 14px rgba(255, 235, 59, 0.3);
+            background: #fffbeb;
+            border-color: #f59e0b;
+            box-shadow: 0 3px 0 rgba(245, 158, 11, 0.25);
         }
         .shop-icon { font-size: 1.8rem; }
-        .shop-name { font-size: 0.9rem; font-weight: 800; }
+        .shop-name { font-size: 0.9rem; font-weight: 800; color: var(--arcade-text); }
         .shop-cat { font-size: 0.72rem; color: var(--arcade-muted); text-transform: uppercase; }
         .hub-footer {
             width: min(var(--hub-max-width), 100%);
             margin-top: 32px;
             padding: 14px 18px;
-            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-top: 2px dashed rgba(30, 58, 95, 0.18);
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            font-size: 0.84rem;
+            font-size: 0.85rem;
+            font-weight: 600;
             color: var(--arcade-muted);
         }
         .hub-footer a,
@@ -271,9 +384,9 @@
         .report-adult-links {
             margin-top: 16px;
             padding: 10px 12px;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            background: #f0f9ff;
+            border: 1.5px solid #bae6fd;
             font-size: 0.82rem;
             color: var(--arcade-muted);
             display: flex;
@@ -282,11 +395,41 @@
             justify-content: space-between;
             gap: 10px;
         }
+        .daylight-input {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 2px solid #0284c7;
+            background: #ffffff;
+            color: var(--arcade-text);
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+        .daylight-input:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.25);
+        }
     </style>
 </head>
 <body>
-    <h1>NEON TYPING ARCADE</h1>
-    <p class="tagline">LAUSD Grade 3+ Educational Arcade — ELA, Spelling, Math &amp; Typing</p>
+    <div class="daylight-backdrop" aria-hidden="true">
+        <svg class="bg-cloud c1" viewBox="0 0 200 70"><path d="M30 58h138a24 24 0 0 0 3-48 34 34 0 0 0-62-12 28 28 0 0 0-48 16A22 22 0 0 0 30 58z"/></svg>
+        <svg class="bg-cloud c2" viewBox="0 0 200 70"><path d="M30 58h138a24 24 0 0 0 3-48 34 34 0 0 0-62-12 28 28 0 0 0-48 16A22 22 0 0 0 30 58z"/></svg>
+        <svg class="bg-cloud c3" viewBox="0 0 200 70"><path d="M30 58h138a24 24 0 0 0 3-48 34 34 0 0 0-62-12 28 28 0 0 0-48 16A22 22 0 0 0 30 58z"/></svg>
+        <svg class="bg-cloud c4" viewBox="0 0 200 70"><path d="M30 58h138a24 24 0 0 0 3-48 34 34 0 0 0-62-12 28 28 0 0 0-48 16A22 22 0 0 0 30 58z"/></svg>
+        <span class="bg-float f1">✨</span>
+        <span class="bg-float f2">📚</span>
+        <span class="bg-float f3">🧮</span>
+        <span class="bg-float f4">🔬</span>
+        <span class="bg-float f5">🧭</span>
+        <span class="bg-float f6">⭐</span>
+    </div>
+
+    <header class="hub-hero">
+        <span class="hub-eyebrow">⚡ LAUSD Grade 3–5</span>
+        <h1>BRAINSPARK ARCADE</h1>
+        <p class="tagline">LAUSD Grade 3–5 Educational Arcade — ELA, Math, Science &amp; History</p>
+    </header>
 
     <div class="profile-bar">
         <button id="open-player-btn" class="arcade-pill" style="cursor:pointer;" type="button">👤 Player: Guest ▾</button>
@@ -349,7 +492,7 @@
 
     <div class="grid" id="games-grid">
         <a href="games/plane-game/index.html" data-base-href="games/plane-game/index.html" data-game-id="plane" class="card" data-grades="3,4,5" data-subject="ela">
-            <div class="card-preview">
+            <div class="card-preview" data-stage="space">
                 <img src="assets/player-plane.png" alt="Neon Plane">
             </div>
             <div class="card-tags">
@@ -366,7 +509,7 @@
         </a>
 
         <a href="games/dino-game/index.html" data-base-href="games/dino-game/index.html" data-game-id="dino" class="card dino" data-grades="3,4,5" data-subject="ela">
-            <div class="card-preview">
+            <div class="card-preview" data-stage="meadow">
                 <img src="assets/dino-rex.png" alt="Rex the Dinosaur">
             </div>
             <div class="card-tags">
@@ -383,7 +526,7 @@
         </a>
 
         <a href="games/astro-math/index.html" data-base-href="games/astro-math/index.html" data-game-id="astro_math" class="card" data-grades="3,4,5" data-subject="math">
-            <div class="card-preview"><img src="assets/astro-boss.png" alt="Astro Math Defense"></div>
+            <div class="card-preview" data-stage="space"><img src="assets/astro-boss.png" alt="Astro Math Defense"></div>
             <div class="card-tags">
                 <span class="grade-tag">Grade 3–5</span>
                 <span class="grade-tag">Math Facts</span>
@@ -398,7 +541,7 @@
         </a>
 
         <a href="games/word-quest/index.html" data-base-href="games/word-quest/index.html" data-game-id="word_quest" class="card" data-grades="3,4,5" data-subject="ela">
-            <div class="card-preview"><img src="assets/quest-explorer.png" alt="Word Quest"></div>
+            <div class="card-preview" data-stage="sky"><img src="assets/quest-explorer.png" alt="Word Quest"></div>
             <div class="card-tags">
                 <span class="grade-tag">Grade 3–5</span>
                 <span class="grade-tag">ELA Meaning</span>
@@ -413,7 +556,7 @@
         </a>
 
         <a href="games/fraction-dash/index.html" data-base-href="games/fraction-dash/index.html" data-game-id="fraction_dash" class="card" data-grades="3,4,5" data-subject="math">
-            <div class="card-preview"><img src="assets/pizza-hero.png" alt="Fraction Pizza Dash"></div>
+            <div class="card-preview" data-stage="warm"><img src="assets/pizza-hero.png" alt="Fraction Pizza Dash"></div>
             <div class="card-tags">
                 <span class="grade-tag">Grade 3–5</span>
                 <span class="grade-tag">Fractions</span>
@@ -428,7 +571,7 @@
         </a>
 
         <a href="games/science-explorer/index.html" data-base-href="games/science-explorer/index.html" data-game-id="science_explorer" class="card" data-grades="3,4,5" data-subject="stem">
-            <div class="card-preview"><img src="assets/science-rover.png" alt="Science Explorer"></div>
+            <div class="card-preview" data-stage="space"><img src="assets/science-rover.png" alt="Science Explorer"></div>
             <div class="card-tags">
                 <span class="grade-tag">Grade 3–5</span>
                 <span class="grade-tag">STEM</span>
@@ -443,7 +586,7 @@
         </a>
 
         <a href="games/life-math/index.html" data-base-href="games/life-math/index.html" data-game-id="life_math" class="card" data-grades="3,4,5" data-subject="math">
-            <div class="card-preview"><img src="assets/life-hero.png" alt="Time, Money & Area Dash"></div>
+            <div class="card-preview" data-stage="warm"><img src="assets/life-hero.png" alt="Time, Money & Area Dash"></div>
             <div class="card-tags">
                 <span class="grade-tag">Grade 3–5</span>
                 <span class="grade-tag">Time &amp; Money</span>
@@ -458,7 +601,7 @@
         </a>
 
         <a href="games/castle-siege/index.html" data-base-href="games/castle-siege/index.html" data-game-id="castle_siege" class="card" data-grades="3,4,5" data-subject="stem">
-            <div class="card-preview">
+            <div class="card-preview" data-stage="sky">
                 <img src="assets/castle-player.png" alt="Castle Siege">
             </div>
             <div class="card-tags">
@@ -475,7 +618,7 @@
         </a>
 
         <a href="games/logic-patterns/index.html" data-base-href="games/logic-patterns/index.html" data-game-id="logic_patterns" class="card" data-grades="3,4,5" data-subject="math">
-            <div class="card-preview">
+            <div class="card-preview" data-stage="space">
                 <img src="assets/pattern-hero.png" alt="Pattern Factory">
             </div>
             <div class="card-tags">
@@ -492,7 +635,7 @@
         </a>
 
         <a href="games/star-market/index.html" data-base-href="games/star-market/index.html" data-game-id="star_market" class="card" data-grades="3,4,5" data-subject="math">
-            <div class="card-preview">
+            <div class="card-preview" data-stage="space">
                 <img src="assets/market-hero.png" alt="Star Market">
             </div>
             <div class="card-tags">
@@ -509,7 +652,7 @@
         </a>
 
         <a href="games/story-detective/index.html" data-base-href="games/story-detective/index.html" data-game-id="story_detective" class="card" data-grades="3,4,5" data-subject="ela">
-            <div class="card-preview">
+            <div class="card-preview" data-stage="warm">
                 <img src="assets/detective-hero.png" alt="Story Detective">
             </div>
             <div class="card-tags">
@@ -526,7 +669,7 @@
         </a>
 
         <a href="games/us-states/index.html" data-base-href="games/us-states/index.html" data-game-id="us_states" class="card" data-grades="3,4,5" data-subject="stem">
-            <div class="card-preview">
+            <div class="card-preview" data-stage="sky">
                 <img src="assets/us-states-hero.png" alt="US 50 States &amp; Capitals">
             </div>
             <div class="card-tags">
@@ -648,7 +791,7 @@
             </div>
 
             <div class="report-section-title">Game Highlights</div>
-            <div id="rep-games-summary" style="font-size: 0.92rem; color: #e0ddf5; line-height: 1.6;"></div>
+            <div id="rep-games-summary" style="font-size: 0.92rem; color: var(--arcade-text); line-height: 1.6;"></div>
 
             <div class="report-section-title">Top Missed Words / Items</div>
             <div id="rep-missed-list" class="missed-list"></div>
@@ -708,7 +851,7 @@
             <p style="margin: 0 0 14px; color: var(--arcade-muted); font-size: 0.9rem;">Enter a name (no password) or load/save a local <code>.json</code> profile file.</p>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-                <input id="player-name-input" type="text" maxlength="24" placeholder="Student name (e.g. Alex)" style="flex:1;min-width:180px;padding:9px 12px;border-radius:8px;border:2px solid var(--arcade-blue);background:#070314;color:#fff;font-size:0.95rem;font-weight:700;">
+                <input id="player-name-input" class="daylight-input" type="text" maxlength="24" placeholder="Student name (e.g. Alex)" style="flex:1;min-width:180px;">
                 <button id="login-player-btn" class="arcade-btn" type="button">Login / Create</button>
             </div>
 
@@ -735,14 +878,14 @@
             <p style="margin: 0 0 14px; color: var(--arcade-muted); font-size: 0.9rem;">Arcade automatically picks the most natural voice your browser offers. You can also choose a specific voice below.</p>
 
             <label for="voice-select" style="display:block;font-size:0.82rem;font-weight:800;color:var(--arcade-yellow);margin-bottom:6px;letter-spacing:0.5px;">VOICE</label>
-            <select id="voice-select" style="width:100%;padding:10px 12px;border-radius:8px;border:2px solid var(--arcade-blue);background:#070314;color:#fff;font-size:0.95rem;font-weight:700;margin-bottom:12px;"></select>
+            <select id="voice-select" class="daylight-input" style="margin-bottom:12px;"></select>
 
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
                 <button id="test-voice-btn" class="arcade-btn" type="button">▶ Test Voice</button>
                 <span id="voice-status-text" style="font-size:0.85rem;color:var(--arcade-muted);"></span>
             </div>
 
-            <div id="voice-browser-tip" style="display:none;padding:10px 12px;border-radius:10px;background:rgba(255,235,59,0.08);border:1px solid rgba(255,235,59,0.28);font-size:0.85rem;color:#fff5c2;line-height:1.45;margin-bottom:14px;">
+            <div id="voice-browser-tip" style="display:none;padding:10px 12px;border-radius:10px;background:#fef3c7;border:1.5px solid #f59e0b;font-size:0.85rem;color:#92400e;line-height:1.45;margin-bottom:14px;">
                 💡 <strong>Tip for a more human voice:</strong> This browser only exposed basic system voices. Opening the Arcade in <strong>Microsoft Edge</strong> (with internet) unlocks free Microsoft Natural neural voices automatically.
             </div>
 
@@ -1225,7 +1368,7 @@
                 const linkedSkills = skillsApi.SKILLS.filter(s => Array.isArray(s.games) && s.games.includes(gameId));
                 if (!linkedSkills.length) return;
 
-                if (wfOn && linkedSkills.some(s => isSkillWeakForProfile(s.id, profile, gradeFilter))) {
+                if (wfOn && linkedSkills.some(s => isSkillWeakForProfile(s.id, profile, null))) {
                     const badge = document.createElement('span');
                     badge.className = 'adaptive-badge focus-pick';
                     badge.textContent = '🎯 Focus Pick';
@@ -1311,7 +1454,8 @@
             const dev = enriched.filter(s => s.perf.status === 'developing');
             const ratedCount = enriched.filter(s => s.perf.status !== 'unrated').length;
             const ftCount = enriched.filter(s => s.ftActive).length;
-            const totalSessions = Number(profile.sessions && profile.sessions.count) || 0;
+            const skillSessions = enriched.reduce((m, s) => Math.max(m, s.perf.sessions || 0), 0);
+            const earlyBannerSessions = Math.min(2, skillSessions);
 
             const earlyBanner = document.getElementById('rep-early-banner');
             if (earlyBanner) {
@@ -1320,7 +1464,7 @@
                     earlyBanner.hidden = false;
                     const title = document.createElement('div');
                     title.className = 'report-early-title';
-                    title.textContent = `🌱 Building Your Learning Map (${totalSessions}/2 sessions)`;
+                    title.textContent = `🌱 Building Your Learning Map (${earlyBannerSessions}/2 sessions)`;
                     const desc = document.createElement('div');
                     desc.className = 'report-early-desc';
                     desc.textContent = 'Play at least 10 questions across 2 sessions in any skill to unlock Strengths, Weaknesses, and Trends. No skill is flagged weak until then!';
