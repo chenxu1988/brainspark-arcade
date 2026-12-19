@@ -524,6 +524,104 @@
             .trim();
     }
 
+    let voiceBaseRoot = null;
+    try {
+        const scriptEl = global.document && global.document.currentScript;
+        if (scriptEl && scriptEl.src && typeof global.URL === 'function') {
+            voiceBaseRoot = new global.URL('../', scriptEl.src).href;
+        }
+    } catch {
+        voiceBaseRoot = null;
+    }
+
+    const voiceClips = Object.create(null);
+    let voiceBaseDir = 'assets/voice';
+    let activeVoiceAudio = null;
+    let activeVoiceCleanup = null;
+    const failedVoiceUrls = new Set();
+    let voicePlayToken = 0;
+
+    function registerVoiceClips(manifest) {
+        if (!manifest || typeof manifest !== 'object') return;
+        if (typeof manifest.baseDir === 'string' && manifest.baseDir.trim()) {
+            voiceBaseDir = manifest.baseDir.trim().replace(/\/+$/, '');
+        }
+        const entries = (manifest.clips && typeof manifest.clips === 'object') ? manifest.clips : manifest;
+        Object.keys(entries).forEach((rawKey) => {
+            if (rawKey === 'version' || rawKey === 'baseDir' || rawKey === 'clips') return;
+            const relPath = entries[rawKey];
+            if (typeof relPath !== 'string' || !relPath.trim()) return;
+            const normKey = normalizeSpeechText(rawKey).toLowerCase();
+            if (normKey) {
+                voiceClips[normKey] = relPath.trim();
+            }
+        });
+    }
+
+    if (global.ArcadeVoiceManifest) {
+        registerVoiceClips(global.ArcadeVoiceManifest);
+    }
+
+    function resolveVoiceClip(text, options = {}) {
+        if (options && typeof options.clipUrl === 'string' && options.clipUrl.trim()) {
+            const directUrl = options.clipUrl.trim();
+            return failedVoiceUrls.has(directUrl) ? null : directUrl;
+        }
+        const key = normalizeSpeechText(text).toLowerCase();
+        if (!key) return null;
+
+        let relPath = voiceClips[key];
+        let baseDir = voiceBaseDir;
+        if (!relPath && global.ArcadeVoiceManifest && global.ArcadeVoiceManifest.clips) {
+            const manifestClips = global.ArcadeVoiceManifest.clips;
+            if (typeof manifestClips[key] === 'string' && manifestClips[key].trim()) {
+                relPath = manifestClips[key].trim();
+                if (typeof global.ArcadeVoiceManifest.baseDir === 'string' && global.ArcadeVoiceManifest.baseDir.trim()) {
+                    baseDir = global.ArcadeVoiceManifest.baseDir.trim().replace(/\/+$/, '');
+                }
+            }
+        }
+        if (!relPath) return null;
+
+        let resolvedUrl;
+        if (/^(?:https?:|file:|data:|blob:)/i.test(relPath)) {
+            resolvedUrl = relPath;
+        } else {
+            const cleanRel = relPath.replace(/^\/+/, '');
+            const joined = baseDir ? `${baseDir}/${cleanRel}` : cleanRel;
+            if (voiceBaseRoot && typeof global.URL === 'function') {
+                try {
+                    resolvedUrl = new global.URL(joined, voiceBaseRoot).href;
+                } catch {
+                    resolvedUrl = joined;
+                }
+            } else {
+                resolvedUrl = joined;
+            }
+        }
+        return failedVoiceUrls.has(resolvedUrl) ? null : resolvedUrl;
+    }
+
+    function stopActiveVoiceClip() {
+        if (typeof activeVoiceCleanup === 'function') {
+            const cleanup = activeVoiceCleanup;
+            activeVoiceCleanup = null;
+            activeVoiceAudio = null;
+            cleanup();
+            return;
+        }
+        if (activeVoiceAudio) {
+            const audio = activeVoiceAudio;
+            activeVoiceAudio = null;
+            try {
+                audio.pause();
+                audio.currentTime = 0;
+            } catch {
+                // Ignore audio teardown errors
+            }
+        }
+    }
+
     function speakText(text, options = {}) {
         const {
             enabled = true,
@@ -537,45 +635,165 @@
             onEnd = null
         } = options;
         const spoken = normalizeSpeechText(text);
-        if ((!enabled && !force) || !('speechSynthesis' in global) || !spoken) {
+        if ((!enabled && !force) || !spoken) {
             if (typeof onEnd === 'function') onEnd();
             return;
         }
-        try {
-            if (global.speechSynthesis.speaking || global.speechSynthesis.pending) {
-                global.speechSynthesis.cancel();
+
+        const token = ++voicePlayToken;
+        stopActiveVoiceClip();
+
+        if ('speechSynthesis' in global) {
+            try {
+                if (global.speechSynthesis.speaking || global.speechSynthesis.pending) {
+                    global.speechSynthesis.cancel();
+                }
+            } catch {
+                // Ignore synthesis cancel errors
             }
-            if (global.speechSynthesis.paused) {
-                global.speechSynthesis.resume();
-            }
-            const utter = new SpeechSynthesisUtterance(spoken);
-            const selectedVoice = pickBestVoice(lang, voiceURI);
-            if (selectedVoice) {
-                utter.voice = selectedVoice;
-                utter.lang = selectedVoice.lang || lang;
-            } else {
-                utter.lang = lang;
-            }
-            utter.rate = rate;
-            utter.pitch = pitch;
-            utter.volume = volume;
-            let ended = false;
-            const finish = () => {
-                if (ended) return;
-                ended = true;
-                if (typeof onEnd === 'function') onEnd();
-            };
-            utter.onstart = () => { if (typeof onStart === 'function') onStart(); };
-            utter.onend = finish;
-            utter.onerror = finish;
-            if (typeof onStart === 'function') onStart();
-            global.speechSynthesis.speak(utter);
-        } catch {
-            if (typeof onEnd === 'function') onEnd();
         }
+
+        const speakWithWebSpeech = (alreadyStarted) => {
+            if (token !== voicePlayToken) return;
+            if (!('speechSynthesis' in global)) {
+                if (typeof onEnd === 'function') onEnd();
+                return;
+            }
+            try {
+                if (global.speechSynthesis.speaking || global.speechSynthesis.pending) {
+                    global.speechSynthesis.cancel();
+                }
+                if (global.speechSynthesis.paused) {
+                    global.speechSynthesis.resume();
+                }
+                const utter = new SpeechSynthesisUtterance(spoken);
+                const selectedVoice = pickBestVoice(lang, voiceURI);
+                if (selectedVoice) {
+                    utter.voice = selectedVoice;
+                    utter.lang = selectedVoice.lang || lang;
+                } else {
+                    utter.lang = lang;
+                }
+                utter.rate = rate;
+                utter.pitch = pitch;
+                utter.volume = volume;
+                let ended = false;
+                const finish = () => {
+                    if (ended || token !== voicePlayToken) return;
+                    ended = true;
+                    if (typeof onEnd === 'function') onEnd();
+                };
+                let started = Boolean(alreadyStarted);
+                const notifyStart = () => {
+                    if (started || token !== voicePlayToken) return;
+                    started = true;
+                    if (typeof onStart === 'function') onStart();
+                };
+                utter.onstart = notifyStart;
+                utter.onend = finish;
+                utter.onerror = finish;
+                notifyStart();
+                global.speechSynthesis.speak(utter);
+            } catch {
+                if (token === voicePlayToken && typeof onEnd === 'function') onEnd();
+            }
+        };
+
+        const clipUrl = resolveVoiceClip(spoken, options);
+        if (clipUrl && typeof global.Audio === 'function') {
+            try {
+                const audio = new global.Audio(clipUrl);
+                audio.preload = 'auto';
+                const clampedRate = Math.max(0.75, Math.min(1.25, typeof rate === 'number' && Number.isFinite(rate) ? rate : 1.0));
+                const clampedVol = Math.max(0, Math.min(1, typeof volume === 'number' && Number.isFinite(volume) ? volume : 1.0));
+                try {
+                    audio.playbackRate = clampedRate;
+                    audio.volume = clampedVol;
+                } catch {
+                    // Ignore audio property assignment errors
+                }
+
+                let settled = false;
+                const detach = () => {
+                    if (typeof audio.removeEventListener === 'function') {
+                        audio.removeEventListener('ended', onClipEnded);
+                        audio.removeEventListener('error', onClipFailed);
+                    }
+                    if (audio.onended === onClipEnded) audio.onended = null;
+                    if (audio.onerror === onClipFailed) audio.onerror = null;
+                    if (activeVoiceAudio === audio) {
+                        activeVoiceAudio = null;
+                        activeVoiceCleanup = null;
+                    }
+                };
+
+                const onClipEnded = () => {
+                    if (settled || token !== voicePlayToken) return;
+                    settled = true;
+                    detach();
+                    if (typeof onEnd === 'function') onEnd();
+                };
+
+                const onClipFailed = () => {
+                    if (settled || token !== voicePlayToken) return;
+                    settled = true;
+                    failedVoiceUrls.add(clipUrl);
+                    detach();
+                    try {
+                        audio.pause();
+                        audio.currentTime = 0;
+                    } catch {
+                        // Ignore
+                    }
+                    speakWithWebSpeech(true);
+                };
+
+                if (typeof audio.addEventListener === 'function') {
+                    audio.addEventListener('ended', onClipEnded);
+                    audio.addEventListener('error', onClipFailed);
+                } else {
+                    audio.onended = onClipEnded;
+                    audio.onerror = onClipFailed;
+                }
+
+                activeVoiceAudio = audio;
+                activeVoiceCleanup = () => {
+                    settled = true;
+                    detach();
+                    try {
+                        audio.pause();
+                        audio.currentTime = 0;
+                    } catch {
+                        // Ignore
+                    }
+                };
+
+                if (typeof onStart === 'function') onStart();
+
+                let playResult;
+                try {
+                    playResult = audio.play();
+                } catch (err) {
+                    playResult = Promise.reject(err);
+                }
+                if (playResult && typeof playResult.then === 'function') {
+                    playResult.catch(() => {
+                        onClipFailed();
+                    });
+                }
+                return;
+            } catch {
+                failedVoiceUrls.add(clipUrl);
+                stopActiveVoiceClip();
+            }
+        }
+
+        speakWithWebSpeech(false);
     }
 
     function stopSpeech() {
+        voicePlayToken++;
+        stopActiveVoiceClip();
         if ('speechSynthesis' in global) {
             try {
                 global.speechSynthesis.cancel();
@@ -731,7 +949,7 @@
         }
 
         _ttsScale() {
-            return (global.speechSynthesis && global.speechSynthesis.speaking) ? 0.65 : 1.0;
+            return (activeVoiceAudio || (global.speechSynthesis && global.speechSynthesis.speaking)) ? 0.65 : 1.0;
         }
 
         _jitter(freq, pct = 0.05) {
@@ -1142,6 +1360,8 @@
         BaseSoundManager,
         speakText,
         stopSpeech,
+        resolveVoiceClip,
+        registerVoiceClips,
         getVoices,
         pickBestVoice,
         getPreferredVoiceURI,

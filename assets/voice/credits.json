@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "engine": "piper",
+  "voice": "en_US-lessac-medium",
+  "license": "MIT",
+  "sourceUrl": "https://github.com/rhasspy/piper",
+  "format": "mp3",
+  "channels": 1,
+  "sampleRate": 24000,
+  "bitrate": "40k",
+  "loudnessTarget": "-16 LUFS",
+  "clipCount": 0,
+  "totalBytes": 0,
+  "maxBytes": 12582912
+}
