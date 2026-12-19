@@ -1,4 +1,4 @@
-# LAUSD Grade 3+ Arcade
+# BrainSpark Arcade (LAUSD Grade 3–5)
 
 A collection of educational arcade games for Grade 3–5 students with shared player profiles, mastery progression, and cross-game review.
 
@@ -91,3 +91,7 @@ _Avoid_: Fast learner section, gifted mode, skip-grade mode
 **Parent Report**:
 The Hub summary view for parents and teachers showing a student's strengths, weaknesses, **Performance Trends**, missed items, and adaptive learning controls.
 _Avoid_: Parent portal, teacher dashboard, analytics page
+
+**Daylight Theme**:
+The bright sky-and-cream visual theme applied to the Hub and shared legal/info pages via a scoped theme attribute (`data-theme="daylight"`), keeping legacy dark-canvas games isolated until they opt in.
+_Avoid_: Light mode toggle, global skin, CSS override

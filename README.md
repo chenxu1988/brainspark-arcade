@@ -1,6 +1,6 @@
-# 🌌 Neon Typing Arcade — LAUSD Grade 3+ Educational Suite 🦕
+# ⚡ BrainSpark Arcade — LAUSD Grade 3–5 Educational Suite
 
-Welcome to **Neon Typing Arcade** — a zero-build educational game suite for LAUSD Grade 3+ students covering ELA, Spelling, Vocabulary, Math, Fractions, and Typing, powered by vanilla HTML/CSS/JS, procedural Web Audio chiptune music, Web Speech read-aloud, and AI-generated 2D game art!
+Welcome to **BrainSpark Arcade** — a zero-build educational game suite for LAUSD Grade 3–5 students covering ELA, Spelling, Vocabulary, Reading, Math, Science, History, and Typing, powered by vanilla HTML/CSS/JS, hybrid Web Audio music & SFX, Web Speech read-aloud, and 2D game art!
 
 ---
 
