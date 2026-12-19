@@ -84,7 +84,6 @@ let awaitingNext = false;
 let missedItems = new Map();
 let missedQueue = [];
 let skillBreakdown = {};
-let fastTrackG5Tier = false;
 const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 const LIFE_SKILL_IDS = ['math_time_money', 'math_area_perimeter'];
 
@@ -92,19 +91,6 @@ function getLifeSkillId(type) {
     return (type === 'area_build' || type === 'perim_calc' || type === 'area')
         ? 'math_area_perimeter'
         : 'math_time_money';
-}
-
-function isSkillFastTracked(skillId, activeGrade) {
-    return Boolean(
-        window.ArcadeProfile &&
-        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
-        window.ArcadeProfile.isFastTrackActive(skillId, String(activeGrade))
-    );
-}
-
-function updateFastTrackHud(show) {
-    const badge = document.getElementById('fast-track-hud-badge');
-    if (badge) badge.classList.toggle('hidden', !show);
 }
 
 // Money & Grid state
@@ -195,7 +181,7 @@ function generateChallenge() {
 
     const baseGrade = gradeSelect ? Number(gradeSelect.value) : 4;
     const skillId = getLifeSkillId(type);
-    const ftActive = isSkillFastTracked(skillId, baseGrade);
+    const ftActive = window.ArcadeShell.isSkillFastTracked(skillId, baseGrade);
     const boostG34 = (baseGrade === 3 || baseGrade === 4) && ftActive && Math.random() < 0.5;
     const g5Challenge = baseGrade === 5 && ftActive;
     const grade = boostG34 ? (baseGrade + 1) : baseGrade;
@@ -697,7 +683,7 @@ function loadNextChallenge() {
     awaitingNext = false;
     modeTag.innerText = currentChallenge.isMissedReplay ? `🎯 SMART REVIEW · ${currentChallenge.tag}` : currentChallenge.tag;
     challengePrompt.innerText = currentChallenge.prompt;
-    updateFastTrackHud(Boolean(currentChallenge.isFastTrack || fastTrackG5Tier));
+    window.ArcadeShell.updateFastTrackHud(Boolean(currentChallenge && currentChallenge.isFastTrack));
     feedbackBar.innerHTML = '';
     visualWorkspace.innerHTML = '';
     inputWorkspace.innerHTML = '';
@@ -960,9 +946,7 @@ function startGame() {
     wrongAttempts = 0;
     missedItems = new Map();
     skillBreakdown = {};
-    const startGrade = gradeSelect ? Number(gradeSelect.value) : 3;
-    fastTrackG5Tier = startGrade === 5 && LIFE_SKILL_IDS.some(id => isSkillFastTracked(id, '5'));
-    updateFastTrackHud(fastTrackG5Tier);
+    window.ArcadeShell.updateFastTrackHud(false);
     missedQueue = (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
         ? buildMissedQueue(window.ArcadeProfile.getMissedItems('life_math'))
         : [];
@@ -1044,8 +1028,7 @@ function finishDash(completed = true) {
         }
     }
     skillBreakdown = {};
-    fastTrackG5Tier = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
 
     if (endTitle && endSubtitle) {
         if (completed) {
@@ -1106,8 +1089,7 @@ function returnToMenu() {
     clearNextChallengeTimer();
     stopTimedRun();
     skillBreakdown = {};
-    fastTrackG5Tier = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     updateLifeBanner();

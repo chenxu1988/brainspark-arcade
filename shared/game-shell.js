@@ -42,6 +42,26 @@
         }
     }
 
+    function isSkillFastTracked(skillId, activeGrade) {
+        return Boolean(
+            global.ArcadeProfile &&
+            typeof global.ArcadeProfile.isFastTrackActive === 'function' &&
+            global.ArcadeProfile.isFastTrackActive(skillId, String(activeGrade))
+        );
+    }
+
+    function updateFastTrackHud(show, badgeElOrId) {
+        let badgeEl = null;
+        if (badgeElOrId && typeof badgeElOrId === 'object' && badgeElOrId.classList) {
+            badgeEl = badgeElOrId;
+        } else if (global.document && typeof global.document.getElementById === 'function') {
+            const id = typeof badgeElOrId === 'string' ? badgeElOrId : 'fast-track-hud-badge';
+            badgeEl = global.document.getElementById(id);
+        }
+        if (!badgeEl || !badgeEl.classList || typeof badgeEl.classList.toggle !== 'function') return;
+        badgeEl.classList.toggle('hidden', !show);
+    }
+
     function renderPracticeBanner(options = {}) {
         const opts = options && typeof options === 'object' ? options : {};
         const targetDoc = opts.document || global.document || null;
@@ -430,6 +450,8 @@
         STATES,
         parseGrade,
         renderPracticeBanner,
+        isSkillFastTracked,
+        updateFastTrackHud,
         create
     };
 })(typeof window !== 'undefined' ? window : globalThis);

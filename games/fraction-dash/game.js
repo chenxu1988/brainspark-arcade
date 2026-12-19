@@ -137,18 +137,6 @@ const ORDER_TIME_MS_FT5 = 12000;
 let activeOrderTimeMs = ORDER_TIME_MS;
 let orderRemainingMs = ORDER_TIME_MS;
 
-function isFractionFastTracked(activeGrade) {
-    return Boolean(
-        window.ArcadeProfile &&
-        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
-        window.ArcadeProfile.isFastTrackActive('math_fractions', String(activeGrade))
-    );
-}
-
-function updateFastTrackHud(show) {
-    const badge = document.getElementById('fast-track-hud-badge');
-    if (badge) badge.classList.toggle('hidden', !show);
-}
 let timerInterval = null;
 
 const timerBar = document.getElementById('timer-bar');
@@ -279,7 +267,7 @@ function updateHUD() {
 function generateOrder() {
     const selectedMode = modeSelect.value;
     const baseGrade = gradeSelect ? Number(gradeSelect.value) : 4;
-    const ftActive = isFractionFastTracked(baseGrade);
+    const ftActive = window.ArcadeShell.isSkillFastTracked('math_fractions', baseGrade);
     const boostG34 = (baseGrade === 3 || baseGrade === 4) && ftActive && Math.random() < 0.5;
     const g5Challenge = baseGrade === 5 && ftActive;
     const grade = boostG34 ? (baseGrade + 1) : baseGrade;
@@ -636,7 +624,7 @@ function loadNextOrder() {
     customerAvatar.innerHTML = `<img src="${cust.src}" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));" alt="${cust.alt}">`;
     orderTag.innerText = currentOrder.isMissedReplay ? `🎯 SMART REVIEW · ${currentOrder.tag}` : currentOrder.tag;
     orderPrompt.innerText = currentOrder.prompt;
-    updateFastTrackHud(Boolean(currentOrder.isFastTrack || fastTrackG5Tier));
+    window.ArcadeShell.updateFastTrackHud(Boolean(currentOrder.isFastTrack || fastTrackG5Tier));
     feedbackBar.innerHTML = '';
     updateHUD();
     startOrderTimer();
@@ -850,10 +838,10 @@ function startGame() {
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('bell');
     const grade = gradeSelect ? Number(gradeSelect.value) : 4;
-    fastTrackG5Tier = !practiceMissedMode && grade === 5 && isFractionFastTracked(5);
+    fastTrackG5Tier = !practiceMissedMode && grade === 5 && window.ArcadeShell.isSkillFastTracked('math_fractions', 5);
     activeOrderTimeMs = fastTrackG5Tier ? ORDER_TIME_MS_FT5 : ORDER_TIME_MS;
     skillBreakdown = {};
-    updateFastTrackHud(fastTrackG5Tier);
+    window.ArcadeShell.updateFastTrackHud(fastTrackG5Tier);
     syncDenomButtonsForGrade(grade);
     endlessRushMode = !!(endlessToggle && endlessToggle.checked);
     rushRemainingSec = 90;
@@ -931,7 +919,7 @@ function finishShift(rushExpired = false) {
     }
     skillBreakdown = {};
     fastTrackG5Tier = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
 
     document.getElementById('new-record-badge').style.display = isNewBest ? 'block' : 'none';
     document.getElementById('final-score-val').innerText = score;

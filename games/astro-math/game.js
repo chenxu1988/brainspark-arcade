@@ -98,14 +98,6 @@ function getAstroActiveGrade() {
     return '4';
 }
 
-function isSkillFastTracked(skillId, activeGrade) {
-    return Boolean(
-        window.ArcadeProfile &&
-        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
-        window.ArcadeProfile.isFastTrackActive(skillId, activeGrade)
-    );
-}
-
 function generateG5ChallengeOrderOps() {
     const a = 2 + Math.floor(Math.random() * 11);
     const b = 2 + Math.floor(Math.random() * 11);
@@ -153,7 +145,7 @@ function generateMathProblem(selectedTopic, forcedBoost = null) {
     const topic = pickNextTopic(selectedTopic);
     const skillId = TOPIC_TO_SKILL[topic] || 'math_multiplication';
     const activeGrade = getAstroActiveGrade();
-    const ftActive = isSkillFastTracked(skillId, activeGrade);
+    const ftActive = window.ArcadeShell.isSkillFastTracked(skillId, activeGrade);
     const useBoost = forcedBoost !== null
         ? forcedBoost
         : (ftActive && (activeGrade === '5' || Math.random() < 0.5));
@@ -293,7 +285,6 @@ const comboHud = document.getElementById('combo-hud');
 const comboVal = document.getElementById('combo-val');
 const multVal = document.getElementById('mult-val');
 const livesContainer = document.getElementById('lives-container');
-const fastTrackHudBadge = document.getElementById('fast-track-hud-badge');
 
 function inferSkillIdFromText(text) {
     const clean = String(text || '').toLowerCase();
@@ -310,11 +301,6 @@ function recordSkillAttempt(skillId, isCorrect) {
     if (!skillBreakdown[id]) skillBreakdown[id] = { correct: 0, total: 0 };
     skillBreakdown[id].total += 1;
     if (isCorrect) skillBreakdown[id].correct += 1;
-}
-
-function updateFastTrackHud(show) {
-    if (!fastTrackHudBadge) return;
-    fastTrackHudBadge.classList.toggle('hidden', !show);
 }
 
 function cleanEquationKey(text) {
@@ -527,7 +513,7 @@ function generateBossProblem(selectedTopic) {
     const topic = pickNextTopic(selectedTopic);
     const skillId = TOPIC_TO_SKILL[topic] || 'math_multiplication';
     const activeGrade = getAstroActiveGrade();
-    const ftActive = isSkillFastTracked(skillId, activeGrade);
+    const ftActive = window.ArcadeShell.isSkillFastTracked(skillId, activeGrade);
     if (topic === 'multiply' || topic === 'divide') {
         const a = 2 + Math.floor(Math.random() * 8);
         const ans = 2 + Math.floor(Math.random() * 9);
@@ -578,7 +564,7 @@ function spawnMeteor() {
     el.innerHTML = `${badgeHtml}<img src="../../assets/astro-meteor.png" style="width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 0 4px rgba(0,240,255,0.55));" alt=""><span class="meteor-eq">${prob.text}</span>`;
     meteorsContainer.appendChild(el);
 
-    if (isFt || fastTrackG5Tier) updateFastTrackHud(true);
+    if (isFt || fastTrackG5Tier) window.ArcadeShell.updateFastTrackHud(true);
 
     meteors.push({
         id,
@@ -807,7 +793,7 @@ function startGame() {
     if (sounds.playGameStart) sounds.playGameStart('powerup');
     activeDifficulty = DIFFICULTY_PRESETS[difficultySelect.value] || DIFFICULTY_PRESETS.normal;
     const activeGrade = getAstroActiveGrade();
-    fastTrackG5Tier = (activeGrade === '5') && ASTRO_SKILL_IDS.some(id => isSkillFastTracked(id, '5'));
+    fastTrackG5Tier = (activeGrade === '5') && ASTRO_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, '5'));
     baseSpeed = activeDifficulty.baseSpeed * (fastTrackG5Tier ? 1.2 : 1);
     spawnDelay = Math.round(activeDifficulty.spawnMs * (fastTrackG5Tier ? 0.85 : 1));
     score = 0;
@@ -827,7 +813,7 @@ function startGame() {
     meteors = [];
     missedFacts = new Map();
     skillBreakdown = {};
-    updateFastTrackHud(fastTrackG5Tier);
+    window.ArcadeShell.updateFastTrackHud(fastTrackG5Tier);
     missedQueue = (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
         ? buildMissedQueue(window.ArcadeProfile.getMissedItems('astro_math'))
         : [];
@@ -886,7 +872,7 @@ function endGame() {
     cancelAnimationFrame(animFrameId);
     mathBoss.classList.remove('active');
     fastTrackG5Tier = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     if (totalAttempts > 0 && score > 0 && lives > 0) {
@@ -919,7 +905,7 @@ function endGame() {
         });
     }
     skillBreakdown = {};
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
 
     document.getElementById('final-score-val').innerText = score;
     document.getElementById('final-acc-val').innerText = `${acc}%`;
@@ -956,7 +942,7 @@ function returnToMenu() {
     mathBoss.classList.remove('active');
     skillBreakdown = {};
     fastTrackG5Tier = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     updateTopicBanner();

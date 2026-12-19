@@ -129,20 +129,6 @@ function getPlaneSectorGrade(sector) {
     return null;
 }
 
-function isTypingFastTracked(gradeStr) {
-    if (!gradeStr) return false;
-    return Boolean(
-        window.ArcadeProfile &&
-        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
-        window.ArcadeProfile.isFastTrackActive('ela_typing_spelling', gradeStr)
-    );
-}
-
-function updateFastTrackHud(show) {
-    const badge = document.getElementById('fast-track-hud-badge');
-    if (badge) badge.classList.toggle('hidden', !show);
-}
-
 // Power-up states
 let shieldActive = false;
 let empActive = false;
@@ -596,14 +582,14 @@ function startGame(drillWords = null) {
     practiceDrillMode = Array.isArray(drillWords) && drillWords.length > 0;
     activeSector = vocabSelect.value;
     const sectorGrade = getPlaneSectorGrade(activeSector);
-    const ftActive = !practiceDrillMode && isTypingFastTracked(sectorGrade);
+    const ftActive = !practiceDrillMode && Boolean(sectorGrade) && window.ArcadeShell.isSkillFastTracked('ela_typing_spelling', sectorGrade);
     fastTrackG34Active = Boolean(ftActive && (sectorGrade === '3' || sectorGrade === '4'));
     fastTrackG5Tier = Boolean(ftActive && sectorGrade === '5');
     if (fastTrackG5Tier) {
         baseSpeed = activeDifficulty.baseSpeed * 1.2;
         currentSpawnDelay = Math.round(activeDifficulty.spawnDelay * 0.85);
     }
-    updateFastTrackHud(fastTrackG5Tier || fastTrackG34Active);
+    window.ArcadeShell.updateFastTrackHud(fastTrackG5Tier || fastTrackG34Active);
 
     if (practiceDrillMode) {
         activeDictionary = drillWords;
@@ -1756,7 +1742,7 @@ function returnToMenu() {
     sounds.bgmController.stop();
     fastTrackG5Tier = false;
     fastTrackG34Active = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
 
     words = [];
     targetedWord = null;
@@ -1894,7 +1880,7 @@ function endGame(isVictory = false) {
     sounds.bgmController.stop();
     fastTrackG5Tier = false;
     fastTrackG34Active = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
     enemyBoss.classList.remove('active', 'bank-left', 'bank-right', 'boss-hit', 'boss-enraged', 'boss-shielded', 'boss-stage-1', 'boss-stage-2', 'boss-stage-3', 'boss-blink');
 
     if (gameoverTitle && gameoverSubtitle) {
@@ -1943,7 +1929,7 @@ function endGame(isVictory = false) {
     }
     fastTrackG5Tier = false;
     fastTrackG34Active = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
 
     finalScoreVal.innerText = score;
     finalWpmVal.innerText = runWpm;

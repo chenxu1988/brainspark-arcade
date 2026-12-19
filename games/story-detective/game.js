@@ -6,14 +6,6 @@
     const TIMED_LIMITS = Object.freeze({ 3: 300, 4: 330, 5: 360 });
     const TIMED_LIMIT_FT5 = 270;
 
-    function isReadingFastTracked(activeGrade) {
-        return Boolean(
-            global.ArcadeProfile &&
-            typeof global.ArcadeProfile.isFastTrackActive === 'function' &&
-            global.ArcadeProfile.isFastTrackActive('ela_reading', String(activeGrade))
-        );
-    }
-
     function countPassageWords(passage) {
         if (!passage || !Array.isArray(passage.sentences)) return 0;
         return passage.sentences.join(' ').trim().split(/\s+/).filter(Boolean).length;
@@ -361,11 +353,6 @@
         fastTrackG5Tier: false
     };
 
-    function updateFastTrackHud(show) {
-        const badge = document.getElementById('fast-track-hud-badge');
-        if (badge) badge.classList.toggle('hidden', !show);
-    }
-
     function stopAllSpeech() {
         if (sound && typeof sound.stopSpeech === 'function') {
             sound.stopSpeech();
@@ -535,7 +522,7 @@
         els.qSkillBadge.classList.toggle('evidence', isEvidence);
         els.qProgressPill.textContent = `Question ${step.questionIndexInCase + 1} of ${step.totalInCase}`;
         els.smartReviewPill.classList.toggle('hidden', !step.isSmartReview);
-        updateFastTrackHud(Boolean(step.isFastTrack || runtime.fastTrackG5Tier));
+        global.ArcadeShell.updateFastTrackHud(Boolean(step.isFastTrack || runtime.fastTrackG5Tier));
         els.qPrompt.textContent = question.prompt;
         els.qFeedback.classList.add('hidden');
         els.qFeedback.classList.remove('wrong');
@@ -716,7 +703,7 @@
         }
         runtime.skillBreakdown = {};
         runtime.fastTrackG5Tier = false;
-        updateFastTrackHud(false);
+        global.ArcadeShell.updateFastTrackHud(false);
 
         if (runtime.isPracticeDrill) {
             els.endTitle.textContent = '🎯 PRACTICE DRILL COMPLETE!';
@@ -789,9 +776,9 @@
         runtime.renderedPassageId = null;
         runtime.skillBreakdown = {};
         const gNum = Number(grade);
-        const ftActive = !isDrill && isReadingFastTracked(gNum);
+        const ftActive = !isDrill && global.ArcadeShell.isSkillFastTracked('ela_reading', gNum);
         runtime.fastTrackG5Tier = gNum === 5 && ftActive;
-        updateFastTrackHud(runtime.fastTrackG5Tier);
+        global.ArcadeShell.updateFastTrackHud(runtime.fastTrackG5Tier);
 
         if (isDrill) {
             runtime.runSteps = buildPracticeDrillQueue(options.drillRecords);
@@ -914,7 +901,7 @@
             runtime.stagedSentenceIndex = null;
             runtime.skillBreakdown = {};
             runtime.fastTrackG5Tier = false;
-            updateFastTrackHud(false);
+            global.ArcadeShell.updateFastTrackHud(false);
             if (sound.bgmController) sound.bgmController.stop();
             updateMenuBanners(shell.getGrade());
         },

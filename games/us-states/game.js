@@ -561,19 +561,6 @@
     let skillBreakdown = {};
     let fastTrackG5Tier = false;
     let isTimedRun = false;
-
-    function isGeoFastTracked(activeGrade) {
-        return Boolean(
-            global.ArcadeProfile &&
-            typeof global.ArcadeProfile.isFastTrackActive === 'function' &&
-            global.ArcadeProfile.isFastTrackActive('social_geography', String(activeGrade))
-        );
-    }
-
-    function updateFastTrackHud(show) {
-        const badge = document.getElementById('fast-track-hud-badge');
-        if (badge) badge.classList.toggle('hidden', !show);
-    }
     let remainingSeconds = 0;
     let elapsedSeconds = 0;
     let timerHandle = null;
@@ -797,7 +784,7 @@
         hintLevel = 0;
         skillBreakdown = {};
         fastTrackG5Tier = false;
-        updateFastTrackHud(false);
+        window.ArcadeShell.updateFastTrackHud(false);
     }
 
     function formatTime(secs) {
@@ -910,7 +897,7 @@
         const grade = Number(config.grade || selectedGrade);
         const isExam = config.runType === 'exam_locate' || config.runType === 'exam_recall';
         const isDrill = config.runType === 'practice_drill';
-        const ftActive = !isDrill && isGeoFastTracked(grade);
+        const ftActive = !isDrill && window.ArcadeShell.isSkillFastTracked('social_geography', grade);
         fastTrackG5Tier = grade === 5 && ftActive;
         const effectiveRecallFocus = fastTrackG5Tier
             ? (Math.random() < 0.75 ? 'capital' : 'state')
@@ -963,7 +950,7 @@
                 return { ...item, isFastTrack: true };
             });
         }
-        updateFastTrackHud(fastTrackG5Tier);
+        window.ArcadeShell.updateFastTrackHud(fastTrackG5Tier);
 
         if (!queue.length) {
             renderStartMenu();
@@ -1039,7 +1026,7 @@
         els.feedbackCard.classList.remove('ok', 'close', 'err');
         els.feedbackDiff.classList.add('hidden');
         els.smartReviewPill.classList.toggle('hidden', !item.isMissedReview);
-        updateFastTrackHud(Boolean(item.isFastTrack || fastTrackG5Tier));
+        window.ArcadeShell.updateFastTrackHud(Boolean(item.isFastTrack || fastTrackG5Tier));
 
         // Dim out-of-region states lightly on Region Legs to help focus
         if (lastRunConfig && lastRunConfig.runType === 'region' && lastRunConfig.regionId) {

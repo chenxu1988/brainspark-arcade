@@ -98,19 +98,6 @@ function getWqSkillId(q) {
     return (q && q.mode === 'grammar') ? 'ela_grammar' : 'ela_vocabulary';
 }
 
-function isSkillFastTracked(skillId, activeGrade) {
-    return Boolean(
-        window.ArcadeProfile &&
-        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
-        window.ArcadeProfile.isFastTrackActive(skillId, String(activeGrade))
-    );
-}
-
-function updateFastTrackHud(show) {
-    const badge = document.getElementById('fast-track-hud-badge');
-    if (badge) badge.classList.toggle('hidden', !show);
-}
-
 const startScreen = document.getElementById('start-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const endScreen = document.getElementById('end-screen');
@@ -175,7 +162,7 @@ function buildQuestQueue(mode, grade) {
         if (mode === 'mixed' && window.ArcadeProfile && typeof window.ArcadeProfile.pickWeightedSkill === 'function') {
             pickSkill = window.ArcadeProfile.pickWeightedSkill(WQ_SKILL_IDS) || 'ela_vocabulary';
         }
-        const ft = !practiceMissedMode && (g === 3 || g === 4) && isSkillFastTracked(pickSkill, g);
+        const ft = !practiceMissedMode && (g === 3 || g === 4) && window.ArcadeShell.isSkillFastTracked(pickSkill, g);
         const wantBoost = ft && Math.random() < 0.5;
         let q = null;
         if (mode === 'mixed') {
@@ -187,7 +174,7 @@ function buildQuestQueue(mode, grade) {
             if (!q) q = takeFrom(strict);
         }
         if (!q) break;
-        filled.push({ ...q, retried: false, isFastTrack: wantBoost || (g === 5 && isSkillFastTracked(getWqSkillId(q), 5)) });
+        filled.push({ ...q, retried: false, isFastTrack: wantBoost || (g === 5 && window.ArcadeShell.isSkillFastTracked(getWqSkillId(q), 5)) });
     }
     totalPlanks = Math.min(10, filled.length);
     return filled.slice(0, totalPlanks);
@@ -287,7 +274,7 @@ function loadNextQuestion() {
     pausedAwaitingNext = false;
     qCategory.innerText = currentQuestion.retried ? `${currentQuestion.category} (RETRY)` : currentQuestion.category;
     qPrompt.innerText = currentQuestion.prompt;
-    updateFastTrackHud(Boolean(currentQuestion.isFastTrack || fastTrackG5Tier));
+    window.ArcadeShell.updateFastTrackHud(Boolean(currentQuestion.isFastTrack || fastTrackG5Tier));
     qFeedback.innerText = '';
     qChoices.innerHTML = '';
 
@@ -460,8 +447,8 @@ function startGame() {
     missedKeys = new Set();
     skillBreakdown = {};
     const startG = Number(gradeSelect ? gradeSelect.value : 3);
-    fastTrackG5Tier = !practiceMissedMode && startG === 5 && WQ_SKILL_IDS.some(id => isSkillFastTracked(id, 5));
-    updateFastTrackHud(fastTrackG5Tier);
+    fastTrackG5Tier = !practiceMissedMode && startG === 5 && WQ_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, 5));
+    window.ArcadeShell.updateFastTrackHud(fastTrackG5Tier);
     questQueue = buildQuestQueue(modeSelect.value, gradeSelect.value);
     gameActive = true;
     gamePaused = false;
@@ -573,7 +560,7 @@ function finishQuest(completed = true) {
     }
     skillBreakdown = {};
     fastTrackG5Tier = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
 
     if (endTitle && endSubtitle) {
         if (completed) {
@@ -621,7 +608,7 @@ function returnToMenu() {
     stopTimedRun();
     skillBreakdown = {};
     fastTrackG5Tier = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     updateRelicButtons();

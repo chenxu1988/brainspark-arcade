@@ -62,6 +62,11 @@ function createShellHarness(options = {}) {
 
     const fakeDocument = {
         activeElement: null,
+        getElementById(id) {
+            return options.elementsById && Object.prototype.hasOwnProperty.call(options.elementsById, id)
+                ? options.elementsById[id]
+                : null;
+        },
         addEventListener(type, fn) {
             if (!docListeners.has(type)) docListeners.set(type, []);
             docListeners.get(type).push(fn);
@@ -104,6 +109,7 @@ function createShellHarness(options = {}) {
         ArcadeAudio: {
             stopSpeech() { stopSpeechCalls++; }
         },
+        ArcadeProfile: options.ArcadeProfile,
         setTimeout(fn, ms) {
             const id = nextTimerId++;
             activeTimeouts.set(id, { fn, ms });
@@ -445,6 +451,62 @@ test('ArcadeShell.renderPracticeBanner manages visibility, count text, and hideW
     });
     assert.strictEqual(banner.classList.contains('hidden'), false);
     assert.strictEqual(banner.innerText, '🎯 Practice Missed Words (2 queued)');
+});
+
+test('ArcadeShell.isSkillFastTracked delegates to ArcadeProfile with stringified grade and safe fallbacks', () => {
+    const calls = [];
+    const h = createShellHarness({
+        ArcadeProfile: {
+            isFastTrackActive(skillId, gradeStr) {
+                calls.push([skillId, gradeStr]);
+                return skillId === 'math_fractions' && gradeStr === '5';
+            }
+        }
+    });
+
+    assert.strictEqual(h.ArcadeShell.isSkillFastTracked('math_fractions', 5), true);
+    assert.strictEqual(h.ArcadeShell.isSkillFastTracked('math_fractions', '4'), false);
+    assert.deepStrictEqual(calls, [
+        ['math_fractions', '5'],
+        ['math_fractions', '4']
+    ]);
+
+    const hNoProfile = createShellHarness();
+    assert.strictEqual(hNoProfile.ArcadeShell.isSkillFastTracked('math_fractions', 5), false);
+});
+
+test('ArcadeShell.updateFastTrackHud toggles hidden on element object, default id, or custom id', () => {
+    const defaultBadge = createFakeElement('SPAN', ['hidden']);
+    const customBadge = createFakeElement('SPAN', ['hidden']);
+    const directEl = createFakeElement('SPAN', ['hidden']);
+    const h = createShellHarness({
+        elementsById: {
+            'fast-track-hud-badge': defaultBadge,
+            'custom-ft-badge': customBadge
+        }
+    });
+
+    // Default ID lookup
+    h.ArcadeShell.updateFastTrackHud(true);
+    assert.strictEqual(defaultBadge.classList.contains('hidden'), false);
+    h.ArcadeShell.updateFastTrackHud(false);
+    assert.strictEqual(defaultBadge.classList.contains('hidden'), true);
+
+    // Custom ID lookup
+    h.ArcadeShell.updateFastTrackHud(true, 'custom-ft-badge');
+    assert.strictEqual(customBadge.classList.contains('hidden'), false);
+    h.ArcadeShell.updateFastTrackHud(false, 'custom-ft-badge');
+    assert.strictEqual(customBadge.classList.contains('hidden'), true);
+
+    // Direct element reference
+    h.ArcadeShell.updateFastTrackHud(true, directEl);
+    assert.strictEqual(directEl.classList.contains('hidden'), false);
+    h.ArcadeShell.updateFastTrackHud(false, directEl);
+    assert.strictEqual(directEl.classList.contains('hidden'), true);
+
+    // Missing ID / null element is a safe no-op
+    h.ArcadeShell.updateFastTrackHud(true, 'missing-badge');
+    h.ArcadeShell.updateFastTrackHud(true, null);
 });
 
 test('All 9 games boot cleanly inside IIFE and call ArcadeShell.create()', () => {

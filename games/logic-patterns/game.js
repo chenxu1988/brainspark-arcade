@@ -5,19 +5,6 @@
     const TIMED_SECONDS = 25;
     const TIMED_SECONDS_FT5 = 18;
 
-    function isLogicFastTracked(activeGrade) {
-        return Boolean(
-            window.ArcadeProfile &&
-            typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
-            window.ArcadeProfile.isFastTrackActive('math_logic_patterns', String(activeGrade))
-        );
-    }
-
-    function updateFastTrackHud(show) {
-        const badge = document.getElementById('fast-track-hud-badge');
-        if (badge) badge.classList.toggle('hidden', !show);
-    }
-
     const STATION_LABELS = {
         conveyor: '🔧 SEQUENCE CONVEYOR',
         machine: '🤖 FUNCTION MACHINE',
@@ -360,7 +347,7 @@
         state.wrongThisStation = 0;
         state.locked = false;
         state.timeLeft = state.fastTrackG5Tier ? TIMED_SECONDS_FT5 : TIMED_SECONDS;
-        updateFastTrackHud(Boolean(station.isFastTrack || state.fastTrackG5Tier));
+        window.ArcadeShell.updateFastTrackHud(Boolean(station.isFastTrack || state.fastTrackG5Tier));
 
         els.stationBadge.textContent = (station.isMissedReplay ? '🎯 SMART REVIEW · ' : '') + (STATION_LABELS[station.station] || 'STATION');
         els.stationCounter.textContent = `Station ${state.stationIndex + 1} of ${TOTAL_STATIONS}`;
@@ -566,10 +553,10 @@
 
         const logicDb = window.ArcadeDB && window.ArcadeDB.logic;
         const gNum = Number(grade);
-        const ftActive = !state.practiceMissedMode && isLogicFastTracked(gNum);
+        const ftActive = !state.practiceMissedMode && window.ArcadeShell.isSkillFastTracked('math_logic_patterns', gNum);
         state.fastTrackG5Tier = gNum === 5 && ftActive;
         state.skillBreakdown = {};
-        updateFastTrackHud(state.fastTrackG5Tier);
+        window.ArcadeShell.updateFastTrackHud(state.fastTrackG5Tier);
 
         let stations = logicDb
             ? logicDb.generateRun(gNum, { count: TOTAL_STATIONS, missedEntries, recentKeys })
@@ -656,7 +643,7 @@
             state.timerHandle = null;
             state.skillBreakdown = {};
             state.fastTrackG5Tier = false;
-            updateFastTrackHud(false);
+            window.ArcadeShell.updateFastTrackHud(false);
             if (sound.bgmController) sound.bgmController.stop();
             updateMenuBanners();
             updateHUD();
@@ -704,7 +691,7 @@
             }
             state.skillBreakdown = {};
             state.fastTrackG5Tier = false;
-            updateFastTrackHud(false);
+            window.ArcadeShell.updateFastTrackHud(false);
 
             els.endMedal.textContent = result.mastery.medal;
             els.endTitle.textContent = `${result.mastery.label.toUpperCase()}!`;

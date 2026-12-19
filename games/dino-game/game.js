@@ -156,20 +156,6 @@ function getDinoGradeNum(gradeKey) {
     return null;
 }
 
-function isTypingFastTracked(gradeStr) {
-    if (!gradeStr) return false;
-    return Boolean(
-        window.ArcadeProfile &&
-        typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
-        window.ArcadeProfile.isFastTrackActive('ela_typing_spelling', gradeStr)
-    );
-}
-
-function updateFastTrackHud(show) {
-    const badge = document.getElementById('fast-track-hud-badge');
-    if (badge) badge.classList.toggle('hidden', !show);
-}
-
 function updatePracticeBanner() {
     window.ArcadeShell.renderPracticeBanner({
         gameId: 'dino',
@@ -354,10 +340,10 @@ function startGame(drillWords = null) {
     smartReviewRun = false;
     activeGrade = gradeSelect ? gradeSelect.value : 'grade3';
     const gNum = getDinoGradeNum(activeGrade);
-    const ftActive = !practiceDrillMode && isTypingFastTracked(gNum);
+    const ftActive = !practiceDrillMode && Boolean(gNum) && window.ArcadeShell.isSkillFastTracked('ela_typing_spelling', gNum);
     fastTrackG34Active = Boolean(ftActive && (gNum === '3' || gNum === '4'));
     fastTrackG5Tier = Boolean(ftActive && gNum === '5');
-    updateFastTrackHud(fastTrackG34Active || fastTrackG5Tier);
+    window.ArcadeShell.updateFastTrackHud(fastTrackG34Active || fastTrackG5Tier);
     currentLevel = 1;
     currentSentenceIndex = 0;
     errors = 0;
@@ -520,7 +506,7 @@ function returnToMenu() {
     gamePaused = false;
     fastTrackG34Active = false;
     fastTrackG5Tier = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     updateBestBanner();
@@ -804,7 +790,7 @@ function showVictory(completed = true) {
     }
     fastTrackG34Active = false;
     fastTrackG5Tier = false;
-    updateFastTrackHud(false);
+    window.ArcadeShell.updateFastTrackHud(false);
     updateBestBanner();
 
     if (victoryTitle && victorySubtitle) {

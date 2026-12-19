@@ -17,19 +17,6 @@
         return (q && q.topic === 'geo') ? 'social_geography' : 'social_history_civics';
     }
 
-    function isSkillFastTracked(skillId, activeGrade) {
-        return Boolean(
-            window.ArcadeProfile &&
-            typeof window.ArcadeProfile.isFastTrackActive === 'function' &&
-            window.ArcadeProfile.isFastTrackActive(skillId, String(activeGrade))
-        );
-    }
-
-    function updateFastTrackHud(show) {
-        const badge = document.getElementById('fast-track-hud-badge');
-        if (badge) badge.classList.toggle('hidden', !show);
-    }
-
     const TRACKS = {
         march: {
             src: '../../assets/audio/bgm-castle.mp3',
@@ -272,7 +259,7 @@
             }
             if (q && !state.practiceMissedMode) {
                 const sid = getCastleSkillId(q);
-                const ft = isSkillFastTracked(sid, grade);
+                const ft = window.ArcadeShell.isSkillFastTracked(sid, grade);
                 if (ft && (grade === 3 || grade === 4) && Math.random() < 0.5) {
                     const nextPool = bank.filter(item => item.grade === (grade + 1) && getCastleSkillId(item) === sid);
                     if (nextPool.length > 0) {
@@ -299,7 +286,7 @@
         if (!q) return;
         els.qTopic.innerText = TOPIC_LABELS[q.topic] || 'SOCIAL STUDIES';
         els.qPrompt.innerText = q.prompt;
-        updateFastTrackHud(Boolean(q.isFastTrack || state.fastTrackG5Tier));
+        window.ArcadeShell.updateFastTrackHud(Boolean(q.isFastTrack || state.fastTrackG5Tier));
         els.qChoices.innerHTML = '';
 
         q.shuffledChoices.forEach((choice, idx) => {
@@ -553,7 +540,7 @@
         }
         state.skillBreakdown = {};
         state.fastTrackG5Tier = false;
-        updateFastTrackHud(false);
+        window.ArcadeShell.updateFastTrackHud(false);
 
         els.endTitle.innerText = victory ? '🏆 CASTLE VICTORY!' : '🛡️ KEEP FELL!';
         els.endTitle.style.color = victory ? '#4ade80' : '#f87171';
@@ -646,8 +633,8 @@
         state.missed = [];
         state.skillBreakdown = {};
         const startG = Number(els.gradeSelect ? els.gradeSelect.value : 3);
-        state.fastTrackG5Tier = !state.practiceMissedMode && startG === 5 && CASTLE_SKILL_IDS.some(id => isSkillFastTracked(id, 5));
-        updateFastTrackHud(state.fastTrackG5Tier);
+        state.fastTrackG5Tier = !state.practiceMissedMode && startG === 5 && CASTLE_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, 5));
+        window.ArcadeShell.updateFastTrackHud(state.fastTrackG5Tier);
 
         buildPool();
 
@@ -671,7 +658,7 @@
         if (sound.stopSpeech) sound.stopSpeech();
         state.skillBreakdown = {};
         state.fastTrackG5Tier = false;
-        updateFastTrackHud(false);
+        window.ArcadeShell.updateFastTrackHud(false);
         updateBestBanner();
         updatePracticeMissedBanner();
     }
