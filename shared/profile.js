@@ -53,26 +53,79 @@
         { id: 'avatar_wizard', category: 'avatar', icon: '🧙‍♂️', name: 'Arcane Scholar', cost: 6 },
         { id: 'avatar_robot', category: 'avatar', icon: '🤖', name: 'Cyber Bot', cost: 7 },
         { id: 'avatar_ninja', category: 'avatar', icon: '🥷', name: 'Typing Ninja', cost: 8 },
-        { id: 'avatar_dragon', category: 'avatar', icon: '🐲', name: 'Arcade Dragon', cost: 10 }
+        { id: 'avatar_dragon', category: 'avatar', icon: '🐲', name: 'Arcade Dragon', cost: 10 },
+        { id: 'logic_brass', category: 'logic_patterns', icon: '⚙️', name: 'Brass Gearworks', cost: 6, tier: 'starter' },
+        { id: 'logic_quantum', category: 'logic_patterns', icon: '🔮', name: 'Quantum Conveyor', cost: 18, tier: 'mid' },
+        { id: 'market_neon', category: 'star_market', icon: '🛸', name: 'Nebula Counter', cost: 6, tier: 'starter' },
+        { id: 'market_gold', category: 'star_market', icon: '💰', name: 'Galactic Vault', cost: 20, tier: 'mid' },
+        { id: 'detective_trench', category: 'story_detective', icon: '🕵️', name: 'Sleuth Magnifier', cost: 6, tier: 'starter' },
+        { id: 'detective_lantern', category: 'story_detective', icon: '🏮', name: 'Archive Lantern', cost: 18, tier: 'mid' },
+        { id: 'states_compass', category: 'us_states', icon: '🧭', name: 'Brass Passport', cost: 6, tier: 'starter' },
+        { id: 'states_eagle', category: 'us_states', icon: '🦅', name: 'Eagle Atlas Cover', cost: 22, tier: 'mid' },
+        { id: 'plane_supernova', category: 'plane', icon: '🌠', name: 'Supernova Wings', cost: 35, tier: 'prestige' },
+        { id: 'dino_meteor', category: 'dino', icon: '☄️', name: 'Starlight Rex Armor', cost: 40, tier: 'prestige' },
+        { id: 'astro_celestial', category: 'astro', icon: '🌌', name: 'Celestial Star Cannon', cost: 50, tier: 'prestige' },
+        { id: 'castle_sovereign', category: 'castle', icon: '👑', name: 'Sovereign Keep Banner', cost: 60, tier: 'prestige' }
     ];
 
     const STICKER_CATALOG = [
-        { id: 'stk_la_bear', icon: '🐻', name: 'California Grizzly', theme: 'History', cost: 3 },
-        { id: 'stk_golden_poppy', icon: '🌼', name: 'California Poppy', theme: 'Science', cost: 3 },
-        { id: 'stk_redwood', icon: '🌲', name: 'Giant Redwood', theme: 'Science', cost: 3 },
-        { id: 'stk_spelling_bee', icon: '🐝', name: 'Spelling Bee Champ', theme: 'ELA', cost: 3 },
-        { id: 'stk_story_book', icon: '📚', name: 'Chapter Bookworm', theme: 'ELA', cost: 3 },
-        { id: 'stk_fraction_pie', icon: '🥧', name: 'Fraction Slice Pro', theme: 'Math', cost: 3 },
-        { id: 'stk_solar_ring', icon: '🪐', name: 'Saturn Explorer', theme: 'Science', cost: 4 },
-        { id: 'stk_water_cycle', icon: '🌧️', name: 'Water Cycle Cloud', theme: 'Science', cost: 4 },
-        { id: 'stk_volcano', icon: '🌋', name: 'Tectonic Volcano', theme: 'Science', cost: 4 },
-        { id: 'stk_gold_rush', icon: '⛏️', name: '49er Gold Pan', theme: 'History', cost: 4 },
-        { id: 'stk_mission_bell', icon: '🔔', name: 'Mission Bell', theme: 'History', cost: 4 },
-        { id: 'stk_compass', icon: '🧭', name: 'Navigator Compass', theme: 'History', cost: 4 },
-        { id: 'stk_abacus', icon: '🧮', name: 'Multiplication Ace', theme: 'Math', cost: 4 },
-        { id: 'stk_geometry_cube', icon: '🧊', name: 'Area & Volume Cube', theme: 'Math', cost: 5 },
-        { id: 'stk_liberty_quill', icon: '🪶', name: 'Constitution Quill', theme: 'History', cost: 5 },
-        { id: 'stk_rocket_trophy', icon: '🏆', name: 'LAUSD Honor Star', theme: 'Arcade', cost: 5 }
+        { id: 'stk_la_bear', icon: '🐻', name: 'California Grizzly', theme: 'History', cost: 3, tier: 'starter' },
+        { id: 'stk_golden_poppy', icon: '🌼', name: 'California Poppy', theme: 'Science', cost: 3, tier: 'starter' },
+        { id: 'stk_redwood', icon: '🌲', name: 'Giant Redwood', theme: 'Science', cost: 3, tier: 'starter' },
+        { id: 'stk_spelling_bee', icon: '🐝', name: 'Spelling Bee Champ', theme: 'ELA', cost: 3, tier: 'starter' },
+        { id: 'stk_story_book', icon: '📚', name: 'Chapter Bookworm', theme: 'ELA', cost: 3, tier: 'starter' },
+        { id: 'stk_fraction_pie', icon: '🥧', name: 'Fraction Slice Pro', theme: 'Math', cost: 3, tier: 'starter' },
+        { id: 'stk_solar_ring', icon: '🪐', name: 'Saturn Explorer', theme: 'Science', cost: 4, tier: 'starter' },
+        { id: 'stk_water_cycle', icon: '🌧️', name: 'Water Cycle Cloud', theme: 'Science', cost: 4, tier: 'starter' },
+        { id: 'stk_volcano', icon: '🌋', name: 'Tectonic Volcano', theme: 'Science', cost: 4, tier: 'starter' },
+        { id: 'stk_gold_rush', icon: '⛏️', name: '49er Gold Pan', theme: 'History', cost: 4, tier: 'starter' },
+        { id: 'stk_mission_bell', icon: '🔔', name: 'Mission Bell', theme: 'History', cost: 4, tier: 'starter' },
+        { id: 'stk_compass', icon: '🧭', name: 'Navigator Compass', theme: 'History', cost: 4, tier: 'starter' },
+        { id: 'stk_abacus', icon: '🧮', name: 'Multiplication Ace', theme: 'Math', cost: 4, tier: 'starter' },
+        { id: 'stk_geometry_cube', icon: '🧊', name: 'Area & Volume Cube', theme: 'Math', cost: 5, tier: 'starter' },
+        { id: 'stk_liberty_quill', icon: '🪶', name: 'Constitution Quill', theme: 'History', cost: 5, tier: 'starter' },
+        { id: 'stk_rocket_trophy', icon: '🏆', name: 'LAUSD Honor Star', theme: 'Arcade', cost: 5, tier: 'starter' },
+        // Mid-Tier Stickers (8–18 ⭐)
+        { id: 'stk_pacific_whale', icon: '🐋', name: 'Pacific Gray Whale', theme: 'Science', cost: 8, tier: 'mid' },
+        { id: 'stk_condor', icon: '🦅', name: 'California Condor', theme: 'Science', cost: 9, tier: 'mid' },
+        { id: 'stk_observatory', icon: '🔭', name: 'Griffith Telescope', theme: 'Science', cost: 10, tier: 'mid' },
+        { id: 'stk_circuit_spark', icon: '⚡', name: 'Circuit Spark', theme: 'Science', cost: 10, tier: 'mid' },
+        { id: 'stk_fossil_amber', icon: '🦖', name: 'La Brea Fossil', theme: 'Science', cost: 12, tier: 'mid' },
+        { id: 'stk_story_lantern', icon: '🔍', name: 'Mystery Magnifier', theme: 'ELA', cost: 10, tier: 'mid' },
+        { id: 'stk_grammar_owl', icon: '🦉', name: 'Grammar Owl', theme: 'ELA', cost: 12, tier: 'mid' },
+        { id: 'stk_poetry_scroll', icon: '📜', name: 'Storyteller Scroll', theme: 'ELA', cost: 14, tier: 'mid' },
+        { id: 'stk_pattern_gear', icon: '⚙️', name: 'Pattern Clockwork', theme: 'Math', cost: 12, tier: 'mid' },
+        { id: 'stk_decimal_gem', icon: '💎', name: 'Decimal Prism', theme: 'Math', cost: 14, tier: 'mid' },
+        { id: 'stk_golden_gate', icon: '🌉', name: 'Golden Gate Arch', theme: 'History', cost: 16, tier: 'mid' },
+        { id: 'stk_state_passport', icon: '🗺️', name: '50-State Atlas', theme: 'History', cost: 18, tier: 'mid' },
+        // Prestige Stickers (25–50 ⭐)
+        { id: 'stk_comet_rider', icon: '☄️', name: 'Halley Comet Rider', theme: 'Science', cost: 25, tier: 'prestige' },
+        { id: 'stk_aurora_crown', icon: '🌌', name: 'Aurora Borealis', theme: 'Science', cost: 30, tier: 'prestige' },
+        { id: 'stk_golden_quill', icon: '✒️', name: 'Master Author Pen', theme: 'ELA', cost: 30, tier: 'prestige' },
+        { id: 'stk_infinity_medal', icon: '♾️', name: 'Math Infinity Crest', theme: 'Math', cost: 35, tier: 'prestige' },
+        { id: 'stk_sierra_peak', icon: '🏔️', name: 'Mount Whitney Summit', theme: 'History', cost: 35, tier: 'prestige' },
+        { id: 'stk_star_ship', icon: '🚀', name: 'Voyager Flagship', theme: 'Arcade', cost: 40, tier: 'prestige' },
+        { id: 'stk_phoenix_crest', icon: '🔥', name: '100-Day Phoenix', theme: 'Arcade', cost: 45, tier: 'prestige' },
+        { id: 'stk_luminary_sun', icon: '☀️', name: '180-Day Luminary Seal', theme: 'Arcade', cost: 50, tier: 'prestige' }
+    ];
+
+    const STREAK_MILESTONES = Object.freeze([
+        Object.freeze({ days: 7, bonus: 5 }),
+        Object.freeze({ days: 14, bonus: 10 }),
+        Object.freeze({ days: 30, bonus: 15 }),
+        Object.freeze({ days: 60, bonus: 25 }),
+        Object.freeze({ days: 100, bonus: 40 }),
+        Object.freeze({ days: 180, bonus: 60 })
+    ]);
+
+    const STICKER_BOARD_SLOTS = 8;
+
+    const BOARD_THEMES = [
+        { id: 'coast', icon: '🏖️', name: 'California Coast', desc: 'Sunny Pacific cove & boardwalk', cost: 0, tier: 'starter' },
+        { id: 'space', icon: '🌌', name: 'Space Lab', desc: 'Deep-space observatory deck', cost: 15, tier: 'mid' },
+        { id: 'trophy_wall', icon: '🏛️', name: 'Arcade Trophy Wall', desc: 'Champion oak & gold display', cost: 25, tier: 'mid' },
+        { id: 'redwood_camp', icon: '🌲', name: 'Redwood Trail Camp', desc: 'Sierra pines under twilight stars', cost: 40, tier: 'prestige' },
+        { id: 'golden_observatory', icon: '🔭', name: 'Golden Observatory', desc: 'Prestige celestia dome hall', cost: 75, tier: 'prestige' }
     ];
 
     const DAILY_QUEST_REWARD = 2;
@@ -169,7 +222,7 @@
         };
     }
 
-    const DEFAULT_EQUIPPED = { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null };
+    const DEFAULT_EQUIPPED = { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null, logic_patterns: null, star_market: null, story_detective: null, us_states: null };
     const CORE_FREE_FEATURES = new Set([
         'core_games',
         'grade_3',
@@ -335,6 +388,127 @@
         return out;
     }
 
+    const LEITNER_INTERVAL_DAYS = Object.freeze([1, 3, 7, 14, 30]);
+    const MASTERY_SCHEDULE_LIMIT = 500;
+
+    function normalizeMasteryScheduleEntry(rawKey, raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        const key = String(raw.key || rawKey || '').trim();
+        if (!key) return null;
+        const gameId = String(raw.gameId || '').trim() || 'unknown';
+        const gradeKey = normalizeGradeKey(raw.grade);
+        const grade = gradeKey ? Number(gradeKey) : null;
+        if (!grade) return null;
+        const standard = typeof raw.standard === 'string' ? raw.standard.trim().toUpperCase() : '';
+        const skillId = typeof raw.skillId === 'string' ? raw.skillId.trim() : '';
+        const rawBox = Number(raw.box);
+        const box = Number.isFinite(rawBox) ? Math.max(1, Math.min(5, Math.round(rawBox))) : 1;
+        const rawStreak = Number(raw.streak);
+        const streak = Number.isFinite(rawStreak) && rawStreak > 0 ? Math.round(rawStreak) : 0;
+        const rawCorrect = Number(raw.correctCount);
+        const correctCount = Number.isFinite(rawCorrect) && rawCorrect > 0 ? Math.round(rawCorrect) : 0;
+        const rawMiss = Number(raw.missCount);
+        const missCount = Number.isFinite(rawMiss) && rawMiss > 0 ? Math.round(rawMiss) : 0;
+        const lastReviewedAt = typeof raw.lastReviewedAt === 'string' ? raw.lastReviewedAt : '';
+        const nextDueAt = typeof raw.nextDueAt === 'string' ? raw.nextDueAt : '';
+        return {
+            key,
+            gameId,
+            grade,
+            standard,
+            skillId,
+            box,
+            streak,
+            correctCount,
+            missCount,
+            lastReviewedAt,
+            nextDueAt
+        };
+    }
+
+    function enforceMasteryScheduleCap(scheduleMap) {
+        const entries = Object.values(scheduleMap);
+        if (entries.length <= MASTERY_SCHEDULE_LIMIT) return scheduleMap;
+        const evictCount = entries.length - MASTERY_SCHEDULE_LIMIT;
+        const sorted = entries.slice().sort((a, b) => {
+            const aBox5 = a.box === 5 ? 0 : 1;
+            const bBox5 = b.box === 5 ? 0 : 1;
+            if (aBox5 !== bBox5) return aBox5 - bBox5;
+            const tsDiff = parseTimestamp(a.lastReviewedAt) - parseTimestamp(b.lastReviewedAt);
+            if (tsDiff !== 0) return tsDiff;
+            return a.key.localeCompare(b.key);
+        });
+        const toEvict = new Set(sorted.slice(0, evictCount).map((e) => e.key));
+        const capped = {};
+        entries.forEach((e) => {
+            if (!toEvict.has(e.key)) capped[e.key] = e;
+        });
+        return capped;
+    }
+
+    function normalizeMasterySchedule(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+        const out = {};
+        Object.keys(raw).forEach((rawKey) => {
+            const entry = normalizeMasteryScheduleEntry(rawKey, raw[rawKey]);
+            if (entry) out[entry.key] = entry;
+        });
+        return enforceMasteryScheduleCap(out);
+    }
+
+    function createDefaultStickerBoard() {
+        return {
+            theme: 'coast',
+            unlockedThemes: ['coast'],
+            slots: Array(STICKER_BOARD_SLOTS).fill(null)
+        };
+    }
+
+    function normalizeStickerBoard(raw, ownedStickers) {
+        const base = createDefaultStickerBoard();
+        const validThemeIds = new Set(BOARD_THEMES.map(t => t.id));
+        const ownedSet = new Set(Array.isArray(ownedStickers) ? ownedStickers : []);
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+
+        const unlockedSet = new Set(['coast']);
+        if (Array.isArray(raw.unlockedThemes)) {
+            raw.unlockedThemes.forEach((id) => {
+                const clean = String(id || '').trim();
+                if (validThemeIds.has(clean)) unlockedSet.add(clean);
+            });
+        }
+        const rawTheme = String(raw.theme || '').trim();
+        const theme = (validThemeIds.has(rawTheme) && unlockedSet.has(rawTheme)) ? rawTheme : 'coast';
+
+        const slots = Array(STICKER_BOARD_SLOTS).fill(null);
+        if (Array.isArray(raw.slots)) {
+            const placed = new Set();
+            for (let i = 0; i < STICKER_BOARD_SLOTS; i++) {
+                const sid = raw.slots[i];
+                if (typeof sid === 'string' && sid && ownedSet.has(sid) && !placed.has(sid)) {
+                    slots[i] = sid;
+                    placed.add(sid);
+                }
+            }
+        }
+        return {
+            theme,
+            unlockedThemes: Array.from(unlockedSet),
+            slots
+        };
+    }
+
+    function normalizeMilestonesClaimed(raw) {
+        if (!Array.isArray(raw)) return [];
+        const validDays = new Set(STREAK_MILESTONES.map(m => m.days));
+        const seen = new Set();
+        raw.forEach((v) => {
+            const n = Number(v);
+            if (validDays.has(n)) seen.add(n);
+        });
+        return Array.from(seen).sort((a, b) => a - b);
+    }
+
     function createDefaultProfile() {
         return {
             profileId: generateProfileId(),
@@ -344,16 +518,18 @@
             badges: [],
             unlocks: [],
             stickers: [],
+            stickerBoard: createDefaultStickerBoard(),
             entitlements: [],
             equipped: { ...DEFAULT_EQUIPPED },
             settings: { ...DEFAULT_SETTINGS },
-            streak: { count: 0, lastPlayDate: null, graceWeek: null },
+            streak: { count: 0, lastPlayDate: null, graceWeek: null, milestonesClaimed: [] },
             sessions: { count: 0, lastPlayedAt: null },
             questsCompleted: 0,
             dailyQuests: createDefaultDailyQuests(),
             games: {},
             gameData: {},
             mastery: {},
+            masterySchedule: {},
             skillStats: {},
             standardStats: {},
             missedLog: [],
@@ -376,7 +552,13 @@
             profileId,
             classCode: normalizeClassCode(parsed.classCode),
             updatedAt,
-            streak: { count: 0, lastPlayDate: null, graceWeek: null, ...(parsed.streak || {}) },
+            streak: {
+                count: 0,
+                lastPlayDate: null,
+                graceWeek: null,
+                ...(parsed.streak || {}),
+                milestonesClaimed: normalizeMilestonesClaimed(parsed.streak && parsed.streak.milestonesClaimed)
+            },
             sessions: { count: 0, lastPlayedAt: null, ...(parsed.sessions || {}) },
             questsCompleted: Math.max(0, Number(parsed.questsCompleted) || 0),
             dailyQuests: normalizeDailyQuests(parsed.dailyQuests),
@@ -385,11 +567,13 @@
             games: parsed.games || {},
             gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
             mastery: (parsed.mastery && typeof parsed.mastery === 'object') ? parsed.mastery : {},
+            masterySchedule: normalizeMasterySchedule(parsed.masterySchedule),
             skillStats: normalizeSkillStats(parsed.skillStats),
             standardStats: normalizeStandardStats(parsed.standardStats),
             badges: dedupeStrings(parsed.badges),
             unlocks: dedupeStrings(parsed.unlocks),
             stickers: dedupeStrings(parsed.stickers),
+            stickerBoard: normalizeStickerBoard(parsed.stickerBoard, dedupeStrings(parsed.stickers)),
             entitlements: normalizeEntitlements(parsed.entitlements),
             missedLog: Array.isArray(parsed.missedLog) ? parsed.missedLog : [],
             clearedMissed: normalizeClearedMissed(parsed.clearedMissed)
@@ -667,7 +851,22 @@
         if (profile.streak.count >= 7 && unlockBadgeInProfile(profile, 'streak_7')) {
             unlocked.push('streak_7');
         }
-        return unlocked;
+
+        const claimed = normalizeMilestonesClaimed(profile.streak.milestonesClaimed);
+        const claimedSet = new Set(claimed);
+        let milestoneStars = 0;
+        const milestonesAwarded = [];
+        STREAK_MILESTONES.forEach((m) => {
+            if (profile.streak.count >= m.days && !claimedSet.has(m.days)) {
+                claimedSet.add(m.days);
+                profile.stars = (Number(profile.stars) || 0) + m.bonus;
+                milestoneStars += m.bonus;
+                milestonesAwarded.push(m.days);
+            }
+        });
+        profile.streak.milestonesClaimed = Array.from(claimedSet).sort((a, b) => a - b);
+
+        return { badges: unlocked, milestoneStars, milestonesAwarded };
     }
 
     function getStreakGraceStatus(now = new Date()) {
@@ -932,7 +1131,10 @@
         { tier: 2, name: 'Star Explorer', icon: '🌟', minXp: 80, nextXp: 200 },
         { tier: 3, name: 'Galactic Scholar', icon: '🔭', minXp: 200, nextXp: 400 },
         { tier: 4, name: 'Master Architect', icon: '🏛️', minXp: 400, nextXp: 700 },
-        { tier: 5, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: null }
+        { tier: 5, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: 1200 },
+        { tier: 6, name: 'Cosmic Pioneer', icon: '🌌', minXp: 1200, nextXp: 2000 },
+        { tier: 7, name: 'Grand Scholar', icon: '🎓', minXp: 2000, nextXp: 3000 },
+        { tier: 8, name: '180-Day Luminary', icon: '☀️', minXp: 3000, nextXp: null }
     ];
 
     function summarizeMastery(profile) {
@@ -1196,6 +1398,101 @@
         };
     }
 
+    function recordScheduleUpdates(profile, defaultGameId, defaultGradeKey, scheduleUpdates, sessionDate) {
+        if (!Array.isArray(scheduleUpdates) || scheduleUpdates.length === 0) return;
+        if (!profile.masterySchedule || typeof profile.masterySchedule !== 'object') {
+            profile.masterySchedule = {};
+        }
+        const sessionMs = sessionDate instanceof Date ? sessionDate.getTime() : Date.now();
+        const sessionIso = new Date(sessionMs).toISOString();
+
+        scheduleUpdates.forEach((raw) => {
+            if (!raw || typeof raw !== 'object') return;
+            const key = String(raw.key || '').trim();
+            if (!key) return;
+            const gameId = String(raw.gameId || defaultGameId || '').trim() || 'unknown';
+            const gradeKey = normalizeGradeKey(raw.grade !== undefined && raw.grade !== null ? raw.grade : defaultGradeKey);
+            if (!gradeKey) return;
+            const grade = Number(gradeKey);
+            const isCorrect = Boolean(raw.correct);
+            const prev = profile.masterySchedule[key] || null;
+
+            let nextBox;
+            let nextStreak;
+            let nextIntervalDays;
+            if (isCorrect) {
+                const prevBox = prev ? prev.box : 0;
+                nextBox = Math.min(5, prevBox + 1);
+                nextStreak = (prev ? prev.streak : 0) + 1;
+                nextIntervalDays = LEITNER_INTERVAL_DAYS[nextBox - 1];
+            } else {
+                const prevBox = prev ? prev.box : 1;
+                nextBox = prevBox <= 2 ? 1 : prevBox - 1;
+                nextStreak = 0;
+                nextIntervalDays = LEITNER_INTERVAL_DAYS[0];
+            }
+
+            const standard = typeof raw.standard === 'string' && raw.standard.trim()
+                ? raw.standard.trim().toUpperCase()
+                : (prev ? prev.standard : '');
+            const skillId = typeof raw.skillId === 'string' && raw.skillId.trim()
+                ? raw.skillId.trim()
+                : (prev ? prev.skillId : '');
+
+            profile.masterySchedule[key] = {
+                key,
+                gameId,
+                grade,
+                standard,
+                skillId,
+                box: nextBox,
+                streak: nextStreak,
+                correctCount: (prev ? prev.correctCount : 0) + (isCorrect ? 1 : 0),
+                missCount: (prev ? prev.missCount : 0) + (isCorrect ? 0 : 1),
+                lastReviewedAt: sessionIso,
+                nextDueAt: new Date(sessionMs + nextIntervalDays * 86400000).toISOString()
+            };
+        });
+
+        profile.masterySchedule = enforceMasteryScheduleCap(profile.masterySchedule);
+    }
+
+    function getDueScheduleItems(options = {}) {
+        const opts = (options && typeof options === 'object') ? options : {};
+        const profile = resolveProfileFromOptions(opts);
+        const gameId = opts.gameId ? String(opts.gameId).trim() : null;
+        const gradeKey = (opts.grade === null || opts.grade === undefined) ? null : normalizeGradeKey(opts.grade);
+        const filterGrade = gradeKey ? Number(gradeKey) : null;
+        const nowDate = opts.now instanceof Date ? opts.now : (opts.now ? new Date(opts.now) : new Date());
+        const nowMs = nowDate.getTime();
+        const limit = (typeof opts.limit === 'number' && opts.limit > 0) ? Math.floor(opts.limit) : null;
+
+        const schedule = (profile.masterySchedule && typeof profile.masterySchedule === 'object')
+            ? profile.masterySchedule
+            : {};
+
+        const due = Object.values(schedule).filter((entry) => {
+            if (!entry || typeof entry !== 'object') return false;
+            if (gameId && entry.gameId !== gameId) return false;
+            if (filterGrade !== null && Number(entry.grade) !== filterGrade) return false;
+            return parseTimestamp(entry.nextDueAt) <= nowMs;
+        });
+
+        due.sort((a, b) => {
+            const dueDiff = parseTimestamp(a.nextDueAt) - parseTimestamp(b.nextDueAt);
+            if (dueDiff !== 0) return dueDiff;
+            if (a.box !== b.box) return a.box - b.box;
+            return String(a.key).localeCompare(String(b.key));
+        });
+
+        return limit !== null ? due.slice(0, limit) : due;
+    }
+
+    function getMasterySchedule(options = {}) {
+        const profile = resolveProfileFromOptions(options);
+        return { ...(profile.masterySchedule || {}) };
+    }
+
     function getSkillPerformance(skillId, options = {}) {
         const cleanId = String(skillId || '').trim();
         const opts = (options && typeof options === 'object') ? options : {};
@@ -1300,6 +1597,7 @@
             masteryThresholds = null,
             skillBreakdown = null,
             standardBreakdown = null,
+            scheduleUpdates = null,
             now = new Date()
         } = options;
 
@@ -1311,7 +1609,8 @@
         const store = loadStore();
         const activeUser = store.activeUser;
         const profile = normalizeProfile(store.users[activeUser]);
-        const streakBadgesUnlocked = updateStreak(profile, sessionDate);
+        const streakResult = updateStreak(profile, sessionDate);
+        const streakBadgesUnlocked = streakResult.badges;
         ensureDailyQuests(profile, activeUser, sessionDate);
 
         profile.sessions.count += 1;
@@ -1354,11 +1653,14 @@
         logMissedItems(profile, gameId, missedItems);
         recordSkillBreakdown(profile, gameId, gradeKey, skillBreakdown, sessionDate.toISOString());
         recordStandardBreakdown(profile, standardBreakdown, sessionDate.toISOString());
+        recordScheduleUpdates(profile, gameId, gradeKey, scheduleUpdates, sessionDate);
         commitProfile(store, activeUser, profile);
 
         return {
             starsEarned,
             questStarsEarned: questResult.questStarsEarned,
+            streakMilestoneStars: streakResult.milestoneStars,
+            streakMilestonesAwarded: streakResult.milestonesAwarded,
             dailyChestAwarded: questResult.dailyChestAwarded,
             completedQuests: questResult.completedQuests,
             newlyUnlocked,
@@ -1442,6 +1744,75 @@
         }
         profile.stars -= sticker.cost;
         profile.stickers.push(stickerId);
+        saveProfile(profile);
+        return { ok: true, profile };
+    }
+
+    function purchaseBoardTheme(themeId) {
+        const theme = BOARD_THEMES.find(t => t.id === themeId);
+        if (!theme) return { ok: false, reason: 'Theme not found' };
+        const profile = loadProfile();
+        const board = normalizeStickerBoard(profile.stickerBoard, profile.stickers);
+        if (board.unlockedThemes.includes(themeId)) {
+            board.theme = themeId;
+            profile.stickerBoard = board;
+            saveProfile(profile);
+            return { ok: true, profile };
+        }
+        if (profile.stars < theme.cost) {
+            return { ok: false, reason: 'Not enough stars', profile };
+        }
+        profile.stars -= theme.cost;
+        board.unlockedThemes.push(themeId);
+        board.theme = themeId;
+        profile.stickerBoard = board;
+        saveProfile(profile);
+        return { ok: true, profile };
+    }
+
+    function setStickerBoardTheme(themeId) {
+        const theme = BOARD_THEMES.find(t => t.id === themeId);
+        if (!theme) return { ok: false, reason: 'Theme not found' };
+        const profile = loadProfile();
+        const board = normalizeStickerBoard(profile.stickerBoard, profile.stickers);
+        if (!board.unlockedThemes.includes(themeId)) {
+            return { ok: false, reason: 'Theme locked', profile };
+        }
+        board.theme = themeId;
+        profile.stickerBoard = board;
+        saveProfile(profile);
+        return { ok: true, profile };
+    }
+
+    function placeStickerOnBoard(slotIndex, stickerId) {
+        const idx = Number(slotIndex);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= STICKER_BOARD_SLOTS) {
+            return { ok: false, reason: 'Invalid slot index' };
+        }
+        const sid = String(stickerId || '').trim();
+        const profile = loadProfile();
+        if (!sid || !profile.stickers.includes(sid)) {
+            return { ok: false, reason: 'Sticker not owned', profile };
+        }
+        const board = normalizeStickerBoard(profile.stickerBoard, profile.stickers);
+        for (let i = 0; i < board.slots.length; i++) {
+            if (board.slots[i] === sid) board.slots[i] = null;
+        }
+        board.slots[idx] = sid;
+        profile.stickerBoard = board;
+        saveProfile(profile);
+        return { ok: true, profile };
+    }
+
+    function removeStickerFromBoard(slotIndex) {
+        const idx = Number(slotIndex);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= STICKER_BOARD_SLOTS) {
+            return { ok: false, reason: 'Invalid slot index' };
+        }
+        const profile = loadProfile();
+        const board = normalizeStickerBoard(profile.stickerBoard, profile.stickers);
+        board.slots[idx] = null;
+        profile.stickerBoard = board;
         saveProfile(profile);
         return { ok: true, profile };
     }
@@ -1677,10 +2048,51 @@
             standardStats[code] = { attempts, correct, lastSeen };
         });
 
+        // MasterySchedule: union keys, prefer newer lastReviewedAt (tie-break on higher attempts), enforce 500 cap
+        const masteryScheduleRaw = {};
+        const scheduleKeys = new Set([
+            ...Object.keys(local.masterySchedule || {}),
+            ...Object.keys(remote.masterySchedule || {})
+        ]);
+        scheduleKeys.forEach((k) => {
+            const le = (local.masterySchedule && local.masterySchedule[k]) || null;
+            const re = (remote.masterySchedule && remote.masterySchedule[k]) || null;
+            if (le && !re) {
+                masteryScheduleRaw[k] = { ...le };
+            } else if (re && !le) {
+                masteryScheduleRaw[k] = { ...re };
+            } else if (le && re) {
+                const lts = parseTimestamp(le.lastReviewedAt);
+                const rts = parseTimestamp(re.lastReviewedAt);
+                if (rts > lts) {
+                    masteryScheduleRaw[k] = { ...re };
+                } else if (lts > rts) {
+                    masteryScheduleRaw[k] = { ...le };
+                } else {
+                    const lAttempts = (Number(le.correctCount) || 0) + (Number(le.missCount) || 0);
+                    const rAttempts = (Number(re.correctCount) || 0) + (Number(re.missCount) || 0);
+                    masteryScheduleRaw[k] = rAttempts > lAttempts ? { ...re } : { ...le };
+                }
+            }
+        });
+        const masterySchedule = enforceMasteryScheduleCap(masteryScheduleRaw);
+
         const lastPlayDate = maxString(local.streak.lastPlayDate, remote.streak.lastPlayDate);
         const graceWeek = maxString(local.streak.graceWeek, remote.streak.graceWeek);
 
         const newerClassCode = remoteIsNewer ? (remote.classCode || local.classCode) : (local.classCode || remote.classCode);
+
+        const mergedStickers = unionStrings(local.stickers, remote.stickers);
+        const mergedUnlockedThemes = unionStrings(
+            local.stickerBoard && local.stickerBoard.unlockedThemes,
+            remote.stickerBoard && remote.stickerBoard.unlockedThemes
+        );
+        const preferredBoard = remoteIsNewer ? remote.stickerBoard : local.stickerBoard;
+        const mergedStickerBoard = normalizeStickerBoard({
+            theme: preferredBoard && preferredBoard.theme,
+            unlockedThemes: mergedUnlockedThemes,
+            slots: preferredBoard && preferredBoard.slots
+        }, mergedStickers);
 
         return normalizeProfile({
             profileId: local.profileId || remote.profileId,
@@ -1689,14 +2101,19 @@
             stars: Math.max(Number(local.stars) || 0, Number(remote.stars) || 0),
             badges: unionStrings(local.badges, remote.badges),
             unlocks: unionStrings(local.unlocks, remote.unlocks),
-            stickers: unionStrings(local.stickers, remote.stickers),
+            stickers: mergedStickers,
+            stickerBoard: mergedStickerBoard,
             entitlements: unionStrings(local.entitlements, remote.entitlements),
             equipped: remoteIsNewer ? { ...DEFAULT_EQUIPPED, ...remote.equipped } : { ...DEFAULT_EQUIPPED, ...local.equipped },
             settings: normalizeSettings(remoteIsNewer ? { ...local.settings, ...remote.settings } : { ...remote.settings, ...local.settings }),
             streak: {
                 count: Math.max(Number(local.streak.count) || 0, Number(remote.streak.count) || 0),
                 lastPlayDate,
-                graceWeek
+                graceWeek,
+                milestonesClaimed: normalizeMilestonesClaimed([
+                    ...(local.streak.milestonesClaimed || []),
+                    ...(remote.streak.milestonesClaimed || [])
+                ])
             },
             sessions: {
                 count: Math.max(Number(local.sessions.count) || 0, Number(remote.sessions.count) || 0),
@@ -1707,6 +2124,7 @@
             games,
             gameData,
             mastery,
+            masterySchedule,
             skillStats,
             standardStats,
             missedLog,
@@ -1777,8 +2195,13 @@
         BADGE_CATALOG,
         SHOP_ITEMS,
         STICKER_CATALOG,
+        BOARD_THEMES,
+        STICKER_BOARD_SLOTS,
+        STREAK_MILESTONES,
         SMART_REVIEW_GAMES,
         EXPLORER_RANKS,
+        LEITNER_INTERVAL_DAYS,
+        MASTERY_SCHEDULE_LIMIT,
         LocalOnlyAdapter,
         loadProfile,
         saveProfile,
@@ -1808,6 +2231,10 @@
         equipItem,
         getEquippedAvatar,
         purchaseSticker,
+        purchaseBoardTheme,
+        setStickerBoardTheme,
+        placeStickerOnBoard,
+        removeStickerFromBoard,
         getGradeParam,
         getPracticeParam,
         computeMasteryStars,
@@ -1817,6 +2244,8 @@
         getSkillPerformance,
         getAllSkillPerformance,
         getStandardStats,
+        getDueScheduleItems,
+        getMasterySchedule,
         getSkillWeights,
         pickWeightedSkill,
         isFastTrackActive,

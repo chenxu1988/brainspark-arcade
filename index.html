@@ -532,7 +532,7 @@
         <span id="hub-streak" class="arcade-pill arcade-streak-pill">🔥 0-Day Streak</span>
         <span id="hub-streak-grace" class="streak-grace-badge" title="1-day weekly streak grace freeze: missing 1 day keeps your streak alive once per week.">🛡️ Grace Ready</span>
         <span id="hub-badges-count" class="arcade-pill">🏆 0/16 Badges</span>
-        <button id="open-stickers-btn" class="arcade-btn" type="button">📓 Stickers (0/16)</button>
+        <button id="open-stickers-btn" class="arcade-btn" type="button">🏆 Trophy Room (0/36)</button>
         <button id="open-shop-btn" class="arcade-btn secondary" type="button">🛍️ Star Shop</button>
         <button id="bgm-toggle" class="arcade-btn secondary active" type="button">🎵 Music: On</button>
         <button id="open-voice-btn" class="arcade-btn secondary" type="button">🗣️ Voice</button>
@@ -562,6 +562,15 @@
         <div id="quest-drawer" class="quest-drawer" aria-hidden="true">
             <div id="quest-list" class="quest-list"></div>
         </div>
+    </section>
+
+    <section id="trophy-room-strip" class="trophy-strip" aria-label="Trophy Room Preview">
+        <div class="trophy-strip-left">
+            <span id="trophy-strip-theme" class="trophy-strip-title">🏖️ California Coast</span>
+            <div id="trophy-strip-slots" class="trophy-strip-slots" data-board-theme="coast" aria-label="Placed Stickers Preview"></div>
+            <span id="trophy-strip-meta" class="trophy-strip-meta">0/8 placed · 0/36 stickers</span>
+        </div>
+        <button id="open-trophy-strip-btn" class="arcade-btn secondary" type="button">🏆 Open Trophy Room</button>
     </section>
 
     <div class="filter-row arcade-tabs" role="tablist" aria-label="Subject Filter" style="margin-bottom: 10px;">
@@ -917,18 +926,62 @@
         </div>
     </div>
 
-    <!-- Collectible Sticker Album Modal -->
+    <!-- Interactive Trophy Room & Sticker Board Modal -->
     <div id="sticker-modal" class="arcade-modal" aria-hidden="true">
-        <div class="arcade-modal-card">
+        <div class="arcade-modal-card trophy-modal-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-                <h2 style="margin: 0; color: var(--arcade-blue);">📓 Collectible Sticker Album</h2>
-                <span id="sticker-stars-pill" class="arcade-pill arcade-star-pill">⭐ 0 Stars</span>
+                <h2 style="margin: 0; color: var(--arcade-blue);">🏆 Trophy Room &amp; Sticker Board</h2>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span id="sticker-progress-pill" class="arcade-pill">0/36 Stickers</span>
+                    <span id="sticker-stars-pill" class="arcade-pill arcade-star-pill">⭐ 0 Stars</span>
+                </div>
             </div>
-            <div class="sticker-album-summary">
-                <p style="margin: 0; color: var(--arcade-muted); font-size: 0.9rem;">Collect LAUSD Grade 3–5 themed stickers with your Stars!</p>
-                <span id="sticker-progress-pill" class="arcade-pill">0/16 Collected</span>
+
+            <div class="trophy-tabs" role="tablist" aria-label="Trophy Room Sections">
+                <button id="trophy-tab-board" class="trophy-tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="trophy-panel-board" data-trophy-tab="board">🎨 Sticker Board</button>
+                <button id="trophy-tab-shop" class="trophy-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="trophy-panel-shop" data-trophy-tab="shop">🛍️ Sticker Shop</button>
+                <button id="trophy-tab-medals" class="trophy-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="trophy-panel-medals" data-trophy-tab="medals">🏅 Medals &amp; Badges</button>
             </div>
-            <div id="sticker-grid" class="sticker-grid"></div>
+
+            <div id="trophy-panel-board" class="trophy-tab-panel" role="tabpanel" aria-labelledby="trophy-tab-board">
+                <div id="board-theme-bar" class="board-theme-bar" aria-label="Board Themes"></div>
+                <div id="sticker-board-stage" class="sticker-board-stage" data-board-theme="coast">
+                    <div class="sticker-board-header">
+                        <span id="board-stage-title">🏖️ California Coast</span>
+                        <span id="board-stage-count">0/8 Placed</span>
+                    </div>
+                    <div id="sticker-board-slots" class="sticker-board-slots" role="group" aria-label="Sticker Board Slots"></div>
+                </div>
+                <div class="sticker-tray-header">
+                    <span id="sticker-board-hint" aria-live="polite">Select a sticker below, then click or press Enter on any slot — or drag onto the board.</span>
+                    <button id="clear-sticker-selection-btn" class="arcade-btn secondary hidden" type="button" style="padding:4px 10px;font-size:0.76rem;">Cancel Selection</button>
+                </div>
+                <div id="sticker-tray" class="sticker-tray" aria-label="Unlocked Stickers Tray"></div>
+            </div>
+
+            <div id="trophy-panel-shop" class="trophy-tab-panel hidden" role="tabpanel" aria-labelledby="trophy-tab-shop">
+                <div class="sticker-album-summary">
+                    <p style="margin: 0; color: var(--arcade-muted); font-size: 0.9rem;">Collect Starter, Mid-Tier, and Prestige stickers with your Stars, then display them on your Sticker Board!</p>
+                </div>
+                <div id="sticker-grid" class="sticker-grid"></div>
+            </div>
+
+            <div id="trophy-panel-medals" class="trophy-tab-panel hidden" role="tabpanel" aria-labelledby="trophy-tab-medals">
+                <div class="report-rank-card" style="margin-top:0;">
+                    <div class="report-rank-top">
+                        <span id="trophy-rank-name" class="report-rank-name">🚀 Rookie Cadet</span>
+                        <span id="trophy-rank-xp" class="report-rank-xp">0 / 80 XP</span>
+                    </div>
+                    <div id="trophy-rank-bar" class="arcade-xp-bar large" role="progressbar" aria-label="Explorer Rank XP Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <span id="trophy-rank-bar-fill" class="arcade-xp-fill" style="width: 0%;"></span>
+                    </div>
+                </div>
+                <div class="report-section-title" id="trophy-medals-heading">Mastery Medals (0/36)</div>
+                <div id="trophy-medals-grid" class="trophy-medals-grid"></div>
+                <div class="report-section-title" id="trophy-badges-heading">Milestone Badges (0/19)</div>
+                <div id="trophy-badges-wrap" class="trophy-badges-wrap"></div>
+            </div>
+
             <div class="modal-actions" style="justify-content: flex-end;">
                 <button id="close-sticker-btn" class="arcade-btn" type="button">Done</button>
             </div>
@@ -1026,7 +1079,7 @@
             document.getElementById('hub-streak').innerText = `🔥 ${profile.streak.count || 0}-Day Streak`;
             document.getElementById('hub-badges-count').innerText = `🏆 ${profile.badges.length}/${catalog.length} Badges`;
             const stickersBtn = document.getElementById('open-stickers-btn');
-            if (stickersBtn) stickersBtn.innerText = `📓 Stickers (${stickerCount}/${stickerCatalog.length})`;
+            if (stickersBtn) stickersBtn.innerText = `🏆 Trophy Room (${stickerCount}/${stickerCatalog.length})`;
 
             if (window.ArcadeProfile && window.ArcadeProfile.computeExplorerRank) {
                 const rank = window.ArcadeProfile.computeExplorerRank(profile);
@@ -1120,6 +1173,7 @@
 
             renderPracticeLauncher(document.getElementById('hub-practice-banner'), profile.missedLog || [], true);
             renderHubAdaptiveBadges(profile);
+            renderTrophyPreviewStrip(profile);
             renderDailyQuests();
         }
 
@@ -1152,12 +1206,13 @@
             return QUEST_GAME_META.science_explorer;
         }
 
-        function buildGameHref(baseHref, isPractice) {
+        function buildGameHref(baseHref, isPractice, isMission) {
             const params = new URLSearchParams();
             if (isPractice) params.set('practice', 'missed');
             if (activeGrade === '3' || activeGrade === '4' || activeGrade === '5') {
                 params.set('grade', activeGrade);
             }
+            if (isMission) params.set('mission', '1');
             const qs = params.toString();
             return qs ? `${baseHref}?${qs}` : baseHref;
         }
@@ -1259,16 +1314,20 @@
                 const cta = document.createElement('a');
                 cta.className = 'spotlight-cta grade-aware-link';
                 cta.dataset.baseHref = meta.href;
+                cta.dataset.mission = '1';
                 if (isPracticeQuest) cta.dataset.practice = 'missed';
-                cta.href = buildGameHref(meta.href, isPracticeQuest);
+                cta.href = buildGameHref(meta.href, isPracticeQuest, true);
+                const missionLabel = doneCount === 0
+                    ? 'Start Daily Mission →'
+                    : `Continue Daily Mission (${doneCount}/${quests.length}) →`;
                 if (sameAsSmartTarget) {
                     cta.id = 'spotlight-smart-review';
-                    cta.textContent = `🎯 SMART REVIEW (${smartTarget.total}) →`;
-                    cta.title = `Review ${smartTarget.count} missed item${smartTarget.count === 1 ? '' : 's'} in ${meta.name}`;
+                    cta.textContent = `🎯 ${missionLabel}`;
+                    cta.title = `Daily Mission Stop ${doneCount + 1}/${quests.length}: Review ${smartTarget.count} missed item${smartTarget.count === 1 ? '' : 's'} in ${meta.name}`;
                 } else {
-                    cta.textContent = isPracticeQuest
-                        ? `SMART REVIEW ${meta.name.toUpperCase()} →`
-                        : `PLAY ${meta.name.toUpperCase()} →`;
+                    cta.id = 'spotlight-daily-mission';
+                    cta.textContent = `🚀 ${missionLabel}`;
+                    cta.title = `Daily Mission Stop ${doneCount + 1}/${quests.length}: ${meta.name}`;
                 }
                 actions.appendChild(cta);
 
@@ -1352,8 +1411,9 @@
                     const link = document.createElement('a');
                     link.className = 'quest-launch-link grade-aware-link';
                     link.dataset.baseHref = meta.href;
+                    link.dataset.mission = '1';
                     if (isPracticeQuest) link.dataset.practice = 'missed';
-                    link.href = buildGameHref(meta.href, isPracticeQuest);
+                    link.href = buildGameHref(meta.href, isPracticeQuest, true);
                     link.textContent = isPracticeQuest ? `Smart Review ${meta.name} →` : `Launch ${meta.name} →`;
                     card.appendChild(link);
                 }
@@ -1890,7 +1950,7 @@
             });
             document.querySelectorAll('.grade-aware-link').forEach(link => {
                 const baseHref = link.dataset.baseHref || link.getAttribute('href').split('?')[0];
-                link.setAttribute('href', buildGameHref(baseHref, link.dataset.practice === 'missed'));
+                link.setAttribute('href', buildGameHref(baseHref, link.dataset.practice === 'missed', link.dataset.mission === '1'));
             });
             document.querySelectorAll('.mastery-chip[data-grade]').forEach(chip => {
                 chip.classList.toggle('active-grade', chip.dataset.grade === activeGrade);
@@ -2039,13 +2099,333 @@
         });
 
         const stickerModal = document.getElementById('sticker-modal');
+        let activeTrophyTab = 'board';
+        let selectedStickerId = null;
+
+        function getBoardThemeMeta(themeId) {
+            const themes = (window.ArcadeProfile && Array.isArray(window.ArcadeProfile.BOARD_THEMES))
+                ? window.ArcadeProfile.BOARD_THEMES
+                : [];
+            return themes.find(t => t.id === themeId) || themes[0] || { id: 'coast', icon: '🏖️', name: 'California Coast', cost: 0 };
+        }
+
+        function getStickerMeta(stickerId) {
+            const catalog = (window.ArcadeProfile && Array.isArray(window.ArcadeProfile.STICKER_CATALOG))
+                ? window.ArcadeProfile.STICKER_CATALOG
+                : [];
+            return catalog.find(s => s.id === stickerId) || null;
+        }
+
+        function renderTrophyPreviewStrip(profileInput) {
+            const slotsEl = document.getElementById('trophy-strip-slots');
+            const themeEl = document.getElementById('trophy-strip-theme');
+            const metaEl = document.getElementById('trophy-strip-meta');
+            if (!slotsEl || !window.ArcadeProfile) return;
+            const profile = profileInput || window.ArcadeProfile.loadProfile();
+            const board = profile.stickerBoard || { theme: 'coast', unlockedThemes: ['coast'], slots: Array(8).fill(null) };
+            const themeMeta = getBoardThemeMeta(board.theme);
+            const catalog = Array.isArray(window.ArcadeProfile.STICKER_CATALOG) ? window.ArcadeProfile.STICKER_CATALOG : [];
+            const ownedCount = Array.isArray(profile.stickers) ? profile.stickers.length : 0;
+            const placedCount = (board.slots || []).filter(Boolean).length;
+
+            if (themeEl) themeEl.textContent = `${themeMeta.icon} ${themeMeta.name}`;
+            if (metaEl) metaEl.textContent = `${placedCount}/${(board.slots || []).length || 8} placed · ${ownedCount}/${catalog.length} stickers`;
+
+            slotsEl.dataset.boardTheme = themeMeta.id;
+            slotsEl.innerHTML = '';
+            (board.slots || []).forEach((sid, idx) => {
+                const slot = document.createElement('span');
+                const meta = sid ? getStickerMeta(sid) : null;
+                slot.className = `trophy-strip-slot${meta ? ' filled' : ''}`;
+                slot.textContent = meta ? meta.icon : '·';
+                slot.title = meta ? `Slot ${idx + 1}: ${meta.name}` : `Slot ${idx + 1}: Empty`;
+                slotsEl.appendChild(slot);
+            });
+        }
+
+        function setTrophyTab(tabId) {
+            activeTrophyTab = tabId || 'board';
+            document.querySelectorAll('.trophy-tab-btn').forEach(btn => {
+                const isActive = btn.dataset.trophyTab === activeTrophyTab;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+            ['board', 'shop', 'medals'].forEach(key => {
+                const panel = document.getElementById(`trophy-panel-${key}`);
+                if (panel) panel.classList.toggle('hidden', key !== activeTrophyTab);
+            });
+        }
+
+        function renderTrophyBoardTab(profile) {
+            const themes = Array.isArray(window.ArcadeProfile.BOARD_THEMES) ? window.ArcadeProfile.BOARD_THEMES : [];
+            const board = profile.stickerBoard || { theme: 'coast', unlockedThemes: ['coast'], slots: Array(8).fill(null) };
+            const unlockedThemes = new Set(board.unlockedThemes || ['coast']);
+            const activeTheme = getBoardThemeMeta(board.theme);
+
+            if (selectedStickerId && !(profile.stickers || []).includes(selectedStickerId)) {
+                selectedStickerId = null;
+            }
+
+            // Theme bar
+            const themeBar = document.getElementById('board-theme-bar');
+            if (themeBar) {
+                themeBar.innerHTML = '';
+                themes.forEach(theme => {
+                    const isUnlocked = unlockedThemes.has(theme.id);
+                    const isActive = board.theme === theme.id;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `board-theme-btn${isActive ? ' active' : ''}${isUnlocked ? '' : ' locked'}`;
+                    if (isUnlocked) {
+                        btn.textContent = `${theme.icon} ${theme.name}${isActive ? ' ✓' : ''}`;
+                        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                        btn.addEventListener('click', () => {
+                            window.ArcadeProfile.setStickerBoardTheme(theme.id);
+                            renderHub();
+                            renderStickerModal();
+                        });
+                    } else {
+                        btn.textContent = `${theme.icon} ${theme.name} (${theme.cost} ⭐)`;
+                        btn.disabled = profile.stars < theme.cost;
+                        btn.title = theme.desc || `Unlock ${theme.name}`;
+                        btn.addEventListener('click', () => {
+                            const res = window.ArcadeProfile.purchaseBoardTheme(theme.id);
+                            if (res && res.ok) {
+                                renderHub();
+                                renderStickerModal();
+                            }
+                        });
+                    }
+                    themeBar.appendChild(btn);
+                });
+            }
+
+            // Stage & 8 fixed slots
+            const stage = document.getElementById('sticker-board-stage');
+            const stageTitle = document.getElementById('board-stage-title');
+            const stageCount = document.getElementById('board-stage-count');
+            const slotsContainer = document.getElementById('sticker-board-slots');
+            const placedCount = (board.slots || []).filter(Boolean).length;
+            if (stage) stage.dataset.boardTheme = activeTheme.id;
+            if (stageTitle) stageTitle.textContent = `${activeTheme.icon} ${activeTheme.name}`;
+            if (stageCount) stageCount.textContent = `${placedCount}/${board.slots.length} Placed`;
+
+            if (slotsContainer) {
+                slotsContainer.innerHTML = '';
+                board.slots.forEach((sid, idx) => {
+                    const meta = sid ? getStickerMeta(sid) : null;
+                    const slotBtn = document.createElement('button');
+                    slotBtn.type = 'button';
+                    slotBtn.className = `board-slot-btn${meta ? ' occupied' : ''}${selectedStickerId ? ' ready-to-place' : ''}`;
+                    slotBtn.dataset.slotIndex = String(idx);
+
+                    if (meta) {
+                        slotBtn.draggable = true;
+                        slotBtn.setAttribute('aria-label', selectedStickerId
+                            ? `Slot ${idx + 1}, currently ${meta.name}. Press Enter to place selected sticker here.`
+                            : `Slot ${idx + 1}: ${meta.name}. Press Enter to remove from board.`);
+                        const emojiEl = document.createElement('span');
+                        emojiEl.className = 'board-slot-emoji';
+                        emojiEl.textContent = meta.icon;
+                        const labelEl = document.createElement('span');
+                        labelEl.className = 'board-slot-label';
+                        labelEl.textContent = meta.name;
+                        slotBtn.appendChild(emojiEl);
+                        slotBtn.appendChild(labelEl);
+
+                        slotBtn.addEventListener('dragstart', (e) => {
+                            if (e.dataTransfer) {
+                                e.dataTransfer.setData('text/plain', meta.id);
+                                e.dataTransfer.effectAllowed = 'move';
+                            }
+                        });
+                    } else {
+                        slotBtn.setAttribute('aria-label', selectedStickerId
+                            ? `Empty Slot ${idx + 1}. Press Enter to place selected sticker here.`
+                            : `Empty Slot ${idx + 1}. Select a sticker from your tray first.`);
+                        const emojiEl = document.createElement('span');
+                        emojiEl.className = 'board-slot-emoji';
+                        emojiEl.style.opacity = '0.35';
+                        emojiEl.textContent = '＋';
+                        const labelEl = document.createElement('span');
+                        labelEl.className = 'board-slot-label';
+                        labelEl.textContent = `Slot ${idx + 1}`;
+                        slotBtn.appendChild(emojiEl);
+                        slotBtn.appendChild(labelEl);
+                    }
+
+                    slotBtn.addEventListener('click', () => {
+                        if (selectedStickerId) {
+                            const res = window.ArcadeProfile.placeStickerOnBoard(idx, selectedStickerId);
+                            if (res && res.ok) {
+                                selectedStickerId = null;
+                                renderHub();
+                                renderStickerModal();
+                            }
+                        } else if (meta) {
+                            const res = window.ArcadeProfile.removeStickerFromBoard(idx);
+                            if (res && res.ok) {
+                                renderHub();
+                                renderStickerModal();
+                            }
+                        }
+                    });
+
+                    slotBtn.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        slotBtn.classList.add('drag-over');
+                    });
+                    slotBtn.addEventListener('dragleave', () => {
+                        slotBtn.classList.remove('drag-over');
+                    });
+                    slotBtn.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        slotBtn.classList.remove('drag-over');
+                        const droppedId = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+                        if (droppedId) {
+                            const res = window.ArcadeProfile.placeStickerOnBoard(idx, droppedId);
+                            if (res && res.ok) {
+                                selectedStickerId = null;
+                                renderHub();
+                                renderStickerModal();
+                            }
+                        }
+                    });
+
+                    slotsContainer.appendChild(slotBtn);
+                });
+            }
+
+            // Hint + Cancel selection button
+            const hintEl = document.getElementById('sticker-board-hint');
+            const cancelBtn = document.getElementById('clear-sticker-selection-btn');
+            const selectedMeta = selectedStickerId ? getStickerMeta(selectedStickerId) : null;
+            if (hintEl) {
+                hintEl.textContent = selectedMeta
+                    ? `Placing ${selectedMeta.icon} ${selectedMeta.name}: click or press Enter on any slot (1–8).`
+                    : 'Select a sticker below, then click or press Enter on any slot — or drag onto the board. Click a placed sticker to remove it.';
+            }
+            if (cancelBtn) {
+                cancelBtn.classList.toggle('hidden', !selectedMeta);
+            }
+
+            // Unlocked Stickers Tray
+            const tray = document.getElementById('sticker-tray');
+            if (tray) {
+                tray.innerHTML = '';
+                const ownedIds = Array.isArray(profile.stickers) ? profile.stickers : [];
+                const placedSet = new Set((board.slots || []).filter(Boolean));
+                if (ownedIds.length === 0) {
+                    const empty = document.createElement('span');
+                    empty.style.cssText = 'font-size:0.85rem;color:var(--arcade-muted);';
+                    empty.textContent = 'No stickers unlocked yet — open the Sticker Shop tab to collect your first sticker!';
+                    tray.appendChild(empty);
+                } else {
+                    ownedIds.forEach(sid => {
+                        const meta = getStickerMeta(sid);
+                        if (!meta) return;
+                        const isSelected = selectedStickerId === sid;
+                        const isPlaced = placedSet.has(sid);
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `tray-sticker-btn${isSelected ? ' selected' : ''}${isPlaced ? ' placed' : ''}`;
+                        btn.draggable = true;
+                        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+                        btn.textContent = `${meta.icon} ${meta.name}${isPlaced ? ' ★' : ''}`;
+                        btn.addEventListener('click', () => {
+                            selectedStickerId = isSelected ? null : sid;
+                            renderTrophyBoardTab(profile);
+                        });
+                        btn.addEventListener('dragstart', (e) => {
+                            if (e.dataTransfer) {
+                                e.dataTransfer.setData('text/plain', sid);
+                                e.dataTransfer.effectAllowed = 'move';
+                            }
+                        });
+                        tray.appendChild(btn);
+                    });
+                }
+            }
+        }
+
+        function renderTrophyMedalsTab(profile) {
+            if (window.ArcadeProfile.computeExplorerRank) {
+                const rank = window.ArcadeProfile.computeExplorerRank(profile);
+                renderRankProgress(rank, {
+                    labelEl: document.getElementById('trophy-rank-name'),
+                    xpEl: document.getElementById('trophy-rank-xp'),
+                    barEl: document.getElementById('trophy-rank-bar'),
+                    fillEl: document.getElementById('trophy-rank-bar-fill'),
+                    xpText: rank.isMaxRank
+                        ? `${rank.xp} XP · Max Rank Reached!`
+                        : `${rank.xp} / ${rank.nextXp} XP · Next: ${rank.nextRankName}`
+                });
+            }
+
+            const medalsGrid = document.getElementById('trophy-medals-grid');
+            const medalsHeading = document.getElementById('trophy-medals-heading');
+            let earnedMedals = 0;
+            const gameIds = Object.keys(QUEST_GAME_META);
+            if (medalsGrid) {
+                medalsGrid.innerHTML = '';
+                gameIds.forEach(gameId => {
+                    const meta = QUEST_GAME_META[gameId];
+                    const ranks = window.ArcadeProfile.getMasteryRanks ? window.ArcadeProfile.getMasteryRanks(gameId) : {};
+                    const card = document.createElement('div');
+                    card.className = 'trophy-medal-card';
+
+                    const title = document.createElement('div');
+                    title.className = 'trophy-medal-title';
+                    title.textContent = `${meta.icon} ${meta.name}`;
+                    card.appendChild(title);
+
+                    const row = document.createElement('div');
+                    row.className = 'mastery-row';
+                    ['3', '4', '5'].forEach(g => {
+                        const r = ranks[g];
+                        if (r) earnedMedals += 1;
+                        const chip = document.createElement('span');
+                        chip.className = `mastery-chip${r ? ` rank-${r}` : ''}`;
+                        chip.textContent = r ? `G${g} ${RANK_MEDAL[r]}` : `G${g} —`;
+                        row.appendChild(chip);
+                    });
+                    card.appendChild(row);
+                    medalsGrid.appendChild(card);
+                });
+            }
+            if (medalsHeading) {
+                medalsHeading.textContent = `Mastery Medals (${earnedMedals}/${gameIds.length * 3})`;
+            }
+
+            const badgesWrap = document.getElementById('trophy-badges-wrap');
+            const badgesHeading = document.getElementById('trophy-badges-heading');
+            const catalog = Array.isArray(window.ArcadeProfile.BADGE_CATALOG) ? window.ArcadeProfile.BADGE_CATALOG : [];
+            if (badgesHeading) {
+                badgesHeading.textContent = `Milestone Badges (${(profile.badges || []).length}/${catalog.length})`;
+            }
+            if (badgesWrap) {
+                badgesWrap.innerHTML = '';
+                catalog.forEach(badge => {
+                    const unlocked = (profile.badges || []).includes(badge.id);
+                    const el = document.createElement('span');
+                    el.className = `arcade-badge ${unlocked ? 'unlocked' : 'locked'}`;
+                    el.title = badge.desc;
+                    el.textContent = `${badge.icon} ${badge.name}`;
+                    badgesWrap.appendChild(el);
+                });
+            }
+        }
+
         function renderStickerModal() {
             const profile = window.ArcadeProfile.loadProfile();
             const catalog = Array.isArray(window.ArcadeProfile.STICKER_CATALOG) ? window.ArcadeProfile.STICKER_CATALOG : [];
             const ownedSet = new Set(Array.isArray(profile.stickers) ? profile.stickers : []);
 
             document.getElementById('sticker-stars-pill').innerText = `⭐ ${profile.stars} Stars`;
-            document.getElementById('sticker-progress-pill').innerText = `${ownedSet.size}/${catalog.length} Collected`;
+            document.getElementById('sticker-progress-pill').innerText = `${ownedSet.size}/${catalog.length} Stickers`;
+
+            renderTrophyBoardTab(profile);
+            renderTrophyMedalsTab(profile);
 
             const grid = document.getElementById('sticker-grid');
             grid.innerHTML = '';
@@ -2067,15 +2447,29 @@
                 themeEl.className = 'sticker-theme';
                 themeEl.textContent = sticker.theme || 'LAUSD';
 
+                const tierEl = document.createElement('span');
+                const tier = sticker.tier || 'starter';
+                tierEl.className = `sticker-tier-badge tier-${tier}`;
+                tierEl.textContent = tier === 'prestige' ? 'Prestige' : (tier === 'mid' ? 'Mid-Tier' : 'Starter');
+
                 card.appendChild(iconEl);
                 card.appendChild(nameEl);
                 card.appendChild(themeEl);
+                card.appendChild(tierEl);
 
                 if (unlocked) {
-                    const ownedPill = document.createElement('span');
-                    ownedPill.className = 'sticker-owned-pill';
-                    ownedPill.textContent = 'Collected ✓';
-                    card.appendChild(ownedPill);
+                    const placeBtn = document.createElement('button');
+                    placeBtn.type = 'button';
+                    placeBtn.className = 'arcade-btn secondary';
+                    placeBtn.style.padding = '4px 10px';
+                    placeBtn.style.fontSize = '0.76rem';
+                    placeBtn.textContent = 'Place on Board';
+                    placeBtn.addEventListener('click', () => {
+                        selectedStickerId = sticker.id;
+                        setTrophyTab('board');
+                        renderTrophyBoardTab(window.ArcadeProfile.loadProfile());
+                    });
+                    card.appendChild(placeBtn);
                 } else {
                     const btn = document.createElement('button');
                     btn.type = 'button';
@@ -2099,14 +2493,54 @@
             });
         }
 
-        document.getElementById('open-stickers-btn').addEventListener('click', () => {
+        function openTrophyRoomModal(initialTab = 'board') {
+            selectedStickerId = null;
+            setTrophyTab(initialTab);
             renderStickerModal();
             stickerModal.classList.add('active');
             stickerModal.setAttribute('aria-hidden', 'false');
-        });
-        document.getElementById('close-sticker-btn').addEventListener('click', () => {
+        }
+
+        function closeTrophyRoomModal() {
+            selectedStickerId = null;
             stickerModal.classList.remove('active');
             stickerModal.setAttribute('aria-hidden', 'true');
+        }
+
+        document.querySelectorAll('.trophy-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setTrophyTab(btn.dataset.trophyTab || 'board');
+            });
+        });
+
+        const clearSelectionBtn = document.getElementById('clear-sticker-selection-btn');
+        if (clearSelectionBtn) {
+            clearSelectionBtn.addEventListener('click', () => {
+                selectedStickerId = null;
+                renderTrophyBoardTab(window.ArcadeProfile.loadProfile());
+            });
+        }
+
+        document.getElementById('open-stickers-btn').addEventListener('click', () => openTrophyRoomModal('board'));
+        const openTrophyStripBtn = document.getElementById('open-trophy-strip-btn');
+        if (openTrophyStripBtn) {
+            openTrophyStripBtn.addEventListener('click', () => openTrophyRoomModal('board'));
+        }
+        document.getElementById('close-sticker-btn').addEventListener('click', closeTrophyRoomModal);
+        if (stickerModal) {
+            stickerModal.addEventListener('click', (e) => {
+                if (e.target === stickerModal) closeTrophyRoomModal();
+            });
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && stickerModal && stickerModal.classList.contains('active')) {
+                if (selectedStickerId) {
+                    selectedStickerId = null;
+                    renderTrophyBoardTab(window.ArcadeProfile.loadProfile());
+                } else {
+                    closeTrophyRoomModal();
+                }
+            }
         });
 
         const playerModal = document.getElementById('player-modal');

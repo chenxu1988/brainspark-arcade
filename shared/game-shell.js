@@ -25,6 +25,45 @@
         }
     }
 
+    function isMissionMode(search) {
+        try {
+            const rawSearch = typeof search === 'string'
+                ? search
+                : (global.location ? global.location.search : '');
+            const params = new URLSearchParams(rawSearch || '');
+            return params.get('mission') === '1';
+        } catch {
+            return false;
+        }
+    }
+
+    function applyMissionEndCta(endModalEl, options = {}) {
+        const opts = (options && typeof options === 'object') ? options : {};
+        const active = typeof opts.active === 'boolean'
+            ? opts.active
+            : isMissionMode(opts.search);
+        if (!active) return 0;
+
+        const targets = [];
+        if (opts.endHubBtn) targets.push(opts.endHubBtn);
+        if (endModalEl && typeof endModalEl.querySelectorAll === 'function') {
+            const links = endModalEl.querySelectorAll('a[href$="index.html"]');
+            if (links && links.length) {
+                for (let i = 0; i < links.length; i++) {
+                    if (!targets.includes(links[i])) targets.push(links[i]);
+                }
+            }
+        }
+        targets.forEach((el) => {
+            if (!el) return;
+            el.textContent = '🏠 Back to Mission';
+            if (el.classList && typeof el.classList.add === 'function') {
+                el.classList.add('mission-return-cta');
+            }
+        });
+        return targets.length;
+    }
+
     function isEditableTarget(target) {
         if (!target) return false;
         const tag = String(target.tagName || '').toUpperCase();
@@ -60,6 +99,193 @@
         }
         if (!badgeEl || !badgeEl.classList || typeof badgeEl.classList.toggle !== 'function') return;
         badgeEl.classList.toggle('hidden', !show);
+    }
+
+    function defaultItemKey(item) {
+        if (!item || typeof item !== 'object') return '';
+        return String(item.scheduleKey || item.key || item.id || item.templateId || item.prompt || '').trim();
+    }
+
+    function matchesGrade(item, targetGrade) {
+        if (!item || typeof item !== 'object') return false;
+        if (item.grade === undefined || item.grade === null) return true;
+        return Number(item.grade) === targetGrade;
+    }
+
+    function shuffleWithRng(list, rng) {
+        const arr = list.slice();
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const tmp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = tmp;
+        }
+        return arr;
+    }
+
+    function buildPacedQueue(options = {}) {
+        const opts = (options && typeof options === 'object') ? options : {};
+        const gameId = opts.gameId ? String(opts.gameId).trim() : '';
+        const grade = parseGrade(opts.grade);
+        const count = Math.max(0, Math.floor(Number(opts.count) || 0));
+        if (count === 0) return [];
+
+        const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+        const resolveKey = typeof opts.resolveKey === 'function' ? opts.resolveKey : defaultItemKey;
+        const practiceMode = Boolean(opts.practiceMode);
+
+        const rawFresh = Array.isArray(opts.freshItems) ? opts.freshItems.filter((it) => matchesGrade(it, grade)) : [];
+        const rawMissed = Array.isArray(opts.missedItems) ? opts.missedItems.filter((it) => matchesGrade(it, grade)) : [];
+
+        let rawDue;
+        if (Array.isArray(opts.dueItems)) {
+            rawDue = opts.dueItems.filter((it) => matchesGrade(it, grade));
+        } else if (gameId && global.ArcadeProfile && typeof global.ArcadeProfile.getDueScheduleItems === 'function') {
+            const dueEntries = global.ArcadeProfile.getDueScheduleItems({
+                gameId,
+                grade,
+                now: opts.now
+            });
+            if (typeof opts.resolveDueItem === 'function') {
+                rawDue = dueEntries
+                    .map((entry) => opts.resolveDueItem(entry))
+                    .filter((it) => it && matchesGrade(it, grade));
+            } else {
+                const byKey = new Map();
+                rawFresh.forEach((it) => {
+                    const k = resolveKey(it);
+                    if (k) {
+                        byKey.set(k, it);
+                        byKey.set(`${gameId}:g${grade}:${k}`, it);
+                    }
+                    if (it.templateId) {
+                        byKey.set(`${gameId}:g${grade}:${it.templateId}`, it);
+                    }
+                });
+                rawDue = dueEntries
+                    .map((entry) => byKey.get(entry.key) || null)
+                    .filter((it) => it && matchesGrade(it, grade));
+            }
+        } else {
+            rawDue = [];
+        }
+
+        const queue = [];
+        const seen = new Set();
+
+        function tryPush(item) {
+            if (!item || queue.length >= count) return false;
+            if (!matchesGrade(item, grade)) return false;
+            const k = resolveKey(item);
+            if (k && seen.has(k)) return false;
+            if (k) seen.add(k);
+            queue.push(item);
+            return true;
+        }
+
+        if (practiceMode) {
+            for (let i = 0; i < rawMissed.length && queue.length < count; i++) {
+                tryPush(rawMissed[i]);
+            }
+            for (let i = 0; i < rawDue.length && queue.length < count; i++) {
+                tryPush(rawDue[i]);
+            }
+        } else {
+            const dueCap = Math.floor(count * 0.5);
+            let dueAdded = 0;
+            for (let i = 0; i < rawDue.length && dueAdded < dueCap && queue.length < count; i++) {
+                if (tryPush(rawDue[i])) dueAdded++;
+            }
+        }
+
+        if (queue.length < count && rawFresh.length > 0) {
+            const remainingFresh = rawFresh.filter((it) => {
+                const k = resolveKey(it);
+                return !k || !seen.has(k);
+            });
+
+            const nonFastTracked = [];
+            const fastTracked = [];
+            remainingFresh.forEach((it) => {
+                if (it.skillId && isSkillFastTracked(it.skillId, grade)) {
+                    fastTracked.push(it);
+                } else {
+                    nonFastTracked.push(it);
+                }
+            });
+
+            const fillFromPool = (pool) => {
+                if (pool.length === 0 || queue.length >= count) return;
+                const candidateSkillIds = Array.isArray(opts.skillIds) && opts.skillIds.length > 0
+                    ? opts.skillIds
+                    : Array.from(new Set(pool.map((it) => it.skillId).filter(Boolean)));
+
+                const canWeight = candidateSkillIds.length > 1 &&
+                    global.ArcadeProfile &&
+                    typeof global.ArcadeProfile.pickWeightedSkill === 'function';
+
+                if (canWeight) {
+                    const buckets = new Map();
+                    const untagged = [];
+                    pool.forEach((it) => {
+                        if (it.skillId) {
+                            if (!buckets.has(it.skillId)) buckets.set(it.skillId, []);
+                            buckets.get(it.skillId).push(it);
+                        } else {
+                            untagged.push(it);
+                        }
+                    });
+                    buckets.forEach((arr, sid) => buckets.set(sid, shuffleWithRng(arr, rng)));
+                    const shuffledUntagged = shuffleWithRng(untagged, rng);
+
+                    while (queue.length < count) {
+                        const availableSkills = candidateSkillIds.filter((sid) => {
+                            const b = buckets.get(sid);
+                            return b && b.length > 0;
+                        });
+                        if (availableSkills.length === 0) break;
+                        const pickedSkill = global.ArcadeProfile.pickWeightedSkill(availableSkills, { rng });
+                        const bucket = buckets.get(pickedSkill) || buckets.get(availableSkills[0]);
+                        const nextItem = bucket.shift();
+                        if (nextItem) tryPush(nextItem);
+                    }
+                    for (let i = 0; i < shuffledUntagged.length && queue.length < count; i++) {
+                        tryPush(shuffledUntagged[i]);
+                    }
+                } else {
+                    const shuffled = shuffleWithRng(pool, rng);
+                    for (let i = 0; i < shuffled.length && queue.length < count; i++) {
+                        tryPush(shuffled[i]);
+                    }
+                }
+            };
+
+            fillFromPool(nonFastTracked);
+            if (queue.length < count) {
+                fillFromPool(fastTracked);
+            }
+        }
+
+        return queue;
+    }
+
+    function createPacer(defaultOptions = {}) {
+        const base = (defaultOptions && typeof defaultOptions === 'object') ? { ...defaultOptions } : {};
+        return {
+            buildQueue(overrides = {}) {
+                return buildPacedQueue({ ...base, ...(overrides && typeof overrides === 'object' ? overrides : {}) });
+            },
+            getDueEntries(now) {
+                if (!base.gameId || !global.ArcadeProfile || typeof global.ArcadeProfile.getDueScheduleItems !== 'function') {
+                    return [];
+                }
+                return global.ArcadeProfile.getDueScheduleItems({
+                    gameId: base.gameId,
+                    grade: base.grade,
+                    now
+                });
+            }
+        };
     }
 
     function renderPracticeBanner(options = {}) {
@@ -127,11 +353,11 @@
         const doc = cfg.document || global.document || null;
         const modalMode = cfg.modalMode === 'active' ? 'active' : 'hidden';
 
-        const initialGrade = parseGradeFromSearch(
-            typeof cfg.search === 'string'
-                ? cfg.search
-                : (global.location ? global.location.search : '')
-        );
+        const searchStr = typeof cfg.search === 'string'
+            ? cfg.search
+            : (global.location ? global.location.search : '');
+        const initialGrade = parseGradeFromSearch(searchStr);
+        const missionActive = isMissionMode(searchStr);
 
         let state = STATES.MENU;
         let currentGrade = initialGrade;
@@ -315,6 +541,9 @@
             stopSpeechNow();
             state = STATES.ENDED;
             syncModalVisibility();
+            if (missionActive) {
+                applyMissionEndCta(els.endModal, { active: true, endHubBtn: els.endHubBtn });
+            }
             if (typeof cfg.onEnd === 'function') {
                 cfg.onEnd(result);
             }
@@ -407,11 +636,15 @@
 
         syncModalVisibility();
         syncGradeUI();
+        if (missionActive) {
+            applyMissionEndCta(els.endModal, { active: true, endHubBtn: els.endHubBtn });
+        }
 
         const api = {
             get grade() { return currentGrade; },
             set grade(val) { setGrade(val); },
             getInitialGrade() { return initialGrade; },
+            isMissionMode() { return missionActive; },
             setGrade,
             getState() { return state; },
             start,
@@ -449,9 +682,13 @@
     global.ArcadeShell = {
         STATES,
         parseGrade,
+        isMissionMode,
+        applyMissionEndCta,
         renderPracticeBanner,
         isSkillFastTracked,
         updateFastTrackHud,
+        buildPacedQueue,
+        createPacer,
         create
     };
 })(typeof window !== 'undefined' ? window : globalThis);

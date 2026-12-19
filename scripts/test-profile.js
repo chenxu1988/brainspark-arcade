@@ -530,8 +530,12 @@ test('computeExplorerRank computes XP formula and maps all 5 rank tier boundarie
         { xp: 399, name: 'Galactic Scholar', icon: '🔭', minXp: 200, nextXp: 400, isMaxRank: false },
         { xp: 400, name: 'Master Architect', icon: '🏛️', minXp: 400, nextXp: 700, isMaxRank: false },
         { xp: 699, name: 'Master Architect', icon: '🏛️', minXp: 400, nextXp: 700, isMaxRank: false },
-        { xp: 700, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: null, isMaxRank: true },
-        { xp: 950, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: null, isMaxRank: true }
+        { xp: 700, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: 1200, isMaxRank: false },
+        { xp: 1199, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: 1200, isMaxRank: false },
+        { xp: 1200, name: 'Cosmic Pioneer', icon: '🌌', minXp: 1200, nextXp: 2000, isMaxRank: false },
+        { xp: 2000, name: 'Grand Scholar', icon: '🎓', minXp: 2000, nextXp: 3000, isMaxRank: false },
+        { xp: 3000, name: '180-Day Luminary', icon: '☀️', minXp: 3000, nextXp: null, isMaxRank: true },
+        { xp: 3500, name: '180-Day Luminary', icon: '☀️', minXp: 3000, nextXp: null, isMaxRank: true }
     ];
 
     boundaries.forEach(b => {
@@ -729,20 +733,20 @@ test('Hub Profile Avatars: 6 avatars in SHOP_ITEMS, purchasable & equippable in 
     assert.strictEqual(ArcadeProfile.getEquippedAvatar(reequipped).icon, first.icon);
 });
 
-test('Collectible Sticker Album: 16 stickers in STICKER_CATALOG and purchaseSticker() idempotency & star deduction', () => {
+test('Collectible Sticker Album: 36 tiered stickers in STICKER_CATALOG and purchaseSticker() idempotency & star deduction', () => {
     const { ArcadeProfile } = createHarness();
     ArcadeProfile.switchUser('StickerKid');
 
     const catalog = ArcadeProfile.STICKER_CATALOG;
     assert.ok(Array.isArray(catalog), 'Expected STICKER_CATALOG array on ArcadeProfile');
-    assert.strictEqual(catalog.length, 16, 'Expected 16 LAUSD Grade 3-5 stickers in STICKER_CATALOG');
+    assert.strictEqual(catalog.length, 36, 'Expected 36 LAUSD Grade 3-5 stickers in STICKER_CATALOG');
 
     const ids = new Set();
     catalog.forEach(s => {
         assert.ok(s.id && !ids.has(s.id), `Duplicate or missing sticker id: ${s.id}`);
         ids.add(s.id);
         assert.ok(s.icon && s.name, `Sticker ${s.id} missing icon or name`);
-        assert.ok(s.cost >= 3 && s.cost <= 5, `Sticker ${s.id} cost ${s.cost} outside 3..5`);
+        assert.ok(s.cost >= 3 && s.cost <= 50, `Sticker ${s.id} cost ${s.cost} outside 3..50`);
     });
 
     assert.deepStrictEqual(Array.from(ArcadeProfile.loadProfile().stickers), []);
