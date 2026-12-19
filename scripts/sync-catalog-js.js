@@ -35,41 +35,36 @@ function buildWrapper(propName, data) {
     );
 }
 
+function generateTargetJs(target) {
+    const data = JSON.parse(fs.readFileSync(target.jsonPath, 'utf8'));
+    return buildWrapper(target.propName, data);
+}
+
 function generateCatalogJs() {
-    const data = JSON.parse(fs.readFileSync(TARGETS[0].jsonPath, 'utf8'));
-    return buildWrapper(TARGETS[0].propName, data);
+    return generateTargetJs(TARGETS[0]);
 }
 
 function generateSourcesJs() {
-    const data = JSON.parse(fs.readFileSync(TARGETS[1].jsonPath, 'utf8'));
-    return buildWrapper(TARGETS[1].propName, data);
+    return generateTargetJs(TARGETS[1]);
 }
 
 function writeWrappers() {
-    const out = [
-        { path: TARGETS[0].jsPath, content: generateCatalogJs() },
-        { path: TARGETS[1].jsPath, content: generateSourcesJs() }
-    ];
-    for (const item of out) {
-        fs.writeFileSync(item.path, item.content, 'utf8');
-    }
-    return out.map((item) => path.relative(rootDir, item.path));
+    return TARGETS.map((target) => {
+        fs.writeFileSync(target.jsPath, generateTargetJs(target), 'utf8');
+        return path.relative(rootDir, target.jsPath);
+    });
 }
 
 function checkSync() {
-    const expected = [
-        { jsPath: TARGETS[0].jsPath, content: generateCatalogJs() },
-        { jsPath: TARGETS[1].jsPath, content: generateSourcesJs() }
-    ];
     const outOfSync = [];
-    for (const item of expected) {
-        const rel = path.relative(rootDir, item.jsPath);
-        if (!fs.existsSync(item.jsPath)) {
+    for (const target of TARGETS) {
+        const rel = path.relative(rootDir, target.jsPath);
+        if (!fs.existsSync(target.jsPath)) {
             outOfSync.push(`${rel} (missing)`);
             continue;
         }
-        const actual = normalizeLf(fs.readFileSync(item.jsPath, 'utf8'));
-        if (actual !== normalizeLf(item.content)) {
+        const actual = normalizeLf(fs.readFileSync(target.jsPath, 'utf8'));
+        if (actual !== normalizeLf(generateTargetJs(target))) {
             outOfSync.push(rel);
         }
     }

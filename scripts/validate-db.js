@@ -10,6 +10,7 @@ const skillsPath = path.join(__dirname, '..', 'shared', 'skills.js');
 const catalogJsonPath = path.join(dbDir, 'standards-catalog.json');
 const sourcesJsonPath = path.join(dbDir, 'sources.json');
 const { checkSync } = require('./sync-catalog-js');
+const { BANNED_META_CHOICE_RE, APPROVED_LICENSES } = require('./ingest/common');
 
 const sandbox = { window: {}, Promise, Error, TypeError, Object, Array, Set, Map, JSON, Date, Math, Number, String, Boolean };
 sandbox.global = sandbox;
@@ -50,7 +51,6 @@ const catalogIndex = new Map();
 const approvedSources = new Set();
 
 const VALID_FRAMEWORKS = new Set(['CA-CCSS-Math', 'CA-CCSS-ELA', 'CA-NGSS', 'CA-HSS']);
-const APPROVED_LICENSES = new Set(['Public Domain', 'CC0-1.0', 'CC BY 4.0', 'MIT', 'BSD', 'Datamuse', 'Arcade Original']);
 
 if (!catalogData || !Array.isArray(catalogData.standards)) {
     fail('standards-catalog.json: missing standards array');
@@ -167,8 +167,6 @@ function validateProvenance(bankKey, label, itemGrade, standardVal, sourceVal, r
     const hasSrc = validateSourceValue(label, sourceVal, required);
     recordCoverage(bankKey, hasStd, hasSrc);
 }
-
-const BANNED_META_CHOICE_RE = /^(?:all|none)\s+of\s+the\s+above\.?$|^both\s+[a-d]\s+and\s+[a-d]\.?$/i;
 
 function lintMcqItem(label, choices, answerStr, explanationStr, sourceVal) {
     if (!Array.isArray(choices)) return;

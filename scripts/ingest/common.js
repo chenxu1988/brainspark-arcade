@@ -142,7 +142,41 @@ function writeOrPrint(adapterName, records, opts) {
     }
 }
 
+function runMcqAdapter(config, argv = process.argv.slice(2)) {
+    const opts = parseArgs(argv);
+    const { index: catalogIndex } = loadCatalog();
+    const { byId: sourcesById } = loadSources();
+    const raw = readFixtureOrInput(config.fixtureName, opts);
+    if (!Array.isArray(raw)) {
+        throw new Error(`Expected array of ${config.adapterName} items`);
+    }
+
+    const normalized = raw.map((item, idx) => {
+        const label = `${config.adapterName}[${idx}]`;
+        const src = validateLicense(item.source || config.defaultSource, sourcesById);
+        validateStandardForGrade(item.standard, item.grade, catalogIndex);
+        lintMcqItem(item, label);
+        const extras = typeof config.mapExtra === 'function' ? config.mapExtra(item) : {};
+        return {
+            grade: item.grade,
+            ...extras,
+            standard: String(item.standard).trim().toUpperCase(),
+            source: src.id,
+            prompt: String(item.prompt).trim(),
+            choices: item.choices.map((c) => String(c).trim()),
+            answer: String(item.answer).trim(),
+            explain: String(item.explain || item.explanation).trim()
+        };
+    });
+
+    checkGradeIsolation(normalized, (r) => r.prompt);
+    writeOrPrint(config.adapterName, normalized, opts);
+    return normalized;
+}
+
 module.exports = {
+    BANNED_META_CHOICE_RE,
+    APPROVED_LICENSES,
     loadCatalog,
     loadSources,
     validateLicense,
@@ -151,5 +185,6 @@ module.exports = {
     checkGradeIsolation,
     parseArgs,
     readFixtureOrInput,
-    writeOrPrint
+    writeOrPrint,
+    runMcqAdapter
 };
