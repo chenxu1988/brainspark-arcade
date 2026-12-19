@@ -342,30 +342,8 @@ const QUEST_BANK = [
     { grade: 5, mode: 'affixes', category: 'PREFIXES & SUFFIXES', key: 'audible', standard: 'L.5.4', source: 'princeton-wordnet', prompt: 'What does the Latin root "aud" mean in "audible"?', choices: ['Hear or sound', 'Move or push', 'Light or glow', 'Time or clock'], answer: 'Hear or sound', explain: 'The root "aud" relates to hearing; audible means loud enough to be heard.' }
 ];
 
-    function createSeededRng(seed) {
-        let s = (Number(seed) >>> 0) || 1;
-        return function nextRand() {
-            s = (s + 0x6D2B79F5) >>> 0;
-            let t = Math.imul(s ^ (s >>> 15), 1 | s);
-            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-    }
-
-    function pickOne(arr, rng) {
-        return arr[Math.floor(rng() * arr.length) % arr.length];
-    }
-
-    function shuffleCopy(arr, rng) {
-        const copy = arr.slice();
-        for (let i = copy.length - 1; i > 0; i--) {
-            const j = Math.floor(rng() * (i + 1));
-            const tmp = copy[i];
-            copy[i] = copy[j];
-            copy[j] = tmp;
-        }
-        return copy;
-    }
+    const pickOne = (arr, rng) => global.ArcadeDB.templateUtils.pickOne(arr, rng);
+    const shuffleCopy = (arr, rng) => global.ArcadeDB.templateUtils.shuffleCopy(arr, rng);
 
     const WORD_QUEST_TEMPLATES = [
         {
@@ -726,23 +704,7 @@ const QUEST_BANK = [
     ];
 
     function expandWordQuestTemplates(grade, count = 12, seed = 101) {
-        const g = Number(grade);
-        const matching = WORD_QUEST_TEMPLATES.filter((t) => t.grade === g);
-        if (matching.length === 0) return [];
-        const rng = createSeededRng(seed + g * 97);
-        const out = [];
-        const seen = new Set();
-        let guard = 0;
-        while (out.length < count && guard < count * 12) {
-            const tpl = matching[guard % matching.length];
-            const item = tpl.expand(rng);
-            guard++;
-            if (item && !seen.has(item.prompt)) {
-                seen.add(item.prompt);
-                out.push(item);
-            }
-        }
-        return out;
+        return global.ArcadeDB.templateUtils.expandTemplates(WORD_QUEST_TEMPLATES, grade, count, seed, 97);
     }
 
     global.ArcadeDB.wordQuestBank = QUEST_BANK;

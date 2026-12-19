@@ -2252,10 +2252,59 @@
         resetProfile
     };
 
-    const RESERVED_DB_KEYS = new Set(['ensureBank', 'setBankLoader', 'getBankLoader']);
+    const RESERVED_DB_KEYS = new Set(['ensureBank', 'setBankLoader', 'getBankLoader', 'templateUtils']);
     let customBankLoader = null;
 
     global.ArcadeDB = global.ArcadeDB || {};
+    if (!global.ArcadeDB.templateUtils) {
+        const createSeededRng = function createSeededRng(seed) {
+            let s = (Number(seed) >>> 0) || 1;
+            return function nextRand() {
+                s = (s + 0x6D2B79F5) >>> 0;
+                let t = Math.imul(s ^ (s >>> 15), 1 | s);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        };
+        const pickOne = function pickOne(arr, rng) {
+            return arr[Math.floor(rng() * arr.length) % arr.length];
+        };
+        const shuffleCopy = function shuffleCopy(arr, rng) {
+            const copy = arr.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                const tmp = copy[i];
+                copy[i] = copy[j];
+                copy[j] = tmp;
+            }
+            return copy;
+        };
+        const expandTemplates = function expandTemplates(templates, grade, count = 10, seed = 101, gradeSalt = 97) {
+            const g = Number(grade);
+            const matching = (Array.isArray(templates) ? templates : []).filter((t) => t && t.grade === g);
+            if (matching.length === 0) return [];
+            const rng = createSeededRng(seed + g * gradeSalt);
+            const out = [];
+            const seen = new Set();
+            let guard = 0;
+            while (out.length < count && guard < count * 12) {
+                const tpl = matching[guard % matching.length];
+                const item = tpl.expand(rng);
+                guard++;
+                if (item && !seen.has(item.prompt)) {
+                    seen.add(item.prompt);
+                    out.push(item);
+                }
+            }
+            return out;
+        };
+        global.ArcadeDB.templateUtils = Object.freeze({
+            createSeededRng,
+            pickOne,
+            shuffleCopy,
+            expandTemplates
+        });
+    }
     if (typeof global.ArcadeDB.setBankLoader !== 'function') {
         global.ArcadeDB.setBankLoader = function setBankLoader(fn) {
             if (fn === null || fn === undefined) {

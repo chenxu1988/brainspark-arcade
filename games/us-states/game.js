@@ -922,6 +922,33 @@
             drillItems: config.drillItems
         });
 
+        if (config.runType === 'quick' && config.mode === 'identify' && global.ArcadeDB && typeof global.ArcadeDB.expandUsStatesTemplates === 'function') {
+            const expanded = global.ArcadeDB.expandUsStatesTemplates(grade, 4, (Date.now() & 0xffff) + grade);
+            const tplItems = expanded
+                .map((tpl) => {
+                    const st = stateById.get(tpl.stateId);
+                    if (!st) return null;
+                    const skill = tpl.templateId.includes('capital') ? 'capital' : (tpl.templateId.includes('region') ? 'region' : 'identify');
+                    return {
+                        state: st,
+                        mode: 'identify',
+                        skill,
+                        promptKind: skill === 'capital' ? 'capital' : (skill === 'region' ? 'region' : 'state'),
+                        choices: tpl.choices,
+                        templateId: tpl.templateId,
+                        templatePrompt: tpl.prompt,
+                        templateAnswer: tpl.answer,
+                        templateExplain: tpl.explanation || tpl.explain || '',
+                        isMissedReview: false
+                    };
+                })
+                .filter(Boolean)
+                .slice(0, 3);
+            if (tplItems.length > 0 && queue.length >= tplItems.length) {
+                queue = [...tplItems, ...queue.slice(0, queue.length - tplItems.length)];
+            }
+        }
+
         if (!isExam && !isDrill && global.ArcadeShell && typeof global.ArcadeShell.buildPacedQueue === 'function' && queue.length > 1) {
             const missedPart = queue.filter((it) => it.isMissedReview);
             const freshPart = queue
@@ -1082,7 +1109,10 @@
             if (pathEl) pathEl.classList.add('target-highlight');
             placePinOnState(item.state.id);
 
-            if (item.promptKind === 'region') {
+            if (item.templatePrompt) {
+                els.promptText.textContent = item.templatePrompt;
+                els.promptSub.textContent = 'Press 1–4 or click your answer below.';
+            } else if (item.promptKind === 'region') {
                 els.promptText.textContent = 'Which US region is this highlighted state in?';
                 els.promptSub.textContent = 'Press 1–4 or click a region below.';
             } else if (item.promptKind === 'capital') {
@@ -1205,9 +1235,9 @@
         if (!item || item.mode !== 'identify') return;
 
         const chosen = item.choices[choiceIdx];
-        const expected = item.promptKind === 'region'
+        const expected = item.templateAnswer || (item.promptKind === 'region'
             ? (regionById.get(item.state.region) ? regionById.get(item.state.region).name : item.state.region)
-            : (item.promptKind === 'capital' ? item.state.capital : item.state.name);
+            : (item.promptKind === 'capital' ? item.state.capital : item.state.name));
         const isCorrect = chosen === expected;
 
         els.identifyControls.querySelectorAll('.mcq-btn').forEach((btn, idx) => {
@@ -1222,7 +1252,7 @@
             pathEl.classList.add(isCorrect ? 'correct-highlight' : 'wrong-highlight');
         }
 
-        const detail = buildFactSummary(item.state, selectedGrade);
+        const detail = item.templateExplain || buildFactSummary(item.state, selectedGrade);
         recordAnswerResult(item, { correct: isCorrect, closeMatch: false, hinted: false, detail });
     }
 

@@ -2297,30 +2297,8 @@
         }
     ];
 
-    function createReadingRng(seed) {
-        let s = (Number(seed) >>> 0) || 1;
-        return function nextRand() {
-            s = (s + 0x6D2B79F5) >>> 0;
-            let t = Math.imul(s ^ (s >>> 15), 1 | s);
-            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-    }
-
-    function pickReading(arr, rng) {
-        return arr[Math.floor(rng() * arr.length) % arr.length];
-    }
-
-    function shuffleReading(arr, rng) {
-        const copy = arr.slice();
-        for (let i = copy.length - 1; i > 0; i--) {
-            const j = Math.floor(rng() * (i + 1));
-            const tmp = copy[i];
-            copy[i] = copy[j];
-            copy[j] = tmp;
-        }
-        return copy;
-    }
+    const pickReading = (arr, rng) => global.ArcadeDB.templateUtils.pickOne(arr, rng);
+    const shuffleReading = (arr, rng) => global.ArcadeDB.templateUtils.shuffleCopy(arr, rng);
 
     const READING_TEMPLATES = [
         {
@@ -2596,23 +2574,7 @@
     ];
 
     function expandReadingTemplates(grade, count = 6, seed = 202) {
-        const g = Number(grade);
-        const matching = READING_TEMPLATES.filter((t) => t.grade === g);
-        if (matching.length === 0) return [];
-        const rng = createReadingRng(seed + g * 131);
-        const out = [];
-        const seen = new Set();
-        let guard = 0;
-        while (out.length < count && guard < count * 12) {
-            const tpl = matching[guard % matching.length];
-            const item = tpl.expand(rng);
-            guard++;
-            if (item && !seen.has(item.prompt)) {
-                seen.add(item.prompt);
-                out.push(item);
-            }
-        }
-        return out;
+        return global.ArcadeDB.templateUtils.expandTemplates(READING_TEMPLATES, grade, count, seed, 131);
     }
 
     global.ArcadeDB.readingBank = {

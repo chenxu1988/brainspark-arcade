@@ -18,11 +18,11 @@ sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 
 vm.runInNewContext(fs.readFileSync(skillsPath, 'utf8'), sandbox, { filename: 'shared/skills.js' });
+vm.runInNewContext(fs.readFileSync(profilePath, 'utf8'), sandbox, { filename: 'shared/profile.js' });
 for (const file of ['standards-catalog.js', 'sources.js', 'ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js', 'us-states-bank.js']) {
     const code = fs.readFileSync(path.join(dbDir, file), 'utf8');
     vm.runInNewContext(code, sandbox, { filename: file });
 }
-vm.runInNewContext(fs.readFileSync(profilePath, 'utf8'), sandbox, { filename: 'shared/profile.js' });
 
 const db = sandbox.window.ArcadeDB;
 const skillsApi = sandbox.window.ArcadeSkills;
@@ -558,15 +558,7 @@ if (!usBank || !Array.isArray(usBank.states)) {
 }
 
 // 9. Check CURRIC-2 Parameterized Question Templates across ELA, Science, History, and US States
-function createValRng(seed) {
-    let s = (Number(seed) >>> 0) || 1;
-    return function nextRand() {
-        s = (s + 0x6D2B79F5) >>> 0;
-        let t = Math.imul(s ^ (s >>> 15), 1 | s);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+const createValRng = db.templateUtils.createSeededRng;
 
 const templateBanks = [
     { name: 'wordQuestTemplates', list: db.wordQuestTemplates, expandFn: db.expandWordQuestTemplates },

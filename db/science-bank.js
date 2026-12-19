@@ -405,30 +405,8 @@ const SCIENCE_BANK = [
     { grade: 5, topic: 'circuits', label: 'CIRCUITS', key: 'Energy conservation circuit', prompt: 'When a battery runs a toy car until the battery dies, what happened to the battery’s energy?', choices: ['It transformed into motion, sound, and heat in the surroundings', 'It was completely destroyed into nothing', 'It vanished out of the universe', 'It turned into solid plastic'], answer: 'It transformed into motion, sound, and heat in the surroundings', explain: 'Energy is conserved—it is not destroyed, but transforms into motion, sound, and thermal energy.' }
 ];
 
-    function createSciRng(seed) {
-        let s = (Number(seed) >>> 0) || 1;
-        return function nextRand() {
-            s = (s + 0x6D2B79F5) >>> 0;
-            let t = Math.imul(s ^ (s >>> 15), 1 | s);
-            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-    }
-
-    function pickSci(arr, rng) {
-        return arr[Math.floor(rng() * arr.length) % arr.length];
-    }
-
-    function shuffleSci(arr, rng) {
-        const copy = arr.slice();
-        for (let i = copy.length - 1; i > 0; i--) {
-            const j = Math.floor(rng() * (i + 1));
-            const tmp = copy[i];
-            copy[i] = copy[j];
-            copy[j] = tmp;
-        }
-        return copy;
-    }
+    const pickSci = (arr, rng) => global.ArcadeDB.templateUtils.pickOne(arr, rng);
+    const shuffleSci = (arr, rng) => global.ArcadeDB.templateUtils.shuffleCopy(arr, rng);
 
     const SCIENCE_TEMPLATES = [
         {
@@ -778,23 +756,7 @@ const SCIENCE_BANK = [
     ];
 
     function expandScienceTemplates(grade, count = 10, seed = 303) {
-        const g = Number(grade);
-        const matching = SCIENCE_TEMPLATES.filter((t) => t.grade === g);
-        if (matching.length === 0) return [];
-        const rng = createSciRng(seed + g * 89);
-        const out = [];
-        const seen = new Set();
-        let guard = 0;
-        while (out.length < count && guard < count * 12) {
-            const tpl = matching[guard % matching.length];
-            const item = tpl.expand(rng);
-            guard++;
-            if (item && !seen.has(item.prompt)) {
-                seen.add(item.prompt);
-                out.push(item);
-            }
-        }
-        return out;
+        return global.ArcadeDB.templateUtils.expandTemplates(SCIENCE_TEMPLATES, grade, count, seed, 89);
     }
 
     global.ArcadeDB.scienceBank = SCIENCE_BANK;

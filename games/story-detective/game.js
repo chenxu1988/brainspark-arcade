@@ -896,6 +896,35 @@
                             steps.push(makeStep(passage, question, pIdx, qIdx, passage.questions.length, false));
                         });
                     });
+                    if (global.ArcadeDB && typeof global.ArcadeDB.expandReadingTemplates === 'function') {
+                        const expanded = global.ArcadeDB.expandReadingTemplates(gNum, 4, (Date.now() & 0xffff) + gNum);
+                        const matchingTpl = expanded.find((t) => genreFilter === 'mixed' || t.genre === genreFilter) || expanded[0];
+                        if (matchingTpl && Array.isArray(matchingTpl.choices)) {
+                            const quoteMatch = String(matchingTpl.prompt || '').match(/^Read:\s*"([^"]+)"\s*(.*)$/);
+                            const snippet = quoteMatch ? quoteMatch[1] : matchingTpl.prompt;
+                            const qPrompt = (quoteMatch && quoteMatch[2]) ? quoteMatch[2] : matchingTpl.prompt;
+                            const miniPassage = {
+                                id: matchingTpl.id,
+                                grade: gNum,
+                                genre: matchingTpl.genre || 'RI',
+                                title: 'Quick Case Brief',
+                                source: matchingTpl.source || 'arcade-original',
+                                sentences: [snippet]
+                            };
+                            const miniQ = {
+                                id: 'q1',
+                                skill: 'inference',
+                                type: 'mcq',
+                                standard: matchingTpl.standard,
+                                prompt: qPrompt,
+                                choices: matchingTpl.choices,
+                                answerIndex: matchingTpl.answerIndex,
+                                evidenceSentences: [0],
+                                explanation: matchingTpl.explanation || matchingTpl.explain || ''
+                            };
+                            steps.push(makeStep(miniPassage, miniQ, pacedPassages.length, 0, 1, false));
+                        }
+                    }
                     runtime.runSteps = steps;
                 } else {
                     runtime.runSteps = buildNormalQueue(bank, grade, genreFilter);

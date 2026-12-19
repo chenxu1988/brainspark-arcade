@@ -144,7 +144,7 @@ function pickNextTopic(selectedTopic) {
 const ASTRO_TIER_STANDARDS = {
     3: { addsub: '3.NBT.2', multiply: '3.OA.7', divide: '3.OA.7', orderops: '3.OA.8' },
     4: { addsub: '4.NBT.4', multiply: '4.NBT.5', divide: '4.NBT.6', orderops: '4.OA.3' },
-    5: { addsub: '5.NBT.7', multiply: '5.NBT.7', divide: '5.NBT.7', orderops: '5.OA.1' }
+    5: { addsub: '5.NBT.7', multiply: '5.NBT.5', divide: '5.NBT.6', orderops: '5.OA.1' }
 };
 
 function getAstroStandard(topic, grade) {

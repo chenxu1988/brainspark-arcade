@@ -437,6 +437,28 @@
       "skillId": "math_place_value"
     },
     {
+      "code": "5.NBT.5",
+      "aliases": [
+        "5.NBT.B.5"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 5,
+      "domain": "NBT",
+      "shortTitle": "Fluently multiply multi-digit whole numbers",
+      "skillId": "math_multiplication"
+    },
+    {
+      "code": "5.NBT.6",
+      "aliases": [
+        "5.NBT.B.6"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 5,
+      "domain": "NBT",
+      "shortTitle": "Find whole-number quotients with up to four-digit dividends",
+      "skillId": "math_division"
+    },
+    {
       "code": "5.NBT.7",
       "aliases": [
         "5.NBT.B.7"
@@ -478,6 +500,17 @@
       "grade": 5,
       "domain": "MD",
       "shortTitle": "Recognize volume as an attribute of solid figures",
+      "skillId": "math_area_perimeter"
+    },
+    {
+      "code": "5.MD.5",
+      "aliases": [
+        "5.MD.C.5"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 5,
+      "domain": "MD",
+      "shortTitle": "Relate volume and area to multiplication and addition",
       "skillId": "math_area_perimeter"
     },
     {

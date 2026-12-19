@@ -169,7 +169,7 @@ function renderClockSVG(hour, minute) {
 const LIFE_TIER_STANDARDS = {
     3: { time: '3.MD.1', money: '3.MD.1', area_build: '3.MD.7', perim_calc: '3.MD.8' },
     4: { time: '4.MD.2', money: '4.MD.2', area_build: '4.MD.3', perim_calc: '4.MD.3' },
-    5: { time: '5.NBT.7', money: '5.NBT.7', area_build: '5.MD.3', perim_calc: '5.MD.3' }
+    5: { time: '5.NBT.7', money: '5.NBT.7', area_build: '5.MD.5', perim_calc: '5.MD.5' }
 };
 
 function getLifeStandard(type, grade) {
