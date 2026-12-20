@@ -1,8 +1,7 @@
 import {
-    clearSessionCookie,
     getAdultSession,
-    isSecureRequest,
-    jsonResponse
+    jsonResponse,
+    revokeSession
 } from '../_lib/auth.js';
 import { getActiveEntitlements } from '../_lib/entitlements.js';
 
@@ -42,14 +41,5 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestDelete(context) {
-    const { request, env } = context;
-    const session = await getAdultSession(request, env);
-    if (session) {
-        await env.KV.delete(`sess:${session.tokenHash}`);
-    }
-    return jsonResponse(
-        { ok: true, authenticated: false },
-        200,
-        { 'Set-Cookie': clearSessionCookie({ secure: isSecureRequest(request) }) }
-    );
+    return revokeSession(context.request, context.env);
 }

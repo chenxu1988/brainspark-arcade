@@ -2666,6 +2666,11 @@
         });
 
         renderCloudLinkSection();
+        if (window.ArcadeCloud && window.ArcadeCloud.isLinked()) {
+            window.ArcadeCloud.syncNow().then((res) => {
+                if (res && res.ok && res.merged) renderHub();
+            });
+        }
 
         document.getElementById('open-player-btn').addEventListener('click', () => {
             renderPlayerModal();

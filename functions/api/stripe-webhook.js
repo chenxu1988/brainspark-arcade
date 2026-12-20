@@ -19,6 +19,15 @@ function mapStripeStatus(stripeStatus) {
     return 'expired';
 }
 
+async function resolveAdultIdBySub(env, explicitId, subId) {
+    if (explicitId) return explicitId;
+    if (!subId) return '';
+    const found = await env.DB.prepare(
+        'SELECT adult_id FROM entitlements WHERE stripe_sub_id = ? LIMIT 1'
+    ).bind(subId).first();
+    return (found && found.adult_id) ? String(found.adult_id) : '';
+}
+
 export async function onRequestPost(context) {
     const { request, env } = context;
     if (!env.STRIPE_WEBHOOK_SECRET) {
@@ -67,14 +76,8 @@ export async function onRequestPost(context) {
             ? (obj.subscription ? String(obj.subscription) : null)
             : (obj.id ? String(obj.id) : null);
         const customerId = obj.customer ? String(obj.customer) : null;
-        let adultId = String(obj.client_reference_id || (obj.metadata && obj.metadata.adult_id) || '').trim();
-
-        if (!adultId && subId) {
-            const found = await env.DB.prepare(
-                'SELECT adult_id FROM entitlements WHERE stripe_sub_id = ? LIMIT 1'
-            ).bind(subId).first();
-            if (found && found.adult_id) adultId = found.adult_id;
-        }
+        const explicitAdultId = String(obj.client_reference_id || (obj.metadata && obj.metadata.adult_id) || '').trim();
+        const adultId = await resolveAdultIdBySub(env, explicitAdultId, subId);
 
         const priceId = extractPriceId(obj);
         const featureKeys = getEntitlementsForPrice(priceId, env);
@@ -86,6 +89,21 @@ export async function onRequestPost(context) {
             : null;
 
         if (adultId && featureKeys.length > 0) {
+            // Revoke any previously active entitlements no longer included in the updated plan (e.g. Classroom -> Family downgrade)
+            if (eventType === 'customer.subscription.updated') {
+                const { results: currentRows } = await env.DB.prepare(
+                    "SELECT feature_key FROM entitlements WHERE adult_id = ? AND status = 'active'"
+                ).bind(adultId).all();
+                const nextSet = new Set(featureKeys);
+                for (const row of currentRows || []) {
+                    if (row && row.feature_key && !nextSet.has(row.feature_key)) {
+                        await env.DB.prepare(
+                            "UPDATE entitlements SET status = 'canceled', updated_at = datetime('now') WHERE adult_id = ? AND feature_key = ?"
+                        ).bind(adultId, row.feature_key).run();
+                    }
+                }
+            }
+
             for (const featureKey of featureKeys) {
                 await env.DB.prepare(
                     `INSERT INTO entitlements (adult_id, feature_key, status, stripe_customer_id, stripe_sub_id, expires_at, updated_at)
@@ -102,13 +120,8 @@ export async function onRequestPost(context) {
         }
     } else if (eventType === 'customer.subscription.deleted') {
         const subId = obj.id ? String(obj.id) : null;
-        let adultId = String((obj.metadata && obj.metadata.adult_id) || '').trim();
-        if (!adultId && subId) {
-            const found = await env.DB.prepare(
-                'SELECT adult_id FROM entitlements WHERE stripe_sub_id = ? LIMIT 1'
-            ).bind(subId).first();
-            if (found && found.adult_id) adultId = found.adult_id;
-        }
+        const explicitAdultId = String((obj.metadata && obj.metadata.adult_id) || '').trim();
+        const adultId = await resolveAdultIdBySub(env, explicitAdultId, subId);
         if (subId) {
             await env.DB.prepare(
                 "UPDATE entitlements SET status = 'canceled', updated_at = datetime('now') WHERE stripe_sub_id = ?"

@@ -27,24 +27,32 @@ async function authorizeProfileAccess(request, env, profileRow) {
     return { authorized: false, adultSession: null };
 }
 
-export async function onRequestGet(context) {
-    const { request, env, params } = context;
+async function loadAuthorizedProfile(request, env, params) {
     const profileId = String((params && params.profileId) || '').trim();
-    if (!profileId) return jsonResponse({ error: 'profileId required' }, 400);
+    if (!profileId) return { errorResponse: jsonResponse({ error: 'profileId required' }, 400) };
 
     const row = await env.DB.prepare(
         'SELECT profile_id, class_code, adult_id, device_token_hash, snapshot_json, updated_at FROM profiles WHERE profile_id = ?'
     ).bind(profileId).first();
-    if (!row) return jsonResponse({ error: 'Profile not found' }, 404);
+    if (!row) return { errorResponse: jsonResponse({ error: 'Profile not found' }, 404) };
 
     const auth = await authorizeProfileAccess(request, env, row);
-    if (!auth.authorized) return jsonResponse({ error: 'Unauthorized' }, 401);
+    if (!auth.authorized) return { errorResponse: jsonResponse({ error: 'Unauthorized' }, 401) };
 
     const entitlements = await getActiveEntitlements(env, row.adult_id);
     if (!isEntitled(PAID_FEATURE_KEYS.CLOUD_SYNC, entitlements)) {
-        return jsonResponse({ error: 'Cloud sync entitlement required' }, 403);
+        return { errorResponse: jsonResponse({ error: 'Cloud sync entitlement required' }, 403) };
     }
 
+    return { profileId, row, auth, entitlements, errorResponse: null };
+}
+
+export async function onRequestGet(context) {
+    const { request, env, params } = context;
+    const loaded = await loadAuthorizedProfile(request, env, params);
+    if (loaded.errorResponse) return loaded.errorResponse;
+
+    const { profileId, row, auth, entitlements } = loaded;
     await env.DB.prepare(
         "UPDATE profiles SET last_active_at = datetime('now') WHERE profile_id = ?"
     ).bind(profileId).run();
@@ -72,22 +80,10 @@ export async function onRequestGet(context) {
 
 export async function onRequestPut(context) {
     const { request, env, params } = context;
-    const profileId = String((params && params.profileId) || '').trim();
-    if (!profileId) return jsonResponse({ error: 'profileId required' }, 400);
+    const loaded = await loadAuthorizedProfile(request, env, params);
+    if (loaded.errorResponse) return loaded.errorResponse;
 
-    const row = await env.DB.prepare(
-        'SELECT profile_id, class_code, adult_id, device_token_hash FROM profiles WHERE profile_id = ?'
-    ).bind(profileId).first();
-    if (!row) return jsonResponse({ error: 'Profile not found' }, 404);
-
-    const auth = await authorizeProfileAccess(request, env, row);
-    if (!auth.authorized) return jsonResponse({ error: 'Unauthorized' }, 401);
-
-    const entitlements = await getActiveEntitlements(env, row.adult_id);
-    if (!isEntitled(PAID_FEATURE_KEYS.CLOUD_SYNC, entitlements)) {
-        return jsonResponse({ error: 'Cloud sync entitlement required' }, 403);
-    }
-
+    const { profileId, auth, entitlements } = loaded;
     const body = await parseJsonBody(request);
     if (!body || typeof body !== 'object') {
         return jsonResponse({ error: 'Invalid JSON snapshot' }, 400);

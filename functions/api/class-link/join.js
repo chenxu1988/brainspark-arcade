@@ -1,5 +1,11 @@
-import { randomHex, sha256Hex } from '../_lib/crypto.js';
-import { jsonResponse, parseJsonBody } from '../_lib/auth.js';
+import { randomHex, sha256Hex, timingSafeEqual } from '../_lib/crypto.js';
+import {
+    checkRateLimit,
+    getAdultSession,
+    getBearerToken,
+    jsonResponse,
+    parseJsonBody
+} from '../_lib/auth.js';
 import {
     getActiveEntitlements,
     getSeatCapForEntitlements,
@@ -22,12 +28,10 @@ export async function onRequestPost(context) {
         request.headers.get('X-Forwarded-For') ||
         'local';
     const ipHash = await sha256Hex(clientIp.split(',')[0].trim());
-    const rlKey = `rl:join:${ipHash}`;
-    const attempts = Number((await env.KV.get(rlKey)) || 0);
-    if (attempts >= JOIN_RATE_LIMIT_MAX) {
+    const rl = await checkRateLimit(env.KV, `rl:join:${ipHash}`, JOIN_RATE_LIMIT_MAX, JOIN_RATE_LIMIT_WINDOW);
+    if (!rl.allowed) {
         return jsonResponse({ error: 'Too many join attempts. Try again in 15 minutes.' }, 429);
     }
-    await env.KV.put(rlKey, String(attempts + 1), { expirationTtl: JOIN_RATE_LIMIT_WINDOW });
 
     const body = await parseJsonBody(request);
     if (!body) return jsonResponse({ error: 'Invalid JSON body' }, 400);
@@ -55,8 +59,28 @@ export async function onRequestPost(context) {
 
     const seatCap = getSeatCapForEntitlements(entitlements);
     const existingProfile = await env.DB.prepare(
-        'SELECT profile_id, class_code, adult_id FROM profiles WHERE profile_id = ?'
+        'SELECT profile_id, class_code, adult_id, device_token_hash FROM profiles WHERE profile_id = ?'
     ).bind(profileId).first();
+
+    if (existingProfile) {
+        // Prevent cross-adult or unauthorized profile takeover
+        let authorizedRelink = false;
+        if (existingProfile.adult_id === link.adult_id) {
+            const adultSession = await getAdultSession(request, env);
+            if (adultSession && adultSession.adultId === link.adult_id) {
+                authorizedRelink = true;
+            } else {
+                const bearer = getBearerToken(request);
+                if (bearer && existingProfile.device_token_hash) {
+                    const providedHash = await sha256Hex(bearer);
+                    authorizedRelink = timingSafeEqual(providedHash, existingProfile.device_token_hash);
+                }
+            }
+        }
+        if (!authorizedRelink) {
+            return jsonResponse({ error: 'Profile ID is already linked to another device or account' }, 409);
+        }
+    }
 
     if (!existingProfile || existingProfile.class_code !== classCode) {
         let countRow;
@@ -96,12 +120,6 @@ export async function onRequestPost(context) {
              VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
         ).bind(profileId, classCode, link.adult_id, tokenHash, snapshotJson).run();
     }
-
-    await env.KV.put(
-        `class:${classCode}`,
-        JSON.stringify({ adultId: link.adult_id, entitlements }),
-        { expirationTtl: 3600 }
-    );
 
     return jsonResponse({
         ok: true,

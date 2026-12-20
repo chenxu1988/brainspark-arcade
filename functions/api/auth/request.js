@@ -1,5 +1,5 @@
 import { randomDigits, sha256Hex } from '../_lib/crypto.js';
-import { jsonResponse, parseJsonBody } from '../_lib/auth.js';
+import { checkRateLimit, jsonResponse, parseJsonBody } from '../_lib/auth.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_TTL_SECONDS = 600; // 10 minutes
@@ -49,12 +49,10 @@ export async function onRequestPost(context) {
     const emailHash = await sha256Hex(rawEmail);
 
     // Rate-limit OTP requests per email hash
-    const rlKey = `rl:otp:${emailHash}`;
-    const attempts = Number((await env.KV.get(rlKey)) || 0);
-    if (attempts >= OTP_RATE_LIMIT_MAX) {
+    const rl = await checkRateLimit(env.KV, `rl:otp:${emailHash}`, OTP_RATE_LIMIT_MAX, OTP_RATE_LIMIT_WINDOW);
+    if (!rl.allowed) {
         return jsonResponse({ error: 'Too many code requests. Please wait 15 minutes.' }, 429);
     }
-    await env.KV.put(rlKey, String(attempts + 1), { expirationTtl: OTP_RATE_LIMIT_WINDOW });
 
     const code = randomDigits(6);
     const codeHash = await sha256Hex(code);

@@ -101,6 +101,27 @@ export function getBearerToken(request) {
     return match ? match[1] : null;
 }
 
+export async function revokeSession(request, env) {
+    const session = await getAdultSession(request, env);
+    if (session) {
+        await env.KV.delete(`sess:${session.tokenHash}`);
+    }
+    return jsonResponse(
+        { ok: true, authenticated: false },
+        200,
+        { 'Set-Cookie': clearSessionCookie({ secure: isSecureRequest(request) }) }
+    );
+}
+
+export async function checkRateLimit(kv, key, maxAttempts, ttlSeconds) {
+    const attempts = Number((await kv.get(key)) || 0);
+    if (attempts >= maxAttempts) {
+        return { allowed: false, attempts };
+    }
+    await kv.put(key, String(attempts + 1), { expirationTtl: ttlSeconds });
+    return { allowed: true, attempts: attempts + 1 };
+}
+
 export async function parseJsonBody(request) {
     try {
         const text = await request.text();

@@ -582,6 +582,88 @@ test('cloud-adapter: HTTP joinClassCode -> StorageAdapter sync -> ArcadeDB.ensur
     assert.strictEqual(sb.ArcadeDB.getBankLoader(), null);
 });
 
+test('security & billing regressions: cross-adult profile hijack 409, Classroom->Family downgrade revokes teacher_dashboard, and key parity', async () => {
+    const classJoinFn = await importFn('functions/api/class-link/join.js');
+    const webhookFn = await importFn('functions/api/stripe-webhook.js');
+    const entLib = await importFn('functions/api/_lib/entitlements.js');
+    const cryptoLib = await importFn('functions/api/_lib/crypto.js');
+
+    const DB = createMockD1();
+    const KV = createMockKV();
+    const env = {
+        DB,
+        KV,
+        STRIPE_WEBHOOK_SECRET: 'whsec_reg_123',
+        STRIPE_PRICE_FAMILY: 'price_fam',
+        STRIPE_PRICE_CLASSROOM: 'price_cls'
+    };
+
+    // Seed two adults with class codes and active Classroom entitlements
+    await DB.prepare("INSERT INTO adults (id, email_hash) VALUES ('adult-a', 'hash-a'), ('adult-b', 'hash-b')").run();
+    await DB.prepare("INSERT INTO class_links (class_code, adult_id, label) VALUES ('AAAAAA', 'adult-a', 'A'), ('BBBBBB', 'adult-b', 'B')").run();
+    for (const key of entLib.CLASSROOM_ENTITLEMENTS) {
+        await DB.prepare(
+            "INSERT INTO entitlements (adult_id, feature_key, status, stripe_sub_id) VALUES ('adult-a', ?, 'active', 'sub_a'), ('adult-b', ?, 'active', 'sub_b')"
+        ).bind(key, key).run();
+    }
+
+    // Adult A links profile-victim
+    const joinA = await classJoinFn.onRequestPost({
+        request: new Request('https://arcade.example/api/class-link/join', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.50' },
+            body: JSON.stringify({ classCode: 'AAAAAA', profileId: 'profile-victim-1' })
+        }),
+        env
+    });
+    assert.strictEqual(joinA.status, 200);
+
+    // Adult B attempts to hijack profile-victim-1 -> 409 Conflict
+    const hijackB = await classJoinFn.onRequestPost({
+        request: new Request('https://arcade.example/api/class-link/join', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.51' },
+            body: JSON.stringify({ classCode: 'BBBBBB', profileId: 'profile-victim-1' })
+        }),
+        env
+    });
+    assert.strictEqual(hijackB.status, 409);
+
+    // Classroom -> Family downgrade revokes teacher_dashboard
+    const downgradePayload = JSON.stringify({
+        id: 'evt_downgrade_1',
+        type: 'customer.subscription.updated',
+        data: {
+            object: {
+                id: 'sub_a',
+                status: 'active',
+                metadata: { adult_id: 'adult-a', price_id: 'price_fam' }
+            }
+        }
+    });
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = await cryptoLib.hmacSha256Hex(env.STRIPE_WEBHOOK_SECRET, `${ts}.${downgradePayload}`);
+    const whRes = await webhookFn.onRequestPost({
+        request: new Request('https://arcade.example/api/stripe-webhook', {
+            method: 'POST',
+            headers: { 'Stripe-Signature': `t=${ts},v1=${sig}` },
+            body: downgradePayload
+        }),
+        env
+    });
+    assert.strictEqual(whRes.status, 200);
+    const activeAfter = await entLib.getActiveEntitlements(env, 'adult-a');
+    assert.ok(activeAfter.includes('cloud_sync'));
+    assert.ok(!activeAfter.includes('teacher_dashboard'));
+
+    // Parity check between shared/profile.js and functions/api/_lib/entitlements.js
+    const sb = createBrowserSandbox({ protocol: 'https:' });
+    assert.deepStrictEqual(Object.assign({}, sb.ArcadeProfile.PAID_FEATURE_KEYS), Object.assign({}, entLib.PAID_FEATURE_KEYS));
+    for (const freeKey of entLib.CORE_FREE_FEATURES) {
+        assert.strictEqual(sb.ArcadeProfile.hasEntitlement(freeKey), true, `parity mismatch for ${freeKey}`);
+    }
+});
+
 (async () => {
     let passed = 0;
     for (const t of tests) {
