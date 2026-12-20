@@ -568,7 +568,7 @@
         }
         if (res.showLabNote) {
             recordSkillAttempt(mission.skillId, false, mission.standard);
-            if (sounds) sounds.playWrong();
+            if (sounds) sounds.playError();
             const missKey = `${mission.id}:${item.key}`;
             const missRecord = {
                 key: missKey,
@@ -593,8 +593,8 @@
             spawnBurst(ANCHOR_X, ANCHOR_Y + 20, '#fde047', 16);
             addFloatText(ANCHOR_X, ANCHOR_Y + 34, `+$${res.earned} (${item.label})`, '#4ade80');
             if (sounds) {
-                if (state.streak >= 3) sounds.playStreak();
-                else sounds.playCorrect();
+                if (state.streak >= 3) sounds.playStreak(state.streak);
+                else sounds.playSuccess();
             }
         } else {
             addFloatText(ANCHOR_X, ANCHOR_Y + 34, `+$${res.earned}`, '#e2e8f0');
@@ -710,7 +710,7 @@
                 Profile.clearMissedItem('fossil_miner', `bag:${q.key || q.prompt.slice(0, 24)}`);
             }
             quizFeedback.textContent = `✅ Correct! ${bonusNote} ${q.explain || ''}`;
-            if (sounds) sounds.playCorrect();
+            if (sounds) sounds.playSuccess();
             speak(`Correct! ${q.explain || ''}`);
         } else {
             const missKey = `bag:${q.key || q.prompt.slice(0, 24)}`;
@@ -725,7 +725,7 @@
             };
             state.runMissed.push(missRec);
             quizFeedback.textContent = `❌ Answer: ${q.answer}. ${q.explain || ''} ($0 bonus)`;
-            if (sounds) sounds.playWrong();
+            if (sounds) sounds.playError();
             speak(`The answer is ${q.answer}. ${q.explain || ''}`);
         }
 

@@ -256,6 +256,15 @@ test('games/fossil-miner/game.js boots cleanly with shared modules and draws ini
         vm.runInNewContext(fs.readFileSync(full, 'utf8'), win, { filename: rel });
     }
     assert.ok(drawCalls > 0, 'Initial renderPit() must draw to canvas on boot');
+
+    // Verify every sounds.<method>() call in game.js exists on BaseSoundManager.prototype
+    const gameSrc = fs.readFileSync(path.join(rootDir, 'games', 'fossil-miner', 'game.js'), 'utf8');
+    const proto = win.ArcadeAudio.BaseSoundManager.prototype;
+    let m;
+    const re = /\bsounds\.([a-zA-Z0-9_]+)\s*\(/g;
+    while ((m = re.exec(gameSrc)) !== null) {
+        assert.strictEqual(typeof proto[m[1]], 'function', `BaseSoundManager missing method sounds.${m[1]}()`);
+    }
 });
 
 console.log(`FOSSIL MINER TESTS OK: ${passed} passed`);
