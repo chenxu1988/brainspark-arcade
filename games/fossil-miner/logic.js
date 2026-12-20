@@ -220,23 +220,39 @@
 
     function detonateTnt(items, tntItem, blastRadius) {
         const radius = Number(blastRadius) || 125;
+        const destroyedSet = new Set();
+        const queue = [tntItem];
+        if (tntItem) destroyedSet.add(tntItem);
+
+        while (queue.length > 0) {
+            const cur = queue.shift();
+            (items || []).forEach((it) => {
+                if (destroyedSet.has(it)) return;
+                if (cur && it.id === cur.id) {
+                    destroyedSet.add(it);
+                    return;
+                }
+                const dist = Math.hypot(it.x - cur.x, it.y - cur.y);
+                if (dist <= radius + (it.r || 20)) {
+                    destroyedSet.add(it);
+                    if (it.kind === 'tnt') {
+                        queue.push(it);
+                    }
+                }
+            });
+        }
+
         const remaining = [];
         const destroyed = [];
         (items || []).forEach((it) => {
-            if (it === tntItem || (tntItem && it.id === tntItem.id)) {
-                destroyed.push(it);
-                return;
-            }
-            const dx = it.x - tntItem.x;
-            const dy = it.y - tntItem.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist <= radius + (it.r || 20)) {
-                destroyed.push(it);
-            } else {
-                remaining.push(it);
-            }
+            if (destroyedSet.has(it)) destroyed.push(it);
+            else remaining.push(it);
         });
         return { remaining, destroyed };
+    }
+
+    function getMysteryReward(activeTools) {
+        return (activeTools && activeTools.lucky_clover) ? 500 : 250;
     }
 
     function estimateMaxRemainingCash(items, activeTools) {
@@ -247,7 +263,7 @@
             } else if (it.kind === 'boulder') {
                 total += computeSpecimenCash(it, 0, activeTools);
             } else if (it.kind === 'bag') {
-                total += (activeTools && activeTools.lucky_clover) ? 500 : 250;
+                total += getMysteryReward(activeTools);
             } else if (it.kind === 'mole') {
                 total += it.hasGem ? (it.baseValue || 280) : 20;
             }
@@ -475,7 +491,9 @@
         RELAXED_STAGE_HOOKS,
         ARCHETYPES,
         SHOP_CATALOG,
+        shuffleCopy,
         getStreakMultiplier,
+        getMysteryReward,
         computeSpecimenCash,
         pickExpeditionMissions,
         generateShopStock,

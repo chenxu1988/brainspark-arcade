@@ -86,32 +86,43 @@
         SPRITES[key] = img;
     });
 
-    // Audio
-    const sfx = Audio ? Audio.createSoundManager('fossil_miner') : null;
-    const bgm = Audio && typeof Audio.createBgmPlayer === 'function'
-        ? Audio.createBgmPlayer('science_explorer')
-        : null;
+    // Audio (BaseSoundManager + BgmPlayer + automatic Audio Ducking)
+    const FOSSIL_TRACKS = {
+        main: {
+            src: '../../assets/audio/bgm-science.mp3',
+            volume: 0.25,
+            bpm: 128,
+            leadWave: 'triangle',
+            lead: [
+                'E5', null, 'G5', 'A5', 'B5', null, 'A5', 'G5',
+                'D5', null, 'Fs5', 'A5', 'G5', null, 'E5', null,
+                'C5', null, 'E5', 'G5', 'A5', null, 'G5', 'E5',
+                'D5', 'E5', 'G5', 'B4', 'E5', null, null, null
+            ],
+            bass: [
+                'E2', 'E3', 'B2', 'E3', 'E2', 'E3', 'B2', 'E3',
+                'D2', 'D3', 'A2', 'D3', 'E2', 'E3', 'B2', null,
+                'C2', 'C3', 'G2', 'C3', 'G2', 'G3', 'D3', 'G3',
+                'B2', 'D3', 'B2', 'D3', 'E2', null, null, null
+            ]
+        }
+    };
 
-    function playSfx(kind) {
-        if (!sfx) return;
-        if (kind === 'correct') sfx.playCorrect();
-        else if (kind === 'wrong') sfx.playWrong();
-        else if (kind === 'victory') sfx.playVictory();
-        else if (kind === 'defeat') sfx.playDefeat();
-        else if (kind === 'streak') sfx.playStreak();
-        else if (kind === 'start') sfx.playGameStart('quest');
-        else if (typeof sfx.playAction === 'function') sfx.playAction(kind);
+    class FossilMinerSoundManager extends window.ArcadeAudio.BaseSoundManager {
+        constructor() {
+            super(FOSSIL_TRACKS, 'main');
+        }
     }
 
+    const sounds = Audio && Audio.BaseSoundManager ? new FossilMinerSoundManager() : null;
+
     function speak(text) {
-        if (!Audio || typeof Audio.speakText !== 'function' || !text) return;
-        Audio.speakText(text);
+        if (!sounds || !text) return;
+        sounds.speak(text);
     }
 
     function stopSpeech() {
-        if (Audio && typeof Audio.stopSpeech === 'function') {
-            Audio.stopSpeech();
-        }
+        if (sounds) sounds.stopSpeech();
     }
 
     // URL params
@@ -160,7 +171,7 @@
         runMissed: [],
         skillBuckets: {},
         standardBuckets: {},
-        drillQueue: [],
+        savedModeBeforeDrill: null,
         rafId: null,
         lastTs: 0
     };
@@ -199,18 +210,23 @@
     const shell = window.ArcadeShell.create({
         gameId: 'fossil_miner',
         modalMode: 'hidden',
-        startModal,
-        pauseModal,
-        endModal,
+        elements: {
+            menuScreen: startModal,
+            pauseModal,
+            endModal,
+            hubBtn: document.getElementById('hud-hub-btn'),
+            endHubBtn: document.getElementById('end-hub-btn'),
+            practiceBanner
+        },
         canPause: () => state.subState === 'DIGGING',
         onPause: () => {
             cancelLoop();
             stopSpeech();
-            if (bgm) bgm.pause();
+            if (sounds && sounds.bgmController) sounds.bgmController.stop();
         },
         onResume: () => {
             if (state.subState === 'DIGGING') {
-                if (bgm) bgm.resume();
+                if (sounds && sounds.bgmEnabled && sounds.bgmController) sounds.bgmController.start();
                 state.lastTs = performance.now();
                 state.rafId = requestAnimationFrame(tick);
             }
@@ -225,20 +241,28 @@
             cancelLoop();
             stopSpeech();
             hideAllSubModals();
-            if (bgm) bgm.stop();
+            if (sounds && sounds.bgmController) sounds.bgmController.stop();
             state.subState = 'MENU';
             refreshPracticeBanner();
         }
     });
 
-    function refreshPracticeBanner() {
-        if (!Profile || !Shell || typeof Shell.renderPracticeBanner !== 'function') return;
-        const prof = Profile.getProfile();
-        const missed = (prof && Array.isArray(prof.missedLog))
+    function getProfileMissed() {
+        if (!Profile) return [];
+        if (typeof Profile.getMissedItems === 'function') {
+            return Profile.getMissedItems('fossil_miner') || [];
+        }
+        const prof = typeof Profile.loadProfile === 'function' ? Profile.loadProfile() : null;
+        return (prof && Array.isArray(prof.missedLog))
             ? prof.missedLog.filter((m) => m && m.game === 'fossil_miner')
             : [];
-        Shell.renderPracticeBanner(practiceBanner, missed, state.smartReview, (useSmart) => {
-            state.smartReview = Boolean(useSmart);
+    }
+
+    function refreshPracticeBanner() {
+        const missed = getProfileMissed();
+        shell.updatePracticeBanner({
+            active: state.smartReview,
+            count: missed.length
         });
     }
 
@@ -269,23 +293,34 @@
     // Audio toggle buttons
     const soundBtn = document.getElementById('sound-btn');
     const musicBtn = document.getElementById('music-btn');
+    const voiceBtn = document.getElementById('voice-btn');
     function syncAudioButtons() {
-        if (sfx) {
-            soundBtn.textContent = sfx.soundEnabled ? '🔊 Sound' : '🔇 Muted';
-        }
-        if (bgm) {
-            musicBtn.textContent = bgm.isEnabled && bgm.isEnabled() ? '🎵 Music' : '🎵 Off';
-        }
+        if (!sounds) return;
+        soundBtn.textContent = sounds.soundEnabled ? '🔊 Sound' : '🔇 Muted';
+        musicBtn.textContent = sounds.bgmEnabled ? '🎵 Music' : '🎵 Off';
+        voiceBtn.textContent = sounds.voiceEnabled ? '🗣️ Voice' : '🔇 Voice';
     }
     soundBtn.addEventListener('click', () => {
-        if (!sfx) return;
-        sfx.setSoundEnabled(!sfx.soundEnabled);
-        if (!sfx.soundEnabled) stopSpeech();
+        if (!sounds) return;
+        sounds.init();
+        sounds.soundEnabled = !sounds.soundEnabled;
+        sounds.saveAudioPrefs();
         syncAudioButtons();
     });
     musicBtn.addEventListener('click', () => {
-        if (!bgm) return;
-        bgm.toggle();
+        if (!sounds) return;
+        sounds.init();
+        sounds.bgmEnabled = !sounds.bgmEnabled;
+        if (sounds.bgmEnabled && state.subState === 'DIGGING') sounds.bgmController.start();
+        else sounds.bgmController.stop();
+        sounds.saveAudioPrefs();
+        syncAudioButtons();
+    });
+    voiceBtn.addEventListener('click', () => {
+        if (!sounds) return;
+        sounds.voiceEnabled = !sounds.voiceEnabled;
+        if (!sounds.voiceEnabled) sounds.stopSpeech();
+        sounds.saveAudioPrefs();
         syncAudioButtons();
     });
 
@@ -309,17 +344,23 @@
         return state.missions[state.stage - 1] || state.missions[0] || null;
     }
 
-    function startExpedition(isPracticeDrill) {
+    function startExpedition(isPracticeDrill, drillMissions) {
         cancelLoop();
         stopSpeech();
         hideAllSubModals();
         state.isPracticeDrill = Boolean(isPracticeDrill);
+        if (!state.isPracticeDrill && state.savedModeBeforeDrill) {
+            state.mode = state.savedModeBeforeDrill;
+            state.savedModeBeforeDrill = null;
+            syncSelectors();
+        }
 
         const bank = (window.ArcadeDB && window.ArcadeDB.FOSSIL_MINER_BANK) || [];
-        const prof = Profile ? Profile.getProfile() : null;
-        const missedLog = (prof && Array.isArray(prof.missedLog)) ? prof.missedLog : [];
+        const missedLog = getProfileMissed();
 
-        state.missions = L.pickExpeditionMissions(bank, state.grade, missedLog, state.smartReview);
+        state.missions = Array.isArray(drillMissions) && drillMissions.length > 0
+            ? drillMissions
+            : L.pickExpeditionMissions(bank, state.grade, missedLog, state.smartReview);
         state.stage = 1;
         state.stagesCleared = 0;
         state.cash = 0;
@@ -334,8 +375,11 @@
         state.standardBuckets = {};
 
         shell.start();
-        playSfx('start');
-        if (bgm) bgm.start();
+        if (sounds) {
+            sounds.init();
+            sounds.playGameStart('quest');
+            if (sounds.bgmEnabled && sounds.bgmController) sounds.bgmController.start();
+        }
         beginStage(1);
     }
 
@@ -445,7 +489,7 @@
             updateHud();
         }
         state.claw.phase = 'EXTENDING';
-        playSfx('claw');
+        if (sounds) sounds.playAction('claw');
     }
 
     function triggerDynamite() {
@@ -459,7 +503,7 @@
         addFloatText(tip.x, tip.y - 12, '🧨 BLASTED!', '#fb923c');
         state.shakeTimer = 0.25;
         state.claw.hooked = null;
-        playSfx('blast');
+        if (sounds) sounds.playAction('blast');
         updateHud();
         checkBonusVeinAndEarlyClear();
     }
@@ -521,7 +565,7 @@
         }
         if (res.showLabNote) {
             recordSkillAttempt(mission.skillId, false, mission.standard);
-            playSfx('wrong');
+            if (sounds) sounds.playWrong();
             const missKey = `${mission.id}:${item.key}`;
             const missRecord = {
                 key: missKey,
@@ -545,10 +589,13 @@
             }
             spawnBurst(ANCHOR_X, ANCHOR_Y + 20, '#fde047', 16);
             addFloatText(ANCHOR_X, ANCHOR_Y + 34, `+$${res.earned} (${item.label})`, '#4ade80');
-            playSfx(state.streak >= 3 ? 'streak' : 'correct');
+            if (sounds) {
+                if (state.streak >= 3) sounds.playStreak();
+                else sounds.playCorrect();
+            }
         } else {
             addFloatText(ANCHOR_X, ANCHOR_Y + 34, `+$${res.earned}`, '#e2e8f0');
-            playSfx('coin');
+            if (sounds) sounds.playAction('coin');
         }
         updateHud();
         checkBonusVeinAndEarlyClear();
@@ -576,18 +623,29 @@
     }
     labnoteNextBtn.addEventListener('click', closeLabNote);
 
-    // Mystery Bag Quiz modal (reuses db/science-bank.js)
+    // Mystery Bag Quiz modal (reuses db/science-bank.js with Smart Review prioritization)
     function pickScienceQuizQuestion() {
         const sciBank = (window.ArcadeDB && window.ArcadeDB.scienceBank) || [];
         const pool = sciBank.filter((q) => q && q.grade === state.grade && Array.isArray(q.choices) && q.choices.length >= 2);
         if (pool.length === 0) return null;
+        if (state.smartReview) {
+            const missedKeys = new Set(
+                getProfileMissed()
+                    .filter((m) => m && typeof m.key === 'string' && m.key.startsWith('bag:'))
+                    .map((m) => m.key.slice(4))
+            );
+            const prioritized = pool.filter((q) => missedKeys.has(q.key || q.prompt.slice(0, 24)));
+            if (prioritized.length > 0) {
+                return prioritized[Math.floor(Math.random() * prioritized.length)];
+            }
+        }
         return pool[Math.floor(Math.random() * pool.length)];
     }
 
     function openMysteryQuiz() {
         const q = pickScienceQuizQuestion();
         if (!q) {
-            const fallbackCash = state.activeTools.lucky_clover ? 500 : 250;
+            const fallbackCash = L.getMysteryReward(state.activeTools);
             state.cash += fallbackCash;
             addFloatText(ANCHOR_X, ANCHOR_Y + 34, `+$${fallbackCash} Mystery Bonus!`, '#fde047');
             updateHud();
@@ -603,7 +661,7 @@
         quizNextBtn.classList.add('hidden');
         quizChoices.innerHTML = '';
 
-        const shuffled = q.choices.slice().sort(() => Math.random() - 0.5);
+        const shuffled = L.shuffleCopy(q.choices);
         shuffled.forEach((choice, idx) => {
             const btn = document.createElement('button');
             btn.type = 'button';
@@ -638,15 +696,18 @@
         if (isCorrect) {
             state.correct += 1;
             const lucky = Boolean(state.activeTools.lucky_clover);
-            const reward = lucky ? 500 : 250;
+            const reward = L.getMysteryReward(state.activeTools);
             state.cash += reward;
             let bonusNote = `+$${reward} Cash!`;
             if (lucky) {
                 state.dynamite += 1;
                 bonusNote += ' +1 🧨 Dynamite (Lucky Clover)!';
             }
+            if (!state.isPracticeDrill && Profile && typeof Profile.clearMissedItem === 'function') {
+                Profile.clearMissedItem('fossil_miner', `bag:${q.key || q.prompt.slice(0, 24)}`);
+            }
             quizFeedback.textContent = `✅ Correct! ${bonusNote} ${q.explain || ''}`;
-            playSfx('correct');
+            if (sounds) sounds.playCorrect();
             speak(`Correct! ${q.explain || ''}`);
         } else {
             const missKey = `bag:${q.key || q.prompt.slice(0, 24)}`;
@@ -661,7 +722,7 @@
             };
             state.runMissed.push(missRec);
             quizFeedback.textContent = `❌ Answer: ${q.answer}. ${q.explain || ''} ($0 bonus)`;
-            playSfx('wrong');
+            if (sounds) sounds.playWrong();
             speak(`The answer is ${q.answer}. ${q.explain || ''}`);
         }
 
@@ -727,7 +788,7 @@
             btn.addEventListener('click', () => {
                 const res = L.buyShopTool(state, tool);
                 if (res.ok) {
-                    playSfx('shop');
+                    if (sounds) sounds.playAction('shop');
                     updateHud();
                     renderGearShop();
                 }
@@ -757,10 +818,15 @@
 
     function finishStage() {
         cancelLoop();
+        if (state.isPracticeDrill) {
+            state.stagesCleared = 1;
+            endRun(state.cash >= state.quota);
+            return;
+        }
         const outcome = L.evaluateStageEnd(state.stage, state.cash, state.quota);
         if (outcome === 'STAGE_CLEAR') {
             state.stagesCleared = state.stage;
-            playSfx('stamp');
+            if (sounds) sounds.playAction('stamp');
             openGearShop();
             return;
         }
@@ -776,7 +842,7 @@
         cancelLoop();
         stopSpeech();
         hideAllSubModals();
-        if (bgm) bgm.stop();
+        if (sounds && sounds.bgmController) sounds.bgmController.stop();
         state.subState = 'ENDED';
 
         const acc = state.attempts > 0 ? Math.round((state.correct / state.attempts) * 100) : 0;
@@ -800,19 +866,21 @@
         }
 
         if (validVictory) {
-            playSfx('victory');
-            endTitle.textContent = '🏆 5-Stage Expedition Complete!';
-            endSubtitle.textContent = `You cleared all 5 deep CA NGSS strata with $${state.cash}!`;
+            if (sounds) sounds.playVictory();
+            endTitle.textContent = state.isPracticeDrill ? '🔁 Practice Drill Complete!' : '🏆 5-Stage Expedition Complete!';
+            endSubtitle.textContent = state.isPracticeDrill
+                ? `Great practice! Reached $${state.cash} (uncredited drill).`
+                : `You cleared all 5 deep CA NGSS strata with $${state.cash}!`;
         } else {
-            playSfx('defeat');
+            if (sounds) sounds.playDefeat();
             endTitle.textContent = state.mode === 'timed' ? "⏰ Time's Up — Quota Missed" : '🪝 Out of Hooks — Quota Missed';
             endSubtitle.textContent = `Reached $${state.cash} of the $${state.quota} Stage ${state.stage} quota. Keep digging and try upgrading gear!`;
         }
 
         endCash.textContent = `$${state.cash}`;
         endAcc.textContent = `${acc}%`;
-        endStages.textContent = `${state.stagesCleared} / ${L.TOTAL_STAGES}`;
-        endStars.textContent = `${starsEarned} ⭐`;
+        endStages.textContent = state.isPracticeDrill ? `${state.stagesCleared} / 1` : `${state.stagesCleared} / ${L.TOTAL_STAGES}`;
+        endStars.textContent = state.isPracticeDrill ? 'Practice' : `${starsEarned} ⭐`;
 
         if (state.runMissed.length > 0) {
             endMissedWrap.classList.remove('hidden');
@@ -832,11 +900,14 @@
     }
 
     function startPracticeDrill() {
-        // Uncredited Practice Drill replaying a single quick relaxed stage on missed items' missions
+        // Focused 1-stage uncredited Practice Drill replaying the missed missions without mutating saved mode
+        const bank = (window.ArcadeDB && window.ArcadeDB.FOSSIL_MINER_BANK) || [];
+        const missedIds = new Set(state.runMissed.map((m) => String(m.key || '').split(':')[0]));
+        const drillMissions = bank.filter((m) => m && m.grade === state.grade && missedIds.has(m.id));
+        state.savedModeBeforeDrill = state.mode;
         state.mode = 'relaxed';
-        state.smartReview = true;
         syncSelectors();
-        startExpedition(true);
+        startExpedition(true, drillMissions.length > 0 ? drillMissions.slice(0, 1) : null);
     }
 
     // Main Canvas Loop
@@ -920,7 +991,7 @@
                             spawnBurst(it.x, it.y, '#ef4444', 32);
                             addFloatText(it.x, it.y - 16, `💥 TNT BOOM! (${destroyed.length})`, '#fca5a5');
                             state.shakeTimer = 0.35;
-                            playSfx('blast');
+                            if (sounds) sounds.playAction('blast');
                             claw.phase = 'REELING';
                             claw.hooked = null;
                             checkBonusVeinAndEarlyClear();
@@ -928,7 +999,7 @@
                             claw.hooked = it;
                             state.items.splice(i, 1);
                             claw.phase = 'REELING';
-                            playSfx('pin');
+                            if (sounds) sounds.playAction('pin');
                         }
                         break;
                     }

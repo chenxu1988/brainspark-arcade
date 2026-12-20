@@ -165,6 +165,18 @@ test('detonateTnt destroys nearby items within blast radius and preserves distan
     assert.strictEqual(remaining[0].id, 'far');
 });
 
+test('detonateTnt triggers chained TNT explosions across adjacent barrels', () => {
+    const t1 = { id: 't1', kind: 'tnt', x: 200, y: 300, r: 24 };
+    const t2 = { id: 't2', kind: 'tnt', x: 300, y: 300, r: 24 };
+    const chainTarget = { id: 'c1', kind: 'boulder', x: 390, y: 300, r: 24 };
+    const safeTarget = { id: 'safe', kind: 'target', x: 750, y: 300, r: 24 };
+    const { remaining, destroyed } = L.detonateTnt([t1, t2, chainTarget, safeTarget], t1, 100);
+    assert.strictEqual(destroyed.some((i) => i.id === 't2'), true, 'Second TNT in radius explodes');
+    assert.strictEqual(destroyed.some((i) => i.id === 'c1'), true, 'Item in chained TNT radius is destroyed');
+    assert.strictEqual(remaining.length, 1);
+    assert.strictEqual(remaining[0].id, 'safe');
+});
+
 test('needsBonusVein detects unwinnable pit after TNT and spawns extra targets', () => {
     const lowItems = [{ kind: 'boulder', archetype: 'boulder', baseValue: 25 }];
     assert.strictEqual(L.needsBonusVein(200, 500, lowItems, {}), true);

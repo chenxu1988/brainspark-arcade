@@ -542,3 +542,9 @@ body {
         grid-template-columns: 1fr 1fr;
     }
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .choice-pill {
+        transition: none;
+    }
+}
