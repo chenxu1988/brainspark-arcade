@@ -3,9 +3,9 @@
 
     const P = window.ArcadeProfile || {};
     const FEATURE_KEYS = P.PAID_FEATURE_KEYS || {};
-    const KEY_TEACHER_DASHBOARD = FEATURE_KEYS.TEACHER_DASHBOARD || 'teacher_dashboard';
-    const KEY_AI_EXPLANATIONS = FEATURE_KEYS.AI_EXPLANATIONS || 'ai_explanations';
-    const KEY_REPORT_EXPORTS = FEATURE_KEYS.REPORT_EXPORTS || 'report_exports';
+    const KEY_TEACHER_DASHBOARD = FEATURE_KEYS.TEACHER_DASHBOARD;
+    const KEY_AI_EXPLANATIONS = FEATURE_KEYS.AI_EXPLANATIONS;
+    const KEY_REPORT_EXPORTS = FEATURE_KEYS.REPORT_EXPORTS;
 
     const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
     const offlineNotice = document.getElementById('offline-notice');

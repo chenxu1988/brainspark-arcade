@@ -2043,8 +2043,8 @@
         function syncGrade6EntitlementUI() {
             const g6Key = window.ArcadeProfile && window.ArcadeProfile.PAID_FEATURE_KEYS
                 ? window.ArcadeProfile.PAID_FEATURE_KEYS.GRADE6_PLUS
-                : 'grade6_plus';
-            const hasG6 = Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement(g6Key));
+                : null;
+            const hasG6 = Boolean(g6Key && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement(g6Key));
             const g6Tab = document.getElementById('grade-tab-6');
             if (g6Tab) g6Tab.classList.toggle('hidden', !hasG6);
             if (!hasG6 && activeGrade === '6') {

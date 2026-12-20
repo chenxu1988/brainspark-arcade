@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Parent &amp; Teacher Portal 鈥?BrainSpark Arcade</title>
+    <title>Parent &amp; Teacher Portal — BrainSpark Arcade</title>
     <link rel="stylesheet" href="shared/ui.css">
     <style>
         * { box-sizing: border-box; }
@@ -159,16 +159,16 @@
 </head>
 <body>
     <main class="portal-container">
-        <a class="back-link no-print" href="index.html">鈫?Back to Arcade Hub</a>
-        <h1>馃洝锔?Parent &amp; Teacher Portal</h1>
+        <a class="back-link no-print" href="index.html">← Back to Arcade Hub</a>
+        <h1>🛡️ Parent &amp; Teacher Portal</h1>
         <p class="subtitle">
-            Adults-only account management, classroom analytics, weekly digests, and AI missed-item explanations. All 13 core Grade 3鈥? games remain 100% free forever with zero student PII.
+            Adults-only account management, classroom analytics, weekly digests, and AI missed-item explanations. All 13 core Grade 3–5 games remain 100% free forever with zero student PII.
         </p>
 
         <section id="offline-notice" class="panel panel-warn hidden">
             <h2>Offline / Local File Mode</h2>
             <p>
-                Adult cloud sync, classroom analytics, weekly digests, and AI explanations require online HTTP hosting. You can continue playing all 13 core Grade 3鈥? games 100% free offline from local browser storage.
+                Adult cloud sync, classroom analytics, weekly digests, and AI explanations require online HTTP hosting. You can continue playing all 13 core Grade 3–5 games 100% free offline from local browser storage.
             </p>
         </section>
 
@@ -204,16 +204,16 @@
             <div class="panel no-print">
                 <h2 style="margin-top:0;">Optional Paid Passes (Adults Only)</h2>
                 <p style="margin:0 0 8px;font-size:0.88rem;color:var(--arcade-muted);">
-                    Core Grade 3鈥? games, Daily Quests, Star Shop, and local Parent Reports are always free. Upgrade for multi-device sync, Grade 6+ pilot banks, classroom analytics, weekly digests, and AI missed-item explanations.
+                    Core Grade 3–5 games, Daily Quests, Star Shop, and local Parent Reports are always free. Upgrade for multi-device sync, Grade 6+ pilot banks, classroom analytics, weekly digests, and AI missed-item explanations.
                 </p>
                 <div class="plan-grid">
                     <div class="plan-card">
-                        <h3>馃彔 Family Pass</h3>
+                        <h3>🏠 Family Pass</h3>
                         <p>Cloud sync for up to <strong>5 linked student profiles</strong>, Grade 6+ pilot banks, weekly email digests, and AI missed-item explanations.</p>
                         <button id="checkout-family-btn" class="arcade-btn" type="button">Manage / Upgrade Family Pass</button>
                     </div>
                     <div class="plan-card">
-                        <h3>馃彨 Classroom Pass</h3>
+                        <h3>🏫 Classroom Pass</h3>
                         <p>Cloud sync for up to <strong>35 linked student profiles per class code</strong>, Teacher Classroom Dashboard, batch CSV/PDF exports, weekly digests, and AI explanations.</p>
                         <button id="checkout-classroom-btn" class="arcade-btn" type="button">Manage / Upgrade Classroom Pass</button>
                     </div>
@@ -238,11 +238,11 @@
             <!-- PERF-2 Teacher Classroom Dashboard -->
             <div id="teacher-dashboard-panel" class="panel hidden">
                 <div class="row" style="justify-content:space-between;">
-                    <h2 style="margin:0;">馃彨 Teacher Classroom Dashboard</h2>
+                    <h2 style="margin:0;">🏫 Teacher Classroom Dashboard</h2>
                     <div class="row no-print" style="gap:8px;">
-                        <button id="teacher-refresh-btn" class="arcade-btn secondary" type="button">馃攧 Refresh Roster</button>
-                        <button id="teacher-export-csv-btn" class="arcade-btn secondary hidden" type="button">馃摜 Batch CSV Export</button>
-                        <button id="teacher-print-btn" class="arcade-btn secondary hidden" type="button">馃枿锔?Print / PDF Class Report</button>
+                        <button id="teacher-refresh-btn" class="arcade-btn secondary" type="button">🔄 Refresh Roster</button>
+                        <button id="teacher-export-csv-btn" class="arcade-btn secondary hidden" type="button">📥 Batch CSV Export</button>
+                        <button id="teacher-print-btn" class="arcade-btn secondary hidden" type="button">🖨️ Print / PDF Class Report</button>
                     </div>
                 </div>
                 <p style="margin:6px 0 10px;font-size:0.86rem;color:var(--arcade-muted);">
@@ -255,8 +255,8 @@
                     <select id="teacher-filter-status" class="select-field" aria-label="Filter by skill status">
                         <option value="all">All Skill Statuses</option>
                         <option value="needs_boost">Needs a Boost (&lt;70%)</option>
-                        <option value="developing">Developing (70鈥?4%)</option>
-                        <option value="thriving">Thriving (鈮?5%)</option>
+                        <option value="developing">Developing (70–84%)</option>
+                        <option value="thriving">Thriving (≥85%)</option>
                     </select>
                     <select id="teacher-filter-game" class="select-field" aria-label="Filter by game">
                         <option value="all">All Games</option>
@@ -275,7 +275,7 @@
 
             <!-- PERF-2 Adult-Only AI Missed-Item Explanation Drawer -->
             <div id="ai-explain-panel" class="panel hidden no-print">
-                <h2 style="margin-top:0;">馃挕 Explain Missed Item (Adult-Only AI Assistant)</h2>
+                <h2 style="margin-top:0;">💡 Explain Missed Item (Adult-Only AI Assistant)</h2>
                 <p style="margin:0 0 10px;font-size:0.86rem;color:var(--arcade-muted);">
                     Generates a concise, grade-appropriate step-by-step explanation for parents or teachers. Zero student IDs, nicknames, or PII are ever sent to the model. Limit: 30/day.
                 </p>
@@ -304,7 +304,7 @@
 
             <!-- PERF-2 Weekly Email Digest Preferences -->
             <div id="digest-panel" class="panel hidden no-print">
-                <h2 style="margin-top:0;">馃摤 Opt-In Weekly Email Digests</h2>
+                <h2 style="margin-top:0;">📬 Opt-In Weekly Email Digests</h2>
                 <p style="margin:0 0 10px;font-size:0.86rem;color:var(--arcade-muted);">
                     Receive a Monday progress digest with aggregated skill summaries and opaque nicknames only (zero student PII). Your email is AES-GCM encrypted and immediately erased on opt-out or account deletion.
                 </p>
@@ -324,7 +324,7 @@
 
             <!-- PERF-2 Local Parent PIN Recovery (authenticated bs_session) -->
             <div id="pin-reset" class="panel no-print">
-                <h2 style="margin-top:0;">馃敁 Device Parent PIN Recovery</h2>
+                <h2 style="margin-top:0;">🔓 Device Parent PIN Recovery</h2>
                 <p style="margin:0 0 10px;font-size:0.88rem;color:var(--arcade-muted);">
                     Forgot the local Parent PIN on this browser? Because you are signed in as an adult, you can clear the local PIN immediately without affecting any student stars or progress.
                 </p>
@@ -333,17 +333,17 @@
             </div>
 
             <div class="panel panel-danger no-print">
-                <h2 style="margin-top:0;color:#991b1b;">COPPA Data Control 鈥?Delete Cloud Data</h2>
+                <h2 style="margin-top:0;color:#991b1b;">COPPA Data Control — Delete Cloud Data</h2>
                 <p style="margin:0 0 12px;font-size:0.9rem;color:#7f1d1d;line-height:1.5;">
-                    Permanently deletes your adult account, encrypted digest email, all generated class codes, entitlements, and every synced cloud student profile immediately from server storage (鈮?4h backup purge SLA). Local browser progress on student devices is unaffected.
+                    Permanently deletes your adult account, encrypted digest email, all generated class codes, entitlements, and every synced cloud student profile immediately from server storage (≤24h backup purge SLA). Local browser progress on student devices is unaffected.
                 </p>
-                <button id="delete-account-btn" class="arcade-btn secondary" type="button" style="border-color:#dc2626;color:#991b1b;">馃棏锔?Delete All Cloud Data</button>
+                <button id="delete-account-btn" class="arcade-btn secondary" type="button" style="border-color:#dc2626;color:#991b1b;">🗑️ Delete All Cloud Data</button>
             </div>
         </section>
 
         <div class="no-print" style="margin-top:18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:0.86rem;color:var(--arcade-muted);">
-            <a class="back-link" style="margin:0;" href="privacy.html">馃敀 Privacy Notice &amp; Retention Policy</a>
-            <a class="back-link" style="margin:0;" href="index.html">Return to Arcade Hub 鈫?/a>
+            <a class="back-link" style="margin:0;" href="privacy.html">🔒 Privacy Notice &amp; Retention Policy</a>
+            <a class="back-link" style="margin:0;" href="index.html">Return to Arcade Hub →</a>
         </div>
     </main>
 

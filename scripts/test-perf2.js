@@ -442,6 +442,13 @@ test('Grade 6+ private banks seed into D1 content_banks and gate via /api/banks/
 
 test('Shared backend analytics module: CLASS_CODE_RE, CANONICAL_SKILL_IDS, classifyAccuracy, sanitizeNickname, summarizeProfileSnapshot', async () => {
     const analytics = await importFn('functions/api/_lib/analytics.js');
+    const skillsSandbox = { Object, Map, Set, Array, String, console };
+    skillsSandbox.window = skillsSandbox;
+    skillsSandbox.globalThis = skillsSandbox;
+    vm.createContext(skillsSandbox);
+    vm.runInContext(fs.readFileSync(path.join(rootDir, 'shared', 'skills.js'), 'utf8'), skillsSandbox, { filename: 'shared/skills.js' });
+    const sharedSkillIds = Array.from(skillsSandbox.ArcadeSkills.SKILLS, (s) => String(s.id));
+    assert.deepStrictEqual(Array.from(analytics.CANONICAL_SKILL_IDS), sharedSkillIds);
     assert.strictEqual(analytics.CLASS_CODE_RE.test('RM12AB'), true);
     assert.strictEqual(analytics.CLASS_CODE_RE.test('rm12ab'), false);
     assert.strictEqual(analytics.CANONICAL_SKILL_IDS.length, 19);

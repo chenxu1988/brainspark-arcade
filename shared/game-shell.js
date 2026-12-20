@@ -12,8 +12,8 @@
 
     function hasGrade6Entitlement() {
         const P = global.ArcadeProfile;
-        const key = (P && P.PAID_FEATURE_KEYS && P.PAID_FEATURE_KEYS.GRADE6_PLUS) || 'grade6_plus';
-        return Boolean(P && typeof P.hasEntitlement === 'function' && P.hasEntitlement(key));
+        const key = P && P.PAID_FEATURE_KEYS && P.PAID_FEATURE_KEYS.GRADE6_PLUS;
+        return Boolean(key && typeof P.hasEntitlement === 'function' && P.hasEntitlement(key));
     }
 
     function mountGrade6Option(targetEl, options = {}) {
