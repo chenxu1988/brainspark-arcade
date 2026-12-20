@@ -33,7 +33,7 @@ Deliver a zero-build, `file://`-safe LAUSD Grade 3–5 science arcade game (**Fo
     - If TNT destroys targets such that remaining attainable pit cash cannot meet the stage quota, spawn a small **Bonus Vein** (2–3 extra Target Specimens) so the stage remains winnable.
 
 - **REQ-3 (Cumulative Cash Economy & Between-Stage Gear Shop):**
-  - Use a single **Cumulative Cash (`$`)** currency that carries over across all 5 stages, with rising cumulative stage quotas (e.g., Stage 1 `$500` -> Stage 2 `$1,200` -> Stage 3 `$2,100` -> Stage 4 `$3,200` -> Stage 5 `$4,500`).
+  - Use a single **Cumulative Cash (`$`)** currency that carries over across all 5 stages, with rising cumulative stage quotas (e.g., Stage 1 `$500` -> Stage 2 `$1,200` -> Stage 3 `$2,100` -> Stage 4 `$3,200` -> Stage 5 `$4,500`), and grant **1 starter Dynamite** at Stage 1 so students can practice mid-reel abort immediately.
   - Between cleared stages, open the **Gear Shop** offering 4 randomly stocked tools from a 6-tool pool (prices scale gently by stage), deducting purchases directly from cumulative cash and displaying a clear *"Need `$X` more next stage"* budgeting readout:
     1. **Dynamite** *(stacks across stages)*: Press `Up` or `D` mid-reel to blast a heavy Boulder or abort an accidentally hooked **Decoy** before it reaches the surface (saves time, avoids wrong-grab penalty, preserves Research Streak).
     2. **Turbo Winch** *(1 stage)*: Reels heavy slabs and boulders 2× faster.

@@ -157,6 +157,7 @@
         particles: [],
         floatingTexts: [],
         shakeTimer: 0,
+        reelSfxTimer: 0,
         claw: {
             angle: Math.PI / 2,
             swingDir: 1,
@@ -922,20 +923,22 @@
         state.rafId = requestAnimationFrame(tick);
     }
 
-    function updateSimulation(dt) {
+    function updateTimer(dt) {
         if (state.mode === 'timed') {
             state.timeLeft -= dt;
             if (state.timeLeft <= 0) {
                 state.timeLeft = 0;
                 updateHud();
                 finishStage();
-                return;
+                return false;
             }
         }
         if (state.scannerTimer > 0) state.scannerTimer = Math.max(0, state.scannerTimer - dt);
         if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+        return true;
+    }
 
-        // Update patrolling moles
+    function updateMoles(dt) {
         for (let i = 0; i < state.items.length; i++) {
             const it = state.items[i];
             if (it.kind === 'mole') {
@@ -944,8 +947,9 @@
                 if (it.x >= it.maxX) { it.x = it.maxX; it.vx = -Math.abs(it.vx); }
             }
         }
+    }
 
-        // Update particles & floating texts
+    function updateEffects(dt) {
         state.particles = state.particles.filter((p) => {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
@@ -958,8 +962,9 @@
             f.life -= dt;
             return f.life > 0;
         });
+    }
 
-        // Update claw
+    function updateClaw(dt) {
         const claw = state.claw;
         if (claw.phase === 'SWINGING') {
             claw.angle += claw.swingDir * claw.swingSpeed * dt;
@@ -977,11 +982,10 @@
         } else if (claw.phase === 'EXTENDING') {
             claw.len += CLAW_EXTEND_SPEED * dt;
             const tip = getClawTip();
-            // Bounds check
             if (tip.x < 16 || tip.x > CANVAS_W - 16 || tip.y > CANVAS_H - 14) {
                 claw.phase = 'REELING';
+                state.reelSfxTimer = 0;
             } else {
-                // Collision check
                 for (let i = 0; i < state.items.length; i++) {
                     const it = state.items[i];
                     if (Math.hypot(tip.x - it.x, tip.y - it.y) <= (it.r || 24) + 8) {
@@ -999,7 +1003,8 @@
                             claw.hooked = it;
                             state.items.splice(i, 1);
                             claw.phase = 'REELING';
-                            if (sounds) sounds.playAction('pin');
+                            state.reelSfxTimer = 0;
+                            if (sounds) sounds.playAction(it.kind === 'mole' ? 'mole_squeak' : 'pin');
                         }
                         break;
                     }
@@ -1010,6 +1015,14 @@
             const turbo = state.activeTools.turbo_winch ? 2.0 : 1.0;
             const speed = (CLAW_BASE_REEL_SPEED / weight) * turbo;
             claw.len -= speed * dt;
+
+            state.reelSfxTimer -= dt;
+            if (state.reelSfxTimer <= 0 && sounds) {
+                const isHeavy = Boolean(claw.hooked && weight >= 2.5);
+                sounds.playAction(isHeavy ? 'reel_heavy' : 'reel_light');
+                state.reelSfxTimer = isHeavy ? 0.24 : 0.16;
+            }
+
             if (claw.len <= CLAW_BASE_LEN) {
                 claw.len = CLAW_BASE_LEN;
                 claw.phase = 'SWINGING';
@@ -1022,7 +1035,13 @@
                 }
             }
         }
+    }
 
+    function updateSimulation(dt) {
+        if (!updateTimer(dt)) return;
+        updateMoles(dt);
+        updateEffects(dt);
+        updateClaw(dt);
         updateHud();
     }
 

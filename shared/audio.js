@@ -1265,6 +1265,16 @@
                     this._playNote({ freq: 880.0, duration: 0.09, type: 'triangle', volume: 0.075, delay: 0.06 });
                     this._playNote({ freq: 1318.51, duration: 0.16, type: 'sine', volume: 0.08, delay: 0.12 });
                     break;
+                case 'reel_light':
+                    this._playNote({ freq: this._jitter(620, 0.05), endFreq: 740, duration: 0.04, type: 'triangle', volume: 0.032, filterFreq: 2200 });
+                    break;
+                case 'reel_heavy':
+                    this._playNote({ freq: this._jitter(165, 0.06), endFreq: 120, duration: 0.07, type: 'sawtooth', volume: 0.042, filterFreq: 520 });
+                    break;
+                case 'mole_squeak':
+                    this._playNote({ freq: 980, endFreq: 1480, duration: 0.07, type: 'sine', volume: 0.065 });
+                    this._playNote({ freq: 1320, endFreq: 1760, duration: 0.06, type: 'sine', volume: 0.05, delay: 0.05 });
+                    break;
                 default:
                     this.playClick();
             }
