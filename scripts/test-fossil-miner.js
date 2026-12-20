@@ -214,4 +214,48 @@ test('buildStagePit scales hazards from Stage 1 to Stage 3+', () => {
     assert.ok(pit3.filter((i) => i.kind === 'mole').length >= 1, 'Moles present on Stage 3+');
 });
 
+// 8. Boot smoke test for games/fossil-miner/game.js (catches runtime init crashes)
+test('games/fossil-miner/game.js boots cleanly with shared modules and draws initial pit', () => {
+    const noop = () => {};
+    let drawCalls = 0;
+    const mkEl = (id) => ({
+        id, style: {}, dataset: {}, textContent: '', innerText: '', innerHTML: '',
+        classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
+        addEventListener: noop, removeEventListener: noop, closest: () => mkEl('closest'),
+        querySelectorAll: () => [], querySelector: () => mkEl('q'), appendChild: noop,
+        getContext: () => new Proxy({}, {
+            get: (_, prop) => {
+                if (prop === 'fillRect' || prop === 'stroke') {
+                    return () => { drawCalls++; };
+                }
+                if (prop === 'measureText') return () => ({ width: 50 });
+                return noop;
+            }
+        })
+    });
+    const doc = {
+        getElementById: (id) => mkEl(id),
+        querySelectorAll: () => [],
+        querySelector: () => mkEl('q'),
+        addEventListener: noop,
+        createElement: (t) => mkEl(t)
+    };
+    const win = {
+        document: doc, location: { search: '?grade=4' }, addEventListener: noop,
+        URLSearchParams, Image: function () {}, performance: { now: () => 0 },
+        requestAnimationFrame: () => 1, cancelAnimationFrame: noop,
+        localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+        setTimeout, clearTimeout, setInterval, clearInterval, console, Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON, Error
+    };
+    win.window = win; win.global = win; win.globalThis = win;
+    for (const rel of [
+        'shared/skills.js', 'shared/profile.js', 'shared/audio.js', 'shared/game-shell.js',
+        'db/fossil-miner-bank.js', 'db/science-bank.js', 'games/fossil-miner/logic.js', 'games/fossil-miner/game.js'
+    ]) {
+        const full = path.join(rootDir, rel);
+        vm.runInNewContext(fs.readFileSync(full, 'utf8'), win, { filename: rel });
+    }
+    assert.ok(drawCalls > 0, 'Initial renderPit() must draw to canvas on boot');
+});
+
 console.log(`FOSSIL MINER TESTS OK: ${passed} passed`);

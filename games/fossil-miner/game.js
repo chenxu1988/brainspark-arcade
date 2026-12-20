@@ -127,7 +127,9 @@
 
     // URL params
     const urlParams = new URLSearchParams(window.location.search);
-    const initialGrade = Shell ? Shell.parseGradeFromSearch(window.location.search) : 3;
+    const initialGrade = Shell && typeof Shell.parseGrade === 'function'
+        ? Shell.parseGrade(urlParams.get('grade'))
+        : 3;
     const isSmartReviewLaunch = urlParams.get('practice') === 'missed' || urlParams.get('practice') === '1';
 
     // Game runtime state
