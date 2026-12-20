@@ -125,11 +125,14 @@
             <li>No camera, microphone, or geolocation permissions are requested or used.</li>
         </ul>
 
-        <h2>2. Local-Only Browser Storage (Phase 1)</h2>
+        <h2>2. Local-First Browser Storage &amp; Optional Adult Cloud Sync</h2>
         <ul>
-            <li>All gameplay progress — stars, mastery medals, badges, stickers, daily quests, and missed-item review lists — is stored exclusively in the device's local browser storage.</li>
-            <li>Phase 1 makes zero background network requests for student data and works identically offline or over the local <code>file://</code> protocol.</li>
-            <li>Parents and teachers can export or import a local <code>.json</code> backup at any time from the Player Switcher, or clear all data immediately using <strong>Reset Progress</strong> in the Parent &amp; Teacher Progress Report.</li>
+            <li>By default, all gameplay progress — stars, mastery medals, badges, stickers, daily quests, and missed-item review lists — is stored exclusively in the device's local browser storage with zero network requests.</li>
+            <li>The Arcade works identically offline or over the local <code>file://</code> protocol without any account.</li>
+            <li>When hosted online over HTTP/HTTPS, parents or teachers may optionally sign in via the adult-only <a href="parent.html">Parent &amp; Teacher Portal</a> (passwordless 6-digit email code; raw adult email is never stored in student records, only a one-way SHA-256 hash) and generate a 6-character <code>classCode</code> to sync student profiles across devices.</li>
+            <li>Linked student devices authenticate only with an opaque <code>profileId</code> UUID and a device-scoped 256-bit <code>studentToken</code> — zero student PII.</li>
+            <li>Parents and teachers can export or import a local <code>.json</code> backup at any time from the Player Switcher, unlink any synced student profile, or permanently delete all synced cloud data immediately via <strong>Delete All Cloud Data</strong> in the Parent &amp; Teacher Portal (immediate synchronous database hard-delete, ≤24-hour backup purge SLA).</li>
+            <li>Inactive cloud profiles and adult accounts are automatically purged after <strong>12 months of inactivity</strong>.</li>
         </ul>
 
         <h2>3. 100% Ad-Free &amp; Zero Third-Party Trackers</h2>
@@ -139,17 +142,17 @@
         </ul>
 
         <section id="adult-updates" class="adult-box">
-            <h2>4. COPPA-Aligned Future Design (Parents &amp; Teachers Only)</h2>
+            <h2>4. COPPA-Aligned Adult Accounts &amp; Free Core Guarantee</h2>
             <p>
-                All 8 core arcade games, Grade 3–5 curriculum banks, and local progress tracking are <strong>100% free forever</strong> with zero kid-facing upsells or purchase prompts.
+                All 13 core arcade games, Grade 3–5 curriculum banks, Daily Quests, Star Shop, Sticker Album, Smart Review, and local progress tracking are <strong>100% free forever</strong> with zero kid-facing upsells or purchase prompts.
             </p>
             <p>
-                Any future optional multi-device cloud sync or Family/Classroom features will remain strictly adult-owned and adult-gated, linked only via opaque profile tokens or 6-character classroom codes — never student emails or student PII.
+                Optional Family Pass and Classroom Pass subscriptions (for multi-device cloud sync and extended OER banks) are managed exclusively by adults through Stripe Checkout; BrainSpark Arcade never stores raw payment card numbers or student personal information.
             </p>
         </section>
 
         <div class="meta-foot">
-            <span>BrainSpark Arcade (LAUSD Grade 3–5) — Phase 1 Static Edition</span>
+            <span>BrainSpark Arcade (LAUSD Grade 3–5) — Static + Optional Cloud Sync Edition</span>
             <a class="back-link" style="margin:0;" href="index.html">Return to Games →</a>
         </div>
     </main>

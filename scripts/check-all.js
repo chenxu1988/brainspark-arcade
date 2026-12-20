@@ -20,6 +20,20 @@ function listJsFiles(dir) {
         .map((f) => path.join(dir, f));
 }
 
+function listJsFilesRecursive(dir) {
+    if (!fs.existsSync(dir)) return [];
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            out.push(...listJsFilesRecursive(full));
+        } else if (entry.isFile() && entry.name.endsWith('.js')) {
+            out.push(full);
+        }
+    }
+    return out;
+}
+
 function listGameDirs() {
     if (!fs.existsSync(gamesDir)) return [];
     return fs.readdirSync(gamesDir)
@@ -94,12 +108,13 @@ const gameJsFiles = gameDirs
     .map((d) => path.join(d, 'game.js'))
     .filter((f) => fs.existsSync(f));
 
-// 1. Syntax check every JS file in games/*/, shared/, db/, scripts/
+// 1. Syntax check every JS file in games/*/, shared/, db/, functions/api/**, scripts/
 const jsFiles = [
     ...gameJsFiles,
     ...listJsFiles(path.join(rootDir, 'shared')),
     ...listJsFiles(path.join(rootDir, 'db')),
     ...listJsFiles(path.join(rootDir, 'assets', 'voice')),
+    ...listJsFilesRecursive(path.join(rootDir, 'functions', 'api')),
     ...listJsFiles(path.join(rootDir, 'scripts')),
     ...listJsFiles(path.join(rootDir, 'scripts', 'ingest'))
 ];
@@ -120,8 +135,8 @@ if (dbRes.status !== 0) {
     console.log(dbRes.stdout.trim());
 }
 
-// 2b. Run ArcadeProfile, ArcadeShell, Pattern Factory, Smart Review, Standards Catalog, and Audio unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-smart-review.js', 'test-audio.js', 'test-voice.js']) {
+// 2b. Run ArcadeProfile, ArcadeShell, Cloud API, Pattern Factory, Smart Review, Standards Catalog, and Audio unit test harnesses
+for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-smart-review.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });
@@ -147,6 +162,17 @@ if (!fs.existsSync(privacyPath)) {
     const privacyHtml = fs.readFileSync(privacyPath, 'utf8');
     if (/\blocalStorage\b/.test(privacyHtml)) {
         fail('privacy.html: direct localStorage usage found');
+    }
+}
+
+const parentPath = path.join(rootDir, 'parent.html');
+if (!fs.existsSync(parentPath)) {
+    fail('parent.html: missing root Parent & Teacher Portal page');
+} else {
+    validateHtmlPaths(parentPath);
+    const parentHtml = fs.readFileSync(parentPath, 'utf8');
+    if (/\blocalStorage\b/.test(parentHtml)) {
+        fail('parent.html: direct localStorage usage found');
     }
 }
 

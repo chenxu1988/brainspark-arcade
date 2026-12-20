@@ -801,9 +801,10 @@
     </div>
 
     <footer class="hub-footer">
-        <span>100% Free · Ad-Free · Zero Trackers · Local-Only Progress</span>
+        <span>100% Free Core Games · Ad-Free · Zero Trackers · Zero Student PII</span>
         <span style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
             <button type="button" id="open-credits-btn" class="footer-link-btn">📚 Credits &amp; OER Sources</button>
+            <a id="footer-parent-portal-link" href="parent.html" style="display:none;">🛡️ Parent / Teacher Portal</a>
             <a href="privacy.html">🔒 Privacy Notice</a>
         </span>
     </footer>
@@ -914,10 +915,10 @@
             <div id="rep-missed-list" class="missed-list"></div>
 
             <div class="report-adult-links">
-                <span><strong>For Parents &amp; Teachers:</strong> Zero student PII · Local-only storage</span>
+                <span><strong>For Parents &amp; Teachers:</strong> Zero student PII · Local-first storage</span>
                 <span style="display:flex;gap:14px;flex-wrap:wrap;">
+                    <a id="report-parent-portal-link" href="parent.html" style="display:none;">🛡️ Parent / Teacher Portal</a>
                     <a href="privacy.html">🔒 Privacy Notice</a>
-                    <a href="privacy.html#adult-updates">☁️ Future Cloud Sync &amp; Family Info</a>
                 </span>
             </div>
 
@@ -1026,6 +1027,19 @@
                 <input id="import-json-file" type="file" accept=".json,application/json" style="display:none;">
             </div>
 
+            <div id="cloud-link-section" style="display:none;margin-top:16px;">
+                <div class="report-section-title">Class Code Sync (Optional)</div>
+                <p id="cloud-link-status" style="margin:0 0 8px;font-size:0.86rem;color:var(--arcade-muted);">Enter a 6-character code from a parent or teacher to sync progress across devices.</p>
+                <div id="cloud-link-form" style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="class-code-input" class="daylight-input" type="text" maxlength="6" placeholder="6-char code (e.g. AB12CD)" style="flex:1;min-width:160px;text-transform:uppercase;">
+                    <button id="join-class-code-btn" class="arcade-btn" type="button">Link Code</button>
+                </div>
+                <div id="cloud-link-actions" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                    <button id="sync-now-btn" class="arcade-btn" type="button">☁️ Sync Now</button>
+                    <button id="unlink-class-btn" class="arcade-btn secondary" type="button">Unlink Device</button>
+                </div>
+            </div>
+
             <div class="modal-actions" style="justify-content:flex-end;">
                 <button id="close-player-btn" class="arcade-btn" type="button">Done</button>
             </div>
@@ -1070,6 +1084,7 @@
     </div>
 
     <script src="shared/profile.js"></script>
+    <script src="shared/cloud-adapter.js"></script>
     <script src="shared/skills.js"></script>
     <script src="db/standards-catalog.js"></script>
     <script src="db/sources.js"></script>
@@ -2578,12 +2593,79 @@
                 btn.innerText = name === active ? `👤 ${name} ✓` : `👤 ${name}`;
                 btn.addEventListener('click', () => {
                     window.ArcadeProfile.switchUser(name);
+                    if (window.ArcadeCloud) window.ArcadeCloud.refreshAdapter();
                     renderHub();
                     renderPlayerModal();
                 });
                 listEl.appendChild(btn);
             });
+            renderCloudLinkSection();
         }
+
+        function renderCloudLinkSection() {
+            const section = document.getElementById('cloud-link-section');
+            const statusEl = document.getElementById('cloud-link-status');
+            const formEl = document.getElementById('cloud-link-form');
+            const actionsEl = document.getElementById('cloud-link-actions');
+            const footerPortal = document.getElementById('footer-parent-portal-link');
+            const reportPortal = document.getElementById('report-parent-portal-link');
+            const available = Boolean(window.ArcadeCloud && window.ArcadeCloud.isAvailable());
+            if (footerPortal) footerPortal.style.display = available ? '' : 'none';
+            if (reportPortal) reportPortal.style.display = available ? '' : 'none';
+            if (!section) return;
+            if (!available) {
+                section.style.display = 'none';
+                return;
+            }
+            section.style.display = '';
+            const link = window.ArcadeProfile.getCloudLink();
+            if (link && link.linked) {
+                statusEl.textContent = `Linked to class code ${link.classCode}. Progress syncs automatically.`;
+                formEl.style.display = 'none';
+                actionsEl.style.display = 'flex';
+            } else {
+                statusEl.textContent = 'Enter a 6-character code from a parent or teacher to sync progress across devices.';
+                formEl.style.display = 'flex';
+                actionsEl.style.display = 'none';
+            }
+        }
+
+        document.getElementById('join-class-code-btn').addEventListener('click', async () => {
+            if (!window.ArcadeCloud) return;
+            const input = document.getElementById('class-code-input');
+            const statusEl = document.getElementById('cloud-link-status');
+            const code = input.value.trim().toUpperCase();
+            statusEl.textContent = 'Linking class code…';
+            const res = await window.ArcadeCloud.joinClassCode(code);
+            if (res.ok) {
+                input.value = '';
+                renderHub();
+                renderPlayerModal();
+            } else {
+                statusEl.textContent = res.error || 'Could not link class code.';
+            }
+        });
+
+        document.getElementById('sync-now-btn').addEventListener('click', async () => {
+            if (!window.ArcadeCloud) return;
+            const statusEl = document.getElementById('cloud-link-status');
+            statusEl.textContent = 'Syncing progress…';
+            const res = await window.ArcadeCloud.syncNow();
+            if (res && res.ok) {
+                renderHub();
+                statusEl.textContent = 'Progress synced!';
+            } else {
+                statusEl.textContent = 'Offline — local progress is safe and will sync later.';
+            }
+        });
+
+        document.getElementById('unlink-class-btn').addEventListener('click', () => {
+            if (!window.ArcadeCloud) return;
+            window.ArcadeCloud.unlinkCurrentProfile();
+            renderPlayerModal();
+        });
+
+        renderCloudLinkSection();
 
         document.getElementById('open-player-btn').addEventListener('click', () => {
             renderPlayerModal();
@@ -2599,6 +2681,7 @@
             const name = input.value.trim();
             if (!name) return;
             window.ArcadeProfile.switchUser(name);
+            if (window.ArcadeCloud) window.ArcadeCloud.refreshAdapter();
             input.value = '';
             renderHub();
             renderPlayerModal();

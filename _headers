@@ -38,5 +38,11 @@
 /games/*/*.wav
   Cache-Control: public, max-age=2592000, immutable
 
+/api/*
+  Cache-Control: no-store
+
+/assets/voice/manifest.js
+  Cache-Control: public, max-age=3600
+
 /assets/*
   Cache-Control: public, max-age=2592000, immutable

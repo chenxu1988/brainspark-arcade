@@ -3,6 +3,7 @@
 
     const PROFILE_KEY = 'arcadeProfile';
     const PROFILES_KEY = 'arcadeProfiles';
+    const CLOUD_TOKENS_KEY = 'arcadeCloudTokens';
     const LEGACY_PLANE_STATS_KEY = 'neonPlaneTypingStats';
     const LEGACY_PLANE_CUSTOM_KEY = 'neonPlaneCustomWords';
     const LEGACY_DINO_STATS_KEY = 'dinoTypingStats';
@@ -238,6 +239,16 @@
         'parent_report',
         ...ALL_GAME_IDS
     ]);
+
+    const PAID_FEATURE_KEYS = Object.freeze({
+        CLOUD_SYNC: 'cloud_sync',
+        MULTI_DEVICE_FAMILY: 'multi_device_family',
+        EXTENDED_OER_BANKS: 'extended_oer_banks',
+        GRADE6_PLUS: 'grade6_plus',
+        REPORT_EXPORTS: 'report_exports',
+        AI_EXPLANATIONS: 'ai_explanations',
+        TEACHER_DASHBOARD: 'teacher_dashboard'
+    });
 
     function generateProfileId() {
         try {
@@ -2187,6 +2198,87 @@
         return false;
     }
 
+    function loadCloudTokens() {
+        try {
+            const raw = global.localStorage.getItem(CLOUD_TOKENS_KEY);
+            if (!raw) return {};
+            const parsed = JSON.parse(raw);
+            return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+        } catch {
+            return {};
+        }
+    }
+
+    function saveCloudTokens(tokens) {
+        try {
+            global.localStorage.setItem(CLOUD_TOKENS_KEY, JSON.stringify(tokens || {}));
+        } catch {
+            // Ignore quota / private mode errors
+        }
+    }
+
+    function getCloudLink(userName = null) {
+        const store = loadStore();
+        const targetUser = (userName && store.users[userName]) ? userName : store.activeUser;
+        const profile = normalizeProfile(store.users[targetUser]);
+        const tokens = loadCloudTokens();
+        const studentToken = typeof tokens[profile.profileId] === 'string' && tokens[profile.profileId].length > 0
+            ? tokens[profile.profileId]
+            : null;
+        return {
+            profileId: profile.profileId,
+            classCode: profile.classCode || null,
+            studentToken,
+            linked: Boolean(profile.classCode && studentToken)
+        };
+    }
+
+    function setCloudLink({ classCode, studentToken, entitlements } = {}, userName = null) {
+        const store = loadStore();
+        const targetUser = (userName && store.users[userName]) ? userName : store.activeUser;
+        const profile = normalizeProfile(store.users[targetUser]);
+        const normalizedCode = normalizeClassCode(classCode);
+        if (normalizedCode) profile.classCode = normalizedCode;
+        if (Array.isArray(entitlements)) {
+            profile.entitlements = normalizeEntitlements(entitlements);
+        }
+        profile.updatedAt = new Date().toISOString();
+        store.users[targetUser] = profile;
+        saveStore(store);
+
+        if (typeof studentToken === 'string' && studentToken.trim().length > 0) {
+            const tokens = loadCloudTokens();
+            tokens[profile.profileId] = studentToken.trim();
+            saveCloudTokens(tokens);
+        }
+        return getCloudLink(targetUser);
+    }
+
+    function clearCloudLink(userName = null) {
+        const store = loadStore();
+        const targetUser = (userName && store.users[userName]) ? userName : store.activeUser;
+        const profile = normalizeProfile(store.users[targetUser]);
+        const tokens = loadCloudTokens();
+        if (Object.prototype.hasOwnProperty.call(tokens, profile.profileId)) {
+            delete tokens[profile.profileId];
+            saveCloudTokens(tokens);
+        }
+        profile.classCode = null;
+        profile.entitlements = [];
+        profile.updatedAt = new Date().toISOString();
+        store.users[targetUser] = profile;
+        saveStore(store);
+        return getCloudLink(targetUser);
+    }
+
+    function getStudentTokenByProfileId(profileId) {
+        if (!profileId) return null;
+        const tokens = loadCloudTokens();
+        return typeof tokens[profileId] === 'string' && tokens[profileId].length > 0
+            ? tokens[profileId]
+            : null;
+    }
+
     function resetProfile() {
         const fresh = createDefaultProfile();
         saveProfile(fresh);
@@ -2204,6 +2296,7 @@
         EXPLORER_RANKS,
         LEITNER_INTERVAL_DAYS,
         MASTERY_SCHEDULE_LIMIT,
+        PAID_FEATURE_KEYS,
         LocalOnlyAdapter,
         loadProfile,
         saveProfile,
@@ -2212,6 +2305,10 @@
         switchUser,
         exportProfileJSON,
         importProfileJSON,
+        getCloudLink,
+        setCloudLink,
+        clearCloudLink,
+        getStudentTokenByProfileId,
         setStorageAdapter,
         getStorageAdapter,
         syncProfile,

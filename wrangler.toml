@@ -1,0 +1,27 @@
+name = "brainspark-arcade"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "."
+
+[vars]
+ENVIRONMENT = "production"
+EMAIL_FROM = "BrainSpark Arcade <noreply@brainspark.example>"
+STRIPE_PRICE_FAMILY = "price_family_placeholder"
+STRIPE_PRICE_CLASSROOM = "price_classroom_placeholder"
+
+# Bindings — replace placeholder IDs after running:
+#   wrangler d1 create brainspark-arcade-db
+#   wrangler kv namespace create BRAINSPARK_KV
+# Secrets (set via `wrangler pages secret put <NAME>` or local `.dev.vars`):
+#   RESEND_API_KEY
+#   STRIPE_SECRET_KEY
+#   STRIPE_WEBHOOK_SECRET
+
+[[d1_databases]]
+binding = "DB"
+database_name = "brainspark-arcade-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "00000000000000000000000000000000"
