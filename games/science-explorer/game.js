@@ -71,23 +71,6 @@ sounds.armAutoStart(() => !gamePaused);
 // Question bank loaded from db/science-bank.js
 const SCIENCE_BANK = window.ArcadeDB.scienceBank;
 let grade6ScienceItems = [];
-let grade6LoadSeq = 0;
-
-function hasGrade6Entitlement() {
-    return Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement('grade6_plus'));
-}
-
-function initGrade6Option() {
-    if (!gradeSelect || !hasGrade6Entitlement()) return;
-    if (!gradeSelect.querySelector('option[value="6"]')) {
-        const opt = document.createElement('option');
-        opt.value = '6';
-        opt.textContent = '🌌 Grade 6+';
-        gradeSelect.appendChild(opt);
-    }
-    const urlGrade = window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
-    if (urlGrade === '6') gradeSelect.value = '6';
-}
 
 function getDiagramFocusLabel(q) {
     const text = String((q && q.prompt) || '').toLowerCase();
@@ -407,7 +390,7 @@ function buildQueue(topic, grade) {
             prioritized = shuffle(combinedBank.filter(q => q.key && missedSet.has(String(q.key).trim().toLowerCase())));
         }
     }
-    const maxGrade = (hasGrade6Entitlement() && grade6ScienceItems.length > 0) ? 6 : 5;
+    const maxGrade = (window.ArcadeShell.hasGrade6Entitlement() && grade6ScienceItems.length > 0) ? 6 : 5;
     const topicFilteredG = combinedBank
         .filter(q => (q.grade === g || (!practiceMissedMode && g === 5 && maxGrade === 6 && q.grade === 6 && window.ArcadeShell.isSkillFastTracked(getSciSkillId(q), 5))) && (topic === 'mixed' || q.topic === topic))
         .map(q => ({ ...q, skillId: q.skillId || getSciSkillId(q), isFastTrack: q.grade === 6 && g === 5 }));
@@ -674,24 +657,14 @@ function scheduleNextQuestion(delayMs) {
 
 function startGame() {
     const startG = Number(gradeSelect ? gradeSelect.value : 3);
-    const wantsGrade6 = hasGrade6Entitlement() && (startG === 6 || (startG === 5 && !practiceMissedMode && SCI_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, 5))));
-    if (wantsGrade6 && grade6ScienceItems.length === 0 && window.ArcadeDB && typeof window.ArcadeDB.ensureBank === 'function') {
-        const seq = ++grade6LoadSeq;
-        window.ArcadeDB.ensureBank('grade6_science_explorer')
-            .then((bank) => {
-                if (seq !== grade6LoadSeq) return;
-                if (bank && Array.isArray(bank.items) && bank.items.length > 0) {
-                    grade6ScienceItems = bank.items;
-                } else if (startG === 6 && gradeSelect) {
-                    gradeSelect.value = '5';
-                }
-                startGameNow();
-            })
-            .catch(() => {
-                if (seq !== grade6LoadSeq) return;
-                if (startG === 6 && gradeSelect) gradeSelect.value = '5';
-                startGameNow();
-            });
+    const wantsGrade6 = window.ArcadeShell.hasGrade6Entitlement() && (startG === 6 || (startG === 5 && !practiceMissedMode && SCI_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, 5))));
+    if (wantsGrade6 && grade6ScienceItems.length === 0) {
+        shell.loadGrade6Bank('grade6_science_explorer', {
+            isValid: (bank) => Boolean(bank && Array.isArray(bank.items) && bank.items.length > 0),
+            onReady: (bank) => { grade6ScienceItems = bank.items; },
+            onFallback: () => { if (startG === 6 && gradeSelect) gradeSelect.value = '5'; },
+            onDone: () => startGameNow()
+        });
         return;
     }
     if (startG === 6 && grade6ScienceItems.length === 0 && gradeSelect) {
@@ -701,7 +674,6 @@ function startGame() {
 }
 
 function startGameNow() {
-    grade6LoadSeq++;
     closeJournal(false);
     clearNextQuestionTimer();
     sounds.init();
@@ -789,7 +761,6 @@ function startTimedRun() {
 }
 
 function handlePause() {
-    grade6LoadSeq++;
     gamePaused = true;
     pausedAwaitingNext = awaitingNext;
     awaitingNext = false;
@@ -898,7 +869,6 @@ function finishExpedition(completed = true) {
 }
 
 function returnToMenu() {
-    grade6LoadSeq++;
     closeJournal(false);
     gameActive = false;
     gamePaused = false;
@@ -949,7 +919,7 @@ const shell = window.ArcadeShell.create({
     }
 });
 
-initGrade6Option();
+window.ArcadeShell.mountGrade6Option(gradeSelect, { label: '🌌 Grade 6+' });
 
 window.addEventListener('keydown', e => {
     if (e.key === 'Escape' && journalOpen) {

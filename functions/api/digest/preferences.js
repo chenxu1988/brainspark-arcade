@@ -1,9 +1,9 @@
+import { CLASS_CODE_RE } from '../_lib/analytics.js';
 import { encryptAesGcm } from '../_lib/crypto.js';
 import { jsonResponse, parseJsonBody, requireAdultSession } from '../_lib/auth.js';
 import { getActiveEntitlements, isEntitled, PAID_FEATURE_KEYS } from '../_lib/entitlements.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const CLASS_CODE_RE = /^[A-Z0-9]{6}$/;
 
 function parseStoredClassCodes(raw) {
     try {

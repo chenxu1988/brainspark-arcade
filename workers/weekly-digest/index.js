@@ -1,3 +1,4 @@
+import { summarizeProfileSnapshot } from '../../functions/api/_lib/analytics.js';
 import {
     createDigestUnsubscribeToken,
     decryptAesGcm
@@ -9,40 +10,20 @@ import {
 } from '../../functions/api/_lib/entitlements.js';
 import { purgeInactiveRecords } from '../../functions/api/account/delete.js';
 
-function sanitizeNickname(raw, profileId) {
-    const clean = String(raw || '').replace(/[^\w\s-]/g, '').trim().slice(0, 24);
-    return clean || `Player ${String(profileId || '').slice(0, 6)}`;
-}
-
 function summarizeSnapshot(profileRow) {
-    let snap = {};
-    try {
-        snap = JSON.parse(profileRow.snapshot_json || '{}') || {};
-    } catch {
-        snap = {};
-    }
-    const games = (snap.games && typeof snap.games === 'object') ? snap.games : {};
-    let totalSessions = 0;
-    for (const stats of Object.values(games)) {
-        if (stats && Number.isFinite(Number(stats.sessions))) {
-            totalSessions += Number(stats.sessions);
-        }
-    }
-    const skillStats = (snap.skillStats && typeof snap.skillStats === 'object') ? snap.skillStats : {};
+    const summary = summarizeProfileSnapshot(profileRow);
     const needsBoost = [];
-    for (const [skillId, st] of Object.entries(skillStats)) {
-        const attempted = Number(st && (st.total != null ? st.total : st.attempted)) || 0;
-        const correct = Number(st && st.correct) || 0;
-        if (attempted >= 3 && (correct / attempted) < 0.7) {
-            needsBoost.push(`${skillId} (${Math.round((correct / attempted) * 100)}%)`);
+    for (const [skillId, st] of Object.entries(summary.skillStats)) {
+        if (st.attempted >= 3 && st.status === 'needs_boost') {
+            needsBoost.push(`${skillId} (${st.accuracy}%)`);
         }
     }
     return {
-        profileShortId: String(profileRow.profile_id || '').slice(0, 8),
-        classCode: profileRow.class_code,
-        nickname: sanitizeNickname(snap.nickname || snap.name, profileRow.profile_id),
-        stars: Number(snap.stars) || 0,
-        totalSessions,
+        profileShortId: summary.profileShortId,
+        classCode: summary.classCode,
+        nickname: summary.nickname,
+        stars: summary.stars,
+        totalSessions: summary.totalSessions,
         needsBoost: needsBoost.slice(0, 3)
     };
 }

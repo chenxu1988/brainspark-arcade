@@ -177,7 +177,6 @@
             updateMenuStats();
         },
         onPause() {
-            grade6LoadSeq++;
             stopAllSpeech();
             stopBgmNow();
             state.timerHandle = null;
@@ -194,7 +193,6 @@
             }
         },
         onReturnToMenu() {
-            grade6LoadSeq++;
             stopAllSpeech();
             stopBgmNow();
             state.timerHandle = null;
@@ -661,11 +659,6 @@
     }
 
     let grade6MarketSpec = null;
-    let grade6LoadSeq = 0;
-
-    function hasGrade6Entitlement() {
-        return Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement('grade6_plus'));
-    }
 
     function generateGrade6MarketOrder(spec, seed) {
         const gSpec = (spec && spec.generatorSpec) || {};
@@ -732,24 +725,14 @@
     function startShift(options) {
         const opts = options && typeof options === 'object' ? options : {};
         const grade = shell.grade;
-        const wantG6 = hasGrade6Entitlement() && (grade === 6 || (grade === 5 && !opts.practiceOrders && STAR_MARKET_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, '5'))));
-        if (wantG6 && !grade6MarketSpec && window.ArcadeDB && typeof window.ArcadeDB.ensureBank === 'function') {
-            const seq = ++grade6LoadSeq;
-            window.ArcadeDB.ensureBank('grade6_star_market')
-                .then((bankData) => {
-                    if (seq !== grade6LoadSeq) return;
-                    if (bankData && bankData.generatorSpec) {
-                        grade6MarketSpec = bankData;
-                    } else if (grade === 6) {
-                        shell.setGrade(5);
-                    }
-                    startShiftNow(opts);
-                })
-                .catch(() => {
-                    if (seq !== grade6LoadSeq) return;
-                    if (grade === 6) shell.setGrade(5);
-                    startShiftNow(opts);
-                });
+        const wantG6 = window.ArcadeShell.hasGrade6Entitlement() && (grade === 6 || (grade === 5 && !opts.practiceOrders && STAR_MARKET_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, '5'))));
+        if (wantG6 && !grade6MarketSpec) {
+            shell.loadGrade6Bank('grade6_star_market', {
+                isValid: (bankData) => Boolean(bankData && bankData.generatorSpec),
+                onReady: (bankData) => { grade6MarketSpec = bankData; },
+                onFallback: () => { if (grade === 6) shell.setGrade(5); },
+                onDone: () => startShiftNow(opts)
+            });
             return;
         }
         if (grade === 6 && !grade6MarketSpec) {
@@ -759,7 +742,6 @@
     }
 
     function startShiftNow(opts) {
-        grade6LoadSeq++;
         const bank = getBank();
         if (!bank) return;
 
@@ -839,7 +821,7 @@
                     order = generateGrade6MarketOrder(grade6MarketSpec, itemSeed);
                     boosted = true;
                 } else if (grade === 5 && ftSkill) {
-                    if (hasGrade6Entitlement() && grade6MarketSpec && Math.random() < 0.5) {
+                    if (window.ArcadeShell.hasGrade6Entitlement() && grade6MarketSpec && Math.random() < 0.5) {
                         order = generateGrade6MarketOrder(grade6MarketSpec, itemSeed);
                     } else {
                         const tpl = slotTopic === 'word_problem' ? 'wp_g5_decimal_twostep' : 'pv_g5_decimal_ops';
@@ -948,17 +930,9 @@
     }
 
     // Event wiring
-    if (hasGrade6Entitlement()) {
-        const gradeRow = document.querySelector('.grade-btn-row');
-        if (gradeRow && !gradeRow.querySelector('[data-grade="6"]')) {
-            const g6Btn = document.createElement('button');
-            g6Btn.type = 'button';
-            g6Btn.className = 'arcade-tab grade-btn';
-            g6Btn.dataset.grade = '6';
-            g6Btn.textContent = 'Grade 6+';
-            gradeRow.appendChild(g6Btn);
-            els.gradeButtons = Array.from(document.querySelectorAll('.grade-btn'));
-        }
+    const gradeRow = document.querySelector('.grade-btn-row');
+    if (window.ArcadeShell.mountGrade6Option(gradeRow, { value: '6', label: 'Grade 6+', className: 'arcade-tab grade-btn' })) {
+        els.gradeButtons = Array.from(document.querySelectorAll('.grade-btn'));
     }
     els.gradeButtons.forEach((btn) => {
         btn.addEventListener('click', () => {

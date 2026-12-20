@@ -2499,6 +2499,33 @@
         return str;
     }
 
+    function buildCsv(rows) {
+        if (!Array.isArray(rows) || rows.length === 0) return '';
+        return rows.map((row) => (Array.isArray(row) ? row : [row]).map(escapeCsvCell).join(',')).join('\r\n') + '\r\n';
+    }
+
+    function downloadCsvFile(csvText, filename = 'brainspark-report.csv') {
+        const doc = global.document;
+        const UrlApi = global.URL;
+        const BlobCtor = global.Blob;
+        if (!doc || typeof doc.createElement !== 'function' || !doc.body || !UrlApi || typeof UrlApi.createObjectURL !== 'function' || typeof BlobCtor !== 'function') {
+            return false;
+        }
+        const blob = new BlobCtor([String(csvText == null ? '' : csvText)], { type: 'text/csv;charset=utf-8' });
+        const url = UrlApi.createObjectURL(blob);
+        const a = doc.createElement('a');
+        a.href = url;
+        a.download = String(filename || 'brainspark-report.csv');
+        doc.body.appendChild(a);
+        a.click();
+        if (typeof a.remove === 'function') a.remove();
+        else if (a.parentNode) a.parentNode.removeChild(a);
+        if (typeof UrlApi.revokeObjectURL === 'function' && typeof global.setTimeout === 'function') {
+            global.setTimeout(() => UrlApi.revokeObjectURL(url), 1000);
+        }
+        return true;
+    }
+
     function exportProfileCSV(profileInput = null) {
         const profile = (profileInput && typeof profileInput === 'object') ? normalizeProfile(profileInput) : loadProfile();
         const rows = [
@@ -2540,7 +2567,7 @@
             ]);
         });
 
-        return rows.map((r) => r.map(escapeCsvCell).join(',')).join('\r\n') + '\r\n';
+        return buildCsv(rows);
     }
 
     global.ArcadeProfile = {
@@ -2563,6 +2590,9 @@
         switchUser,
         exportProfileJSON,
         importProfileJSON,
+        escapeCsvCell,
+        buildCsv,
+        downloadCsvFile,
         exportProfileCSV,
         hasParentPin,
         getParentPinStatus,

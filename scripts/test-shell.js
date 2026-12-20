@@ -110,6 +110,8 @@ function createShellHarness(options = {}) {
             stopSpeech() { stopSpeechCalls++; }
         },
         ArcadeProfile: options.ArcadeProfile,
+        ArcadeDB: options.ArcadeDB,
+        Promise,
         setTimeout(fn, ms) {
             const id = nextTimerId++;
             activeTimeouts.set(id, { fn, ms });
@@ -642,6 +644,83 @@ test('All 9 games boot cleanly inside IIFE and call ArcadeShell.create()', () =>
         vm.runInContext(fs.readFileSync(path.join(rootDir, relJs), 'utf8'), sandbox, { filename: relJs });
         assert.strictEqual(createCalls, 1, `${g.slug} should call ArcadeShell.create() exactly once on boot`);
     }
+});
+
+test('ArcadeShell Grade 6+ helpers: hasGrade6Entitlement, mountGrade6Option, and lifecycle-cancellable loadGrade6Bank', async () => {
+    // 1. Unentitled: hasGrade6Entitlement is false, mountGrade6Option is a no-op, loadGrade6Bank falls back
+    const unentitled = createShellHarness({
+        ArcadeProfile: {
+            PAID_FEATURE_KEYS: { GRADE6_PLUS: 'grade6_plus' },
+            hasEntitlement: () => false
+        }
+    });
+    assert.strictEqual(unentitled.ArcadeShell.hasGrade6Entitlement(), false);
+    const selectEl = createFakeElement('SELECT');
+    selectEl.children = [];
+    selectEl.querySelector = () => null;
+    selectEl.appendChild = (c) => { selectEl.children.push(c); return c; };
+    assert.strictEqual(unentitled.ArcadeShell.mountGrade6Option(selectEl), null);
+    assert.strictEqual(selectEl.children.length, 0);
+
+    let fallbackCalled = 0;
+    const shellUnent = unentitled.ArcadeShell.create({});
+    const resUnent = await shellUnent.loadGrade6Bank('grade6_word_quest', {
+        onFallback: () => { fallbackCalled++; }
+    });
+    assert.strictEqual(resUnent.ok, false);
+    assert.strictEqual(resUnent.cancelled, false);
+    assert.strictEqual(fallbackCalled, 1);
+
+    // 2. Entitled: mounts option, loads bank, and auto-cancels in-flight load on pause/returnToMenu
+    let resolveDeferred = null;
+    const entitled = createShellHarness({
+        ArcadeProfile: {
+            PAID_FEATURE_KEYS: { GRADE6_PLUS: 'grade6_plus' },
+            hasEntitlement: (k) => k === 'grade6_plus',
+            getGradeParam: () => '6'
+        },
+        ArcadeDB: {
+            ensureBank: () => new Promise((resolve) => { resolveDeferred = resolve; })
+        }
+    });
+    entitled.document.createElement = (tag) => createFakeElement(tag);
+    assert.strictEqual(entitled.ArcadeShell.hasGrade6Entitlement(), true);
+    const mounted = entitled.ArcadeShell.mountGrade6Option(selectEl, { label: '🌌 Grade 6+' });
+    assert.ok(mounted);
+    assert.strictEqual(mounted.value, '6');
+    assert.strictEqual(selectEl.value, '6');
+    assert.strictEqual(selectEl.children.length, 1);
+
+    const shellEnt = entitled.ArcadeShell.create({});
+    shellEnt.start();
+    let readyCount = 0;
+    let doneCount = 0;
+    const pendingPromise = shellEnt.loadGrade6Bank('grade6_word_quest', {
+        isValid: (b) => Boolean(b && Array.isArray(b.items) && b.items.length > 0),
+        onReady: () => { readyCount++; },
+        onDone: () => { doneCount++; }
+    });
+    // Pause invalidates the in-flight load
+    shellEnt.pause();
+    resolveDeferred({ items: [{ id: 1 }] });
+    const cancelledRes = await pendingPromise;
+    assert.strictEqual(cancelledRes.cancelled, true);
+    assert.strictEqual(readyCount, 0);
+    assert.strictEqual(doneCount, 0);
+
+    // Fresh load without pause succeeds
+    shellEnt.resume();
+    const okPromise = shellEnt.loadGrade6Bank('grade6_word_quest', {
+        isValid: (b) => Boolean(b && Array.isArray(b.items) && b.items.length > 0),
+        onReady: () => { readyCount++; },
+        onDone: () => { doneCount++; }
+    });
+    resolveDeferred({ items: [{ id: 2 }] });
+    const okRes = await okPromise;
+    assert.strictEqual(okRes.ok, true);
+    assert.strictEqual(okRes.cancelled, false);
+    assert.strictEqual(readyCount, 1);
+    assert.strictEqual(doneCount, 1);
 });
 
 (async () => {

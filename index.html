@@ -2041,7 +2041,10 @@
         let activeGrade = 'all';
 
         function syncGrade6EntitlementUI() {
-            const hasG6 = Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement('grade6_plus'));
+            const g6Key = window.ArcadeProfile && window.ArcadeProfile.PAID_FEATURE_KEYS
+                ? window.ArcadeProfile.PAID_FEATURE_KEYS.GRADE6_PLUS
+                : 'grade6_plus';
+            const hasG6 = Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement(g6Key));
             const g6Tab = document.getElementById('grade-tab-6');
             if (g6Tab) g6Tab.classList.toggle('hidden', !hasG6);
             if (!hasG6 && activeGrade === '6') {
@@ -2311,18 +2314,10 @@
         const exportCsvBtn = document.getElementById('export-csv-btn');
         if (exportCsvBtn) {
             exportCsvBtn.addEventListener('click', () => {
-                if (!window.ArcadeProfile || !window.ArcadeProfile.exportProfileCSV) return;
+                if (!window.ArcadeProfile || !window.ArcadeProfile.exportProfileCSV || !window.ArcadeProfile.downloadCsvFile) return;
                 const csv = window.ArcadeProfile.exportProfileCSV();
-                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
                 const user = (window.ArcadeProfile.getActiveUser() || 'student').replace(/[^a-z0-9_-]/gi, '_');
-                a.href = url;
-                a.download = `brainspark-report-${user}.csv`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                window.ArcadeProfile.downloadCsvFile(csv, `brainspark-report-${user}.csv`);
             });
         }
 

@@ -10,18 +10,62 @@
 
     const VALID_GRADES = new Set([3, 4, 5]);
 
-    function isGrade6Entitled() {
-        return Boolean(
-            global.ArcadeProfile
-            && typeof global.ArcadeProfile.hasEntitlement === 'function'
-            && global.ArcadeProfile.hasEntitlement('grade6_plus')
-        );
+    function hasGrade6Entitlement() {
+        const P = global.ArcadeProfile;
+        const key = (P && P.PAID_FEATURE_KEYS && P.PAID_FEATURE_KEYS.GRADE6_PLUS) || 'grade6_plus';
+        return Boolean(P && typeof P.hasEntitlement === 'function' && P.hasEntitlement(key));
+    }
+
+    function mountGrade6Option(targetEl, options = {}) {
+        if (!targetEl || !hasGrade6Entitlement()) return null;
+        const opts = (options && typeof options === 'object') ? options : {};
+        const doc = opts.document || global.document;
+        if (!doc || typeof doc.createElement !== 'function') return null;
+
+        const isSelect = String(targetEl.tagName || '').toUpperCase() === 'SELECT';
+        const value = String(opts.value !== undefined ? opts.value : '6');
+
+        if (isSelect) {
+            let opt = typeof targetEl.querySelector === 'function'
+                ? targetEl.querySelector(`option[value="${value}"]`)
+                : null;
+            if (!opt) {
+                opt = doc.createElement('option');
+                opt.value = value;
+                opt.textContent = String(opts.label || '🌌 Grade 6+');
+                if (typeof targetEl.appendChild === 'function') {
+                    targetEl.appendChild(opt);
+                }
+            }
+            if (opts.syncUrlGrade !== false
+                && global.ArcadeProfile
+                && typeof global.ArcadeProfile.getGradeParam === 'function'
+                && global.ArcadeProfile.getGradeParam() === '6') {
+                targetEl.value = value;
+            }
+            return opt;
+        }
+
+        let btn = typeof targetEl.querySelector === 'function'
+            ? targetEl.querySelector(`[data-grade="${value}"]`)
+            : null;
+        if (!btn) {
+            btn = doc.createElement('button');
+            btn.type = 'button';
+            btn.className = String(opts.className || 'arcade-tab grade-btn');
+            if (btn.dataset) btn.dataset.grade = value;
+            btn.textContent = String(opts.label || 'Grade 6+');
+            if (typeof targetEl.appendChild === 'function') {
+                targetEl.appendChild(btn);
+            }
+        }
+        return btn;
     }
 
     function parseGrade(raw) {
         const n = Number(raw);
         if (VALID_GRADES.has(n)) return n;
-        if (n === 6 && isGrade6Entitled()) return 6;
+        if (n === 6 && hasGrade6Entitlement()) return 6;
         return 3;
     }
 
@@ -371,6 +415,7 @@
 
         let state = STATES.MENU;
         let currentGrade = initialGrade;
+        let bankLoadSeq = 0;
 
         const timeouts = new Set();
         const intervals = new Set();
@@ -490,7 +535,65 @@
             return currentGrade;
         }
 
+        function invalidatePendingBankLoads() {
+            bankLoadSeq++;
+        }
+
+        function loadGrade6Bank(bankName, options = {}) {
+            const opts = (options && typeof options === 'object') ? options : {};
+            const isValid = typeof opts.isValid === 'function' ? opts.isValid : (b) => Boolean(b);
+            const onReady = typeof opts.onReady === 'function' ? opts.onReady : null;
+            const onFallback = typeof opts.onFallback === 'function' ? opts.onFallback : null;
+            const onDone = typeof opts.onDone === 'function' ? opts.onDone : null;
+
+            const finishFallback = () => {
+                if (onFallback) onFallback();
+                if (onDone) onDone(null);
+                return { ok: false, cancelled: false, bank: null };
+            };
+
+            if (!hasGrade6Entitlement() || !global.ArcadeDB || typeof global.ArcadeDB.ensureBank !== 'function') {
+                return Promise.resolve(finishFallback());
+            }
+
+            if (!opts.force && Object.prototype.hasOwnProperty.call(global.ArcadeDB, bankName)) {
+                const cached = global.ArcadeDB[bankName];
+                if (isValid(cached)) {
+                    if (onReady) onReady(cached);
+                    if (onDone) onDone(cached);
+                    return Promise.resolve({ ok: true, cancelled: false, bank: cached });
+                }
+            }
+
+            const seq = ++bankLoadSeq;
+            let loaderPromise;
+            try {
+                loaderPromise = Promise.resolve(global.ArcadeDB.ensureBank(bankName, opts));
+            } catch {
+                return Promise.resolve(finishFallback());
+            }
+            return loaderPromise
+                .then((bank) => {
+                    if (seq !== bankLoadSeq) {
+                        return { ok: false, cancelled: true, bank: null };
+                    }
+                    if (isValid(bank)) {
+                        if (onReady) onReady(bank);
+                        if (onDone) onDone(bank);
+                        return { ok: true, cancelled: false, bank };
+                    }
+                    return finishFallback();
+                })
+                .catch(() => {
+                    if (seq !== bankLoadSeq) {
+                        return { ok: false, cancelled: true, bank: null };
+                    }
+                    return finishFallback();
+                });
+        }
+
         function start() {
+            invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
             state = STATES.PLAYING;
@@ -506,6 +609,7 @@
             if (typeof cfg.canPause === 'function' && !cfg.canPause()) {
                 return state;
             }
+            invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
             state = STATES.PAUSED;
@@ -533,6 +637,7 @@
         }
 
         function restart() {
+            invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
             state = STATES.PLAYING;
@@ -547,6 +652,7 @@
 
         function end(result) {
             if (state === STATES.ENDED) return state;
+            invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
             state = STATES.ENDED;
@@ -561,6 +667,7 @@
         }
 
         function returnToMenu() {
+            invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
             state = STATES.MENU;
@@ -593,6 +700,7 @@
         addListener(els.pauseMenuBtn, 'click', () => returnToMenu());
         addListener(els.endMenuBtn, 'click', () => returnToMenu());
         addListener(els.hubBtn, 'click', () => {
+            invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
             if (typeof cfg.onHubExit === 'function') {
@@ -670,6 +778,8 @@
             clearTimer,
             clearAllTimers,
             stopSpeech: stopSpeechNow,
+            loadGrade6Bank,
+            invalidatePendingBankLoads,
             updatePracticeBanner(opts = {}) {
                 return renderPracticeBanner({
                     document: doc,
@@ -679,6 +789,7 @@
                 });
             },
             destroy() {
+                invalidatePendingBankLoads();
                 clearAllTimers();
                 stopSpeechNow();
                 cleanupFns.forEach(fn => { try { fn(); } catch {} });
@@ -692,6 +803,8 @@
     global.ArcadeShell = {
         STATES,
         parseGrade,
+        hasGrade6Entitlement,
+        mountGrade6Option,
         isMissionMode,
         applyMissionEndCta,
         renderPracticeBanner,

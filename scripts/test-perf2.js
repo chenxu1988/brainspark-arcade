@@ -169,6 +169,10 @@ test('CSV export: RFC 4180 escaping across skillStats, games, and missedLog', as
     assert.ok(csv.includes('skillStats,math_multiplication,8,10,80%,\r\n'));
     assert.ok(csv.includes('games,astro_math,3,420,92,\r\n'));
     assert.ok(csv.includes('"What does ""scarce"", really mean?"'));
+    assert.strictEqual(P.escapeCsvCell('plain'), 'plain');
+    assert.strictEqual(P.escapeCsvCell('a, "b"\nc'), '"a, ""b""\nc"');
+    assert.strictEqual(P.buildCsv([['h1', 'h2'], ['v1', 'v,2']]), 'h1,h2\r\nv1,"v,2"\r\n');
+    assert.strictEqual(P.downloadCsvFile('a,b\r\n', 'report.csv'), false);
 });
 
 test('Grade 6+ URL param gating: hidden without entitlement, enabled with grade6_plus', async () => {
@@ -434,6 +438,41 @@ test('Grade 6+ private banks seed into D1 content_banks and gate via /api/banks/
     const json = await ok.json();
     assert.strictEqual(json.bankName, 'grade6_word_quest');
     assert.ok(Array.isArray(json.data.items) && json.data.items.length >= 10);
+});
+
+test('Shared backend analytics module: CLASS_CODE_RE, CANONICAL_SKILL_IDS, classifyAccuracy, sanitizeNickname, summarizeProfileSnapshot', async () => {
+    const analytics = await importFn('functions/api/_lib/analytics.js');
+    assert.strictEqual(analytics.CLASS_CODE_RE.test('RM12AB'), true);
+    assert.strictEqual(analytics.CLASS_CODE_RE.test('rm12ab'), false);
+    assert.strictEqual(analytics.CANONICAL_SKILL_IDS.length, 19);
+    assert.strictEqual(analytics.classifyAccuracy(0, 0), 'unpracticed');
+    assert.strictEqual(analytics.classifyAccuracy(10, 6), 'needs_boost');
+    assert.strictEqual(analytics.classifyAccuracy(10, 8), 'developing');
+    assert.strictEqual(analytics.classifyAccuracy(10, 9), 'thriving');
+    assert.strictEqual(analytics.sanitizeNickname('  !@#  ', 'abcdef1234'), 'Player abcdef');
+    assert.strictEqual(analytics.sanitizeNickname('Star_Kid-1!', 'abcdef1234'), 'Star_Kid-1');
+
+    const summary = analytics.summarizeProfileSnapshot({
+        profile_id: 'prof-12345678',
+        class_code: 'CLS101',
+        updated_at: '2026-12-20T00:00:00Z',
+        snapshot_json: JSON.stringify({
+            nickname: 'Nova',
+            stars: 30,
+            games: { astro_math: { sessions: 3, bestScore: 250, bestAcc: 90, gradeMastery: { '3': 'gold' } } },
+            skillStats: { math_division: { total: 5, correct: 2 }, math_fractions: { attempted: 4, correct: 4 } },
+            missedLog: [{ game: 'astro_math', grade: 4, skillId: 'math_division', item: '24 ÷ 6', answer: '4' }]
+        })
+    });
+    assert.strictEqual(summary.nickname, 'Nova');
+    assert.strictEqual(summary.profileShortId, 'prof-123');
+    assert.strictEqual(summary.totalSessions, 3);
+    assert.strictEqual(summary.masteryRanks.gold, 1);
+    assert.strictEqual(summary.skillStats.math_division.status, 'needs_boost');
+    assert.strictEqual(summary.skillStats.math_fractions.status, 'thriving');
+    assert.strictEqual(summary.skillSummary.needsBoost, 1);
+    assert.strictEqual(summary.skillSummary.thriving, 1);
+    assert.strictEqual(summary.missedLog.length, 1);
 });
 
 (async () => {

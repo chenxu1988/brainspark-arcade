@@ -1,7 +1,7 @@
+import { CLASS_CODE_RE } from '../_lib/analytics.js';
 import { jsonResponse, parseJsonBody, requireAdultSession } from '../_lib/auth.js';
 import { getActiveEntitlements, isEntitled, PAID_FEATURE_KEYS } from '../_lib/entitlements.js';
 
-const CLASS_CODE_RE = /^[A-Z0-9]{6}$/;
 const EMAIL_LIKE_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
 export async function onRequestPatch(context) {

@@ -149,11 +149,6 @@ const ASTRO_TIER_STANDARDS = {
 };
 
 let grade6AstroSpec = null;
-let grade6LoadSeq = 0;
-
-function hasGrade6Entitlement() {
-    return Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement('grade6_plus'));
-}
 
 function generateGrade6ProblemFromSpec(spec) {
     const modes = (spec && spec.generatorSpec && Array.isArray(spec.generatorSpec.modes) && spec.generatorSpec.modes.length > 0)
@@ -224,7 +219,7 @@ function getAstroStandard(topic, grade) {
 
 function generateMathProblem(selectedTopic, forcedBoost = null) {
     const topic = pickNextTopic(selectedTopic);
-    if (topic === 'grade6' && hasGrade6Entitlement() && grade6AstroSpec) {
+    if (topic === 'grade6' && window.ArcadeShell.hasGrade6Entitlement() && grade6AstroSpec) {
         return generateGrade6ProblemFromSpec(grade6AstroSpec);
     }
     const skillId = TOPIC_TO_SKILL[topic] || 'math_multiplication';
@@ -236,7 +231,7 @@ function generateMathProblem(selectedTopic, forcedBoost = null) {
         ? forcedBoost
         : (ftActive && (activeGrade === '5' || Math.random() < 0.5));
 
-    if (useBoost && activeGrade === '5' && hasGrade6Entitlement() && grade6AstroSpec && Math.random() < 0.5) {
+    if (useBoost && activeGrade === '5' && window.ArcadeShell.hasGrade6Entitlement() && grade6AstroSpec && Math.random() < 0.5) {
         return generateGrade6ProblemFromSpec(grade6AstroSpec);
     }
     if (useBoost && activeGrade === '5' && topic === 'orderops') {
@@ -908,27 +903,17 @@ function submitAnswer() {
 }
 
 function startGame() {
-    const wantG6 = hasGrade6Entitlement() && (
+    const wantG6 = window.ArcadeShell.hasGrade6Entitlement() && (
         (topicSelect && topicSelect.value === 'grade6') ||
         (getAstroActiveGrade() === '5' && ASTRO_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, '5')))
     );
-    if (wantG6 && !grade6AstroSpec && window.ArcadeDB && typeof window.ArcadeDB.ensureBank === 'function') {
-        const seq = ++grade6LoadSeq;
-        window.ArcadeDB.ensureBank('grade6_astro_math')
-            .then((bank) => {
-                if (seq !== grade6LoadSeq) return;
-                if (bank && bank.generatorSpec) {
-                    grade6AstroSpec = bank;
-                } else if (topicSelect && topicSelect.value === 'grade6') {
-                    topicSelect.value = 'orderops';
-                }
-                startGameNow();
-            })
-            .catch(() => {
-                if (seq !== grade6LoadSeq) return;
-                if (topicSelect && topicSelect.value === 'grade6') topicSelect.value = 'orderops';
-                startGameNow();
-            });
+    if (wantG6 && !grade6AstroSpec) {
+        shell.loadGrade6Bank('grade6_astro_math', {
+            isValid: (bank) => Boolean(bank && bank.generatorSpec),
+            onReady: (bank) => { grade6AstroSpec = bank; },
+            onFallback: () => { if (topicSelect && topicSelect.value === 'grade6') topicSelect.value = 'orderops'; },
+            onDone: () => startGameNow()
+        });
         return;
     }
     if (topicSelect && topicSelect.value === 'grade6' && !grade6AstroSpec) {
@@ -938,7 +923,6 @@ function startGame() {
 }
 
 function startGameNow() {
-    grade6LoadSeq++;
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('powerup');
     activeDifficulty = DIFFICULTY_PRESETS[difficultySelect.value] || DIFFICULTY_PRESETS.normal;
@@ -991,7 +975,6 @@ function startGameNow() {
 }
 
 function handlePause() {
-    grade6LoadSeq++;
     gamePaused = true;
     clearInterval(spawnTimer);
     spawnTimer = null;
@@ -1090,7 +1073,6 @@ function endGame() {
 }
 
 function returnToMenu() {
-    grade6LoadSeq++;
     gameActive = false;
     gamePaused = false;
     bossActive = false;
@@ -1160,12 +1142,11 @@ const profileSettings = (window.ArcadeProfile && window.ArcadeProfile.loadProfil
     ? (window.ArcadeProfile.loadProfile().settings || {})
     : {};
 if (topicSelect) {
-    if (hasGrade6Entitlement() && !topicSelect.querySelector('option[value="grade6"]')) {
-        const opt = document.createElement('option');
-        opt.value = 'grade6';
-        opt.textContent = '🌌 Grade 6+: Ratios, Negatives & Equations';
-        topicSelect.appendChild(opt);
-    }
+    window.ArcadeShell.mountGrade6Option(topicSelect, {
+        value: 'grade6',
+        label: '🌌 Grade 6+: Ratios, Negatives & Equations',
+        syncUrlGrade: false
+    });
     if (profileSettings.weaknessFocus) {
         topicSelect.value = 'mixed';
     } else if (urlGrade) {
