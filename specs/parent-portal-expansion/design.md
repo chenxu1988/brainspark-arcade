@@ -63,3 +63,13 @@
   - AES-GCM `email_encrypted` round-trip, immediate wipe on opt-out/`DELETE /api/account`, and HMAC unsubscribe token verification.
   - Entitlement gating: `teacher_dashboard`, `report_exports`, `grade6_plus`, `ai_explanations` deny when unentitled while `CORE_FREE_FEATURES` always return `true`.
   - Grade 6+ pilot games (`astro-math`, `star-market`, `word-quest`, `science-explorer`) stay Grade 3–5 identical on `file://` and load Grade 6+ cleanly when entitled.
+
+## Follow-Up Refactor Decisions (`PERF-2B` — Post-Review Grill-with-Doc)
+
+Resolved using recommended options for the remaining non-blocking Standards review smells:
+
+1. **Grade 6+ Entitlement & Bank Loader (`shared/game-shell.js`):** Centralize `hasGrade6Entitlement()`, `mountGrade6Option()`, and a lifecycle-bound cancellable `loadGrade6Bank()` helper in `shared/game-shell.js` (auto-invalidated on start/pause/restart/menu), removing the duplicated `grade6LoadSeq` + `ensureBank()` boilerplate across the 4 pilot games without adding new `<script>` tags.
+2. **Backend Analytics & Class-Code Helpers (`functions/api/_lib/analytics.js`):** Extract shared `CLASS_CODE_RE`, `CANONICAL_SKILL_IDS`, `sanitizeNickname()`, `classifyAccuracy()`, and `summarizeProfileSnapshot()` used by both `functions/api/teacher/*` and `workers/weekly-digest/index.js` so Teacher Dashboard and Weekly Digest metrics never drift.
+3. **Shared RFC 4180 CSV & Download Helpers (`shared/profile.js`):** Export `escapeCsvCell()`, `buildCsv()`, and `downloadCsvFile()` from `shared/profile.js` and reuse them in `index.html` and `parent.html`.
+4. **Portal Script Extraction & `localStorage` Boundary (`shared/parent-portal.js`):** Move `parent.html`'s inline `<script>` into an IIFE-wrapped `shared/parent-portal.js` so `scripts/check-all.js` syntax-checks and lints it automatically, while keeping Parent PIN inside `shared/profile.js` to preserve the single-module `localStorage` invariant.
+5. **Typed Entitlement Constants (`PAID_FEATURE_KEYS`):** Replace raw `'grade6_plus'`, `'teacher_dashboard'`, `'ai_explanations'`, and `'report_exports'` string literals in `shared/game-shell.js`, `index.html`, `shared/parent-portal.js`, and pilot games with `ArcadeProfile.PAID_FEATURE_KEYS.*`.
