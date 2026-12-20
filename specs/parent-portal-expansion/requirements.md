@@ -6,14 +6,14 @@
 
 ## Goal
 
-Expand adult-facing analytics, classroom management, reporting, Grade 6+ curriculum progression, and live AI explanations on top of `ARCH-4`'s adult authentication (`bs_session`), `classCodes`, and entitlement contracts while keeping all 12 core Grade 3–5 games 100% free, `file://` offline-safe, and COPPA zero-kid-PII compliant.
+Expand adult-facing analytics, classroom management, reporting, Grade 6+ curriculum progression, and live AI explanations on top of `ARCH-4`'s adult authentication (`bs_session`), `classCodes`, and entitlement contracts while keeping all 13 core Grade 3–5 games 100% free, `file://` offline-safe, and COPPA zero-kid-PII compliant.
 
 ## Functional Requirements
 
 ### Parent PIN & Adult Gate
 
-- **REQ-1 (Optional Local Parent PIN Lock):** Adults may set, change, or remove a 4-to-6-digit numeric Parent PIN stored locally as a salted SHA-256 hash in `localStorage` (never plaintext). When enabled, opening the Hub Parent Report modal (`#report-modal`), toggling adaptive settings (`weaknessFocus`, `fastTrack`), or triggering `resetProfile()` must require valid PIN entry; student Hub navigation and gameplay must remain unlocked.
-- **REQ-2 (PIN Lockout & Recovery):** Five consecutive failed Parent PIN attempts must enforce a 60-second cooldown before retry. On HTTP with an active `bs_session`, an authenticated adult may reset a forgotten PIN via `parent.html`; on `file://`, a documented local recovery action must allow clearing the PIN without blocking local gameplay.
+- **REQ-1 (Optional Local Parent PIN Lock):** Adults may set, change, or remove a 4-to-6-digit numeric Parent PIN stored locally as a salted SHA-256 hash exclusively via `shared/profile.js` (never plaintext, never direct `localStorage` in HTML/game files). When enabled, opening the Hub Parent Report modal (`#report-modal`), toggling adaptive settings (`weaknessFocus`, `fastTrack`), or triggering `resetProfile()` must require valid PIN entry; student Hub navigation and gameplay must remain unlocked.
+- **REQ-2 (PIN Lockout & Recovery):** Five consecutive failed Parent PIN attempts must enforce a 60-second cooldown before retry. On HTTP with an active `bs_session`, an authenticated adult may reset a forgotten PIN via `parent.html`; on `file://`, a 2-step in-modal local recovery confirmation ("Reset Parent PIN — keeps all student stars & progress") must clear the PIN without blocking local gameplay or requiring DevTools.
 
 ### Teacher Multi-Student Classroom Dashboard (`ARCH-4` `teacher_dashboard`)
 
@@ -24,11 +24,11 @@ Expand adult-facing analytics, classroom management, reporting, Grade 6+ curricu
 ### Printable PDF/CSV Exports & Weekly Email Digests (`ARCH-4` `report_exports`)
 
 - **REQ-6 (Printable Report & CSV Export):** Single-student printable summary (`@media print` layout) and single-student RFC 4180 CSV export (`skillStats`, `games`, and `missedLog`) must be free in `#report-modal` (`parent_report` in `CORE_FREE_FEATURES`) and operate 100% client-side on both HTTP and `file://` with zero network calls. Multi-student classroom batch CSV/PDF-print exports in `parent.html` must be gated by `report_exports`.
-- **REQ-7 (Opt-In Weekly Email Digests):** On HTTP when authenticated (`bs_session`) and entitled to `report_exports`, adults may opt in or out of a weekly progress digest per `classCode` or household, delivered via Resend from a scheduled Cloudflare Worker to the adult's opt-in encrypted email (`adults.email_encrypted`, wiped immediately on opt-out or `DELETE /api/account`). Digest payloads must include only aggregated skill/session metrics and opaque nicknames (zero kid PII) and provide a one-click signed unsubscribe link.
+- **REQ-7 (Opt-In Weekly Email Digests):** On HTTP when authenticated (`bs_session`) and entitled to `report_exports`, adults may opt in or out of a weekly progress digest per `classCode` or household, delivered via Resend from a standalone scheduled Cloudflare Worker (`workers/weekly-digest/`) to the adult's opt-in encrypted email (`adults.email_encrypted`, wiped immediately on opt-out or `DELETE /api/account`). Digest payloads must include only aggregated skill/session metrics and opaque nicknames (zero kid PII) and provide a one-click signed unsubscribe link.
 
 ### Grade 6+ Curriculum Banks (`ARCH-4` `grade6_plus`)
 
-- **REQ-8 (Entitlement-Gated Grade 6+ Bank Delivery):** Grade 6+ curriculum banks for the 4 pilot cross-subject games (`astro-math`, `star-market`, `word-quest`, `science-explorer`) must be served exclusively through `ARCH-4`'s `ArcadeDB.ensureBank(bankName)` / `GET /api/banks/:bankName` endpoint gated by `grade6_plus`, keeping static `db/*.js` Grade 3–5 banks 100% free and `file://`-safe.
+- **REQ-8 (Entitlement-Gated Grade 6+ Bank Delivery):** Grade 6+ curriculum banks for the 4 pilot cross-subject games (`astro-math`, `star-market`, `word-quest`, `science-explorer`) must be stored in D1 `content_banks` (never inside the public static `db/` deploy root) and served exclusively through `ARCH-4`'s `ArcadeDB.ensureBank(bankName)` / `GET /api/banks/:bankName` endpoint gated by `grade6_plus`, keeping static `db/*.js` Grade 3–5 banks 100% free and `file://`-safe. Static-bank games (`word-quest`, `science-explorer`) receive Grade 6+ question pools; procedural games (`astro-math`, `star-market`) receive Grade 6+ generator config/template specs (ratios, negative numbers, 1-step equations, unit rates/discounts).
 - **REQ-9 (Grade 6+ Hub & Game Integration):** When `ArcadeProfile.hasEntitlement('grade6_plus')` returns `true`, the Hub grade selector and the 4 pilot games (`astro-math`, `star-market`, `word-quest`, `science-explorer`) must expose Grade 6+ selection (`?grade=6`, etc.) and Fast Track promotion beyond Grade 5; when `false` or on `file://`, Grade 6+ options must remain hidden with zero kid-facing upsell banners.
 
 ### AI-Generated Live Custom Explanations
@@ -38,7 +38,7 @@ Expand adult-facing analytics, classroom management, reporting, Grade 6+ curricu
 
 ### COPPA, Zero-Kid-PII & `ARCH-4` Contract Alignment
 
-- **REQ-12 (`ARCH-4` Boundary & Core-Free Guarantee):** All `PERF-2` features must consume `ARCH-4`'s `bs_session`, `classCodes`, `StorageAdapter`, `ArcadeDB.ensureBank()`, and `ArcadeProfile.hasEntitlement()` contracts unchanged, preserve all `CORE_FREE_FEATURES` (12 core games, Grades 3–5, local profiles, Daily Quests, Star Shop, Sticker Album, Smart Review, local Parent Report) as 100% free forever, and enforce zero third-party trackers, zero ads, and zero kid-facing purchase prompts.
+- **REQ-12 (`ARCH-4` Boundary & Core-Free Guarantee):** All `PERF-2` features must consume `ARCH-4`'s `bs_session`, `classCodes`, `StorageAdapter`, `ArcadeDB.ensureBank()`, and `ArcadeProfile.hasEntitlement()` contracts unchanged, preserve all `CORE_FREE_FEATURES` (13 core games, Grades 3–5, local profiles, Daily Quests, Star Shop, Sticker Album, Smart Review, local Parent Report) as 100% free forever, and enforce zero third-party trackers, zero ads, and zero kid-facing purchase prompts.
 
 ## Non-Goals (Out of Scope)
 
@@ -50,8 +50,9 @@ Expand adult-facing analytics, classroom management, reporting, Grade 6+ curricu
 
 ## Open Questions
 
-None (resolved at Gate 1 approval):
-- **AI Explanations Entitlement & Surface:** New `ai_explanations` entitlement key (bundled into premium plans), surfaced in the Parent/Teacher portal (`parent.html`) only—adult-mediated, with zero unfiltered LLM output shown directly to students.
+None (resolved at Gate 1 approval + grill-with-doc hardening):
+- **AI Explanations Entitlement, Provider & Surface:** `ai_explanations` (bundled in Family & Classroom passes), surfaced in `parent.html` only. Provider-agnostic REST call (defaulting to Gemini 2.5 Flash via `AI_API_KEY` + `AI_MODEL`, 8s timeout, structured JSON `{ explanation, steps[] }` max 4 steps / ≤120 words, regex PII scrubber, 30/day/adult KV cap).
 - **Export Gating:** Single-student local Print (`@media print`) and CSV export are free in `#report-modal` (`file://` safe); `report_exports` gates multi-student classroom batch CSV/PDF exports and weekly email digests.
-- **Adult Digest Email Storage & Provider:** Opt-in only; stored encrypted in `adults.email_encrypted` (wiped immediately on opt-out or `DELETE /api/account`), delivered via Resend from Cloudflare Workers Cron Triggers.
-- **Initial Grade 6+ Bank Scope:** Pilot 4 core cross-subject games (`astro-math`, `star-market`, `word-quest`, `science-explorer`) via `ArcadeDB.ensureBank()`.
+- **Adult Digest Email Storage & Cron Worker:** Opt-in only; stored encrypted in `adults.email_encrypted` (wiped immediately on opt-out or `DELETE /api/account`), delivered via Resend from a standalone Cloudflare Worker (`workers/weekly-digest/`) sharing D1/KV bindings (Cloudflare Pages `functions/` does not support Cron Triggers).
+- **Initial Grade 6+ Bank Storage & Split:** Private Grade 6+ banks live in D1 `content_banks` seeded via `scripts/seed-paid-banks.js` from non-deployed `private-banks/grade6/*.json` (excluded via `.assetsignore`, never in public `db/`). `word-quest` & `science-explorer` load Grade 6+ JSON pools; `astro-math` & `star-market` load Grade 6+ generator config/template specs via `ArcadeDB.ensureBank()`.
+- **Parent PIN Storage & `file://` Recovery:** Routed exclusively through `shared/profile.js` (zero direct `localStorage` in HTML/game files); `file://` recovery uses a 2-step confirmation modal preserving all student stars/progress.
