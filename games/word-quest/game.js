@@ -193,8 +193,8 @@ function buildQuestQueue(mode, grade) {
         }
     }
     const modeFilteredG = combinedBank
-        .filter(q => q.grade === g && (mode === 'mixed' || q.mode === mode))
-        .map(q => ({ ...q, skillId: q.skillId || getWqSkillId(q) }));
+        .filter(q => (q.grade === g || (!practiceMissedMode && g === 5 && maxGrade === 6 && q.grade === 6 && window.ArcadeShell.isSkillFastTracked(getWqSkillId(q), 5))) && (mode === 'mixed' || q.mode === mode))
+        .map(q => ({ ...q, skillId: q.skillId || getWqSkillId(q), isFastTrack: q.grade === 6 && g === 5 }));
 
     if (window.ArcadeShell && typeof window.ArcadeShell.buildPacedQueue === 'function') {
         const paced = window.ArcadeShell.buildPacedQueue({
@@ -543,6 +543,7 @@ function startGame() {
 }
 
 function startGameNow() {
+    grade6LoadSeq++;
     clearNextQuestionTimer();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('quest');

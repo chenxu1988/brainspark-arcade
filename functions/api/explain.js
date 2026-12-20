@@ -45,11 +45,21 @@ function parseModelJson(rawText) {
         .replace(/\s*```$/i, '')
         .trim();
     const parsed = JSON.parse(cleaned);
-    const explanation = clampWords(parsed && parsed.explanation ? parsed.explanation : '');
-    const steps = Array.isArray(parsed && parsed.steps)
-        ? parsed.steps.slice(0, 4).map((s) => clampWords(s, 30)).filter(Boolean)
-        : [];
+    let remainingWords = MAX_WORDS;
+    const explanation = clampWords(parsed && parsed.explanation ? parsed.explanation : '', remainingWords);
     if (!explanation) throw new Error('Empty explanation');
+    remainingWords = Math.max(0, remainingWords - explanation.split(/\s+/).filter(Boolean).length);
+
+    const steps = [];
+    if (Array.isArray(parsed && parsed.steps)) {
+        for (const rawStep of parsed.steps.slice(0, 4)) {
+            if (remainingWords <= 0) break;
+            const stepText = clampWords(rawStep, Math.min(30, remainingWords));
+            if (!stepText) continue;
+            steps.push(stepText);
+            remainingWords = Math.max(0, remainingWords - stepText.split(/\s+/).filter(Boolean).length);
+        }
+    }
     return { explanation, steps };
 }
 
@@ -132,13 +142,7 @@ export async function onRequestPost(context) {
             return jsonResponse(buildStaticFallback(input), 200, headers);
         }
         const payload = await res.json();
-        const candidateText = payload
-            && payload.candidates
-            && payload.candidates[0]
-            && payload.candidates[0].content
-            && payload.candidates[0].content.parts
-            && payload.candidates[0].content.parts[0]
-            && payload.candidates[0].content.parts[0].text;
+        const candidateText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
 
         const parsed = parseModelJson(candidateText);
         return jsonResponse(

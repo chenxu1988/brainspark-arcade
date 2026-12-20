@@ -759,6 +759,7 @@
     }
 
     function startShiftNow(opts) {
+        grade6LoadSeq++;
         const bank = getBank();
         if (!bank) return;
 

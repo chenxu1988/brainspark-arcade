@@ -407,9 +407,10 @@ function buildQueue(topic, grade) {
             prioritized = shuffle(combinedBank.filter(q => q.key && missedSet.has(String(q.key).trim().toLowerCase())));
         }
     }
+    const maxGrade = (hasGrade6Entitlement() && grade6ScienceItems.length > 0) ? 6 : 5;
     const topicFilteredG = combinedBank
-        .filter(q => q.grade === g && (topic === 'mixed' || q.topic === topic))
-        .map(q => ({ ...q, skillId: q.skillId || getSciSkillId(q) }));
+        .filter(q => (q.grade === g || (!practiceMissedMode && g === 5 && maxGrade === 6 && q.grade === 6 && window.ArcadeShell.isSkillFastTracked(getSciSkillId(q), 5))) && (topic === 'mixed' || q.topic === topic))
+        .map(q => ({ ...q, skillId: q.skillId || getSciSkillId(q), isFastTrack: q.grade === 6 && g === 5 }));
 
     if (window.ArcadeShell && typeof window.ArcadeShell.buildPacedQueue === 'function') {
         const paced = window.ArcadeShell.buildPacedQueue({
@@ -700,6 +701,7 @@ function startGame() {
 }
 
 function startGameNow() {
+    grade6LoadSeq++;
     closeJournal(false);
     clearNextQuestionTimer();
     sounds.init();

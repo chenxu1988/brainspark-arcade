@@ -314,6 +314,7 @@
                         Enable Weekly Progress Digest
                     </label>
                 </div>
+                <div id="digest-class-codes-wrap" class="row" style="margin-bottom:10px;gap:12px;font-size:0.86rem;"></div>
                 <div class="row">
                     <input id="digest-email-input" class="input-field" type="email" maxlength="254" placeholder="Adult email for weekly digest (encrypted at rest)">
                     <button id="digest-save-btn" class="arcade-btn" type="button">Save Digest Preferences</button>
@@ -383,11 +384,13 @@
 
             const digestPanel = document.getElementById('digest-panel');
             const digestOptIn = document.getElementById('digest-optin-checkbox');
+            const digestClassCodesWrap = document.getElementById('digest-class-codes-wrap');
             const digestEmailInput = document.getElementById('digest-email-input');
             const digestStatus = document.getElementById('digest-status');
 
             let currentEntitlements = [];
             let lastRosterData = null;
+            let knownClassLinks = [];
 
             function setStatus(el, msg, isError) {
                 if (!el) return;
@@ -451,18 +454,21 @@
                 } else {
                     const table = document.createElement('table');
                     table.className = 'data-table';
-                    table.innerHTML = '<thead><tr><th>Student (Nickname)</th><th>Profile ID</th><th>Class Code</th><th>Stars</th><th>Explorer XP</th><th>Sessions</th><th>Badges</th></tr></thead>';
+                    table.innerHTML = '<thead><tr><th>Student (Nickname)</th><th>Profile ID</th><th>Class Code</th><th>Stars</th><th>Explorer XP</th><th>Mastery Ranks</th><th>Skills (Boost/Dev/Thrive)</th><th>Sessions</th></tr></thead>';
                     const tbody = document.createElement('tbody');
                     students.forEach((s) => {
                         const tr = document.createElement('tr');
+                        const mr = s.masteryRanks || { gold: 0, silver: 0, bronze: 0 };
+                        const ss = s.skillSummary || { needsBoost: 0, developing: 0, thriving: 0 };
                         [
                             s.nickname,
                             `${String(s.profileId).slice(0, 8)}…`,
                             s.classCode,
                             String(s.stars),
                             String(s.explorerXP),
-                            String(s.totalSessions),
-                            String(s.badgesCount)
+                            `🥇${mr.gold} 🥈${mr.silver} 🥉${mr.bronze}`,
+                            `${ss.needsBoost} / ${ss.developing} / ${ss.thriving}`,
+                            String(s.totalSessions)
                         ].forEach((cell) => {
                             const td = document.createElement('td');
                             td.textContent = cell;
@@ -581,11 +587,35 @@
                 renderTeacherDashboardView();
             }
 
+            function renderDigestClassCheckboxes(selectedCodes) {
+                if (!digestClassCodesWrap) return;
+                digestClassCodesWrap.innerHTML = '';
+                if (!Array.isArray(knownClassLinks) || knownClassLinks.length === 0) return;
+                const chosen = new Set(Array.isArray(selectedCodes) ? selectedCodes : []);
+                const title = document.createElement('span');
+                title.style.fontWeight = '700';
+                title.textContent = 'Include class codes (leave unchecked for all):';
+                digestClassCodesWrap.appendChild(title);
+                knownClassLinks.forEach((link) => {
+                    const label = document.createElement('label');
+                    label.style.cssText = 'display:inline-flex;align-items:center;gap:5px;';
+                    const cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.className = 'digest-code-cb';
+                    cb.value = link.class_code;
+                    cb.checked = chosen.has(link.class_code);
+                    label.appendChild(cb);
+                    label.appendChild(document.createTextNode(link.label ? `${link.class_code} (${link.label})` : link.class_code));
+                    digestClassCodesWrap.appendChild(label);
+                });
+            }
+
             async function loadDigestPreferences() {
                 if (!hasEnt('report_exports')) return;
                 const res = await apiFetch('/api/digest/preferences', { method: 'GET' });
                 if (!res.ok) return;
                 digestOptIn.checked = Boolean(res.data.optIn);
+                renderDigestClassCheckboxes(res.data.classCodes || []);
                 setStatus(
                     digestStatus,
                     res.data.optIn ? 'Weekly digest is active (encrypted adult email saved).' : 'Weekly digest is currently off.',
@@ -600,6 +630,7 @@
 
                 codesList.innerHTML = '';
                 const links = res.data.classLinks || [];
+                knownClassLinks = links;
                 if (links.length === 0) {
                     codesList.textContent = 'No class codes created yet.';
                 } else {
@@ -832,10 +863,11 @@
             document.getElementById('digest-save-btn').addEventListener('click', async () => {
                 const optIn = Boolean(digestOptIn.checked);
                 const email = digestEmailInput.value.trim();
+                const classCodes = Array.from(document.querySelectorAll('.digest-code-cb:checked')).map((el) => el.value);
                 const res = await apiFetch('/api/digest/preferences', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ optIn, email: optIn ? email : undefined })
+                    body: JSON.stringify({ optIn, email: optIn ? email : undefined, classCodes: optIn ? classCodes : [] })
                 });
                 if (!res.ok) {
                     setStatus(digestStatus, res.data.error || 'Could not save digest preferences.', true);

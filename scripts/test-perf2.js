@@ -236,16 +236,18 @@ test('Digest crypto, preferences opt-in/out wipe, unsubscribe token, and weekly 
     });
     assert.strictEqual(optInRes.status, 200);
 
-    // Run weekly digest worker with mock fetch
+    // Run scheduled job (weekly digest + 12-month inactivity auto-purge)
+    await db.prepare("INSERT INTO adults (id, email_hash, last_active_at) VALUES (?, ?, datetime('now', '-14 months'))").bind('stale-adult', 'stale_hash').run();
     const sentEmails = [];
-    const runRes = await workerMod.runWeeklyDigest(env, {
+    const jobRes = await workerMod.runScheduledJob(env, {
         fetchImpl: async (_url, init) => {
             sentEmails.push(JSON.parse(init.body));
             return new Response(JSON.stringify({ id: 'email_1' }), { status: 200 });
         }
     });
-    assert.strictEqual(runRes.ok, true);
-    assert.strictEqual(runRes.sent, 1);
+    assert.strictEqual(jobRes.ok, true);
+    assert.strictEqual(jobRes.digest.sent, 1);
+    assert.strictEqual(jobRes.purge.deletedAdults, 1);
     assert.strictEqual(sentEmails.length, 1);
     assert.strictEqual(sentEmails[0].to[0], 'teacher@school.edu');
     assert.ok(sentEmails[0].text.includes('StarCoder'));
@@ -306,7 +308,10 @@ test('Teacher Dashboard roster & class-label APIs enforce teacher_dashboard enti
     const data = await okRoster.json();
     assert.strictEqual(data.studentCount, 1);
     assert.strictEqual(data.students[0].nickname, 'CometKid');
-    assert.strictEqual(data.skillSummary[0].status, 'needs_boost');
+    assert.strictEqual(data.skillSummary.length, 19);
+    const vocabSkill = data.skillSummary.find((s) => s.skillId === 'ela_vocabulary');
+    assert.ok(vocabSkill && vocabSkill.status === 'needs_boost');
+    assert.strictEqual(data.students[0].skillSummary.needsBoost, 1);
     assert.strictEqual(data.topMissed.length, 1);
 
     // Reject email in class label

@@ -7,6 +7,7 @@ import {
     isEntitled,
     PAID_FEATURE_KEYS
 } from '../../functions/api/_lib/entitlements.js';
+import { purgeInactiveRecords } from '../../functions/api/account/delete.js';
 
 function sanitizeNickname(raw, profileId) {
     const clean = String(raw || '').replace(/[^\w\s-]/g, '').trim().slice(0, 24);
@@ -144,9 +145,15 @@ export async function runWeeklyDigest(env, options = {}) {
     return { ok: true, sent, skipped };
 }
 
+export async function runScheduledJob(env, options = {}) {
+    const digest = await runWeeklyDigest(env, options);
+    const purge = (env && env.DB) ? await purgeInactiveRecords(env) : { deletedProfiles: 0, deletedAdults: 0 };
+    return { ok: digest.ok, digest, purge };
+}
+
 export default {
     async scheduled(_event, env, ctx) {
-        const promise = runWeeklyDigest(env);
+        const promise = runScheduledJob(env);
         if (ctx && typeof ctx.waitUntil === 'function') {
             ctx.waitUntil(promise);
         } else {
