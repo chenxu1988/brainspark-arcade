@@ -4,6 +4,7 @@
     const PROFILE_KEY = 'arcadeProfile';
     const PROFILES_KEY = 'arcadeProfiles';
     const CLOUD_TOKENS_KEY = 'arcadeCloudTokens';
+    const PARENT_PIN_KEY = 'arcadeParentPin';
     const LEGACY_PLANE_STATS_KEY = 'neonPlaneTypingStats';
     const LEGACY_PLANE_CUSTOM_KEY = 'neonPlaneCustomWords';
     const LEGACY_DINO_STATS_KEY = 'dinoTypingStats';
@@ -1839,7 +1840,9 @@
     function getGradeParam() {
         try {
             const g = new URLSearchParams(global.location.search).get('grade');
-            return (g === '3' || g === '4' || g === '5') ? g : null;
+            if (g === '3' || g === '4' || g === '5') return g;
+            if (g === '6' && hasEntitlement(PAID_FEATURE_KEYS.GRADE6_PLUS)) return '6';
+            return null;
         } catch {
             return null;
         }
@@ -2285,6 +2288,259 @@
         return fresh;
     }
 
+    // ---- Local Parent PIN (salted SHA-256, file:// safe, device-local) ----
+    const PARENT_PIN_RE = /^\d{4,6}$/;
+    const PARENT_PIN_MAX_ATTEMPTS = 5;
+    const PARENT_PIN_LOCKOUT_MS = 60000;
+
+    function sha256FallbackHex(message) {
+        const str = unescape(encodeURIComponent(String(message ?? '')));
+        const K = [
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ];
+        const H = [
+            0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+        ];
+        const bytes = [];
+        for (let i = 0; i < str.length; i++) bytes.push(str.charCodeAt(i));
+        const bitLen = bytes.length * 8;
+        bytes.push(0x80);
+        while ((bytes.length % 64) !== 56) bytes.push(0);
+        const hi = Math.floor(bitLen / 0x100000000);
+        const lo = bitLen >>> 0;
+        bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+        bytes.push((lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+
+        const w = new Array(64);
+        const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+        for (let i = 0; i < bytes.length; i += 64) {
+            for (let t = 0; t < 16; t++) {
+                w[t] = ((bytes[i + t * 4] << 24) | (bytes[i + t * 4 + 1] << 16) | (bytes[i + t * 4 + 2] << 8) | bytes[i + t * 4 + 3]) >>> 0;
+            }
+            for (let t = 16; t < 64; t++) {
+                const s0 = rotr(7, w[t - 15]) ^ rotr(18, w[t - 15]) ^ (w[t - 15] >>> 3);
+                const s1 = rotr(17, w[t - 2]) ^ rotr(19, w[t - 2]) ^ (w[t - 2] >>> 10);
+                w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+            }
+            let [a, b, c, d, e, f, g, h] = H;
+            for (let t = 0; t < 64; t++) {
+                const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+                const ch = (e & f) ^ ((~e) & g);
+                const temp1 = (h + S1 + ch + K[t] + w[t]) >>> 0;
+                const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+                const maj = (a & b) ^ (a & c) ^ (b & c);
+                const temp2 = (S0 + maj) >>> 0;
+                h = g; g = f; f = e; e = (d + temp1) >>> 0;
+                d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+            }
+            H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+            H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+        }
+        return H.map((v) => v.toString(16).padStart(8, '0')).join('');
+    }
+
+    async function sha256LocalHex(message) {
+        try {
+            if (global.crypto && global.crypto.subtle && typeof global.TextEncoder === 'function') {
+                const data = new global.TextEncoder().encode(String(message ?? ''));
+                const buf = await global.crypto.subtle.digest('SHA-256', data);
+                const bytes = new Uint8Array(buf);
+                let out = '';
+                for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, '0');
+                return out;
+            }
+        } catch {
+            // Fall through to pure-JS SHA-256 for non-secure / file:// contexts
+        }
+        return sha256FallbackHex(message);
+    }
+
+    function randomSaltHex(byteLength = 16) {
+        const bytes = new Uint8Array(byteLength);
+        if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+            global.crypto.getRandomValues(bytes);
+        } else {
+            for (let i = 0; i < byteLength; i++) bytes[i] = Math.floor(Math.random() * 256);
+        }
+        let out = '';
+        for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, '0');
+        return out;
+    }
+
+    function constantTimeEqualHex(a, b) {
+        const sa = String(a || '');
+        const sb = String(b || '');
+        const len = Math.max(sa.length, sb.length);
+        let diff = sa.length ^ sb.length;
+        for (let i = 0; i < len; i++) {
+            diff |= (i < sa.length ? sa.charCodeAt(i) : 0) ^ (i < sb.length ? sb.charCodeAt(i) : 0);
+        }
+        return diff === 0;
+    }
+
+    function loadParentPinRecord() {
+        try {
+            const raw = global.localStorage.getItem(PARENT_PIN_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object' || !parsed.saltHex || !parsed.hashHex) return null;
+            return {
+                saltHex: String(parsed.saltHex),
+                hashHex: String(parsed.hashHex),
+                failedAttempts: Math.max(0, Number(parsed.failedAttempts) || 0),
+                lockedUntilMs: Math.max(0, Number(parsed.lockedUntilMs) || 0)
+            };
+        } catch {
+            return null;
+        }
+    }
+
+    function saveParentPinRecord(record) {
+        try {
+            global.localStorage.setItem(PARENT_PIN_KEY, JSON.stringify(record));
+        } catch {
+            // Ignore storage quota errors
+        }
+    }
+
+    function hasParentPin() {
+        return Boolean(loadParentPinRecord());
+    }
+
+    function getParentPinStatus(nowMs = Date.now()) {
+        const rec = loadParentPinRecord();
+        if (!rec) {
+            return { enabled: false, failedAttempts: 0, lockedUntilMs: 0, remainingLockSeconds: 0 };
+        }
+        const remainingMs = Math.max(0, rec.lockedUntilMs - nowMs);
+        return {
+            enabled: true,
+            failedAttempts: rec.failedAttempts,
+            lockedUntilMs: rec.lockedUntilMs,
+            remainingLockSeconds: remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0
+        };
+    }
+
+    async function setParentPin(pin) {
+        const clean = String(pin || '').trim();
+        if (!PARENT_PIN_RE.test(clean)) {
+            return { ok: false, error: 'PIN must be 4 to 6 digits.' };
+        }
+        const saltHex = randomSaltHex(16);
+        const hashHex = await sha256LocalHex(`${saltHex}:${clean}`);
+        saveParentPinRecord({ saltHex, hashHex, failedAttempts: 0, lockedUntilMs: 0 });
+        return { ok: true };
+    }
+
+    async function verifyParentPin(pin, nowMs = Date.now()) {
+        const rec = loadParentPinRecord();
+        if (!rec) return { ok: true, unlocked: true };
+        if (rec.lockedUntilMs > nowMs) {
+            const remainingLockSeconds = Math.ceil((rec.lockedUntilMs - nowMs) / 1000);
+            return {
+                ok: false,
+                locked: true,
+                remainingLockSeconds,
+                failedAttempts: rec.failedAttempts,
+                error: `Too many failed attempts. Try again in ${remainingLockSeconds}s.`
+            };
+        }
+
+        const clean = String(pin || '').trim();
+        const candidateHash = await sha256LocalHex(`${rec.saltHex}:${clean}`);
+        if (constantTimeEqualHex(rec.hashHex, candidateHash)) {
+            saveParentPinRecord({ ...rec, failedAttempts: 0, lockedUntilMs: 0 });
+            return { ok: true, unlocked: true };
+        }
+
+        const nextAttempts = rec.failedAttempts + 1;
+        const locked = nextAttempts >= PARENT_PIN_MAX_ATTEMPTS;
+        const lockedUntilMs = locked ? nowMs + PARENT_PIN_LOCKOUT_MS : 0;
+        saveParentPinRecord({
+            ...rec,
+            failedAttempts: locked ? 0 : nextAttempts,
+            lockedUntilMs
+        });
+        return {
+            ok: false,
+            locked,
+            remainingLockSeconds: locked ? Math.ceil(PARENT_PIN_LOCKOUT_MS / 1000) : 0,
+            failedAttempts: nextAttempts,
+            error: locked
+                ? '5 failed attempts. Locked for 60 seconds.'
+                : `Incorrect PIN (${nextAttempts}/${PARENT_PIN_MAX_ATTEMPTS}).`
+        };
+    }
+
+    function clearParentPin() {
+        try {
+            global.localStorage.removeItem(PARENT_PIN_KEY);
+        } catch {
+            // Ignore storage errors
+        }
+        return { ok: true };
+    }
+
+    function escapeCsvCell(value) {
+        const str = String(value == null ? '' : value);
+        if (/[",\r\n]/.test(str)) {
+            return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+    }
+
+    function exportProfileCSV(profileInput = null) {
+        const profile = (profileInput && typeof profileInput === 'object') ? normalizeProfile(profileInput) : loadProfile();
+        const rows = [
+            ['section', 'key', 'metric_1', 'metric_2', 'metric_3', 'detail']
+        ];
+
+        const skillStats = (profile.skillStats && typeof profile.skillStats === 'object') ? profile.skillStats : {};
+        Object.keys(skillStats).sort().forEach((skillId) => {
+            const st = skillStats[skillId] || {};
+            const total = Number(st.total != null ? st.total : st.attempted) || 0;
+            const correct = Number(st.correct) || 0;
+            const acc = total > 0 ? `${Math.round((correct / total) * 100)}%` : '0%';
+            rows.push(['skillStats', skillId, correct, total, acc, st.lastPlayedAt || '']);
+        });
+
+        const games = (profile.games && typeof profile.games === 'object') ? profile.games : {};
+        Object.keys(games).sort().forEach((gameId) => {
+            const st = games[gameId] || {};
+            rows.push([
+                'games',
+                gameId,
+                Number(st.sessions) || 0,
+                Number(st.bestScore) || 0,
+                Number(st.bestAcc != null ? st.bestAcc : st.bestAccuracy) || 0,
+                st.lastPlayed || ''
+            ]);
+        });
+
+        const missed = Array.isArray(profile.missedLog) ? profile.missedLog : [];
+        missed.forEach((item) => {
+            if (!item || typeof item !== 'object') return;
+            rows.push([
+                'missedLog',
+                item.game || item.gameId || '',
+                item.grade || '',
+                item.skillId || '',
+                item.expectedAnswer || item.answer || item.count || '',
+                item.item || item.prompt || item.question || item.word || ''
+            ]);
+        });
+
+        return rows.map((r) => r.map(escapeCsvCell).join(',')).join('\r\n') + '\r\n';
+    }
+
     global.ArcadeProfile = {
         BADGE_CATALOG,
         SHOP_ITEMS,
@@ -2305,6 +2561,12 @@
         switchUser,
         exportProfileJSON,
         importProfileJSON,
+        exportProfileCSV,
+        hasParentPin,
+        getParentPinStatus,
+        setParentPin,
+        verifyParentPin,
+        clearParentPin,
         getCloudLink,
         setCloudLink,
         clearCloudLink,

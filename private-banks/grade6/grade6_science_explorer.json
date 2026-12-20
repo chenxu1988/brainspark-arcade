@@ -1,0 +1,117 @@
+{
+  "bankName": "grade6_science_explorer",
+  "requiredEntitlement": "grade6_plus",
+  "grade": 6,
+  "items": [
+    {
+      "grade": 6,
+      "topic": "foodchain",
+      "label": "CELLS & ORGANISMS",
+      "key": "mitochondria",
+      "prompt": "Which cell organelle releases usable energy from food molecules during cellular respiration?",
+      "choices": ["Mitochondria", "Cell wall", "Vacuole", "Chloroplast"],
+      "answer": "Mitochondria",
+      "explain": "Mitochondria convert chemical energy in sugars into usable energy for the cell.",
+      "standard": "NGSS.MS-LS1-2"
+    },
+    {
+      "grade": 6,
+      "topic": "foodchain",
+      "label": "CELLS & ORGANISMS",
+      "key": "chloroplast",
+      "prompt": "Which structure is found in plant cells but NOT in animal cells, enabling photosynthesis?",
+      "choices": ["Chloroplast", "Nucleus", "Cell membrane", "Cytoplasm"],
+      "answer": "Chloroplast",
+      "explain": "Chloroplasts capture light energy to produce glucose in plant cells.",
+      "standard": "NGSS.MS-LS1-2"
+    },
+    {
+      "grade": 6,
+      "topic": "foodchain",
+      "label": "BODY SYSTEMS",
+      "key": "circulatory_respiratory",
+      "prompt": "How do the respiratory and circulatory systems work together when you sprint?",
+      "choices": ["Lungs bring in oxygen and blood delivers it to muscle cells", "Bones digest food into oxygen", "Skin pumps blood directly to the brain", "Muscles store air instead of lungs"],
+      "answer": "Lungs bring in oxygen and blood delivers it to muscle cells",
+      "explain": "Alveoli transfer oxygen into blood vessels, which transport oxygen to working muscles.",
+      "standard": "NGSS.MS-LS1-3"
+    },
+    {
+      "grade": 6,
+      "topic": "watercycle",
+      "label": "THERMAL ENERGY",
+      "key": "convection",
+      "prompt": "Warm air rising and cooler air sinking to create a sea breeze is an example of:",
+      "choices": ["Convection", "Conduction", "Friction", "Magnetism"],
+      "answer": "Convection",
+      "explain": "Convection transfers thermal energy through the movement of warmer and cooler fluids (air or liquid).",
+      "standard": "NGSS.MS-PS3-3"
+    },
+    {
+      "grade": 6,
+      "topic": "watercycle",
+      "label": "THERMAL ENERGY",
+      "key": "conduction",
+      "prompt": "A metal spoon left in hot soup becomes warm at the handle mainly through:",
+      "choices": ["Conduction", "Radiation", "Evaporation", "Condensation"],
+      "answer": "Conduction",
+      "explain": "Conduction transfers thermal energy through direct particle-to-particle contact in a solid.",
+      "standard": "NGSS.MS-PS3-3"
+    },
+    {
+      "grade": 6,
+      "topic": "watercycle",
+      "label": "WEATHER & CLIMATE",
+      "key": "coriolis_currents",
+      "prompt": "Why do global ocean currents curve instead of flowing in straight lines from the equator to the poles?",
+      "choices": ["Earth's rotation deflects moving water and wind", "The Moon stops currents at noon", "Fish push the water sideways", "Freshwater never mixes with saltwater"],
+      "answer": "Earth's rotation deflects moving water and wind",
+      "explain": "The Coriolis effect caused by Earth's rotation curves global wind and ocean current paths.",
+      "standard": "NGSS.MS-ESS2-6"
+    },
+    {
+      "grade": 6,
+      "topic": "watercycle",
+      "label": "WEATHER & CLIMATE",
+      "key": "air_masses",
+      "prompt": "When a dense cold air mass pushes rapidly underneath a warm humid air mass, what often forms?",
+      "choices": ["Thunderstorms and sudden temperature drops", "Weeks of dry desert heat", "A lunar eclipse", "Zero wind anywhere"],
+      "answer": "Thunderstorms and sudden temperature drops",
+      "explain": "A cold front forces warm moist air upward quickly, cooling it into tall storm clouds.",
+      "standard": "NGSS.MS-ESS2-5"
+    },
+    {
+      "grade": 6,
+      "topic": "solar",
+      "label": "EARTH & SPACE",
+      "key": "axial_tilt",
+      "prompt": "What is the primary cause of Earth's four seasons?",
+      "choices": ["Earth's 23.5° axial tilt as it orbits the Sun", "Earth moving much closer to the Sun in July", "The Moon blocking sunlight in winter", "Ocean tides changing speed"],
+      "answer": "Earth's 23.5° axial tilt as it orbits the Sun",
+      "explain": "Earth's tilt changes the angle and duration of sunlight hitting each hemisphere through the year.",
+      "standard": "NGSS.MS-ESS1-1"
+    },
+    {
+      "grade": 6,
+      "topic": "solar",
+      "label": "EARTH & SPACE",
+      "key": "lunar_eclipse",
+      "prompt": "During a total lunar eclipse, which object is positioned in the middle?",
+      "choices": ["Earth is between the Sun and the Moon", "The Moon is between the Sun and Earth", "The Sun is between Earth and the Moon", "Mars is between Earth and the Moon"],
+      "answer": "Earth is between the Sun and the Moon",
+      "explain": "Earth casts its shadow onto the full Moon during a lunar eclipse.",
+      "standard": "NGSS.MS-ESS1-1"
+    },
+    {
+      "grade": 6,
+      "topic": "solar",
+      "label": "GRAVITY & ORBITS",
+      "key": "orbital_gravity",
+      "prompt": "If a planet's mass doubles while its distance from a moon stays the same, the gravitational pull between them:",
+      "choices": ["Doubles", "Drops to zero", "Is cut in half", "Stays unchanged"],
+      "answer": "Doubles",
+      "explain": "Gravitational force is directly proportional to the masses of the attracting objects.",
+      "standard": "NGSS.MS-ESS1-2"
+    }
+  ]
+}

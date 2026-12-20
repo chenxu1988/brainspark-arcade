@@ -1,0 +1,21 @@
+{
+  "bankName": "grade6_star_market",
+  "requiredEntitlement": "grade6_plus",
+  "grade": 6,
+  "generatorSpec": {
+    "version": 1,
+    "topics": ["unit_rate", "percent_discount", "ratio_packs"],
+    "standards": {
+      "unit_rate": "CCSS.MATH.CONTENT.6.RP.A.2",
+      "percent_discount": "CCSS.MATH.CONTENT.6.RP.A.3.C",
+      "ratio_packs": "CCSS.MATH.CONTENT.6.RP.A.3.A"
+    },
+    "items": [
+      { "name": "Nebula Batteries", "icon": "🔋", "unitPrices": [3, 4, 5, 6] },
+      { "name": "Solar Panels", "icon": "☀️", "unitPrices": [8, 10, 12, 15] },
+      { "name": "Astro Rations", "icon": "🍱", "unitPrices": [4, 5, 6, 8] },
+      { "name": "Warp Coolant", "icon": "🧪", "unitPrices": [5, 7, 9, 12] }
+    ],
+    "discounts": [10, 20, 25, 50]
+  }
+}

@@ -177,6 +177,7 @@
             updateMenuStats();
         },
         onPause() {
+            grade6LoadSeq++;
             stopAllSpeech();
             stopBgmNow();
             state.timerHandle = null;
@@ -193,6 +194,7 @@
             }
         },
         onReturnToMenu() {
+            grade6LoadSeq++;
             stopAllSpeech();
             stopBgmNow();
             state.timerHandle = null;
@@ -658,8 +660,105 @@
         }, 1000);
     }
 
+    let grade6MarketSpec = null;
+    let grade6LoadSeq = 0;
+
+    function hasGrade6Entitlement() {
+        return Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement('grade6_plus'));
+    }
+
+    function generateGrade6MarketOrder(spec, seed) {
+        const gSpec = (spec && spec.generatorSpec) || {};
+        const items = Array.isArray(gSpec.items) && gSpec.items.length > 0
+            ? gSpec.items
+            : [{ name: 'Solar Panels', icon: '☀️', unitPrices: [8, 10, 12] }];
+        const discounts = Array.isArray(gSpec.discounts) && gSpec.discounts.length > 0 ? gSpec.discounts : [10, 20, 25];
+        const idx = Math.abs(seed) % items.length;
+        const item = items[idx];
+        const price = item.unitPrices[Math.abs(seed >> 3) % item.unitPrices.length] || 10;
+        const qty = 3 + (Math.abs(seed >> 5) % 5);
+        const subtotal = price * qty;
+
+        if (seed % 2 === 0) {
+            const disc = discounts[Math.abs(seed >> 2) % discounts.length];
+            const savings = Math.round((subtotal * disc) / 100);
+            const finalTotal = subtotal - savings;
+            const choices = Array.from(new Set([finalTotal, finalTotal + 2, Math.max(1, finalTotal - 2), subtotal])).slice(0, 4);
+            while (choices.length < 4) choices.push(finalTotal + choices.length * 3);
+            return {
+                key: `g6_disc_${seed}`,
+                grade: 6,
+                topic: 'word_problem',
+                skillId: 'math_word_problems',
+                standard: (gSpec.standards && gSpec.standards.percent_discount) || 'CCSS.MATH.CONTENT.6.RP.A.3.C',
+                customer: 'Captain Nova',
+                icon: item.icon || '🛸',
+                itemName: item.name,
+                step1Prompt: `${qty} ${item.name} cost $${price} each, with a ${disc}% discount. What is the subtotal BEFORE discount?`,
+                step1Answer: String(subtotal),
+                step1Choices: [String(subtotal), String(subtotal + price), String(Math.max(1, subtotal - price)), String(price + qty)],
+                step2Prompt: `Now apply the ${disc}% discount (-$${savings}). What is the final total?`,
+                step2Answer: String(finalTotal),
+                step2Choices: choices.map(String),
+                hint: `Multiply ${qty} × $${price} = $${subtotal}, then subtract ${disc}% ($${savings}).`,
+                isFastTrack: true
+            };
+        }
+
+        const unitRate = price;
+        const packTotal = unitRate * qty;
+        const wantQty = qty + 2;
+        const wantTotal = unitRate * wantQty;
+        return {
+            key: `g6_rate_${seed}`,
+            grade: 6,
+            topic: 'place_value',
+            skillId: 'math_place_value',
+            standard: (gSpec.standards && gSpec.standards.unit_rate) || 'CCSS.MATH.CONTENT.6.RP.A.2',
+            customer: 'Trader Vega',
+            icon: item.icon || '🔋',
+            itemName: item.name,
+            step1Prompt: `A pack of ${qty} ${item.name} costs $${packTotal}. What is the unit rate ($ per item)?`,
+            step1Answer: String(unitRate),
+            step1Choices: [String(unitRate), String(unitRate + 1), String(Math.max(1, unitRate - 1)), String(qty)],
+            step2Prompt: `At $${unitRate} each, how much do ${wantQty} ${item.name} cost?`,
+            step2Answer: String(wantTotal),
+            step2Choices: [String(wantTotal), String(wantTotal + unitRate), String(Math.max(1, wantTotal - unitRate)), String(packTotal)],
+            hint: `Divide $${packTotal} ÷ ${qty} = $${unitRate} per item, then multiply by ${wantQty}.`,
+            isFastTrack: true
+        };
+    }
+
     function startShift(options) {
         const opts = options && typeof options === 'object' ? options : {};
+        const grade = shell.grade;
+        const wantG6 = hasGrade6Entitlement() && (grade === 6 || (grade === 5 && !opts.practiceOrders && STAR_MARKET_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, '5'))));
+        if (wantG6 && !grade6MarketSpec && window.ArcadeDB && typeof window.ArcadeDB.ensureBank === 'function') {
+            const seq = ++grade6LoadSeq;
+            window.ArcadeDB.ensureBank('grade6_star_market')
+                .then((bankData) => {
+                    if (seq !== grade6LoadSeq) return;
+                    if (bankData && bankData.generatorSpec) {
+                        grade6MarketSpec = bankData;
+                    } else if (grade === 6) {
+                        shell.setGrade(5);
+                    }
+                    startShiftNow(opts);
+                })
+                .catch(() => {
+                    if (seq !== grade6LoadSeq) return;
+                    if (grade === 6) shell.setGrade(5);
+                    startShiftNow(opts);
+                });
+            return;
+        }
+        if (grade === 6 && !grade6MarketSpec) {
+            shell.setGrade(5);
+        }
+        startShiftNow(opts);
+    }
+
+    function startShiftNow(opts) {
         const bank = getBank();
         if (!bank) return;
 
@@ -735,9 +834,16 @@
 
                 let order = null;
                 let boosted = false;
-                if (grade === 5 && ftSkill) {
-                    const tpl = slotTopic === 'word_problem' ? 'wp_g5_decimal_twostep' : 'pv_g5_decimal_ops';
-                    order = bank.reconstruct({ templateId: tpl, seed: itemSeed });
+                if (grade === 6 && grade6MarketSpec) {
+                    order = generateGrade6MarketOrder(grade6MarketSpec, itemSeed);
+                    boosted = true;
+                } else if (grade === 5 && ftSkill) {
+                    if (hasGrade6Entitlement() && grade6MarketSpec && Math.random() < 0.5) {
+                        order = generateGrade6MarketOrder(grade6MarketSpec, itemSeed);
+                    } else {
+                        const tpl = slotTopic === 'word_problem' ? 'wp_g5_decimal_twostep' : 'pv_g5_decimal_ops';
+                        order = bank.reconstruct({ templateId: tpl, seed: itemSeed });
+                    }
                     boosted = true;
                 } else if ((grade === 3 || grade === 4) && ftSkill && Math.random() < 0.5) {
                     const nextGrade = grade + 1;
@@ -841,6 +947,18 @@
     }
 
     // Event wiring
+    if (hasGrade6Entitlement()) {
+        const gradeRow = document.querySelector('.grade-btn-row');
+        if (gradeRow && !gradeRow.querySelector('[data-grade="6"]')) {
+            const g6Btn = document.createElement('button');
+            g6Btn.type = 'button';
+            g6Btn.className = 'arcade-tab grade-btn';
+            g6Btn.dataset.grade = '6';
+            g6Btn.textContent = 'Grade 6+';
+            gradeRow.appendChild(g6Btn);
+            els.gradeButtons = Array.from(document.querySelectorAll('.grade-btn'));
+        }
+    }
     els.gradeButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
             if (sound.playClick) sound.playClick();

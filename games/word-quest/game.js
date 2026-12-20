@@ -70,6 +70,24 @@ sounds.armAutoStart(() => !gamePaused);
 
 // Question bank loaded from db/word-quest-bank.js
 const QUEST_BANK = window.ArcadeDB.wordQuestBank;
+let grade6WordQuestItems = [];
+let grade6LoadSeq = 0;
+
+function hasGrade6Entitlement() {
+    return Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement('grade6_plus'));
+}
+
+function initGrade6Option() {
+    if (!gradeSelect || !hasGrade6Entitlement()) return;
+    if (!gradeSelect.querySelector('option[value="6"]')) {
+        const opt = document.createElement('option');
+        opt.value = '6';
+        opt.textContent = '🌌 Grade 6+';
+        gradeSelect.appendChild(opt);
+    }
+    const urlGrade = window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
+    if (urlGrade === '6') gradeSelect.value = '6';
+}
 
 let totalPlanks = 10;
 
@@ -158,11 +176,12 @@ function shuffleArray(arr) {
 
 function buildQuestQueue(mode, grade) {
     const g = Number(grade);
-    const nextG = g < 5 ? g + 1 : g;
+    const maxGrade = (hasGrade6Entitlement() && grade6WordQuestItems.length > 0) ? 6 : 5;
+    const nextG = g < maxGrade ? g + 1 : g;
     const expanded = (window.ArcadeDB && typeof window.ArcadeDB.expandWordQuestTemplates === 'function')
         ? window.ArcadeDB.expandWordQuestTemplates(g, 12, (Date.now() & 0xffff) + g)
         : [];
-    const combinedBank = [...QUEST_BANK, ...expanded];
+    const combinedBank = [...QUEST_BANK, ...grade6WordQuestItems, ...expanded];
     let prioritized = [];
     if (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems) {
         const missedEntries = window.ArcadeProfile.getMissedItems('word_quest');
@@ -496,6 +515,34 @@ function scheduleNextQuestion(delayMs) {
 }
 
 function startGame() {
+    const startG = Number(gradeSelect ? gradeSelect.value : 3);
+    const wantsGrade6 = hasGrade6Entitlement() && (startG === 6 || (startG === 5 && !practiceMissedMode && WQ_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, 5))));
+    if (wantsGrade6 && grade6WordQuestItems.length === 0 && window.ArcadeDB && typeof window.ArcadeDB.ensureBank === 'function') {
+        const seq = ++grade6LoadSeq;
+        window.ArcadeDB.ensureBank('grade6_word_quest')
+            .then((bank) => {
+                if (seq !== grade6LoadSeq) return;
+                if (bank && Array.isArray(bank.items) && bank.items.length > 0) {
+                    grade6WordQuestItems = bank.items;
+                } else if (startG === 6 && gradeSelect) {
+                    gradeSelect.value = '5';
+                }
+                startGameNow();
+            })
+            .catch(() => {
+                if (seq !== grade6LoadSeq) return;
+                if (startG === 6 && gradeSelect) gradeSelect.value = '5';
+                startGameNow();
+            });
+        return;
+    }
+    if (startG === 6 && grade6WordQuestItems.length === 0 && gradeSelect) {
+        gradeSelect.value = '5';
+    }
+    startGameNow();
+}
+
+function startGameNow() {
     clearNextQuestionTimer();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('quest');
@@ -559,6 +606,7 @@ function startTimedRun() {
 }
 
 function handlePause() {
+    grade6LoadSeq++;
     gamePaused = true;
     pausedAwaitingNext = awaitingNext;
     awaitingNext = false;
@@ -671,6 +719,7 @@ function finishQuest(completed = true) {
 }
 
 function returnToMenu() {
+    grade6LoadSeq++;
     gameActive = false;
     gamePaused = false;
     shieldActive = false;
@@ -720,6 +769,8 @@ const shell = window.ArcadeShell.create({
         }
     }
 });
+
+initGrade6Option();
 
 window.addEventListener('keydown', e => {
     if (!gameActive || gamePaused) return;

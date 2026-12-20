@@ -1,0 +1,139 @@
+{
+  "bankName": "grade6_word_quest",
+  "requiredEntitlement": "grade6_plus",
+  "grade": 6,
+  "items": [
+    {
+      "grade": 6,
+      "mode": "context",
+      "category": "CONTEXT CLUES",
+      "key": "ambiguous",
+      "prompt": "The map's instructions were ambiguous, so two hikers walked in opposite directions. What does \"ambiguous\" mean?",
+      "choices": ["Open to more than one meaning", "Extremely colorful", "Written in stone", "Completely silent"],
+      "answer": "Open to more than one meaning",
+      "explain": "Because two hikers interpreted the instructions differently, ambiguous means unclear or having multiple meanings.",
+      "standard": "CCSS.ELA-LITERACY.L.6.4.A"
+    },
+    {
+      "grade": 6,
+      "mode": "context",
+      "category": "CONTEXT CLUES",
+      "key": "meticulous",
+      "prompt": "The watchmaker was meticulous, checking every tiny gear twice under a magnifying glass. What does \"meticulous\" mean?",
+      "choices": ["Very careful about details", "Rushed and careless", "Loud and impatient", "Unable to focus"],
+      "answer": "Very careful about details",
+      "explain": "Checking every tiny gear twice shows extreme care and attention to detail.",
+      "standard": "CCSS.ELA-LITERACY.L.6.4.A"
+    },
+    {
+      "grade": 6,
+      "mode": "context",
+      "category": "GREEK & LATIN ROOTS",
+      "key": "chronology",
+      "prompt": "The Greek root \"chron\" means time. What does \"chronology\" mean?",
+      "choices": ["Events arranged in time order", "A study of rocks", "A map of oceans", "A list of synonyms"],
+      "answer": "Events arranged in time order",
+      "explain": "Chron (time) + -logy (study/order) gives chronology: placing events in the order they occurred.",
+      "standard": "CCSS.ELA-LITERACY.L.6.4.B"
+    },
+    {
+      "grade": 6,
+      "mode": "context",
+      "category": "GREEK & LATIN ROOTS",
+      "key": "benevolent",
+      "prompt": "The Latin root \"bene\" means good or well. A \"benevolent\" leader is:",
+      "choices": ["Kind and generous", "Harsh and selfish", "Always late", "Easily startled"],
+      "answer": "Kind and generous",
+      "explain": "Bene (good) + volent (wishing) means well-wishing, kind, and generous.",
+      "standard": "CCSS.ELA-LITERACY.L.6.4.B"
+    },
+    {
+      "grade": 6,
+      "mode": "synonyms",
+      "category": "SYNONYMS",
+      "key": "pragmatic",
+      "prompt": "Which word is a SYNONYM for \"pragmatic\"?",
+      "choices": ["Practical", "Imaginary", "Reckless", "Fragile"],
+      "answer": "Practical",
+      "explain": "A pragmatic decision focuses on practical, realistic results.",
+      "standard": "CCSS.ELA-LITERACY.L.6.5.B"
+    },
+    {
+      "grade": 6,
+      "mode": "synonyms",
+      "category": "ANTONYMS",
+      "key": "ephemeral",
+      "prompt": "Which word is an ANTONYM of \"ephemeral\" (lasting a very short time)?",
+      "choices": ["Permanent", "Brief", "Sudden", "Delicate"],
+      "answer": "Permanent",
+      "explain": "Ephemeral means short-lived; its opposite is permanent.",
+      "standard": "CCSS.ELA-LITERACY.L.6.5.B"
+    },
+    {
+      "grade": 6,
+      "mode": "synonyms",
+      "category": "ANALOGIES",
+      "key": "analogy_architect",
+      "prompt": "Complete the analogy: Architect is to blueprint as composer is to _____.",
+      "choices": ["Score", "Hammer", "Telescope", "Compass"],
+      "answer": "Score",
+      "explain": "An architect creates a blueprint; a composer creates a musical score.",
+      "standard": "CCSS.ELA-LITERACY.L.6.5.B"
+    },
+    {
+      "grade": 6,
+      "mode": "grammar",
+      "category": "PRONOUN CASE",
+      "key": "pronoun_case",
+      "prompt": "Choose the sentence with the correct pronoun case:",
+      "choices": ["Maya and I designed the solar rover.", "Maya and me designed the solar rover.", "Me and Maya designed the solar rover.", "Her and I designed the solar rover."],
+      "answer": "Maya and I designed the solar rover.",
+      "explain": "Use the subjective pronoun \"I\" as part of the subject (\"I designed the solar rover\").",
+      "standard": "CCSS.ELA-LITERACY.L.6.1.A"
+    },
+    {
+      "grade": 6,
+      "mode": "grammar",
+      "category": "INTENSIVE PRONOUNS",
+      "key": "intensive_pronoun",
+      "prompt": "Which sentence uses an intensive pronoun correctly?",
+      "choices": ["The captain herself steered the ship through the fog.", "The captain hisself steered the ship.", "The captain theirselves steered the ship.", "The captain myself steered the ship."],
+      "answer": "The captain herself steered the ship through the fog.",
+      "explain": "\"Herself\" correctly intensifies the singular subject \"captain\".",
+      "standard": "CCSS.ELA-LITERACY.L.6.1.B"
+    },
+    {
+      "grade": 6,
+      "mode": "grammar",
+      "category": "FIGURATIVE LANGUAGE",
+      "key": "personification",
+      "prompt": "In \"The winter wind whispered warnings through the pine trees,\" which device is used?",
+      "choices": ["Personification", "Hyperbole", "Onomatopoeia", "Oxymoron"],
+      "answer": "Personification",
+      "explain": "Giving human speech (\"whispered warnings\") to wind is personification.",
+      "standard": "CCSS.ELA-LITERACY.L.6.5.A"
+    },
+    {
+      "grade": 6,
+      "mode": "context",
+      "category": "ACADEMIC VOCAB",
+      "key": "hypothesis",
+      "prompt": "Before running the experiment, the students wrote a testable prediction called a:",
+      "choices": ["Hypothesis", "Biography", "Glossary", "Metaphor"],
+      "answer": "Hypothesis",
+      "explain": "A hypothesis is a testable scientific prediction based on prior knowledge.",
+      "standard": "CCSS.ELA-LITERACY.L.6.6"
+    },
+    {
+      "grade": 6,
+      "mode": "synonyms",
+      "category": "CONNOTATION",
+      "key": "connotation_thrifty",
+      "prompt": "Which word has a more POSITIVE connotation than \"stingy\"?",
+      "choices": ["Thrifty", "Greedy", "Selfish", "Miserly"],
+      "answer": "Thrifty",
+      "explain": "Both thrifty and stingy describe saving money, but thrifty carries a positive sense of being wise with resources.",
+      "standard": "CCSS.ELA-LITERACY.L.6.5.C"
+    }
+  ]
+}

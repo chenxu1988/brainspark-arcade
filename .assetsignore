@@ -1,0 +1,20 @@
+# Exclude non-public files and paid private banks from Cloudflare Pages static asset deployment
+private-banks
+workers
+migrations
+scripts
+specs
+docs
+.agents
+.gemini
+.github
+AGENTS.md
+GEMINI.md
+TASKS.md
+tasks.md
+CHANGELOG.md
+README.md
+GLOSSARY.md
+requirements.md
+design.md
+wrangler.toml

@@ -10,9 +10,19 @@
 
     const VALID_GRADES = new Set([3, 4, 5]);
 
+    function isGrade6Entitled() {
+        return Boolean(
+            global.ArcadeProfile
+            && typeof global.ArcadeProfile.hasEntitlement === 'function'
+            && global.ArcadeProfile.hasEntitlement('grade6_plus')
+        );
+    }
+
     function parseGrade(raw) {
         const n = Number(raw);
-        return VALID_GRADES.has(n) ? n : 3;
+        if (VALID_GRADES.has(n)) return n;
+        if (n === 6 && isGrade6Entitled()) return 6;
+        return 3;
     }
 
     function parseGradeFromSearch(search) {

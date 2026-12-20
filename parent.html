@@ -19,7 +19,7 @@
             padding: 28px 18px 48px;
         }
         .portal-container {
-            width: min(860px, 100%);
+            width: min(960px, 100%);
             background: var(--arcade-card);
             border: 3px solid var(--daylight-border);
             border-radius: 20px;
@@ -48,18 +48,12 @@
             background: #f8fcff;
             margin-bottom: 16px;
         }
-        .panel-danger {
-            background: #fef2f2;
-            border-color: #f87171;
-        }
-        .panel-warn {
-            background: #fffbeb;
-            border-color: #f59e0b;
-        }
+        .panel-danger { background: #fef2f2; border-color: #f87171; }
+        .panel-warn { background: #fffbeb; border-color: #f59e0b; }
         .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-        .input-field {
+        .input-field, .select-field {
             flex: 1;
-            min-width: 200px;
+            min-width: 180px;
             padding: 10px 12px;
             border-radius: 10px;
             border: 2px solid #93c5fd;
@@ -126,21 +120,55 @@
             color: #166534;
             border: 1.5px solid #86efac;
         }
+        .status-tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 800;
+        }
+        .status-tag.needs_boost { background: #fee2e2; color: #991b1b; }
+        .status-tag.developing { background: #fef3c7; color: #92400e; }
+        .status-tag.thriving { background: #dcfce7; color: #166534; }
+        .status-tag.unpracticed { background: #e2e8f0; color: #475569; }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 0.86rem;
+            background: #ffffff;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .data-table th, .data-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+        }
+        .data-table th { background: #e0f2fe; color: #0c4a6e; font-weight: 800; }
+        .explain-box {
+            margin-top: 12px;
+            padding: 14px;
+            border-radius: 12px;
+            border: 2px solid #93c5fd;
+            background: #ffffff;
+        }
+        .explain-box ol { margin: 8px 0 0 20px; padding: 0; line-height: 1.5; }
         .hidden { display: none !important; }
     </style>
 </head>
 <body>
     <main class="portal-container">
-        <a class="back-link" href="index.html">← Back to Arcade Hub</a>
+        <a class="back-link no-print" href="index.html">← Back to Arcade Hub</a>
         <h1>🛡️ Parent &amp; Teacher Portal</h1>
         <p class="subtitle">
-            Adults-only account management for optional multi-device cloud sync and classroom linking. All 13 core Grade 3–5 games remain 100% free forever with zero student PII.
+            Adults-only account management, classroom analytics, weekly digests, and AI missed-item explanations. All 13 core Grade 3–5 games remain 100% free forever with zero student PII.
         </p>
 
         <section id="offline-notice" class="panel panel-warn hidden">
             <h2>Offline / Local File Mode</h2>
             <p>
-                Adult cloud sync and optional Family/Classroom passes require online HTTP hosting. You can continue playing all 13 core Grade 3–5 games 100% free offline from local browser storage.
+                Adult cloud sync, classroom analytics, weekly digests, and AI explanations require online HTTP hosting. You can continue playing all 13 core Grade 3–5 games 100% free offline from local browser storage.
             </p>
         </section>
 
@@ -162,7 +190,7 @@
         </section>
 
         <section id="dashboard-section" class="hidden">
-            <div class="panel">
+            <div class="panel no-print">
                 <div class="row" style="justify-content:space-between;">
                     <div>
                         <h2 style="margin:0 0 4px;">Account &amp; Entitlements</h2>
@@ -173,32 +201,32 @@
                 <div id="dash-status" class="status-msg" role="status"></div>
             </div>
 
-            <div class="panel">
+            <div class="panel no-print">
                 <h2 style="margin-top:0;">Optional Paid Passes (Adults Only)</h2>
                 <p style="margin:0 0 8px;font-size:0.88rem;color:var(--arcade-muted);">
-                    Core Grade 3–5 games, Daily Quests, Star Shop, and local profiles are always free. Upgrade only if you want multi-device cloud sync or extended packs.
+                    Core Grade 3–5 games, Daily Quests, Star Shop, and local Parent Reports are always free. Upgrade for multi-device sync, Grade 6+ pilot banks, classroom analytics, weekly digests, and AI missed-item explanations.
                 </p>
                 <div class="plan-grid">
                     <div class="plan-card">
                         <h3>🏠 Family Pass</h3>
-                        <p>Cloud profile sync across devices for up to <strong>5 linked student profiles</strong>, plus extended OER banks.</p>
+                        <p>Cloud sync for up to <strong>5 linked student profiles</strong>, Grade 6+ pilot banks, weekly email digests, and AI missed-item explanations.</p>
                         <button id="checkout-family-btn" class="arcade-btn" type="button">Manage / Upgrade Family Pass</button>
                     </div>
                     <div class="plan-card">
                         <h3>🏫 Classroom Pass</h3>
-                        <p>Cloud sync for up to <strong>35 linked student profiles per class code</strong>, plus extended banks &amp; classroom tools.</p>
+                        <p>Cloud sync for up to <strong>35 linked student profiles per class code</strong>, Teacher Classroom Dashboard, batch CSV/PDF exports, weekly digests, and AI explanations.</p>
                         <button id="checkout-classroom-btn" class="arcade-btn" type="button">Manage / Upgrade Classroom Pass</button>
                     </div>
                 </div>
             </div>
 
-            <div class="panel">
+            <div class="panel no-print">
                 <h2 style="margin-top:0;">Class &amp; Family Linking Codes</h2>
                 <p style="margin:0 0 10px;font-size:0.88rem;color:var(--arcade-muted);">
                     Generate a 6-character code and enter it in the student's <strong>Player Switcher</strong> modal. No student emails or real names are transmitted.
                 </p>
                 <div class="row">
-                    <input id="class-label-input" class="input-field" type="text" maxlength="40" placeholder="Optional label (e.g. Room 12 or Home iPad)">
+                    <input id="class-label-input" class="input-field" type="text" maxlength="40" placeholder="Optional non-PII label (e.g. Room 12 or Home iPad)">
                     <button id="create-code-btn" class="arcade-btn" type="button">Generate 6-Char Code</button>
                 </div>
                 <div id="class-codes-list" style="margin-top:10px;"></div>
@@ -207,21 +235,118 @@
                 <div id="linked-profiles-list"></div>
             </div>
 
-            <div class="panel panel-danger">
+            <!-- PERF-2 Teacher Classroom Dashboard -->
+            <div id="teacher-dashboard-panel" class="panel hidden">
+                <div class="row" style="justify-content:space-between;">
+                    <h2 style="margin:0;">🏫 Teacher Classroom Dashboard</h2>
+                    <div class="row no-print" style="gap:8px;">
+                        <button id="teacher-refresh-btn" class="arcade-btn secondary" type="button">🔄 Refresh Roster</button>
+                        <button id="teacher-export-csv-btn" class="arcade-btn secondary hidden" type="button">📥 Batch CSV Export</button>
+                        <button id="teacher-print-btn" class="arcade-btn secondary hidden" type="button">🖨️ Print / PDF Class Report</button>
+                    </div>
+                </div>
+                <p style="margin:6px 0 10px;font-size:0.86rem;color:var(--arcade-muted);">
+                    Displays opaque profile IDs, non-identifying nicknames, and synced skill analytics only (zero student PII).
+                </p>
+                <div class="row no-print" style="margin-bottom:10px;">
+                    <select id="teacher-filter-class" class="select-field" aria-label="Filter by class code">
+                        <option value="">All Class Codes</option>
+                    </select>
+                    <select id="teacher-filter-status" class="select-field" aria-label="Filter by skill status">
+                        <option value="all">All Skill Statuses</option>
+                        <option value="needs_boost">Needs a Boost (&lt;70%)</option>
+                        <option value="developing">Developing (70–84%)</option>
+                        <option value="thriving">Thriving (≥85%)</option>
+                    </select>
+                    <select id="teacher-filter-game" class="select-field" aria-label="Filter by game">
+                        <option value="all">All Games</option>
+                    </select>
+                </div>
+
+                <h3>Classroom Roster</h3>
+                <div id="teacher-roster-table-wrap"></div>
+
+                <h3>Skill Triage Summary (19 Skill Areas)</h3>
+                <div id="teacher-skills-table-wrap"></div>
+
+                <h3>Top Missed Items</h3>
+                <div id="teacher-missed-list"></div>
+            </div>
+
+            <!-- PERF-2 Adult-Only AI Missed-Item Explanation Drawer -->
+            <div id="ai-explain-panel" class="panel hidden no-print">
+                <h2 style="margin-top:0;">💡 Explain Missed Item (Adult-Only AI Assistant)</h2>
+                <p style="margin:0 0 10px;font-size:0.86rem;color:var(--arcade-muted);">
+                    Generates a concise, grade-appropriate step-by-step explanation for parents or teachers. Zero student IDs, nicknames, or PII are ever sent to the model. Limit: 30/day.
+                </p>
+                <div class="row" style="margin-bottom:8px;">
+                    <select id="explain-grade" class="select-field" style="max-width:130px;">
+                        <option value="3">Grade 3</option>
+                        <option value="4">Grade 4</option>
+                        <option value="5">Grade 5</option>
+                        <option value="6">Grade 6</option>
+                    </select>
+                    <input id="explain-skill" class="input-field" type="text" maxlength="60" placeholder="Skill ID (e.g. fractions_compare)">
+                    <input id="explain-game" class="input-field" type="text" maxlength="40" placeholder="Game ID (e.g. astro_math)">
+                </div>
+                <div class="row" style="margin-bottom:8px;">
+                    <input id="explain-prompt" class="input-field" type="text" maxlength="240" placeholder="Question prompt (e.g. Solve: 3/4 + 1/8)">
+                    <input id="explain-expected" class="input-field" type="text" maxlength="120" placeholder="Expected answer (e.g. 7/8)">
+                    <input id="explain-student" class="input-field" type="text" maxlength="120" placeholder="Optional student answer">
+                </div>
+                <button id="explain-submit-btn" class="arcade-btn" type="button">Generate Step-by-Step Explanation</button>
+                <div id="explain-status" class="status-msg" role="status"></div>
+                <div id="explain-result" class="explain-box hidden">
+                    <div id="explain-text" style="font-weight:700;color:#0c4a6e;"></div>
+                    <ol id="explain-steps"></ol>
+                </div>
+            </div>
+
+            <!-- PERF-2 Weekly Email Digest Preferences -->
+            <div id="digest-panel" class="panel hidden no-print">
+                <h2 style="margin-top:0;">📬 Opt-In Weekly Email Digests</h2>
+                <p style="margin:0 0 10px;font-size:0.86rem;color:var(--arcade-muted);">
+                    Receive a Monday progress digest with aggregated skill summaries and opaque nicknames only (zero student PII). Your email is AES-GCM encrypted and immediately erased on opt-out or account deletion.
+                </p>
+                <div class="row" style="margin-bottom:10px;">
+                    <label style="display:inline-flex;align-items:center;gap:8px;font-weight:700;">
+                        <input id="digest-optin-checkbox" type="checkbox">
+                        Enable Weekly Progress Digest
+                    </label>
+                </div>
+                <div class="row">
+                    <input id="digest-email-input" class="input-field" type="email" maxlength="254" placeholder="Adult email for weekly digest (encrypted at rest)">
+                    <button id="digest-save-btn" class="arcade-btn" type="button">Save Digest Preferences</button>
+                </div>
+                <div id="digest-status" class="status-msg" role="status"></div>
+            </div>
+
+            <!-- PERF-2 Local Parent PIN Recovery (authenticated bs_session) -->
+            <div id="pin-reset" class="panel no-print">
+                <h2 style="margin-top:0;">🔓 Device Parent PIN Recovery</h2>
+                <p style="margin:0 0 10px;font-size:0.88rem;color:var(--arcade-muted);">
+                    Forgot the local Parent PIN on this browser? Because you are signed in as an adult, you can clear the local PIN immediately without affecting any student stars or progress.
+                </p>
+                <button id="portal-reset-pin-btn" class="arcade-btn secondary" type="button">Clear Local Parent PIN on This Device</button>
+                <div id="portal-pin-status" class="status-msg" role="status"></div>
+            </div>
+
+            <div class="panel panel-danger no-print">
                 <h2 style="margin-top:0;color:#991b1b;">COPPA Data Control — Delete Cloud Data</h2>
                 <p style="margin:0 0 12px;font-size:0.9rem;color:#7f1d1d;line-height:1.5;">
-                    Permanently deletes your adult account, all generated class codes, entitlements, and every synced cloud student profile immediately from server storage (≤24h backup purge SLA). Local browser progress on student devices is unaffected.
+                    Permanently deletes your adult account, encrypted digest email, all generated class codes, entitlements, and every synced cloud student profile immediately from server storage (≤24h backup purge SLA). Local browser progress on student devices is unaffected.
                 </p>
                 <button id="delete-account-btn" class="arcade-btn secondary" type="button" style="border-color:#dc2626;color:#991b1b;">🗑️ Delete All Cloud Data</button>
             </div>
         </section>
 
-        <div style="margin-top:18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:0.86rem;color:var(--arcade-muted);">
+        <div class="no-print" style="margin-top:18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:0.86rem;color:var(--arcade-muted);">
             <a class="back-link" style="margin:0;" href="privacy.html">🔒 Privacy Notice &amp; Retention Policy</a>
             <a class="back-link" style="margin:0;" href="index.html">Return to Arcade Hub →</a>
         </div>
     </main>
 
+    <script src="shared/profile.js"></script>
     <script>
         (function () {
             'use strict';
@@ -240,7 +365,32 @@
             const codesList = document.getElementById('class-codes-list');
             const profilesList = document.getElementById('linked-profiles-list');
 
+            const teacherPanel = document.getElementById('teacher-dashboard-panel');
+            const teacherFilterClass = document.getElementById('teacher-filter-class');
+            const teacherFilterStatus = document.getElementById('teacher-filter-status');
+            const teacherFilterGame = document.getElementById('teacher-filter-game');
+            const teacherRosterWrap = document.getElementById('teacher-roster-table-wrap');
+            const teacherSkillsWrap = document.getElementById('teacher-skills-table-wrap');
+            const teacherMissedList = document.getElementById('teacher-missed-list');
+            const teacherExportCsvBtn = document.getElementById('teacher-export-csv-btn');
+            const teacherPrintBtn = document.getElementById('teacher-print-btn');
+
+            const aiExplainPanel = document.getElementById('ai-explain-panel');
+            const explainStatus = document.getElementById('explain-status');
+            const explainResult = document.getElementById('explain-result');
+            const explainText = document.getElementById('explain-text');
+            const explainSteps = document.getElementById('explain-steps');
+
+            const digestPanel = document.getElementById('digest-panel');
+            const digestOptIn = document.getElementById('digest-optin-checkbox');
+            const digestEmailInput = document.getElementById('digest-email-input');
+            const digestStatus = document.getElementById('digest-status');
+
+            let currentEntitlements = [];
+            let lastRosterData = null;
+
             function setStatus(el, msg, isError) {
+                if (!el) return;
                 el.textContent = msg || '';
                 el.classList.toggle('error', Boolean(isError));
             }
@@ -256,17 +406,191 @@
                 return { ok: res.ok, status: res.status, data };
             }
 
+            function hasEnt(key) {
+                return currentEntitlements.includes('*') || currentEntitlements.includes(key);
+            }
+
             function renderEntitlements(entitlements) {
+                currentEntitlements = Array.isArray(entitlements) ? entitlements : [];
                 entContainer.innerHTML = '';
-                const list = Array.isArray(entitlements) && entitlements.length > 0
-                    ? entitlements
-                    : ['core_free_13_games'];
+                const list = currentEntitlements.length > 0 ? currentEntitlements : ['core_free_13_games'];
                 list.forEach((key) => {
                     const span = document.createElement('span');
                     span.className = 'badge-pill';
                     span.textContent = key;
                     entContainer.appendChild(span);
                 });
+                teacherPanel.classList.toggle('hidden', !hasEnt('teacher_dashboard'));
+                aiExplainPanel.classList.toggle('hidden', !hasEnt('ai_explanations'));
+                digestPanel.classList.toggle('hidden', !hasEnt('report_exports'));
+                teacherExportCsvBtn.classList.toggle('hidden', !hasEnt('report_exports'));
+                teacherPrintBtn.classList.toggle('hidden', !hasEnt('report_exports'));
+            }
+
+            function escapeCsv(v) {
+                const s = String(v == null ? '' : v);
+                return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+            }
+
+            function renderTeacherDashboardView() {
+                if (!lastRosterData) return;
+                const selectedStatus = teacherFilterStatus.value || 'all';
+                const selectedGame = teacherFilterGame.value || 'all';
+
+                const students = (lastRosterData.students || []).filter((s) => {
+                    if (selectedGame !== 'all' && !(s.games && s.games[selectedGame] && s.games[selectedGame].sessions > 0)) {
+                        return false;
+                    }
+                    return true;
+                });
+
+                // Render roster table
+                teacherRosterWrap.innerHTML = '';
+                if (students.length === 0) {
+                    teacherRosterWrap.textContent = 'No students match the current filters.';
+                } else {
+                    const table = document.createElement('table');
+                    table.className = 'data-table';
+                    table.innerHTML = '<thead><tr><th>Student (Nickname)</th><th>Profile ID</th><th>Class Code</th><th>Stars</th><th>Explorer XP</th><th>Sessions</th><th>Badges</th></tr></thead>';
+                    const tbody = document.createElement('tbody');
+                    students.forEach((s) => {
+                        const tr = document.createElement('tr');
+                        [
+                            s.nickname,
+                            `${String(s.profileId).slice(0, 8)}…`,
+                            s.classCode,
+                            String(s.stars),
+                            String(s.explorerXP),
+                            String(s.totalSessions),
+                            String(s.badgesCount)
+                        ].forEach((cell) => {
+                            const td = document.createElement('td');
+                            td.textContent = cell;
+                            tr.appendChild(td);
+                        });
+                        tbody.appendChild(tr);
+                    });
+                    table.appendChild(tbody);
+                    teacherRosterWrap.appendChild(table);
+                }
+
+                // Render skills triage table
+                teacherSkillsWrap.innerHTML = '';
+                const skills = (lastRosterData.skillSummary || []).filter((sk) => {
+                    if (selectedStatus !== 'all' && sk.status !== selectedStatus) return false;
+                    return true;
+                });
+                if (skills.length === 0) {
+                    teacherSkillsWrap.textContent = 'No skill records match the selected status filter.';
+                } else {
+                    const table = document.createElement('table');
+                    table.className = 'data-table';
+                    table.innerHTML = '<thead><tr><th>Skill Area</th><th>Accuracy</th><th>Status</th><th>Needs Boost</th><th>Developing</th><th>Thriving</th></tr></thead>';
+                    const tbody = document.createElement('tbody');
+                    skills.forEach((sk) => {
+                        const tr = document.createElement('tr');
+                        const tdId = document.createElement('td');
+                        tdId.textContent = sk.skillId;
+                        const tdAcc = document.createElement('td');
+                        tdAcc.textContent = sk.accuracy !== null ? `${sk.accuracy}% (${sk.correct}/${sk.attempted})` : '—';
+                        const tdSt = document.createElement('td');
+                        const badge = document.createElement('span');
+                        badge.className = `status-tag ${sk.status}`;
+                        badge.textContent = sk.status.replace('_', ' ');
+                        tdSt.appendChild(badge);
+                        tr.appendChild(tdId);
+                        tr.appendChild(tdAcc);
+                        tr.appendChild(tdSt);
+                        [sk.needsBoostCount, sk.developingCount, sk.thrivingCount].forEach((n) => {
+                            const td = document.createElement('td');
+                            td.textContent = String(n);
+                            tr.appendChild(td);
+                        });
+                        tbody.appendChild(tr);
+                    });
+                    table.appendChild(tbody);
+                    teacherSkillsWrap.appendChild(table);
+                }
+
+                // Render top missed items with 1-click "Explain" button if ai_explanations entitled
+                teacherMissedList.innerHTML = '';
+                const missed = (lastRosterData.topMissed || []).filter((m) => selectedGame === 'all' || m.gameId === selectedGame);
+                if (missed.length === 0) {
+                    teacherMissedList.textContent = 'No missed items recorded yet.';
+                } else {
+                    missed.forEach((m) => {
+                        const row = document.createElement('div');
+                        row.className = 'list-item';
+                        const info = document.createElement('span');
+                        info.textContent = `[G${m.grade} · ${m.gameId} · ${m.skillId}] ${m.prompt} → ${m.expectedAnswer} (${m.count}×)`;
+                        row.appendChild(info);
+                        if (hasEnt('ai_explanations')) {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'arcade-btn secondary no-print';
+                            btn.textContent = '💡 Explain';
+                            btn.addEventListener('click', () => {
+                                document.getElementById('explain-grade').value = String(m.grade || 3);
+                                document.getElementById('explain-skill').value = m.skillId || '';
+                                document.getElementById('explain-game').value = m.gameId || '';
+                                document.getElementById('explain-prompt').value = m.prompt || '';
+                                document.getElementById('explain-expected').value = m.expectedAnswer || '';
+                                document.getElementById('explain-student').value = '';
+                                aiExplainPanel.scrollIntoView({ behavior: 'smooth' });
+                                document.getElementById('explain-submit-btn').click();
+                            });
+                            row.appendChild(btn);
+                        }
+                        teacherMissedList.appendChild(row);
+                    });
+                }
+            }
+
+            async function loadTeacherRoster() {
+                if (!hasEnt('teacher_dashboard')) return;
+                const code = teacherFilterClass.value || '';
+                const qs = code ? `?classCode=${encodeURIComponent(code)}` : '';
+                const res = await apiFetch(`/api/teacher/roster${qs}`, { method: 'GET' });
+                if (!res.ok) return;
+                lastRosterData = res.data;
+
+                // Populate class filter options preserving selection
+                const prevClass = teacherFilterClass.value;
+                teacherFilterClass.innerHTML = '<option value="">All Class Codes</option>';
+                (res.data.classLinks || []).forEach((c) => {
+                    const opt = document.createElement('option');
+                    opt.value = c.classCode;
+                    opt.textContent = c.label ? `${c.classCode} — ${c.label}` : c.classCode;
+                    teacherFilterClass.appendChild(opt);
+                });
+                teacherFilterClass.value = prevClass;
+
+                // Populate game filter options
+                const prevGame = teacherFilterGame.value;
+                const gameSet = new Set();
+                (res.data.students || []).forEach((s) => Object.keys(s.games || {}).forEach((g) => gameSet.add(g)));
+                teacherFilterGame.innerHTML = '<option value="all">All Games</option>';
+                Array.from(gameSet).sort().forEach((g) => {
+                    const opt = document.createElement('option');
+                    opt.value = g;
+                    opt.textContent = g;
+                    teacherFilterGame.appendChild(opt);
+                });
+                if (gameSet.has(prevGame)) teacherFilterGame.value = prevGame;
+
+                renderTeacherDashboardView();
+            }
+
+            async function loadDigestPreferences() {
+                if (!hasEnt('report_exports')) return;
+                const res = await apiFetch('/api/digest/preferences', { method: 'GET' });
+                if (!res.ok) return;
+                digestOptIn.checked = Boolean(res.data.optIn);
+                setStatus(
+                    digestStatus,
+                    res.data.optIn ? 'Weekly digest is active (encrypted adult email saved).' : 'Weekly digest is currently off.',
+                    false
+                );
             }
 
             async function loadDashboardData() {
@@ -294,6 +618,29 @@
                             left.appendChild(lbl);
                         }
                         row.appendChild(left);
+
+                        if (hasEnt('teacher_dashboard')) {
+                            const editBtn = document.createElement('button');
+                            editBtn.type = 'button';
+                            editBtn.className = 'arcade-btn secondary';
+                            editBtn.textContent = 'Edit Label';
+                            editBtn.addEventListener('click', async () => {
+                                const next = prompt(`Non-PII label for class code ${link.class_code}:`, link.label || '');
+                                if (next === null) return;
+                                const patchRes = await apiFetch('/api/teacher/class-label', {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ classCode: link.class_code, label: next })
+                                });
+                                if (patchRes.ok) {
+                                    setStatus(dashStatus, `Updated label for ${link.class_code}.`, false);
+                                    loadDashboardData();
+                                } else {
+                                    setStatus(dashStatus, patchRes.data.error || 'Could not update label.', true);
+                                }
+                            });
+                            row.appendChild(editBtn);
+                        }
                         codesList.appendChild(row);
                     });
                 }
@@ -327,6 +674,9 @@
                         profilesList.appendChild(row);
                     });
                 }
+
+                await loadTeacherRoster();
+                await loadDigestPreferences();
             }
 
             async function refreshSession() {
@@ -412,6 +762,103 @@
                 loadDashboardData();
             });
 
+            teacherFilterClass.addEventListener('change', loadTeacherRoster);
+            teacherFilterStatus.addEventListener('change', renderTeacherDashboardView);
+            teacherFilterGame.addEventListener('change', renderTeacherDashboardView);
+            document.getElementById('teacher-refresh-btn').addEventListener('click', loadTeacherRoster);
+
+            teacherExportCsvBtn.addEventListener('click', () => {
+                if (!lastRosterData || !Array.isArray(lastRosterData.students)) return;
+                const rows = [['profile_id', 'class_code', 'nickname', 'stars', 'explorer_xp', 'total_sessions', 'badges']];
+                lastRosterData.students.forEach((s) => {
+                    rows.push([s.profileId, s.classCode, s.nickname, s.stars, s.explorerXP, s.totalSessions, s.badgesCount]);
+                });
+                const csv = rows.map((r) => r.map(escapeCsv).join(',')).join('\r\n') + '\r\n';
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'brainspark-classroom-report.csv';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            });
+
+            teacherPrintBtn.addEventListener('click', () => window.print());
+
+            document.getElementById('explain-submit-btn').addEventListener('click', async () => {
+                const payload = {
+                    grade: Number(document.getElementById('explain-grade').value) || 3,
+                    skillId: document.getElementById('explain-skill').value.trim(),
+                    gameId: document.getElementById('explain-game').value.trim(),
+                    prompt: document.getElementById('explain-prompt').value.trim(),
+                    expectedAnswer: document.getElementById('explain-expected').value.trim(),
+                    studentAnswer: document.getElementById('explain-student').value.trim()
+                };
+                if (!payload.prompt || !payload.expectedAnswer) {
+                    setStatus(explainStatus, 'Enter both the question prompt and expected answer.', true);
+                    return;
+                }
+                setStatus(explainStatus, 'Generating explanation…', false);
+                try {
+                    const res = await apiFetch('/api/explain', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) {
+                        setStatus(explainStatus, res.data.error || 'Could not generate explanation.', true);
+                        return;
+                    }
+                    explainText.textContent = res.data.explanation || '';
+                    explainSteps.innerHTML = '';
+                    (res.data.steps || []).forEach((st) => {
+                        const li = document.createElement('li');
+                        li.textContent = st;
+                        explainSteps.appendChild(li);
+                    });
+                    explainResult.classList.remove('hidden');
+                    setStatus(
+                        explainStatus,
+                        res.data.fallback ? 'Showing static fallback guidance (live AI unavailable).' : 'Live explanation ready.',
+                        false
+                    );
+                } catch {
+                    setStatus(explainStatus, 'Offline fallback: review the prompt and expected answer step by step.', true);
+                }
+            });
+
+            document.getElementById('digest-save-btn').addEventListener('click', async () => {
+                const optIn = Boolean(digestOptIn.checked);
+                const email = digestEmailInput.value.trim();
+                const res = await apiFetch('/api/digest/preferences', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ optIn, email: optIn ? email : undefined })
+                });
+                if (!res.ok) {
+                    setStatus(digestStatus, res.data.error || 'Could not save digest preferences.', true);
+                    return;
+                }
+                digestEmailInput.value = '';
+                setStatus(
+                    digestStatus,
+                    res.data.optIn ? 'Weekly digest enabled (email encrypted at rest).' : 'Weekly digest disabled and encrypted email erased immediately.',
+                    false
+                );
+            });
+
+            document.getElementById('portal-reset-pin-btn').addEventListener('click', () => {
+                const pinStatusEl = document.getElementById('portal-pin-status');
+                if (window.ArcadeProfile && typeof window.ArcadeProfile.clearParentPin === 'function') {
+                    window.ArcadeProfile.clearParentPin();
+                    setStatus(pinStatusEl, 'Local Parent PIN cleared on this browser. All student stars and progress were preserved.', false);
+                } else {
+                    setStatus(pinStatusEl, 'Profile module unavailable.', true);
+                }
+            });
+
             async function startCheckout(plan) {
                 setStatus(dashStatus, 'Opening hosted Stripe Checkout…', false);
                 const res = await apiFetch('/api/checkout', {
@@ -430,7 +877,7 @@
             document.getElementById('checkout-classroom-btn').addEventListener('click', () => startCheckout('classroom'));
 
             document.getElementById('delete-account-btn').addEventListener('click', async () => {
-                if (!confirm('Permanently delete your adult account, all class codes, and all synced cloud profiles? This cannot be undone.')) {
+                if (!confirm('Permanently delete your adult account, encrypted digest email, all class codes, and all synced cloud profiles? This cannot be undone.')) {
                     return;
                 }
                 const res = await apiFetch('/api/account/delete', { method: 'DELETE' });

@@ -2234,3 +2234,126 @@ html[data-theme="daylight"] .report-skills-table td {
     gap: 8px;
     margin-top: 8px;
 }
+
+/* PERF-2 Parent PIN Modal & Controls */
+.pin-modal-card {
+    width: min(440px, 94vw);
+    text-align: left;
+}
+
+.pin-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.pin-input {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 2px solid #93c5fd;
+    font-size: 1.15rem;
+    font-family: monospace;
+    letter-spacing: 4px;
+    text-align: center;
+    background: #ffffff;
+    color: var(--arcade-text);
+}
+
+.pin-status-msg {
+    margin-top: 10px;
+    min-height: 1.2em;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #0369a1;
+}
+
+.pin-status-msg.error {
+    color: #b91c1c;
+}
+
+.pin-recovery-box {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1.5px dashed #f59e0b;
+    background: #fffbeb;
+    font-size: 0.84rem;
+    color: #78350f;
+}
+
+.report-pin-bar {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(30, 58, 95, 0.16);
+    background: #f8fcff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.88rem;
+}
+
+/* PERF-2 Printable Report Layout (@media print) */
+@media print {
+    body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    body.printing-report > *:not(#report-modal) {
+        display: none !important;
+    }
+
+    body.printing-report #report-modal {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        inset: auto !important;
+        overflow: visible !important;
+    }
+
+    body.printing-report #report-modal .arcade-modal-card {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+    }
+
+    .no-print,
+    .modal-actions,
+    .report-pin-bar,
+    .report-breakdown-toggle,
+    .back-link,
+    #auth-section,
+    #offline-notice,
+    #pin-modal {
+        display: none !important;
+    }
+
+    #rep-skills-table-wrap.hidden {
+        display: block !important;
+    }
+
+    .arcade-stat-box,
+    .report-triage-col,
+    .report-rank-card,
+    .panel {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1px solid #cbd5e1 !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+    }
+}

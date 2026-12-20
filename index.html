@@ -585,6 +585,7 @@
         <button class="arcade-tab grade-tab" data-grade="3" type="button">Grade 3</button>
         <button class="arcade-tab grade-tab" data-grade="4" type="button">Grade 4</button>
         <button class="arcade-tab grade-tab" data-grade="5" type="button">Grade 5</button>
+        <button id="grade-tab-6" class="arcade-tab grade-tab hidden" data-grade="6" type="button">Grade 6+</button>
     </div>
 
     <div class="grid" id="games-grid">
@@ -914,7 +915,15 @@
             <div class="report-section-title">Top Missed Words / Items</div>
             <div id="rep-missed-list" class="missed-list"></div>
 
-            <div class="report-adult-links">
+            <div class="report-pin-bar no-print">
+                <span id="rep-pin-status">🔒 Parent PIN: <strong>Off</strong> (optional local lock)</span>
+                <span style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button id="rep-set-pin-btn" class="arcade-btn secondary" type="button">Set PIN</button>
+                    <button id="rep-remove-pin-btn" class="arcade-btn secondary hidden" type="button">Remove PIN</button>
+                </span>
+            </div>
+
+            <div class="report-adult-links no-print">
                 <span><strong>For Parents &amp; Teachers:</strong> Zero student PII · Local-first storage</span>
                 <span style="display:flex;gap:14px;flex-wrap:wrap;">
                     <a id="report-parent-portal-link" href="parent.html" style="display:none;">🛡️ Parent / Teacher Portal</a>
@@ -922,9 +931,41 @@
                 </span>
             </div>
 
-            <div class="modal-actions">
+            <div class="modal-actions no-print" style="flex-wrap:wrap;gap:8px;">
                 <button id="reset-profile-btn" class="arcade-btn secondary" type="button">Reset Progress</button>
-                <button id="close-report-btn" class="arcade-btn" type="button">Close</button>
+                <span style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;">
+                    <button id="print-report-btn" class="arcade-btn secondary" type="button">🖨️ Print / PDF</button>
+                    <button id="export-csv-btn" class="arcade-btn secondary" type="button">📥 Export CSV</button>
+                    <button id="close-report-btn" class="arcade-btn" type="button">Close</button>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Parent PIN Gate Modal -->
+    <div id="pin-modal" class="arcade-modal" aria-hidden="true">
+        <div class="arcade-modal-card pin-modal-card">
+            <h2 id="pin-modal-title" style="margin:0 0 6px;color:var(--arcade-blue);">🔒 Parent PIN Required</h2>
+            <p id="pin-modal-desc" style="margin:0;font-size:0.9rem;color:var(--arcade-muted);">Enter your 4 to 6 digit Parent PIN to unlock adult settings and reports.</p>
+            <div class="pin-input-row">
+                <input id="pin-modal-input" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="6" autocomplete="off" placeholder="••••">
+                <button id="pin-modal-submit" class="arcade-btn" type="button">Unlock</button>
+            </div>
+            <div id="pin-modal-status" class="pin-status-msg" role="status"></div>
+            <div id="pin-recovery-wrap" class="pin-recovery-box hidden">
+                <div id="pin-recovery-http" class="hidden">
+                    Forgot your PIN? Reset it while signed in at the <a href="parent.html#pin-reset">Parent &amp; Teacher Portal</a>.
+                </div>
+                <div id="pin-recovery-local" class="hidden">
+                    <div><strong>Forgot PIN (Local Mode)?</strong> Resetting clears only the Parent PIN and keeps all student stars &amp; progress.</div>
+                    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+                        <button id="pin-local-reset-step1" class="arcade-btn secondary" type="button">Reset Parent PIN</button>
+                        <button id="pin-local-reset-step2" class="arcade-btn hidden" type="button">Confirm Reset Parent PIN (Keeps Student Stars &amp; Progress)</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions" style="justify-content:flex-end;margin-top:14px;">
+                <button id="pin-modal-cancel" class="arcade-btn secondary" type="button">Cancel</button>
             </div>
         </div>
     </div>
@@ -1974,10 +2015,29 @@
         }
 
         // Subject & Grade filter tabs + deep-link ?grade=
+        const GRADE6_PILOT_GAMES = new Set(['astro_math', 'star_market', 'word_quest', 'science_explorer']);
         let activeSubject = 'all';
         let activeGrade = 'all';
 
+        function syncGrade6EntitlementUI() {
+            const hasG6 = Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement('grade6_plus'));
+            const g6Tab = document.getElementById('grade-tab-6');
+            if (g6Tab) g6Tab.classList.toggle('hidden', !hasG6);
+            if (!hasG6 && activeGrade === '6') {
+                activeGrade = 'all';
+                document.querySelectorAll('.grade-tab').forEach(b => b.classList.toggle('active', b.dataset.grade === 'all'));
+            }
+            document.querySelectorAll('#games-grid .card').forEach(card => {
+                const gid = card.dataset.gameId || '';
+                if (!GRADE6_PILOT_GAMES.has(gid)) return;
+                const baseGrades = ['3', '4', '5'];
+                if (hasG6) baseGrades.push('6');
+                card.dataset.grades = baseGrades.join(',');
+            });
+        }
+
         function applyHubFilters() {
+            syncGrade6EntitlementUI();
             document.querySelectorAll('#games-grid .card').forEach(card => {
                 const grades = (card.dataset.grades || '').split(',');
                 const subject = card.dataset.subject || 'all';
@@ -2015,29 +2075,250 @@
             });
         });
 
-        // Report modal wiring
+        // Parent PIN gate + Report modal wiring
         const reportModal = document.getElementById('report-modal');
+        const pinModal = document.getElementById('pin-modal');
+        const pinTitle = document.getElementById('pin-modal-title');
+        const pinDesc = document.getElementById('pin-modal-desc');
+        const pinInput = document.getElementById('pin-modal-input');
+        const pinSubmit = document.getElementById('pin-modal-submit');
+        const pinStatus = document.getElementById('pin-modal-status');
+        const pinRecoveryWrap = document.getElementById('pin-recovery-wrap');
+        const pinRecoveryHttp = document.getElementById('pin-recovery-http');
+        const pinRecoveryLocal = document.getElementById('pin-recovery-local');
+        const pinLocalReset1 = document.getElementById('pin-local-reset-step1');
+        const pinLocalReset2 = document.getElementById('pin-local-reset-step2');
+
+        let parentPinVerifiedForReport = false;
+        let pinModalMode = 'verify';
+        let pendingPinAction = null;
+        let pinLockTimer = null;
+
+        function clearPinLockTimer() {
+            if (pinLockTimer) {
+                clearInterval(pinLockTimer);
+                pinLockTimer = null;
+            }
+        }
+
+        function refreshPinBar() {
+            const hasPin = Boolean(window.ArcadeProfile && window.ArcadeProfile.hasParentPin && window.ArcadeProfile.hasParentPin());
+            const statusEl = document.getElementById('rep-pin-status');
+            const setBtn = document.getElementById('rep-set-pin-btn');
+            const removeBtn = document.getElementById('rep-remove-pin-btn');
+            if (statusEl) {
+                statusEl.innerHTML = hasPin
+                    ? '🔒 Parent PIN: <strong>Enabled</strong> (protects report &amp; settings)'
+                    : '🔒 Parent PIN: <strong>Off</strong> (optional local lock)';
+            }
+            if (setBtn) setBtn.textContent = hasPin ? 'Change PIN' : 'Set PIN';
+            if (removeBtn) removeBtn.classList.toggle('hidden', !hasPin);
+        }
+
+        function closePinModal() {
+            clearPinLockTimer();
+            pendingPinAction = null;
+            if (pinInput) pinInput.value = '';
+            if (pinStatus) {
+                pinStatus.textContent = '';
+                pinStatus.classList.remove('error');
+            }
+            if (pinLocalReset2) pinLocalReset2.classList.add('hidden');
+            if (pinModal) {
+                pinModal.classList.remove('active');
+                pinModal.setAttribute('aria-hidden', 'true');
+            }
+        }
+
+        function updatePinLockoutUI() {
+            if (!window.ArcadeProfile || !window.ArcadeProfile.getParentPinStatus) return;
+            const st = window.ArcadeProfile.getParentPinStatus();
+            if (st.remainingLockSeconds > 0) {
+                pinSubmit.disabled = true;
+                pinStatus.textContent = `Too many failed attempts. Try again in ${st.remainingLockSeconds}s.`;
+                pinStatus.classList.add('error');
+            } else {
+                pinSubmit.disabled = false;
+                clearPinLockTimer();
+            }
+        }
+
+        function openPinModal(mode, onSuccess) {
+            pinModalMode = mode;
+            pendingPinAction = onSuccess || null;
+            pinInput.value = '';
+            pinStatus.textContent = '';
+            pinStatus.classList.remove('error');
+            pinSubmit.disabled = false;
+            if (pinLocalReset2) pinLocalReset2.classList.add('hidden');
+
+            const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+            if (mode === 'set') {
+                pinTitle.textContent = '🔒 Set Parent PIN';
+                pinDesc.textContent = 'Choose a 4 to 6 digit numeric PIN. Stored locally as a salted SHA-256 hash.';
+                pinSubmit.textContent = 'Save PIN';
+                pinRecoveryWrap.classList.add('hidden');
+            } else {
+                pinTitle.textContent = '🔒 Parent PIN Required';
+                pinDesc.textContent = 'Enter your 4 to 6 digit Parent PIN to unlock adult settings and reports.';
+                pinSubmit.textContent = 'Unlock';
+                pinRecoveryWrap.classList.remove('hidden');
+                pinRecoveryHttp.classList.toggle('hidden', !isHttp);
+                pinRecoveryLocal.classList.toggle('hidden', isHttp);
+                updatePinLockoutUI();
+                const st = window.ArcadeProfile.getParentPinStatus();
+                if (st.remainingLockSeconds > 0) {
+                    clearPinLockTimer();
+                    pinLockTimer = setInterval(updatePinLockoutUI, 1000);
+                }
+            }
+
+            pinModal.classList.add('active');
+            pinModal.setAttribute('aria-hidden', 'false');
+            setTimeout(() => pinInput.focus(), 30);
+        }
+
+        function requireParentPin(action) {
+            const hasPin = Boolean(window.ArcadeProfile && window.ArcadeProfile.hasParentPin && window.ArcadeProfile.hasParentPin());
+            if (!hasPin || parentPinVerifiedForReport) {
+                action();
+                return;
+            }
+            openPinModal('verify', () => {
+                parentPinVerifiedForReport = true;
+                action();
+            });
+        }
+
+        if (pinSubmit) {
+            pinSubmit.addEventListener('click', async () => {
+                const val = (pinInput.value || '').trim();
+                if (pinModalMode === 'set') {
+                    const res = await window.ArcadeProfile.setParentPin(val);
+                    if (!res.ok) {
+                        pinStatus.textContent = res.error || 'Invalid PIN.';
+                        pinStatus.classList.add('error');
+                        return;
+                    }
+                    parentPinVerifiedForReport = true;
+                    const cb = pendingPinAction;
+                    closePinModal();
+                    refreshPinBar();
+                    if (typeof cb === 'function') cb();
+                    return;
+                }
+
+                const res = await window.ArcadeProfile.verifyParentPin(val);
+                if (!res.ok) {
+                    pinStatus.textContent = res.error || 'Incorrect PIN.';
+                    pinStatus.classList.add('error');
+                    pinInput.value = '';
+                    if (res.locked) {
+                        updatePinLockoutUI();
+                        clearPinLockTimer();
+                        pinLockTimer = setInterval(updatePinLockoutUI, 1000);
+                    }
+                    return;
+                }
+                const cb = pendingPinAction;
+                closePinModal();
+                if (typeof cb === 'function') cb();
+            });
+        }
+        if (pinInput) {
+            pinInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && pinSubmit && !pinSubmit.disabled) pinSubmit.click();
+            });
+        }
+        const pinCancelBtn = document.getElementById('pin-modal-cancel');
+        if (pinCancelBtn) pinCancelBtn.addEventListener('click', closePinModal);
+        if (pinLocalReset1 && pinLocalReset2) {
+            pinLocalReset1.addEventListener('click', () => {
+                pinLocalReset2.classList.remove('hidden');
+            });
+            pinLocalReset2.addEventListener('click', () => {
+                window.ArcadeProfile.clearParentPin();
+                parentPinVerifiedForReport = true;
+                const cb = pendingPinAction;
+                closePinModal();
+                refreshPinBar();
+                if (typeof cb === 'function') cb();
+            });
+        }
+
         document.getElementById('open-report-btn').addEventListener('click', () => {
-            renderReportModal();
-            reportModal.classList.add('active');
-            reportModal.setAttribute('aria-hidden', 'false');
+            requireParentPin(() => {
+                refreshPinBar();
+                renderReportModal();
+                reportModal.classList.add('active');
+                reportModal.setAttribute('aria-hidden', 'false');
+            });
         });
         document.getElementById('close-report-btn').addEventListener('click', () => {
             reportModal.classList.remove('active');
             reportModal.setAttribute('aria-hidden', 'true');
+            parentPinVerifiedForReport = false;
         });
+
+        const repSetPinBtn = document.getElementById('rep-set-pin-btn');
+        if (repSetPinBtn) {
+            repSetPinBtn.addEventListener('click', () => {
+                requireParentPin(() => openPinModal('set'));
+            });
+        }
+        const repRemovePinBtn = document.getElementById('rep-remove-pin-btn');
+        if (repRemovePinBtn) {
+            repRemovePinBtn.addEventListener('click', () => {
+                requireParentPin(() => {
+                    window.ArcadeProfile.clearParentPin();
+                    refreshPinBar();
+                });
+            });
+        }
+
+        const printReportBtn = document.getElementById('print-report-btn');
+        if (printReportBtn) {
+            printReportBtn.addEventListener('click', () => {
+                document.body.classList.add('printing-report');
+                const cleanup = () => document.body.classList.remove('printing-report');
+                window.addEventListener('afterprint', cleanup, { once: true });
+                window.print();
+                setTimeout(cleanup, 1000);
+            });
+        }
+
+        const exportCsvBtn = document.getElementById('export-csv-btn');
+        if (exportCsvBtn) {
+            exportCsvBtn.addEventListener('click', () => {
+                if (!window.ArcadeProfile || !window.ArcadeProfile.exportProfileCSV) return;
+                const csv = window.ArcadeProfile.exportProfileCSV();
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const user = (window.ArcadeProfile.getActiveUser() || 'student').replace(/[^a-z0-9_-]/gi, '_');
+                a.href = url;
+                a.download = `brainspark-report-${user}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            });
+        }
+
         function toggleAdaptiveSetting(key) {
-            if (!window.ArcadeProfile || !window.ArcadeProfile.loadProfile || !window.ArcadeProfile.saveProfile) return;
-            const profile = window.ArcadeProfile.loadProfile();
-            profile.settings = {
-                weaknessFocus: false,
-                fastTrack: false,
-                ...(profile.settings && typeof profile.settings === 'object' ? profile.settings : {})
-            };
-            profile.settings[key] = !profile.settings[key];
-            window.ArcadeProfile.saveProfile(profile);
-            renderHubAdaptiveBadges(profile);
-            renderReportModal();
+            requireParentPin(() => {
+                if (!window.ArcadeProfile || !window.ArcadeProfile.loadProfile || !window.ArcadeProfile.saveProfile) return;
+                const profile = window.ArcadeProfile.loadProfile();
+                profile.settings = {
+                    weaknessFocus: false,
+                    fastTrack: false,
+                    ...(profile.settings && typeof profile.settings === 'object' ? profile.settings : {})
+                };
+                profile.settings[key] = !profile.settings[key];
+                window.ArcadeProfile.saveProfile(profile);
+                renderHubAdaptiveBadges(profile);
+                renderReportModal();
+            });
         }
         const repToggleWf = document.getElementById('rep-toggle-wf');
         if (repToggleWf) repToggleWf.addEventListener('click', () => toggleAdaptiveSetting('weaknessFocus'));
@@ -2051,12 +2332,14 @@
             });
         }
         document.getElementById('reset-profile-btn').addEventListener('click', () => {
-            const active = window.ArcadeProfile.getActiveUser();
-            if (confirm(`Reset all Arcade stars, badges, and progress for ${active}?`)) {
-                window.ArcadeProfile.resetProfile();
-                renderHub();
-                renderReportModal();
-            }
+            requireParentPin(() => {
+                const active = window.ArcadeProfile.getActiveUser();
+                if (confirm(`Reset all Arcade stars, badges, and progress for ${active}?`)) {
+                    window.ArcadeProfile.resetProfile();
+                    renderHub();
+                    renderReportModal();
+                }
+            });
         });
 
         const shopModal = document.getElementById('shop-modal');

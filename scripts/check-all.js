@@ -108,13 +108,14 @@ const gameJsFiles = gameDirs
     .map((d) => path.join(d, 'game.js'))
     .filter((f) => fs.existsSync(f));
 
-// 1. Syntax check every JS file in games/*/, shared/, db/, functions/api/**, scripts/
+// 1. Syntax check every JS file in games/*/, shared/, db/, functions/api/**, workers/**, scripts/
 const jsFiles = [
     ...gameJsFiles,
     ...listJsFiles(path.join(rootDir, 'shared')),
     ...listJsFiles(path.join(rootDir, 'db')),
     ...listJsFiles(path.join(rootDir, 'assets', 'voice')),
     ...listJsFilesRecursive(path.join(rootDir, 'functions', 'api')),
+    ...listJsFilesRecursive(path.join(rootDir, 'workers')),
     ...listJsFiles(path.join(rootDir, 'scripts')),
     ...listJsFiles(path.join(rootDir, 'scripts', 'ingest'))
 ];
@@ -135,14 +136,22 @@ if (dbRes.status !== 0) {
     console.log(dbRes.stdout.trim());
 }
 
-// 2b. Run ArcadeProfile, ArcadeShell, Cloud API, Pattern Factory, Smart Review, Standards Catalog, and Audio unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-smart-review.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js']) {
+// 2b. Run ArcadeProfile, ArcadeShell, Cloud API, PERF-2, Pattern Factory, Smart Review, Standards Catalog, and Audio unit test harnesses
+for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-smart-review.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });
         if (res.status !== 0) {
             fail(`${harnessFile} failed:\n${res.stderr || res.stdout}`);
         }
+    }
+}
+
+const seedCheckPath = path.join(__dirname, 'seed-paid-banks.js');
+if (fs.existsSync(seedCheckPath)) {
+    const seedRes = spawnSync(process.execPath, [seedCheckPath, '--check'], { encoding: 'utf8' });
+    if (seedRes.status !== 0) {
+        fail(`seed-paid-banks.js --check failed:\n${seedRes.stderr || seedRes.stdout}`);
     }
 }
 

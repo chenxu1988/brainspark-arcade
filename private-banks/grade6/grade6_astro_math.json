@@ -1,0 +1,36 @@
+{
+  "bankName": "grade6_astro_math",
+  "requiredEntitlement": "grade6_plus",
+  "grade": 6,
+  "generatorSpec": {
+    "version": 1,
+    "modes": [
+      {
+        "id": "ratios",
+        "label": "Grade 6: Ratios & Unit Rates",
+        "standard": "CCSS.MATH.CONTENT.6.RP.A.1",
+        "templates": [
+          { "kind": "ratio_scale", "aRange": [2, 6], "bRange": [3, 9], "scaleRange": [2, 6] }
+        ]
+      },
+      {
+        "id": "integers",
+        "label": "Grade 6: Negative Numbers",
+        "standard": "CCSS.MATH.CONTENT.6.NS.C.5",
+        "templates": [
+          { "kind": "neg_add", "min": -12, "max": 12 },
+          { "kind": "neg_sub", "min": -10, "max": 10 }
+        ]
+      },
+      {
+        "id": "equations",
+        "label": "Grade 6: 1-Step Equations",
+        "standard": "CCSS.MATH.CONTENT.6.EE.B.7",
+        "templates": [
+          { "kind": "eq_add", "xRange": [3, 18], "kRange": [4, 20] },
+          { "kind": "eq_mul", "xRange": [2, 12], "kRange": [2, 9] }
+        ]
+      }
+    ]
+  }
+}

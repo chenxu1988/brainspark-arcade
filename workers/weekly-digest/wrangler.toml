@@ -1,0 +1,25 @@
+name = "brainspark-weekly-digest"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[triggers]
+# Mondays at 14:00 UTC
+crons = ["0 14 * * 1"]
+
+[vars]
+EMAIL_FROM = "BrainSpark Arcade <noreply@brainspark.example>"
+APP_ORIGIN = "https://brainspark.example"
+
+# Share the same D1 and KV bindings as the Cloudflare Pages project.
+# Secrets (set via `wrangler secret put <NAME>`):
+#   RESEND_API_KEY
+#   DIGEST_ENCRYPTION_KEY
+
+[[d1_databases]]
+binding = "DB"
+database_name = "brainspark-arcade-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "00000000000000000000000000000000"

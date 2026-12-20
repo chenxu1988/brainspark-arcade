@@ -144,8 +144,77 @@ function pickNextTopic(selectedTopic) {
 const ASTRO_TIER_STANDARDS = {
     3: { addsub: '3.NBT.2', multiply: '3.OA.7', divide: '3.OA.7', orderops: '3.OA.8' },
     4: { addsub: '4.NBT.4', multiply: '4.NBT.5', divide: '4.NBT.6', orderops: '4.OA.3' },
-    5: { addsub: '5.NBT.7', multiply: '5.NBT.5', divide: '5.NBT.6', orderops: '5.OA.1' }
+    5: { addsub: '5.NBT.7', multiply: '5.NBT.5', divide: '5.NBT.6', orderops: '5.OA.1' },
+    6: { grade6: 'CCSS.MATH.CONTENT.6.EE.B.7', orderops: 'CCSS.MATH.CONTENT.6.EE.A.1' }
 };
+
+let grade6AstroSpec = null;
+let grade6LoadSeq = 0;
+
+function hasGrade6Entitlement() {
+    return Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement('grade6_plus'));
+}
+
+function generateGrade6ProblemFromSpec(spec) {
+    const modes = (spec && spec.generatorSpec && Array.isArray(spec.generatorSpec.modes) && spec.generatorSpec.modes.length > 0)
+        ? spec.generatorSpec.modes
+        : [{ id: 'equations' }, { id: 'ratios' }, { id: 'integers' }];
+    const picked = modes[Math.floor(Math.random() * modes.length)];
+    const modeId = picked && picked.id ? picked.id : 'equations';
+    if (modeId === 'ratios') {
+        const a = 2 + Math.floor(Math.random() * 5);
+        const b = 3 + Math.floor(Math.random() * 6);
+        const scale = 2 + Math.floor(Math.random() * 5);
+        return {
+            text: `Ratio ${a}:${b} = ${a * scale}:?`,
+            answer: b * scale,
+            hint: `Hint: Multiply both parts by ${scale} (${b} × ${scale} = ${b * scale}).`,
+            skillId: 'math_order_of_ops',
+            standard: picked.standard || 'CCSS.MATH.CONTENT.6.RP.A.1',
+            source: 'arcade-grade6',
+            isFastTrack: true
+        };
+    }
+    if (modeId === 'integers') {
+        const neg = 2 + Math.floor(Math.random() * 10);
+        const ans = 1 + Math.floor(Math.random() * 15);
+        const pos = neg + ans;
+        return {
+            text: `-${neg} + ${pos} = ?`,
+            answer: ans,
+            hint: `Hint: Start at -${neg} on the number line and move +${pos} to reach ${ans}.`,
+            skillId: 'math_add_sub',
+            standard: picked.standard || 'CCSS.MATH.CONTENT.6.NS.C.5',
+            source: 'arcade-grade6',
+            isFastTrack: true
+        };
+    }
+    // 1-step equation
+    if (Math.random() < 0.5) {
+        const x = 3 + Math.floor(Math.random() * 16);
+        const k = 4 + Math.floor(Math.random() * 15);
+        return {
+            text: `x + ${k} = ${x + k}  (x = ?)`,
+            answer: x,
+            hint: `Hint: Subtract ${k} from both sides: ${x + k} - ${k} = ${x}.`,
+            skillId: 'math_order_of_ops',
+            standard: picked.standard || 'CCSS.MATH.CONTENT.6.EE.B.7',
+            source: 'arcade-grade6',
+            isFastTrack: true
+        };
+    }
+    const x = 2 + Math.floor(Math.random() * 11);
+    const k = 2 + Math.floor(Math.random() * 8);
+    return {
+        text: `${k}x = ${k * x}  (x = ?)`,
+        answer: x,
+        hint: `Hint: Divide both sides by ${k}: ${k * x} ÷ ${k} = ${x}.`,
+        skillId: 'math_division',
+        standard: picked.standard || 'CCSS.MATH.CONTENT.6.EE.B.7',
+        source: 'arcade-grade6',
+        isFastTrack: true
+    };
+}
 
 function getAstroStandard(topic, grade) {
     const g = Number(grade) || 3;
@@ -155,6 +224,9 @@ function getAstroStandard(topic, grade) {
 
 function generateMathProblem(selectedTopic, forcedBoost = null) {
     const topic = pickNextTopic(selectedTopic);
+    if (topic === 'grade6' && hasGrade6Entitlement() && grade6AstroSpec) {
+        return generateGrade6ProblemFromSpec(grade6AstroSpec);
+    }
     const skillId = TOPIC_TO_SKILL[topic] || 'math_multiplication';
     const activeGrade = getAstroActiveGrade();
     const standard = getAstroStandard(topic, activeGrade);
@@ -164,6 +236,9 @@ function generateMathProblem(selectedTopic, forcedBoost = null) {
         ? forcedBoost
         : (ftActive && (activeGrade === '5' || Math.random() < 0.5));
 
+    if (useBoost && activeGrade === '5' && hasGrade6Entitlement() && grade6AstroSpec && Math.random() < 0.5) {
+        return generateGrade6ProblemFromSpec(grade6AstroSpec);
+    }
     if (useBoost && activeGrade === '5' && topic === 'orderops') {
         return { ...generateG5ChallengeOrderOps(), standard, source };
     }
@@ -833,6 +908,36 @@ function submitAnswer() {
 }
 
 function startGame() {
+    const wantG6 = hasGrade6Entitlement() && (
+        (topicSelect && topicSelect.value === 'grade6') ||
+        (getAstroActiveGrade() === '5' && ASTRO_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, '5')))
+    );
+    if (wantG6 && !grade6AstroSpec && window.ArcadeDB && typeof window.ArcadeDB.ensureBank === 'function') {
+        const seq = ++grade6LoadSeq;
+        window.ArcadeDB.ensureBank('grade6_astro_math')
+            .then((bank) => {
+                if (seq !== grade6LoadSeq) return;
+                if (bank && bank.generatorSpec) {
+                    grade6AstroSpec = bank;
+                } else if (topicSelect && topicSelect.value === 'grade6') {
+                    topicSelect.value = 'orderops';
+                }
+                startGameNow();
+            })
+            .catch(() => {
+                if (seq !== grade6LoadSeq) return;
+                if (topicSelect && topicSelect.value === 'grade6') topicSelect.value = 'orderops';
+                startGameNow();
+            });
+        return;
+    }
+    if (topicSelect && topicSelect.value === 'grade6' && !grade6AstroSpec) {
+        topicSelect.value = 'orderops';
+    }
+    startGameNow();
+}
+
+function startGameNow() {
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('powerup');
     activeDifficulty = DIFFICULTY_PRESETS[difficultySelect.value] || DIFFICULTY_PRESETS.normal;
@@ -885,6 +990,7 @@ function startGame() {
 }
 
 function handlePause() {
+    grade6LoadSeq++;
     gamePaused = true;
     clearInterval(spawnTimer);
     spawnTimer = null;
@@ -983,6 +1089,7 @@ function endGame() {
 }
 
 function returnToMenu() {
+    grade6LoadSeq++;
     gameActive = false;
     gamePaused = false;
     bossActive = false;
@@ -1052,11 +1159,19 @@ const profileSettings = (window.ArcadeProfile && window.ArcadeProfile.loadProfil
     ? (window.ArcadeProfile.loadProfile().settings || {})
     : {};
 if (topicSelect) {
+    if (hasGrade6Entitlement() && !topicSelect.querySelector('option[value="grade6"]')) {
+        const opt = document.createElement('option');
+        opt.value = 'grade6';
+        opt.textContent = '🌌 Grade 6+: Ratios, Negatives & Equations';
+        topicSelect.appendChild(opt);
+    }
     if (profileSettings.weaknessFocus) {
         topicSelect.value = 'mixed';
     } else if (urlGrade) {
-        const gradeTopicMap = { '3': 'multiply', '4': 'divide', '5': 'orderops' };
-        if (gradeTopicMap[urlGrade]) topicSelect.value = gradeTopicMap[urlGrade];
+        const gradeTopicMap = { '3': 'multiply', '4': 'divide', '5': 'orderops', '6': 'grade6' };
+        if (gradeTopicMap[urlGrade] && topicSelect.querySelector(`option[value="${gradeTopicMap[urlGrade]}"]`)) {
+            topicSelect.value = gradeTopicMap[urlGrade];
+        }
     }
 }
 updateTopicBanner();

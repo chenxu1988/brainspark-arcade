@@ -70,6 +70,24 @@ sounds.armAutoStart(() => !gamePaused);
 
 // Question bank loaded from db/science-bank.js
 const SCIENCE_BANK = window.ArcadeDB.scienceBank;
+let grade6ScienceItems = [];
+let grade6LoadSeq = 0;
+
+function hasGrade6Entitlement() {
+    return Boolean(window.ArcadeProfile && typeof window.ArcadeProfile.hasEntitlement === 'function' && window.ArcadeProfile.hasEntitlement('grade6_plus'));
+}
+
+function initGrade6Option() {
+    if (!gradeSelect || !hasGrade6Entitlement()) return;
+    if (!gradeSelect.querySelector('option[value="6"]')) {
+        const opt = document.createElement('option');
+        opt.value = '6';
+        opt.textContent = '🌌 Grade 6+';
+        gradeSelect.appendChild(opt);
+    }
+    const urlGrade = window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
+    if (urlGrade === '6') gradeSelect.value = '6';
+}
 
 function getDiagramFocusLabel(q) {
     const text = String((q && q.prompt) || '').toLowerCase();
@@ -378,7 +396,7 @@ function buildQueue(topic, grade) {
     const expanded = (window.ArcadeDB && typeof window.ArcadeDB.expandScienceTemplates === 'function')
         ? window.ArcadeDB.expandScienceTemplates(g, 10, (Date.now() & 0xffff) + g)
         : [];
-    const combinedBank = [...SCIENCE_BANK, ...expanded];
+    const combinedBank = [...SCIENCE_BANK, ...grade6ScienceItems, ...expanded];
     let prioritized = [];
     if (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems) {
         const missedEntries = window.ArcadeProfile.getMissedItems('science_explorer');
@@ -654,6 +672,34 @@ function scheduleNextQuestion(delayMs) {
 }
 
 function startGame() {
+    const startG = Number(gradeSelect ? gradeSelect.value : 3);
+    const wantsGrade6 = hasGrade6Entitlement() && (startG === 6 || (startG === 5 && !practiceMissedMode && SCI_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, 5))));
+    if (wantsGrade6 && grade6ScienceItems.length === 0 && window.ArcadeDB && typeof window.ArcadeDB.ensureBank === 'function') {
+        const seq = ++grade6LoadSeq;
+        window.ArcadeDB.ensureBank('grade6_science_explorer')
+            .then((bank) => {
+                if (seq !== grade6LoadSeq) return;
+                if (bank && Array.isArray(bank.items) && bank.items.length > 0) {
+                    grade6ScienceItems = bank.items;
+                } else if (startG === 6 && gradeSelect) {
+                    gradeSelect.value = '5';
+                }
+                startGameNow();
+            })
+            .catch(() => {
+                if (seq !== grade6LoadSeq) return;
+                if (startG === 6 && gradeSelect) gradeSelect.value = '5';
+                startGameNow();
+            });
+        return;
+    }
+    if (startG === 6 && grade6ScienceItems.length === 0 && gradeSelect) {
+        gradeSelect.value = '5';
+    }
+    startGameNow();
+}
+
+function startGameNow() {
     closeJournal(false);
     clearNextQuestionTimer();
     sounds.init();
@@ -741,6 +787,7 @@ function startTimedRun() {
 }
 
 function handlePause() {
+    grade6LoadSeq++;
     gamePaused = true;
     pausedAwaitingNext = awaitingNext;
     awaitingNext = false;
@@ -849,6 +896,7 @@ function finishExpedition(completed = true) {
 }
 
 function returnToMenu() {
+    grade6LoadSeq++;
     closeJournal(false);
     gameActive = false;
     gamePaused = false;
@@ -898,6 +946,8 @@ const shell = window.ArcadeShell.create({
         }
     }
 });
+
+initGrade6Option();
 
 window.addEventListener('keydown', e => {
     if (e.key === 'Escape' && journalOpen) {
