@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fossil Miner — LAUSD Grade 3–5 Science</title>
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-shell">
+        <header id="top-hud">
+            <div class="hud-left">
+                <a href="../../index.html" class="arcade-btn secondary hud-btn" id="hud-hub-btn">🏠 Hub</a>
+                <button type="button" class="arcade-btn secondary hud-btn" id="pause-btn">⏸️ Pause</button>
+                <button type="button" class="arcade-btn secondary hud-btn" id="sound-btn" aria-label="Toggle Sound">🔊 Sound</button>
+                <button type="button" class="arcade-btn secondary hud-btn" id="music-btn" aria-label="Toggle Music">🎵 Music</button>
+            </div>
+            <div class="hud-stats">
+                <div class="stat-pill"><span class="stat-label">STAGE</span><span id="hud-stage">1 / 5</span></div>
+                <div class="stat-pill cash-pill"><span class="stat-label">CASH / QUOTA</span><span id="hud-cash">$0 / $500</span></div>
+                <div class="stat-pill timer-pill"><span class="stat-label" id="hud-timer-label">TIME</span><span id="hud-timer">60s</span></div>
+                <div class="stat-pill streak-pill"><span class="stat-label">STREAK</span><span id="hud-streak">1×</span></div>
+                <div class="stat-pill dyn-pill"><span class="stat-label">DYNAMITE</span><span id="hud-dynamite">🧨 1</span></div>
+            </div>
+        </header>
+
+        <section id="mission-bar" aria-live="polite">
+            <div class="mission-meta">
+                <span class="mission-badge" id="mission-standard">CA NGSS</span>
+                <span class="mission-title" id="mission-title">Expedition Ready</span>
+            </div>
+            <div class="mission-rule-row">
+                <p id="mission-rule">Drop the swinging claw to mine matching science specimens!</p>
+                <button type="button" class="arcade-btn secondary speak-btn" id="speak-rule-btn" title="Hear Mission Rule">🔊 Hear Rule</button>
+            </div>
+            <div id="active-tools-strip" class="active-tools-strip" aria-label="Active Stage Gear"></div>
+        </section>
+
+        <main id="pit-stage">
+            <canvas id="pit-canvas" width="960" height="500" aria-label="Fossil Miner Excavation Pit"></canvas>
+            <div id="magnifier-bar">
+                <span class="mag-tag">🎯 AIMING AT:</span>
+                <span id="mag-label">Swing claw to scan buried specimens...</span>
+                <span class="mag-controls">Space / Down / Click: Drop Claw &nbsp;|&nbsp; Up / D: Dynamite Mid-Reel</span>
+            </div>
+        </main>
+    </div>
+
+    <!-- Start Menu Modal -->
+    <div id="start-modal" class="arcade-modal">
+        <div class="modal-card start-card">
+            <img src="../../assets/fossil-miner-hero.png" alt="Fossil Miner" class="modal-hero-img">
+            <h1>⛏️ Fossil Miner</h1>
+            <p class="modal-subtitle">Dig through 5 deep CA NGSS strata! Grab specimens matching the Dig Mission, crack Mystery Bag quizzes, and upgrade gear in the between-stage shop.</p>
+
+            <div id="practice-missed-banner" class="hidden"></div>
+
+            <div class="selector-group">
+                <span class="selector-label">Grade Level (CA NGSS)</span>
+                <div class="pill-row" id="grade-row">
+                    <button type="button" class="choice-pill active" data-grade="3">Grade 3</button>
+                    <button type="button" class="choice-pill" data-grade="4">Grade 4</button>
+                    <button type="button" class="choice-pill" data-grade="5">Grade 5</button>
+                </div>
+            </div>
+
+            <div class="selector-group">
+                <span class="selector-label">Expedition Mode</span>
+                <div class="pill-row" id="mode-row">
+                    <button type="button" class="choice-pill active" data-mode="timed">⏱️ Expedition (60s/Stage)</button>
+                    <button type="button" class="choice-pill" data-mode="relaxed">🪝 Relaxed Dig (Hook Limit)</button>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="arcade-btn primary" id="start-btn">⛏️ Start Expedition</button>
+                <a href="../../index.html" class="arcade-btn secondary">🏠 Back to Arcade Hub</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Between-Stage Gear Shop Modal -->
+    <div id="shop-modal" class="arcade-modal hidden">
+        <div class="modal-card shop-card">
+            <div class="shop-header">
+                <div>
+                    <h2 id="shop-title">🛒 Stage 1 Cleared! Gear Shop</h2>
+                    <p id="shop-budget-note" class="shop-budget-note"></p>
+                </div>
+                <div class="shop-cash-box">
+                    <span class="stat-label">YOUR CASH</span>
+                    <strong id="shop-cash">$0</strong>
+                </div>
+            </div>
+            <div id="shop-grid" class="shop-grid"></div>
+            <div class="modal-actions">
+                <button type="button" class="arcade-btn primary" id="shop-next-btn">⬇️ Descend to Next Stage</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mystery Bag Quiz Modal -->
+    <div id="mystery-modal" class="arcade-modal hidden">
+        <div class="modal-card quiz-card">
+            <div class="quiz-head">
+                <span class="mission-badge">🎒 MYSTERY BAG BONUS</span>
+                <button type="button" class="arcade-btn secondary speak-btn" id="speak-quiz-btn">🔊 Hear Question</button>
+            </div>
+            <h2 id="quiz-prompt"></h2>
+            <div id="quiz-choices" class="quiz-choices"></div>
+            <div id="quiz-feedback" class="quiz-feedback hidden"></div>
+            <div class="modal-actions">
+                <button type="button" class="arcade-btn primary hidden" id="quiz-next-btn">Next (Space / Enter)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Wrong-Decoy Lab Note Modal -->
+    <div id="labnote-modal" class="arcade-modal hidden">
+        <div class="modal-card labnote-card">
+            <span class="mission-badge warn-badge">🔬 LAB NOTE — NOT A MATCH</span>
+            <h2 id="labnote-heading">Specimen does not match this Dig Mission</h2>
+            <p id="labnote-category" class="labnote-category"></p>
+            <p id="labnote-explain" class="labnote-explain"></p>
+            <p class="labnote-penalty">Earned $0 &nbsp;•&nbsp; Research Streak reset to 1× &nbsp;•&nbsp; Tip: Press <strong>Up</strong> or <strong>D</strong> with Dynamite to abort a decoy mid-reel!</p>
+            <div class="modal-actions">
+                <button type="button" class="arcade-btn primary" id="labnote-next-btn">Got It — Keep Digging (Space / Enter)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-modal" class="arcade-modal hidden">
+        <div class="modal-card pause-card">
+            <h2>⏸️ Excavation Paused</h2>
+            <p>Your winch, timer, and cash are safely held.</p>
+            <div class="modal-actions">
+                <button type="button" class="arcade-btn primary" id="resume-btn">▶️ Resume</button>
+                <button type="button" class="arcade-btn secondary" id="restart-btn">🔄 Restart</button>
+                <button type="button" class="arcade-btn secondary" id="menu-btn">MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory / Defeat End Modal -->
+    <div id="end-modal" class="arcade-modal hidden">
+        <div class="modal-card end-card">
+            <h2 id="end-title">🏆 Expedition Complete!</h2>
+            <p id="end-subtitle"></p>
+            <div class="end-stats-grid">
+                <div class="end-stat"><span class="stat-label">FINAL CASH</span><strong id="end-cash">$0</strong></div>
+                <div class="end-stat"><span class="stat-label">ACCURACY</span><strong id="end-acc">0%</strong></div>
+                <div class="end-stat"><span class="stat-label">STAGES</span><strong id="end-stages">0 / 5</strong></div>
+                <div class="end-stat"><span class="stat-label">STARS</span><strong id="end-stars">0 ⭐</strong></div>
+            </div>
+            <div id="end-missed-wrap" class="end-missed-wrap hidden">
+                <h3>📝 Missed Items to Review</h3>
+                <div id="end-missed-list" class="missed-pills"></div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="arcade-btn primary hidden" id="practice-drill-btn">🔁 Practice Drill (Missed Items)</button>
+                <button type="button" class="arcade-btn primary" id="play-again-btn">⛏️ Dig Again</button>
+                <a href="../../index.html" class="arcade-btn secondary" id="end-hub-btn">🏠 Back to Arcade Hub</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="../../shared/skills.js"></script>
+    <script src="../../shared/profile.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/game-shell.js"></script>
+    <script src="../../db/fossil-miner-bank.js"></script>
+    <script src="../../db/science-bank.js"></script>
+    <script src="logic.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

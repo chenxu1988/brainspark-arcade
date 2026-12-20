@@ -25,10 +25,11 @@
         { id: 'story_detective', icon: '🔍', name: 'Story Detective', desc: 'Solve a Story Detective case run' },
         { id: 'us_navigator', icon: '🗺️', name: 'Cross-Country Navigator', desc: 'Complete a US 50 States & Capitals run' },
         { id: 'spelling_bee', icon: '🐝', name: 'Spelling Bee Champ', desc: 'Complete a Spelling Bee run' },
+        { id: 'fossil_miner', icon: '⛏️', name: 'Master Excavator', desc: 'Complete a Fossil Miner 5-stage expedition' },
         { id: 'streak_3', icon: '🔥', name: '3-Day Streak', desc: 'Play on 3 consecutive days' },
         { id: 'streak_7', icon: '⚡', name: '7-Day Streak', desc: 'Play on 7 consecutive days' },
         { id: 'daily_hero', icon: '🌟', name: 'Daily Hero', desc: 'Complete all 3 Daily Quests in one day' },
-        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 13 Arcade games' },
+        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 14 Arcade games' },
         { id: 'mastery_8', icon: '🏅', name: 'Mastery Collector', desc: 'Earn 8+ grade mastery medals across games' }
     ];
 
@@ -133,8 +134,8 @@
 
     const DAILY_QUEST_REWARD = 2;
     const DAILY_CHEST_BONUS = 3;
-    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee'];
-    const SMART_REVIEW_GAMES = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee'];
+    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'fossil_miner', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee'];
+    const SMART_REVIEW_GAMES = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'fossil_miner', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee'];
     const SMART_REVIEW_SET = new Set(SMART_REVIEW_GAMES);
 
     const DAILY_QUEST_POOLS = {
@@ -156,6 +157,7 @@
         ],
         2: [
             { id: 'stem_science', slot: 2, subject: 'stem', title: 'Science Expedition', desc: 'Complete a Science Explorer run', targetGame: 'science_explorer', targetGames: ['science_explorer'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'stem_fossil_miner', slot: 2, subject: 'stem', title: 'Fossil Miner Dig', desc: 'Complete a Fossil Miner expedition', targetGame: 'fossil_miner', targetGames: ['fossil_miner'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'stem_castle', slot: 2, subject: 'stem', title: 'Castle Siege Battle', desc: 'Complete a Castle Siege run', targetGame: 'castle_siege', targetGames: ['castle_siege'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'geo_us_states', slot: 2, subject: 'stem', title: 'Cross-Country Passport', desc: 'Complete a US 50 States & Capitals run', targetGame: 'us_states', targetGames: ['us_states'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'any_acc_90', slot: 2, subject: 'any', title: 'Precision Master', desc: 'Finish any game with 90%+ accuracy', targetGame: null, targetGames: null, minAcc: 90, reward: DAILY_QUEST_REWARD },

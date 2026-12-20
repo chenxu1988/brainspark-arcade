@@ -683,6 +683,21 @@
             <div class="play-cta">LAUNCH ROVER →</div>
         </a>
 
+        <a href="games/fossil-miner/index.html" data-base-href="games/fossil-miner/index.html" data-game-id="fossil_miner" class="card" data-grades="3,4,5" data-subject="stem">
+            <div class="card-preview" data-stage="warm"><img src="assets/fossil-miner-hero.png" alt="Fossil Miner"></div>
+            <div class="card-tags">
+                <span class="grade-tag">Grade 3–5</span>
+                <span class="grade-tag">CA NGSS</span>
+                <span class="grade-tag">Gear Shop</span>
+            </div>
+            <div class="card-adaptive-row" data-adaptive-for="fossil_miner"></div>
+            <h2>⛏️ Fossil Miner</h2>
+            <p>Drop your swinging grapple claw through deep strata to mine matching CA NGSS specimens, crack Mystery Bag quizzes, and upgrade tools in the Gear Shop.</p>
+            <div id="fossil-miner-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="fossil-miner-mastery" class="mastery-row"></div>
+            <div class="play-cta">START DIGGING →</div>
+        </a>
+
         <a href="games/life-math/index.html" data-base-href="games/life-math/index.html" data-game-id="life_math" class="card" data-grades="3,4,5" data-subject="math">
             <div class="card-preview" data-stage="warm"><img src="assets/life-hero.png" alt="Time, Money & Area Dash"></div>
             <div class="card-tags">
@@ -1232,6 +1247,9 @@
             const spellingBeeStats = profile.games.spelling_bee || { bestScore: 0, bestAcc: 0 };
             document.getElementById('spelling-bee-best').innerText = `TOP SCORE: ${spellingBeeStats.bestScore} PTS | ${spellingBeeStats.bestAcc}% ACC`;
 
+            const fossilMinerStats = profile.games.fossil_miner || { bestScore: 0, bestAcc: 0 };
+            document.getElementById('fossil-miner-best').innerText = `TOP SCORE: $${fossilMinerStats.bestScore} | ${fossilMinerStats.bestAcc}% ACC`;
+
             const MASTERY_CARDS = [
                 ['plane', 'plane-mastery'],
                 ['dino', 'dino-mastery'],
@@ -1239,6 +1257,7 @@
                 ['word_quest', 'quest-mastery'],
                 ['fraction_dash', 'pizza-mastery'],
                 ['science_explorer', 'sci-mastery'],
+                ['fossil_miner', 'fossil-miner-mastery'],
                 ['life_math', 'life-mastery'],
                 ['castle_siege', 'castle-mastery'],
                 ['logic_patterns', 'logic-mastery'],
@@ -1262,6 +1281,7 @@
             word_quest: { name: 'Word Quest', icon: '📖', href: 'games/word-quest/index.html' },
             fraction_dash: { name: 'Fraction Pizza Dash', icon: '🍕', href: 'games/fraction-dash/index.html' },
             science_explorer: { name: 'Science Explorer', icon: '🔬', href: 'games/science-explorer/index.html' },
+            fossil_miner: { name: 'Fossil Miner', icon: '⛏️', href: 'games/fossil-miner/index.html' },
             life_math: { name: 'Time, Money & Area Dash', icon: '⏰', href: 'games/life-math/index.html' },
             castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html' },
             logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html' },
@@ -1536,6 +1556,7 @@
             word_quest: { name: 'Word Quest', icon: '📖', href: 'games/word-quest/index.html?practice=missed' },
             fraction_dash: { name: 'Fraction Pizza', icon: '🍕', href: 'games/fraction-dash/index.html?practice=missed' },
             science_explorer: { name: 'Science Explorer', icon: '🔬', href: 'games/science-explorer/index.html?practice=missed' },
+            fossil_miner: { name: 'Fossil Miner', icon: '⛏️', href: 'games/fossil-miner/index.html?practice=missed' },
             life_math: { name: 'Time, Money & Area', icon: '⏰', href: 'games/life-math/index.html?practice=missed' },
             castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html?practice=missed' },
             logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html?practice=missed' },

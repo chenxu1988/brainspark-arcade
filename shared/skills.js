@@ -31,9 +31,9 @@
         freezeSkill({ id: 'ela_typing_spelling', label: 'Typing & Spelling Fluency', subject: 'ELA', games: ['plane', 'dino', 'spelling_bee'], standards: ['RF.3.3', 'W.3.6', 'L.3.2', 'RF.4.3', 'W.4.6', 'L.4.2', 'RF.5.3', 'W.5.6', 'L.5.2'] }),
 
         // CA NGSS Science (3)
-        freezeSkill({ id: 'science_earth_space', label: 'Earth & Space', subject: 'Science', games: ['science_explorer'], standards: ['3-ESS2-1', '3-ESS3-1', '4-ESS1-1', '4-ESS2-1', '4-ESS3-1', '5-ESS1-1', '5-ESS1-2', '5-ESS2-1', '5-ESS3-1'] }),
-        freezeSkill({ id: 'science_life', label: 'Life Science', subject: 'Science', games: ['science_explorer'], standards: ['3-LS1-1', '3-LS2-1', '3-LS3-1', '3-LS4-1', '4-LS1-1', '5-LS1-1', '5-LS2-1'] }),
-        freezeSkill({ id: 'science_physical', label: 'Physical Science', subject: 'Science', games: ['science_explorer'], standards: ['3-PS2-1', '3-PS2-3', '4-PS3-2', '4-PS3-4', '4-PS4-1', '4-PS4-2', '5-PS1-1', '5-PS1-2', '5-PS2-1', '3-5-ETS1-1', '3-5-ETS1-2', '3-5-ETS1-3'] }),
+        freezeSkill({ id: 'science_earth_space', label: 'Earth & Space', subject: 'Science', games: ['science_explorer', 'fossil_miner'], standards: ['3-ESS2-1', '3-ESS3-1', '4-ESS1-1', '4-ESS2-1', '4-ESS3-1', '5-ESS1-1', '5-ESS1-2', '5-ESS2-1', '5-ESS3-1'] }),
+        freezeSkill({ id: 'science_life', label: 'Life Science', subject: 'Science', games: ['science_explorer', 'fossil_miner'], standards: ['3-LS1-1', '3-LS2-1', '3-LS3-1', '3-LS4-1', '4-LS1-1', '5-LS1-1', '5-LS2-1'] }),
+        freezeSkill({ id: 'science_physical', label: 'Physical Science', subject: 'Science', games: ['science_explorer', 'fossil_miner'], standards: ['3-PS2-1', '3-PS2-3', '4-PS3-2', '4-PS3-4', '4-PS4-1', '4-PS4-2', '5-PS1-1', '5-PS1-2', '5-PS2-1', '3-5-ETS1-1', '3-5-ETS1-2', '3-5-ETS1-3'] }),
 
         // Social Studies (2)
         freezeSkill({ id: 'social_history_civics', label: 'History & Civics', subject: 'Social Studies', games: ['castle_siege'], standards: ['HSS.3.2', 'HSS.3.3', 'HSS.3.4', 'HSS.3.5', 'HSS.4.2', 'HSS.4.3', 'HSS.4.4', 'HSS.4.5', 'HSS.5.1', 'HSS.5.2', 'HSS.5.3', 'HSS.5.4', 'HSS.5.5', 'HSS.5.6', 'HSS.5.7', 'HSS.5.8'] }),

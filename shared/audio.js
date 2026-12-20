@@ -1252,6 +1252,19 @@
                     this._playNote({ freq: 523.25, duration: 0.14, type: 'triangle', volume: 0.075, delay: 0.07, filterFreq: 3400 });
                     this._playNote({ freq: 783.99, duration: 0.22, type: 'triangle', volume: 0.08, delay: 0.14, filterFreq: 3600 });
                     break;
+                case 'claw':
+                    this._playNote({ freq: this._jitter(460, 0.04), endFreq: 210, duration: 0.10, type: 'triangle', volume: 0.07, filterFreq: 1800 });
+                    this._playNoiseBurst({ duration: 0.06, filterType: 'bandpass', startFreq: 1600, endFreq: 700, q: 1.6, volume: 0.045 });
+                    break;
+                case 'blast':
+                    this._playNoiseBurst({ duration: 0.34, filterType: 'lowpass', startFreq: 1100, endFreq: 95, q: 1.0, volume: 0.14 });
+                    this._playNote({ freq: 150, endFreq: 38, duration: 0.26, type: 'sawtooth', volume: 0.10, filterFreq: 520 });
+                    break;
+                case 'shop':
+                    this._playNote({ freq: 659.25, duration: 0.08, type: 'triangle', volume: 0.075 });
+                    this._playNote({ freq: 880.0, duration: 0.09, type: 'triangle', volume: 0.075, delay: 0.06 });
+                    this._playNote({ freq: 1318.51, duration: 0.16, type: 'sine', volume: 0.08, delay: 0.12 });
+                    break;
                 default:
                     this.playClick();
             }

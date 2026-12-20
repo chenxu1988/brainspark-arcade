@@ -19,7 +19,7 @@ sandbox.window = sandbox;
 
 vm.runInNewContext(fs.readFileSync(skillsPath, 'utf8'), sandbox, { filename: 'shared/skills.js' });
 vm.runInNewContext(fs.readFileSync(profilePath, 'utf8'), sandbox, { filename: 'shared/profile.js' });
-for (const file of ['standards-catalog.js', 'sources.js', 'ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js', 'us-states-bank.js']) {
+for (const file of ['standards-catalog.js', 'sources.js', 'ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fossil-miner-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js', 'us-states-bank.js']) {
     const code = fs.readFileSync(path.join(dbDir, file), 'utf8');
     vm.runInNewContext(code, sandbox, { filename: file });
 }
@@ -681,6 +681,78 @@ mathTierFiles.forEach(({ slug, constName }) => {
         }
     }
 });
+
+// 11. Validate Fossil Miner Dig Missions (db/fossil-miner-bank.js)
+const fmBank = db.FOSSIL_MINER_BANK;
+if (!Array.isArray(fmBank) || fmBank.length === 0) {
+    fail('fossil-miner-bank.js: missing or empty ArcadeDB.FOSSIL_MINER_BANK');
+} else {
+    const fmIds = new Set();
+    const fmByGrade = { 3: [], 4: [], 5: [] };
+    const fmStrandsByGrade = { 3: new Set(), 4: new Set(), 5: new Set() };
+    const validSciSkills = new Set(['science_earth_space', 'science_life', 'science_physical']);
+
+    fmBank.forEach((m, idx) => {
+        const pfx = `fossil-miner-bank[${idx}] (${m && m.id || 'no-id'})`;
+        if (!m || typeof m.id !== 'string' || !m.id.trim()) fail(`${pfx}: missing id`);
+        else if (fmIds.has(m.id)) fail(`${pfx}: duplicate mission id "${m.id}"`);
+        else fmIds.add(m.id);
+
+        if (![3, 4, 5].includes(m.grade)) {
+            fail(`${pfx}: invalid grade "${m.grade}"`);
+        } else {
+            fmByGrade[m.grade].push(m);
+            if (validSciSkills.has(m.skillId)) fmStrandsByGrade[m.grade].add(m.skillId);
+        }
+
+        if (!validSciSkills.has(m.skillId)) fail(`${pfx}: invalid science skillId "${m.skillId}"`);
+        if (!m.title || !m.rule) fail(`${pfx}: missing title or rule`);
+
+        // Validate standard & source
+        const stdCode = String(m.standard || '').trim().toUpperCase();
+        if (!stdCode || !catalogIndex.has(stdCode)) {
+            fail(`${pfx}: unknown standard "${m.standard}"`);
+        } else {
+            const catRec = catalogIndex.get(stdCode);
+            if (!catRec.grades.includes(m.grade)) {
+                fail(`${pfx}: standard "${stdCode}" does not match grade ${m.grade}`);
+            }
+            if (catRec.entry.skillId !== m.skillId) {
+                fail(`${pfx}: skillId "${m.skillId}" disagrees with catalog skillId "${catRec.entry.skillId}" for ${stdCode}`);
+            }
+        }
+        if (!m.source || !approvedSources.has(m.source)) {
+            fail(`${pfx}: unapproved or missing source "${m.source}"`);
+        }
+
+        if (!Array.isArray(m.targets) || m.targets.length < 6) fail(`${pfx}: needs >= 6 targets`);
+        if (!Array.isArray(m.decoys) || m.decoys.length < 4) fail(`${pfx}: needs >= 4 decoys`);
+
+        const specKeys = new Set();
+        const checkSpec = (s, kind, sIdx) => {
+            const sp = `${pfx}.${kind}[${sIdx}]`;
+            if (!s || !s.key || !s.label || !s.category || !s.explain) {
+                fail(`${sp}: missing key, label, category, or explain`);
+                return;
+            }
+            if (specKeys.has(s.key)) fail(`${sp}: duplicate specimen key "${s.key}"`);
+            specKeys.add(s.key);
+            const wordCount = String(s.label).trim().split(/\s+/).length;
+            if (wordCount > 4) fail(`${sp}: label "${s.label}" exceeds 4 words (${wordCount})`);
+        };
+        if (Array.isArray(m.targets)) m.targets.forEach((s, i) => checkSpec(s, 'targets', i));
+        if (Array.isArray(m.decoys)) m.decoys.forEach((s, i) => checkSpec(s, 'decoys', i));
+    });
+
+    for (const g of [3, 4, 5]) {
+        if (fmByGrade[g].length < 5) fail(`fossil-miner-bank: Grade ${g} has ${fmByGrade[g].length} missions (need >= 5 for 5-stage expedition)`);
+        for (const strand of validSciSkills) {
+            if (!fmStrandsByGrade[g].has(strand)) {
+                fail(`fossil-miner-bank: Grade ${g} missing strand ${strand}`);
+            }
+        }
+    }
+}
 
 checkEnsureBankSeam().then(() => {
     if (failures > 0) {
