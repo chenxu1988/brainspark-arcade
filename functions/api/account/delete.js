@@ -4,7 +4,6 @@ import {
     jsonResponse,
     requireAdultSession
 } from '../_lib/auth.js';
-import { invalidateClassCachesForAdult } from '../_lib/entitlements.js';
 
 export async function purgeInactiveRecords(env) {
     const profileRes = await env.DB.prepare(
@@ -24,7 +23,6 @@ export async function onRequestDelete(context) {
     const { session, errorResponse } = await requireAdultSession(request, env);
     if (errorResponse) return errorResponse;
 
-    await invalidateClassCachesForAdult(env, session.adultId);
     await env.KV.delete(`sess:${session.tokenHash}`);
 
     // Explicit ordered hard-delete (also guarded by ON DELETE CASCADE)

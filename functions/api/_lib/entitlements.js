@@ -103,15 +103,3 @@ export async function getActiveEntitlements(env, adultId) {
     }
     return Array.from(seen).sort();
 }
-
-export async function invalidateClassCachesForAdult(env, adultId) {
-    if (!env || !env.DB || !env.KV || !adultId) return;
-    const { results } = await env.DB.prepare(
-        'SELECT class_code FROM class_links WHERE adult_id = ?'
-    ).bind(adultId).all();
-    for (const row of results || []) {
-        if (row && row.class_code) {
-            await env.KV.delete(`class:${row.class_code}`);
-        }
-    }
-}

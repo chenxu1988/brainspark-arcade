@@ -1,6 +1,6 @@
 import { verifyStripeSignature } from './_lib/crypto.js';
 import { jsonResponse } from './_lib/auth.js';
-import { getEntitlementsForPrice, invalidateClassCachesForAdult } from './_lib/entitlements.js';
+import { getEntitlementsForPrice } from './_lib/entitlements.js';
 
 function extractPriceId(obj) {
     if (!obj || typeof obj !== 'object') return '';
@@ -116,7 +116,6 @@ export async function onRequestPost(context) {
                        updated_at = datetime('now')`
                 ).bind(adultId, featureKey, status, customerId, subId, expiresAt).run();
             }
-            await invalidateClassCachesForAdult(env, adultId);
         }
     } else if (eventType === 'customer.subscription.deleted') {
         const subId = obj.id ? String(obj.id) : null;
@@ -130,9 +129,6 @@ export async function onRequestPost(context) {
             await env.DB.prepare(
                 "UPDATE entitlements SET status = 'canceled', updated_at = datetime('now') WHERE adult_id = ?"
             ).bind(adultId).run();
-        }
-        if (adultId) {
-            await invalidateClassCachesForAdult(env, adultId);
         }
     }
 

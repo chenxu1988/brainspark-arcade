@@ -60,12 +60,6 @@ export async function onRequestPost(context) {
         "INSERT INTO class_links (class_code, adult_id, label, created_at) VALUES (?, ?, ?, datetime('now'))"
     ).bind(classCode, session.adultId, label).run();
 
-    await env.KV.put(
-        `class:${classCode}`,
-        JSON.stringify({ adultId: session.adultId, entitlements }),
-        { expirationTtl: 3600 }
-    );
-
     return jsonResponse(
         {
             ok: true,

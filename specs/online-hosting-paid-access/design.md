@@ -48,8 +48,8 @@ All student gameplay remains zero-build and `file://`-safe: `shared/cloud-adapte
 ### 2. KV Namespace Keys
 - `otp:<email_hash>`: `{ codeHash, expiresAt }` (TTL: 600s).
 - `sess:<session_token_hash>`: `{ adultId, expiresAt }` (sliding 30-day TTL, refreshed on authenticated requests).
-- `class:<classCode>`: `{ adultId, entitlements[] }` (invalidated on entitlement change or account delete).
 - `rl:join:<ip_hash>`: rate-limit counter for `/api/class-link/join` (10 attempts / 15 min / IP) to prevent 6-char `classCode` brute-forcing.
+- *(Note: `class_links` and `entitlements` are read directly from D1 as the single authoritative source of truth to eliminate cache drift on Stripe webhook updates.)*
 
 ### 3. Auth, Entitlement & Profile API Contracts (Consumed by `ARCH-4` & `PERF-2`)
 - **Session Cookie:** `bs_session` (`HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=2592000`), sliding 30-day renewal on `GET /api/auth/session` and authenticated API calls.
@@ -69,7 +69,7 @@ All student gameplay remains zero-build and `file://`-safe: `shared/cloud-adapte
   - `ArcadeDB.ensureBank(bankName, options)` checks `window.ArcadeDB[bankName]` first (instant resolve for static `db/*.js`), otherwise calls `GET /api/banks/:bankName` when authenticated and entitled (`extended_oer_banks` or `grade6_plus`).
 
 ### 4. Retention, COPPA Deletion & Offline Invariants
-- **12-Month Inactivity Auto-Purge:** Periodic cleanup purges `profiles` and `adults` where `last_active_at < datetime('now', '-12 months')`.
+- **12-Month Inactivity Auto-Purge:** `purgeInactiveRecords(env)` purges `profiles` and `adults` where `last_active_at < datetime('now', '-12 months')`, scheduled via `PERF-2`'s standalone Cloudflare Cron Worker (`workers/weekly-digest/`, sharing the `DB` binding since Pages Functions do not support Cron Triggers).
 - **Immediate Self-Service Deletion:** `DELETE /api/account` and `DELETE /api/profile/:profileId` execute synchronous D1 hard-deletes and KV key purges immediately (with ≤24h backup purge SLA).
 - **Offline & `file://` Invariant:** When `location.protocol === 'file:'` or offline, `shared/cloud-adapter.js` skips adapter/loader registration, `parent.html` links stay hidden in Hub, and all 13 core games run from `localStorage` + static `db/*.js` with zero console errors.
 
