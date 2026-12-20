@@ -73,3 +73,9 @@ Resolved using recommended options for the remaining non-blocking Standards revi
 3. **Shared RFC 4180 CSV & Download Helpers (`shared/profile.js`):** Export `escapeCsvCell()`, `buildCsv()`, and `downloadCsvFile()` from `shared/profile.js` and reuse them in `index.html` and `parent.html`.
 4. **Portal Script Extraction & `localStorage` Boundary (`shared/parent-portal.js`):** Move `parent.html`'s inline `<script>` into an IIFE-wrapped `shared/parent-portal.js` so `scripts/check-all.js` syntax-checks and lints it automatically, while keeping Parent PIN inside `shared/profile.js` to preserve the single-module `localStorage` invariant.
 5. **Typed Entitlement Constants (`PAID_FEATURE_KEYS`):** Replace raw `'grade6_plus'`, `'teacher_dashboard'`, `'ai_explanations'`, and `'report_exports'` string literals in `shared/game-shell.js`, `index.html`, `shared/parent-portal.js`, and pilot games with `ArcadeProfile.PAID_FEATURE_KEYS.*`.
+
+### Post-`PERF-2B` Review Decisions (Resolved via Grill-with-Doc)
+
+1. **`shared/parent-portal.js` Structure (Keep Single File):** Keep `shared/parent-portal.js` as one IIFE file to avoid multiplying `<script>` tags on `parent.html` in a zero-build static app; decompose `renderTeacherDashboardView()` into internal helpers (`renderRosterTable`, `renderSkillsTriageTable`, `renderTopMissedList`) only when next touched (`PERF-2C`).
+2. **Grade 6+ Fast-Track Predicate (`shared/game-shell.js`):** Add a pure `ArcadeShell.shouldLoadGrade6Bank({ grade, skillIds, practiceMode })` helper in `shared/game-shell.js` and call it from the 4 pilot games so Grade 6+ + Grade 5 Fast-Track gating is defined once (`PERF-2C`).
+3. **`downloadCsvFile()` Boundary (`shared/profile.js`):** Keep `downloadCsvFile()` alongside `exportProfileCSV()` in `shared/profile.js` (accepted minor UI-helper exception to avoid adding another `<script>` include to `index.html` and `parent.html`).
