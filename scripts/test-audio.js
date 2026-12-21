@@ -271,6 +271,36 @@ async function runTests() {
         assert.strictEqual(fallbackClicks, 0, `Farm SFX cues must not fall through to playClick(), got ${fallbackClicks}`);
     }
 
+    // 3c. Math Tanks procedural SFX cues (FEN-117)
+    {
+        const { MockAudioContext, stats } = createMockAudioContext();
+        const { ArcadeAudio } = loadAudioModule({ AudioContext: MockAudioContext });
+        const mgr = new ArcadeAudio.BaseSoundManager({}, null);
+        let fallbackClicks = 0;
+        const origClick = mgr.playClick.bind(mgr);
+        mgr.playClick = () => {
+            fallbackClicks++;
+            origClick();
+        };
+
+        const tankCues = [
+            'tank_fire',
+            'tank_brick',
+            'tank_steel',
+            'tank_ricochet',
+            'tank_pop',
+            'tank_powerup'
+        ];
+        tankCues.forEach((cue) => {
+            const before = stats();
+            mgr.playAction(cue);
+            const after = stats();
+            const delta = (after.oscCalls - before.oscCalls) + (after.noiseCalls - before.noiseCalls);
+            assert(delta >= 2, `Expected layered Web Audio synthesis for ${cue}, got ${delta} nodes`);
+        });
+        assert.strictEqual(fallbackClicks, 0, `Math Tanks SFX cues must not fall through to playClick(), got ${fallbackClicks}`);
+    }
+
     // 4. Audio asset & provenance audit (REQ-1, REQ-2)
     {
         assert(fs.existsSync(creditsPath), 'assets/audio/credits.json must exist');
