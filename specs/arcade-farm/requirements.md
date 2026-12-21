@@ -14,7 +14,7 @@ Deliver **Arcade Farm**, a persistent, 100% quiz-free QQ Farm / Happy Farm-inspi
   - Keep **Stars** (`⭐`) strictly learning-only (`+1–3 ⭐` per valid learning run, `+2 ⭐` per Daily Quest, `+3 ⭐` Daily Chest, and Streak Milestones at 7/14/30/60/100/180 days). Spend Stars in **Arcade Farm** only on permanent prestige unlocks (Soil Tiers, workshop queue slots 3–5, Plots 13–18, 3 Exotic crops, Golden Duck Pond, 3 Prestige Backdrop Themes, 5 Prestige Decor pieces — `1,659 ⭐` total) plus optional **Star Instant-Finish** (`1/2/3 ⭐`). Never gate core farm progression behind Stars.
   - Award **Farm Coins** (`🪙`) from valid learning runs via `ArcadeProfile.recordSession()` (`<80%` accuracy = `25 🪙`, `80–94%` = `40 🪙`, `95%+` = `60 🪙`), Daily Quest completion (`+30 🪙` each), and Daily Chest (`+60 🪙`). **Smart Review** runs earn full Farm Coins; **Practice Drills** earn `0 🪙`.
   - Apply soft daily diminishing returns after 8 valid runs/day (runs 1–8 earn 100% Farm Coins; run 9+ earn 50% Farm Coins, never `0`), keyed by local `YYYY-MM-DD`.
-  - Grant every profile a one-time, idempotent **Starter Grant** (`100 🪙` + 3 Normal-soil plots + 3 starter seeds) plus a one-time retroactive bonus for existing/imported pre-Farm profiles (`min(200, priorValidRuns * 10) 🪙`).
+  - Grant every profile a one-time, idempotent **Starter Grant** (`100 🪙` + 3 Normal-soil plots + 3 starter Wheat in Barn) plus a one-time retroactive bonus for existing/imported pre-Farm profiles (`min(200, priorValidRuns * 10) 🪙`).
   - Grant zero direct learning Run Boost tokens; speedups are purchased inside **Arcade Farm** only.
 
 - **REQ-2 (Plots, Land Expansion & Cumulative Soil Tiers):**
