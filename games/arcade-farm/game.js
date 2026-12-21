@@ -632,7 +632,9 @@
         els.yardLandmarksA11y.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-lm-kind]');
             if (!btn) return;
-            roomRouter.activateLandmark(btn.dataset.lmKind, btn.dataset.lmTarget);
+            roomRouter.activateLandmark(btn.dataset.lmKind, btn.dataset.lmTarget, {
+                isReadyBubble: btn.dataset.lmReady === '1'
+            });
         });
     }
 
@@ -1056,6 +1058,13 @@
                     els.yardStatus.textContent = `Scenic Decor Spot #${hit.slotIdx + 1} — click to place or swap decor`;
                 } else if (hit.isReadyBubble && LOGIC.hasTool(farm, 'ranchBell')) {
                     els.yardStatus.textContent = `${hit.landmark.label} Ready! Click bubble to collect in 1 tap (Ranch Bell)`;
+                } else if (hit.kind === 'animal' && farm.animals && farm.animals[hit.targetId] && !farm.animals[hit.targetId].unlocked) {
+                    const spec = CAT.ANIMAL_MAP[hit.targetId];
+                    const cost = spec.starCost > 0 ? `${spec.starCost} ⭐` : `${spec.coinCost} Farm Coins`;
+                    els.yardStatus.textContent = `${spec.name} (Construction Lot · Lv ${spec.unlockLv} · ${cost}) — click to build`;
+                } else if (hit.kind === 'workshop' && farm.workshops && farm.workshops[hit.targetId] && !farm.workshops[hit.targetId].unlocked) {
+                    const spec = CAT.WORKSHOP_MAP[hit.targetId];
+                    els.yardStatus.textContent = `${spec.name} (Locked · Lv ${spec.unlockLv} · ${spec.coinCost} Farm Coins) — click to build`;
                 } else {
                     els.yardStatus.textContent = `Click to enter ${hit.landmark.label}`;
                 }

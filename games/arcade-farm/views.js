@@ -215,7 +215,15 @@
             } else {
                 desc = `${spec.name}, idle (${pen.count} of ${spec.maxCount}). Enter Room View.`;
             }
-            items.push({ kind: 'animal', targetId: spec.id, label: desc });
+            items.push({ kind: 'animal', targetId: spec.id, isReadyBubble: false, label: desc });
+            if (pen && pen.unlocked && pen.readyCount > 0 && farm.tools && farm.tools.ranchBell) {
+                items.push({
+                    kind: 'animal',
+                    targetId: spec.id,
+                    isReadyBubble: true,
+                    label: `Ranch Bell 1-tap collect ${pen.readyCount} ${spec.productName} from ${spec.name}.`
+                });
+            }
         });
 
         CAT.WORKSHOPS.forEach((spec) => {
@@ -228,7 +236,15 @@
             } else {
                 desc = `${spec.name}, ${ws.queue ? ws.queue.length : 0} of ${ws.slots} crafting slots active. Enter Room View.`;
             }
-            items.push({ kind: 'workshop', targetId: spec.id, label: desc });
+            items.push({ kind: 'workshop', targetId: spec.id, isReadyBubble: false, label: desc });
+            if (ws && ws.unlocked && ws.readyTray && ws.readyTray.length > 0 && farm.tools && farm.tools.ranchBell) {
+                items.push({
+                    kind: 'workshop',
+                    targetId: spec.id,
+                    isReadyBubble: true,
+                    label: `Ranch Bell 1-tap collect ${ws.readyTray.length} crafted goods from ${spec.name}.`
+                });
+            }
         });
 
         const decorSlots = (farm.decor && Array.isArray(farm.decor.slots))
@@ -247,8 +263,8 @@
 
         const focusedKey = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.a11yLandmark;
         els.yardLandmarksA11y.innerHTML = items.map((it) => {
-            const key = `${it.kind}:${it.targetId}`;
-            return `<button type="button" data-a11y-landmark="${escapeHtml(key)}" data-lm-kind="${escapeHtml(it.kind)}" data-lm-target="${escapeHtml(it.targetId)}" aria-label="${escapeHtml(it.label)}">${escapeHtml(it.label)}</button>`;
+            const key = `${it.kind}:${it.targetId}:${it.isReadyBubble ? 'ready' : 'main'}`;
+            return `<button type="button" data-a11y-landmark="${escapeHtml(key)}" data-lm-kind="${escapeHtml(it.kind)}" data-lm-target="${escapeHtml(it.targetId)}" data-lm-ready="${it.isReadyBubble ? '1' : '0'}" aria-label="${escapeHtml(it.label)}">${escapeHtml(it.label)}</button>`;
         }).join('');
 
         if (focusedKey && !hasOpenModal()) {
@@ -632,6 +648,20 @@
             els.roomBg.style.backgroundImage = `url('${assetUrl(scene.bg)}')`;
         }
 
+        // Preserve keyboard focus across 1-second ticker refreshes inside Room View
+        let focusSelector = null;
+        const activeEl = document.activeElement;
+        if (activeEl && els.roomView.contains(activeEl) && !ctx.hasOpenModal()) {
+            const attrs = ['data-filter', 'data-deliver-order', 'data-discard-order', 'data-craft-recipe', 'data-sell-item', 'data-room-collect-pen', 'data-room-feed-pen', 'data-buy-pen', 'data-buy-ws', 'data-collect-ws', 'data-slot-ws', 'data-fert-ws', 'data-instant-ws', 'data-pen-fert', 'data-pen-instant', 'data-pen-add'];
+            for (let i = 0; i < attrs.length; i++) {
+                const val = activeEl.getAttribute(attrs[i]);
+                if (val !== null) {
+                    focusSelector = `[${attrs[i]}="${val}"]`;
+                    break;
+                }
+            }
+        }
+
         if (scene.archetype === 'animal') {
             const spec = CAT.ANIMAL_MAP[scene.targetId];
             if (spec) renderAnimalRoom(ctx, spec, nowMs);
@@ -642,6 +672,11 @@
             renderBarnRoom(ctx);
         } else if (scene.archetype === 'orders') {
             renderOrdersRoom(ctx, nowMs);
+        }
+
+        if (focusSelector) {
+            const restored = els.roomView.querySelector(focusSelector);
+            if (restored && !restored.disabled) restored.focus({ preventScroll: true });
         }
     }
 
