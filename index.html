@@ -655,6 +655,21 @@
             <div class="play-cta">LAUNCH DEFENSE →</div>
         </a>
 
+        <a href="games/math-tanks/index.html" data-base-href="games/math-tanks/index.html" data-game-id="math_tanks" class="card" data-grades="3,4,5" data-subject="math">
+            <div class="card-preview" data-stage="space"><img src="assets/math-tanks-hero.png" alt="Math Tanks"></div>
+            <div class="card-tags">
+                <span class="grade-tag">Grade 3–5</span>
+                <span class="grade-tag">Factors &amp; Volume</span>
+                <span class="grade-tag">Geometry</span>
+            </div>
+            <div class="card-adaptive-row" data-adaptive-for="math_tanks"></div>
+            <h2>🛡️ Math Tanks</h2>
+            <p>Defend the golden Star Base in top-down tank combat! Blast enemy tanks carrying matching factors, multiples, unknown values, angles, and 2D geometry shapes.</p>
+            <div id="math-tanks-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="math-tanks-mastery" class="mastery-row"></div>
+            <div class="play-cta">DEPLOY TANK →</div>
+        </a>
+
         <a href="games/word-quest/index.html" data-base-href="games/word-quest/index.html" data-game-id="word_quest" class="card" data-grades="3,4,5" data-subject="ela">
             <div class="card-preview" data-stage="sky"><img src="assets/quest-explorer.png" alt="Word Quest"></div>
             <div class="card-tags">
@@ -1292,10 +1307,14 @@
             const fossilMinerStats = profile.games.fossil_miner || { bestScore: 0, bestAcc: 0 };
             document.getElementById('fossil-miner-best').innerText = `TOP SCORE: $${fossilMinerStats.bestScore} | ${fossilMinerStats.bestAcc}% ACC`;
 
+            const mathTanksStats = profile.games.math_tanks || { bestScore: 0, bestAcc: 0 };
+            document.getElementById('math-tanks-best').innerText = `TOP SCORE: ${mathTanksStats.bestScore} PTS | ${mathTanksStats.bestAcc}% ACC`;
+
             const MASTERY_CARDS = [
                 ['plane', 'plane-mastery'],
                 ['dino', 'dino-mastery'],
                 ['astro_math', 'math-mastery'],
+                ['math_tanks', 'math-tanks-mastery'],
                 ['word_quest', 'quest-mastery'],
                 ['fraction_dash', 'pizza-mastery'],
                 ['science_explorer', 'sci-mastery'],
@@ -1330,7 +1349,8 @@
             star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html' },
             story_detective: { name: 'Story Detective', icon: '🔍', href: 'games/story-detective/index.html' },
             us_states: { name: 'US 50 States & Capitals', icon: '🗺️', href: 'games/us-states/index.html' },
-            spelling_bee: { name: 'Spelling Bee', icon: '🐝', href: 'games/spelling-bee/index.html' }
+            spelling_bee: { name: 'Spelling Bee', icon: '🐝', href: 'games/spelling-bee/index.html' },
+            math_tanks: { name: 'Math Tanks', icon: '🛡️', href: 'games/math-tanks/index.html' }
         };
 
         const QUEST_SLOT_LABELS = ['ELA & Typing', 'Math', 'STEM / Accuracy'];
@@ -1605,7 +1625,8 @@
             star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html?practice=missed' },
             story_detective: { name: 'Story Detective', icon: '🔍', href: 'games/story-detective/index.html?practice=missed' },
             us_states: { name: 'US 50 States & Capitals', icon: '🗺️', href: 'games/us-states/index.html?practice=missed' },
-            spelling_bee: { name: 'Spelling Bee', icon: '🐝', href: 'games/spelling-bee/index.html?practice=missed' }
+            spelling_bee: { name: 'Spelling Bee', icon: '🐝', href: 'games/spelling-bee/index.html?practice=missed' },
+            math_tanks: { name: 'Math Tanks', icon: '🛡️', href: 'games/math-tanks/index.html?practice=missed' }
         };
 
         function renderPracticeLauncher(container, missedLog, isBanner) {
