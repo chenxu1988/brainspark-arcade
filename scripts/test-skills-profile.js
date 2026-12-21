@@ -60,16 +60,16 @@ function test(name, fn) {
     tests.push({ name, fn });
 }
 
-test('ArcadeSkills exposes 19 canonical Skill Areas with subject counts and standard lookup seam', () => {
+test('ArcadeSkills exposes 20 canonical Skill Areas with subject counts and standard lookup seam', () => {
     const { ArcadeSkills } = createHarness();
     assert.ok(ArcadeSkills && Array.isArray(ArcadeSkills.SKILLS));
-    assert.strictEqual(ArcadeSkills.SKILLS.length, 19);
+    assert.strictEqual(ArcadeSkills.SKILLS.length, 20);
     assert.strictEqual(Object.isFrozen(ArcadeSkills.SKILLS), true);
 
     const ids = new Set(ArcadeSkills.SKILLS.map((s) => s.id));
-    assert.strictEqual(ids.size, 19, 'All Skill Area IDs must be unique');
+    assert.strictEqual(ids.size, 20, 'All Skill Area IDs must be unique');
 
-    assert.strictEqual(ArcadeSkills.getSkillsBySubject('Math').length, 10);
+    assert.strictEqual(ArcadeSkills.getSkillsBySubject('Math').length, 11);
     assert.strictEqual(ArcadeSkills.getSkillsBySubject('ELA').length, 4);
     assert.strictEqual(ArcadeSkills.getSkillsBySubject('Science').length, 3);
     assert.strictEqual(ArcadeSkills.getSkillsBySubject('Social Studies').length, 2);

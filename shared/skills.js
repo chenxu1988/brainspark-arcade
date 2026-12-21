@@ -12,17 +12,18 @@
     }
 
     const SKILLS = Object.freeze([
-        // Math (10)
+        // Math (11)
         freezeSkill({ id: 'math_add_sub', label: 'Addition & Subtraction', subject: 'Math', games: ['astro_math'], standards: ['3.NBT.2', '4.NBT.4'] }),
-        freezeSkill({ id: 'math_multiplication', label: 'Multiplication', subject: 'Math', games: ['astro_math'], standards: ['3.OA.1', '3.OA.7', '4.OA.1', '4.NBT.5', '5.NBT.5'] }),
+        freezeSkill({ id: 'math_multiplication', label: 'Multiplication', subject: 'Math', games: ['astro_math', 'math_tanks'], standards: ['3.OA.1', '3.OA.4', '3.OA.5', '3.OA.7', '4.OA.1', '4.OA.4', '4.NBT.5', '5.NBT.5'] }),
         freezeSkill({ id: 'math_division', label: 'Division', subject: 'Math', games: ['astro_math'], standards: ['3.OA.2', '4.NBT.6', '5.NBT.6'] }),
-        freezeSkill({ id: 'math_order_of_ops', label: 'Order of Operations', subject: 'Math', games: ['astro_math'], standards: ['5.OA.1', '5.OA.2'] }),
+        freezeSkill({ id: 'math_order_of_ops', label: 'Order of Operations', subject: 'Math', games: ['astro_math', 'math_tanks'], standards: ['5.OA.1', '5.OA.2'] }),
         freezeSkill({ id: 'math_fractions', label: 'Fractions', subject: 'Math', games: ['fraction_dash'], standards: ['3.NF.1', '3.NF.2', '3.NF.3', '4.NF.1', '4.NF.2', '5.NF.1', '5.NF.2'] }),
-        freezeSkill({ id: 'math_place_value', label: 'Place Value & Decimals', subject: 'Math', games: ['star_market'], standards: ['3.NBT.1', '4.NBT.1', '4.NBT.2', '4.NBT.3', '4.NF.6', '4.NF.7', '5.NBT.1', '5.NBT.2', '5.NBT.3', '5.NBT.4', '5.NBT.7'] }),
+        freezeSkill({ id: 'math_place_value', label: 'Place Value & Decimals', subject: 'Math', games: ['star_market', 'math_tanks'], standards: ['3.NBT.1', '4.NBT.1', '4.NBT.2', '4.NBT.3', '4.NF.6', '4.NF.7', '5.NBT.1', '5.NBT.2', '5.NBT.3', '5.NBT.4', '5.NBT.7'] }),
         freezeSkill({ id: 'math_word_problems', label: 'Word Problems', subject: 'Math', games: ['star_market'], standards: ['3.OA.3', '3.OA.8', '4.OA.3'] }),
         freezeSkill({ id: 'math_time_money', label: 'Time & Money', subject: 'Math', games: ['life_math'], standards: ['3.MD.1', '4.MD.2'] }),
-        freezeSkill({ id: 'math_area_perimeter', label: 'Area & Perimeter', subject: 'Math', games: ['life_math'], standards: ['3.MD.5', '3.MD.7', '3.MD.8', '3.G.1', '4.MD.3', '4.G.1', '5.MD.3', '5.MD.5'] }),
-        freezeSkill({ id: 'math_logic_patterns', label: 'Logic & Patterns', subject: 'Math', games: ['logic_patterns'], standards: ['3.OA.9', '4.OA.5', '5.OA.3', '5.G.1'] }),
+        freezeSkill({ id: 'math_area_perimeter', label: 'Area & Perimeter', subject: 'Math', games: ['life_math', 'math_tanks'], standards: ['3.MD.5', '3.MD.7', '3.MD.8', '4.MD.3', '5.MD.3', '5.MD.5'] }),
+        freezeSkill({ id: 'math_logic_patterns', label: 'Logic & Patterns', subject: 'Math', games: ['logic_patterns', 'math_tanks'], standards: ['3.OA.9', '4.OA.5', '5.OA.3', '5.G.1'] }),
+        freezeSkill({ id: 'math_geometry', label: 'Geometry & Angles', subject: 'Math', games: ['math_tanks'], standards: ['3.G.1', '4.G.1', '4.G.2', '4.G.3', '4.MD.5', '5.G.3', '5.G.4'] }),
 
         // ELA (4)
         freezeSkill({ id: 'ela_reading', label: 'Reading Comprehension', subject: 'ELA', games: ['story_detective'], standards: ['RL.3.1', 'RL.3.2', 'RI.3.1', 'RI.3.2', 'SL.3.2', 'RL.4.1', 'RL.4.2', 'RI.4.1', 'RI.4.2', 'SL.4.2', 'RL.5.1', 'RL.5.2', 'RI.5.1', 'RI.5.2', 'SL.5.2'] }),

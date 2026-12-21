@@ -11,6 +11,7 @@ export const CANONICAL_SKILL_IDS = Object.freeze([
     'math_time_money',
     'math_area_perimeter',
     'math_logic_patterns',
+    'math_geometry',
     'ela_reading',
     'ela_vocabulary',
     'ela_grammar',
