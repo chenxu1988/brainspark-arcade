@@ -1594,6 +1594,34 @@ html, body.farm-page {
     100% { opacity: 0; transform: translate(-50%, -140%); }
 }
 
+.water-splash {
+    position: absolute;
+    width: 58px;
+    height: 58px;
+    transform: translate(-50%, -50%) scale(0.4);
+    border-radius: 50%;
+    border: 3px solid rgba(56, 189, 248, 0.9);
+    background: radial-gradient(circle, rgba(186, 230, 253, 0.72) 0%, rgba(56, 189, 248, 0.16) 65%, transparent 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    animation: farmWaterSplash 0.62s ease-out forwards;
+}
+
+.water-splash-drop {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 4px rgba(2, 132, 199, 0.45));
+}
+
+@keyframes farmWaterSplash {
+    0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.45); }
+    45% { opacity: 0.9; transform: translate(-50%, -58%) scale(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -68%) scale(1.45); }
+}
+
 .toast-banner {
     position: fixed;
     bottom: 16px;
@@ -2130,6 +2158,7 @@ html, body.farm-page {
 @media (prefers-reduced-motion: reduce) {
     .plot-tile.ready .plot-crop-img,
     .float-pop,
+    .water-splash,
     #bgm-toggle.needs-unlock {
         animation: none !important;
     }

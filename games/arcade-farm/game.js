@@ -48,7 +48,8 @@
         selectedDecorId: null,
         activeFact: null,
         isPaused: false,
-        toastTimer: null
+        toastTimer: null,
+        tickerId: null
     };
 
     const $ = (sel) => document.querySelector(sel);
@@ -163,8 +164,12 @@
         if (!els.toastBanner) return;
         els.toastBanner.textContent = msg;
         els.toastBanner.className = isLevelUp ? 'toast-banner levelup' : 'toast-banner';
-        if (ui.toastTimer) clearTimeout(ui.toastTimer);
-        ui.toastTimer = setTimeout(() => {
+        if (ui.toastTimer) {
+            shell.clearTimer(ui.toastTimer);
+            ui.toastTimer = null;
+        }
+        ui.toastTimer = shell.setTimeout(() => {
+            ui.toastTimer = null;
             els.toastBanner.classList.add('hidden');
         }, isLevelUp ? 3400 : 2200);
     }
@@ -178,9 +183,23 @@
         el.style.left = `${rect.left + rect.width / 2}px`;
         el.style.top = `${rect.top + rect.height * 0.35}px`;
         els.floatLayer.appendChild(el);
-        setTimeout(() => {
+        shell.setTimeout(() => {
             if (el.parentNode) el.parentNode.removeChild(el);
         }, 1200);
+    }
+
+    function spawnWaterSplash(targetEl) {
+        if (!els.floatLayer || !targetEl) return;
+        const rect = targetEl.getBoundingClientRect();
+        const el = document.createElement('div');
+        el.className = 'water-splash';
+        el.style.left = `${rect.left + rect.width / 2}px`;
+        el.style.top = `${rect.top + rect.height * 0.45}px`;
+        el.innerHTML = `<img src="${assetUrl('fx-water-drop.png')}" alt="" class="water-splash-drop">`;
+        els.floatLayer.appendChild(el);
+        shell.setTimeout(() => {
+            if (el.parentNode) el.parentNode.removeChild(el);
+        }, 650);
     }
 
     function announceLevelUp(res) {
@@ -368,7 +387,7 @@
 
             if (!plot.unlocked) {
                 stateClass = 'locked';
-                const costText = spec.starCost > 0 ? `${spec.starCost} ⭐` : `${spec.coinCost} Coins`;
+                const costText = spec.starCost > 0 ? `${spec.starCost} ⭐` : `${spec.coinCost} Farm Coins`;
                 badgeText = `Lv ${spec.unlockLv} · ${costText}`;
                 ariaLabel = `Plot ${idx + 1}, locked, unlocks at Farm Level ${spec.unlockLv} for ${costText}`;
             } else if (plot.cropId) {
@@ -439,7 +458,7 @@
 
             if (!pen || !pen.unlocked) {
                 stateClass = 'locked';
-                const cost = spec.starCost > 0 ? `${spec.starCost} ⭐` : `${spec.coinCost} Coins`;
+                const cost = spec.starCost > 0 ? `${spec.starCost} ⭐` : `${spec.coinCost} Farm Coins`;
                 statusHtml = `Lv ${spec.unlockLv} · ${cost}`;
                 ariaLabel = `${spec.name}, locked, unlocks at Farm Level ${spec.unlockLv} for ${cost}`;
             } else {
@@ -717,7 +736,7 @@
                 <img src="${assetUrl(item.meta.sprite)}" alt="${escapeHtml(item.meta.name)}">
                 <div class="barn-row-info">
                     <div class="barn-row-name">${escapeHtml(item.meta.name)} ×${item.qty}</div>
-                    <div class="barn-row-sub">Direct Sell: ${item.meta.baseSell} Coins each</div>
+                    <div class="barn-row-sub">Direct Sell: ${item.meta.baseSell} Farm Coins each</div>
                 </div>
                 ${item.meta.fact ? `<button type="button" class="info-fact-btn" data-fact-id="${item.id}" aria-label="Science fact about ${escapeHtml(item.meta.name)}" title="Science Fact">i</button>` : ''}
                 <div class="barn-sell-btns">
@@ -782,7 +801,7 @@
         } else {
             choresHtml = `
                 <div class="neighbor-bonus-bar ${st.allDone ? 'complete' : ''}">
-                    <span>Daily Chores: ${st.doneCount} / ${st.totalChores} (+${CAT.CONSTANTS.NEIGHBOR_CHORE_COINS} Coins &amp; +${CAT.CONSTANTS.NEIGHBOR_CHORE_XP} XP each)</span>
+                    <span>Daily Chores: ${st.doneCount} / ${st.totalChores} (+${CAT.CONSTANTS.NEIGHBOR_CHORE_COINS} Farm Coins &amp; +${CAT.CONSTANTS.NEIGHBOR_CHORE_XP} XP each)</span>
                     <span>${st.allDone ? '✓ Free Fertilizer Earned!' : '3/3 = +1 Free Fertilizer'}</span>
                 </div>
                 <div class="neighbor-chores-list">
@@ -797,7 +816,7 @@
                                 </div>
                                 ${isDone
                                     ? '<span class="order-tag">✓ Helped</span>'
-                                    : `<button type="button" class="btn-primary-farm" data-do-chore="${neighbor.id}:${idx}">Help!</button>`
+                                    : `<button type="button" class="btn-primary-farm" data-neighbor-id="${neighbor.id}" data-chore-index="${idx}">Help!</button>`
                                 }
                             </div>
                         `;
@@ -893,7 +912,7 @@
             const lvOk = farm.level >= item.unlockLv;
             const isStar = item.starCost > 0;
             const affordable = isStar ? currentStars >= item.starCost : farm.coins >= item.coinCost;
-            const priceLabel = isStar ? `${item.starCost} ⭐` : `${item.coinCost} Coins`;
+            const priceLabel = isStar ? `${item.starCost} ⭐` : `${item.coinCost} Farm Coins`;
 
             let btnHtml = '';
             if (isOwned) {
@@ -967,7 +986,7 @@
                         <span class="seed-name">${escapeHtml(crop.name)}</span>
                         ${tagHtml}
                         <span class="seed-meta">
-                            ${lockNote ? escapeHtml(lockNote) : `${formatDuration(adjMs)} · ${crop.seedCost} Coins<br>Sells ${crop.baseSell} · +${crop.baseXp} XP`}
+                            ${lockNote ? escapeHtml(lockNote) : `${formatDuration(adjMs)} · ${crop.seedCost} Farm Coins<br>Sells ${crop.baseSell} · +${crop.baseXp} XP`}
                         </span>
                     </button>
                     <button type="button" class="info-fact-btn" data-fact-id="${crop.id}" aria-label="Science fact about ${escapeHtml(crop.name)}" title="California Science Fact">i</button>
@@ -991,7 +1010,7 @@
             const starCost = LOGIC.getStarInstantCost(rem);
             const fertLabel = farm.fertilizer > 0
                 ? `Use Free Fertilizer (-15m)`
-                : `Fertilize -15m (${CAT.CONSTANTS.FERTILIZER_COIN_COST} Coins)`;
+                : `Fertilize -15m (${CAT.CONSTANTS.FERTILIZER_COIN_COST} Farm Coins)`;
             const canFert = !plot.fertilized && (farm.fertilizer > 0 || farm.coins >= CAT.CONSTANTS.FERTILIZER_COIN_COST);
 
             els.actionPopoverTitle.textContent = `Plot #${idx + 1} · ${crop.name}`;
@@ -1056,7 +1075,7 @@
                     ${active ? `
                         <button type="button" class="btn-secondary-farm" data-pen-fert="${penId}" ${canFert ? '' : 'disabled'}>
                             <span><img src="${assetUrl('icon-fertilizer.png')}" alt=""> ${pen.fertilized ? 'Already Fertilized' : 'Fertilize (-15m)'}</span>
-                            <span>${farm.fertilizer > 0 ? 'Free' : `${CAT.CONSTANTS.FERTILIZER_COIN_COST} Coins`}</span>
+                            <span>${farm.fertilizer > 0 ? 'Free' : `${CAT.CONSTANTS.FERTILIZER_COIN_COST} Farm Coins`}</span>
                         </button>
                         <button type="button" class="btn-star-farm" data-pen-instant="${penId}" ${currentStars >= starCost ? '' : 'disabled'}>
                             <span>Instant Finish</span>
@@ -1071,7 +1090,7 @@
                     ${pen.count < spec.maxCount ? `
                         <button type="button" class="btn-primary-farm" data-pen-add="${penId}" ${canAddAnimal ? '' : 'disabled'}>
                             <span>Add Extra ${escapeHtml(spec.animalName)} (${pen.count + 1}/${spec.maxCount})</span>
-                            <span>${spec.extraAnimalCoinCost} Coins</span>
+                            <span>${spec.extraAnimalCoinCost} Farm Coins</span>
                         </button>
                     ` : ''}
                 </div>
@@ -1102,7 +1121,7 @@
                 const lvOk = farm.level >= spec.unlockLv;
                 const isStar = spec.starCost > 0;
                 const affordable = isStar ? currentStars >= spec.starCost : farm.coins >= spec.coinCost;
-                const priceLabel = isStar ? `${spec.starCost} ⭐` : `${spec.coinCost} Coins`;
+                const priceLabel = isStar ? `${spec.starCost} ⭐` : `${spec.coinCost} Farm Coins`;
                 return `
                     <div class="upgrade-row">
                         <img src="${assetUrl('soil-normal.png')}" alt="">
@@ -1162,7 +1181,7 @@
                         <img src="${assetUrl(crop.sprite)}" alt="${escapeHtml(crop.name)}">
                         <div class="upgrade-info">
                             <div class="upgrade-title">${escapeHtml(crop.name)} (Gold Soil)</div>
-                            <div class="upgrade-desc">Lv ${crop.unlockLv} · ${formatDuration(crop.growthMs)} · Sells ${crop.baseSell} Coins${crop.harvests > 1 ? ` · ${crop.harvests}× Regrow` : ''}</div>
+                            <div class="upgrade-desc">Lv ${crop.unlockLv} · ${formatDuration(crop.growthMs)} · Sells ${crop.baseSell} Farm Coins${crop.harvests > 1 ? ` · ${crop.harvests}× Regrow` : ''}</div>
                         </div>
                         ${isOwned
                             ? '<span class="order-tag">Unlocked</span>'
@@ -1232,7 +1251,7 @@
             if (res.ok) {
                 commitFarm();
                 sound.playAction('farm_plant');
-                spawnFloat(btnEl, `-${res.costCoins} Coins`, 'coin');
+                spawnFloat(btnEl, `-${res.costCoins} Farm Coins`, 'coin');
                 renderAll();
             } else {
                 ui.seedTargetPlotIdx = plotIdx;
@@ -1250,7 +1269,7 @@
                 sound.playAction('farm_harvest');
                 const crop = CAT.CROP_MAP[res.cropId];
                 if (res.soilBonusCoins > 0) {
-                    spawnFloat(btnEl, `+${res.soilBonusCoins} Coins Soil Bonus!`, 'coin');
+                    spawnFloat(btnEl, `+${res.soilBonusCoins} Farm Coins Soil Bonus!`, 'coin');
                 } else {
                     spawnFloat(btnEl, `+1 ${crop.name} (+${res.xpEarned} XP)`, 'xp');
                 }
@@ -1286,7 +1305,7 @@
             commitFarm();
             sound.playAction('farm_harvest');
             showToast(totalBonus > 0
-                ? `Harvested ${harvested} crops! (+${totalBonus} Soil Bonus Coins)`
+                ? `Harvested ${harvested} crops! (+${totalBonus} Soil Bonus Farm Coins)`
                 : `Harvested ${harvested} crop${harvested === 1 ? '' : 's'} into Barn!`);
             if (lastLevelRes) announceLevelUp(lastLevelRes);
             renderAll();
@@ -1295,18 +1314,22 @@
 
     function handleWaterAll() {
         const nowMs = Date.now();
-        let watered = 0;
+        const wateredIndices = [];
         farm.plots.forEach((plot, idx) => {
             if (plot && plot.unlocked && plot.cropId && !plot.watered && plot.readyAt > nowMs) {
                 const res = LOGIC.waterPlot(farm, idx, nowMs, CAT);
-                if (res.ok) watered++;
+                if (res.ok) wateredIndices.push(idx);
             }
         });
-        if (watered > 0) {
+        if (wateredIndices.length > 0) {
             commitFarm();
             sound.playAction('farm_water');
-            showToast(`Watered ${watered} plot${watered === 1 ? '' : 's'} (-10% growth time)!`);
+            showToast(`Watered ${wateredIndices.length} plot${wateredIndices.length === 1 ? '' : 's'} (-10% growth time)!`);
             renderAll();
+            wateredIndices.forEach((idx) => {
+                const tile = els.plotsGrid.querySelector(`[data-plot-idx="${idx}"]`);
+                if (tile) spawnWaterSplash(tile);
+            });
         }
     }
 
@@ -1318,25 +1341,12 @@
         if (!spec || !pen) return;
 
         if (!pen.unlocked) {
-            const res = LOGIC.buyAnimalPen(farm, penId, currentStars, nowMs, CAT);
-            if (!res.ok) {
-                sound.playError();
-                showToast(res.reason);
-                return;
+            const res = spendStarsAndCommit(() => LOGIC.buyAnimalPen(farm, penId, currentStars, nowMs, CAT));
+            if (res) {
+                sound.playAction('farm_animal');
+                showToast(`Built ${spec.name}!`);
+                renderAll();
             }
-            if (res.starCost > 0) {
-                const spend = PROFILE.spendStarsForFarm(res.starCost);
-                if (!spend.ok) {
-                    loadState();
-                    renderAll();
-                    showToast(spend.reason);
-                    return;
-                }
-            }
-            commitFarm();
-            sound.playAction('farm_animal');
-            showToast(`Built ${spec.name}!`);
-            renderAll();
             return;
         }
 
@@ -1479,7 +1489,7 @@
             if (res.ok) {
                 commitFarm();
                 sound.playAction('farm_harvest');
-                spawnFloat(deliverBtn, `+${res.coinsEarned} Coins · +${res.xpEarned} XP`, 'coin');
+                spawnFloat(deliverBtn, `+${res.coinsEarned} Farm Coins · +${res.xpEarned} XP`, 'coin');
                 announceLevelUp(res);
                 renderAll();
             }
@@ -1609,7 +1619,7 @@
         if (res.ok) {
             commitFarm();
             sound.playAction('coin');
-            spawnFloat(btn, `+${res.coinsEarned} Coins`, 'coin');
+            spawnFloat(btn, `+${res.coinsEarned} Farm Coins`, 'coin');
             renderAll();
         }
     });
@@ -1649,12 +1659,13 @@
                 renderNeighborsModal();
                 return;
             }
-            const choreBtn = e.target.closest('[data-do-chore]');
+            const choreBtn = e.target.closest('[data-neighbor-id][data-chore-index]');
             if (choreBtn) {
-                const [neighborId, idxStr] = choreBtn.dataset.doChore.split(':');
+                const neighborId = choreBtn.dataset.neighborId;
+                const choreIdx = Number(choreBtn.dataset.choreIndex);
                 const nowMs = Date.now();
                 const today = PROFILE.getLocalDateKey(new Date(nowMs));
-                const res = LOGIC.doNeighborChore(farm, neighborId, Number(idxStr), today, nowMs, CAT);
+                const res = LOGIC.doNeighborChore(farm, neighborId, choreIdx, today, nowMs, CAT);
                 if (res.ok) {
                     commitFarm();
                     if (res.freeFertilizer > 0) {
@@ -1663,7 +1674,7 @@
                         showToast('3/3 Neighbor Chores done! +1 Free Fertilizer earned!');
                     } else {
                         sound.playAction('farm_water');
-                        spawnFloat(choreBtn, `+${res.coinsEarned} Coins · +${res.xpEarned} XP`, 'coin');
+                        spawnFloat(choreBtn, `+${res.coinsEarned} Farm Coins · +${res.xpEarned} XP`, 'coin');
                     }
                     announceLevelUp(res);
                     renderNeighborsModal();
@@ -1812,11 +1823,14 @@
         const nowMs = Date.now();
         const waterBtn = e.target.closest('[data-pop-water]');
         if (waterBtn) {
-            const res = LOGIC.waterPlot(farm, Number(waterBtn.dataset.popWater), nowMs, CAT);
+            const plotIdx = Number(waterBtn.dataset.popWater);
+            const res = LOGIC.waterPlot(farm, plotIdx, nowMs, CAT);
             if (res.ok) {
                 commitFarm();
                 sound.playAction('farm_water');
                 renderAll();
+                const tile = els.plotsGrid.querySelector(`[data-plot-idx="${plotIdx}"]`);
+                if (tile) spawnWaterSplash(tile);
             }
             return;
         }
@@ -2128,10 +2142,23 @@
     }
 
     // ---- ArcadeShell Lifecycle & Clean Teardown ----
+    function startTicker() {
+        if (ui.tickerId !== null) return;
+        ui.tickerId = shell.setInterval(() => {
+            if (!ui.isPaused) {
+                renderAll();
+            }
+        }, 1000);
+    }
+
     function teardown() {
         ui.isPaused = true;
+        if (ui.tickerId !== null) {
+            shell.clearTimer(ui.tickerId);
+            ui.tickerId = null;
+        }
         if (ui.toastTimer) {
-            clearTimeout(ui.toastTimer);
+            shell.clearTimer(ui.toastTimer);
             ui.toastTimer = null;
         }
         sound.stopBGM();
@@ -2148,6 +2175,7 @@
         onResume: () => {
             ui.isPaused = false;
             if (sound.bgmEnabled) sound.startBGM();
+            startTicker();
             renderAll();
         },
         onReturnToMenu: teardown,
@@ -2159,26 +2187,10 @@
         teardown();
     });
 
-    // Extensible hook for FEN-107 (Neighbors, Decor, Almanac)
-    window.ArcadeFarmUI = {
-        getFarm: () => farm,
-        commitAndRender: () => {
-            commitFarm();
-            renderAll();
-        },
-        switchTab: switchWorkbenchTab,
-        showToast,
-        sound
-    };
-
     // ---- Boot ----
     loadState();
     syncAudioButtons();
     sound.armAutoStart(() => !ui.isPaused);
     renderAll();
-    shell.setInterval(() => {
-        if (!ui.isPaused) {
-            renderAll();
-        }
-    }, 1000);
+    startTicker();
 })();

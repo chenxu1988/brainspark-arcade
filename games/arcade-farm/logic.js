@@ -778,22 +778,24 @@
             }
         });
 
-        cat.RECIPES.forEach((r) => {
-            if (r.isFeed) return; // Animal feeds are intermediate, not Order Board deliverables
-            if (lv < r.unlockLv) return;
-            const ws = farm && farm.workshops ? farm.workshops[r.workshopId] : null;
-            if (!ws || !ws.unlocked) return;
-            // Ensure every ingredient is also producible (all unlocked crops/animals/workshops)
-            const canProduceInputs = Object.keys(r.inputs).every((inId) => {
-                if (pool.includes(inId)) return true;
-                const rec = cat.RECIPE_MAP[inId];
-                if (rec && !rec.isFeed && farm.workshops[rec.workshopId] && farm.workshops[rec.workshopId].unlocked) return true;
-                return false;
+        const producible = new Set(pool);
+        let changed = true;
+        while (changed) {
+            changed = false;
+            cat.RECIPES.forEach((r) => {
+                if (r.isFeed) return; // Animal feeds are intermediate, not Order Board deliverables
+                if (lv < r.unlockLv) return;
+                if (producible.has(r.outputId)) return;
+                const ws = farm && farm.workshops ? farm.workshops[r.workshopId] : null;
+                if (!ws || !ws.unlocked) return;
+                const canProduceInputs = Object.keys(r.inputs).every((inId) => producible.has(inId));
+                if (canProduceInputs) {
+                    producible.add(r.outputId);
+                    pool.push(r.outputId);
+                    changed = true;
+                }
             });
-            if (canProduceInputs) {
-                pool.push(r.outputId);
-            }
-        });
+        }
 
         return pool;
     }

@@ -529,7 +529,7 @@
             <span id="hub-rank-xp" class="rank-xp-text">0/80 XP</span>
         </div>
         <span id="hub-stars" class="arcade-pill arcade-star-pill">⭐ 0 Stars</span>
-        <span id="hub-coins" class="arcade-pill arcade-coin-pill" title="Farm Coins earned from learning games &amp; Daily Quests">🪙 0 Coins</span>
+        <span id="hub-coins" class="arcade-pill arcade-coin-pill" title="Farm Coins earned from learning games &amp; Daily Quests">🪙 0 Farm Coins</span>
         <span id="hub-streak" class="arcade-pill arcade-streak-pill">🔥 0-Day Streak</span>
         <span id="hub-streak-grace" class="streak-grace-badge" title="1-day weekly streak grace freeze: missing 1 day keeps your streak alive once per week.">🛡️ Grace Ready</span>
         <span id="hub-badges-count" class="arcade-pill">🏆 0/16 Badges</span>
@@ -1185,7 +1185,7 @@
             const coinsEl = document.getElementById('hub-coins');
             if (coinsEl) {
                 const farmCoins = (profile.farm && typeof profile.farm.coins === 'number') ? profile.farm.coins : 0;
-                coinsEl.innerText = `🪙 ${farmCoins} Coins`;
+                coinsEl.innerText = `🪙 ${farmCoins} Farm Coins`;
             }
             const farmBadgeEl = document.getElementById('farm-strip-badge');
             const farmDescEl = document.getElementById('farm-strip-desc');
@@ -1195,16 +1195,16 @@
                 const farmCoins = (profile.farm && Number(profile.farm.coins)) || 0;
                 if (summary.totalReady > 0) {
                     farmBadgeEl.textContent = `🌾 ${summary.totalReady} ready!`;
-                    if (farmDescEl) farmDescEl.textContent = `Level ${farmLv} Ranch · 🪙 ${farmCoins} Coins — Harvest crops, collect pens, or fulfill orders!`;
+                    if (farmDescEl) farmDescEl.textContent = `Level ${farmLv} Ranch · 🪙 ${farmCoins} Farm Coins — Harvest crops, collect pens, or fulfill orders!`;
                 } else if (summary.starterOnly) {
                     farmBadgeEl.textContent = '🌱 Start Your Farm!';
-                    if (farmDescEl) farmDescEl.textContent = `🪙 ${farmCoins} Starter Coins & 3 plots waiting — plant your first crops anytime!`;
+                    if (farmDescEl) farmDescEl.textContent = `🪙 ${farmCoins} Farm Coins & 3 starter plots waiting — plant your first crops anytime!`;
                 } else if (summary.neighborChoresLeft > 0) {
                     farmBadgeEl.textContent = '👋 Neighbors';
-                    if (farmDescEl) farmDescEl.textContent = `Level ${farmLv} Ranch · 🪙 ${farmCoins} Coins — ${summary.neighborChoresLeft} daily neighbor chore${summary.neighborChoresLeft === 1 ? '' : 's'} ready!`;
+                    if (farmDescEl) farmDescEl.textContent = `Level ${farmLv} Ranch · 🪙 ${farmCoins} Farm Coins — ${summary.neighborChoresLeft} daily neighbor chore${summary.neighborChoresLeft === 1 ? '' : 's'} ready!`;
                 } else {
                     farmBadgeEl.textContent = `🌾 Lv.${farmLv} Ranch`;
-                    if (farmDescEl) farmDescEl.textContent = `🪙 ${farmCoins} Coins · Crops growing — visit to plant, craft, or decorate!`;
+                    if (farmDescEl) farmDescEl.textContent = `🪙 ${farmCoins} Farm Coins · Crops growing — visit to plant, craft, or decorate!`;
                 }
             }
             document.getElementById('hub-streak').innerText = `🔥 ${profile.streak.count || 0}-Day Streak`;

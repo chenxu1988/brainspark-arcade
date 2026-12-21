@@ -458,6 +458,46 @@ test('FarmLogic Order Board unlocked-only filtering, Daily Special, discard cool
     assert.strictEqual(FarmLogic.getOrderSlotCount(8), 4);
 });
 
+test('FarmLogic getUnlockedOrderPool excludes multi-step recipes whose intermediate ingredients lack unlocked producers', () => {
+    const { FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 12;
+    farm.workshops.dairy.unlocked = true;
+    farm.workshops.bakery.unlocked = true;
+    farm.animals.chicken.unlocked = true;
+    farm.animals.chicken.count = 1;
+    // Cow (milk) is intentionally locked!
+    farm.animals.cow.unlocked = false;
+
+    const poolWithoutCow = FarmLogic.getUnlockedOrderPool(farm);
+    assert.strictEqual(poolWithoutCow.includes('milk'), false, 'milk must not be in pool when cow is locked');
+    assert.strictEqual(poolWithoutCow.includes('butter'), false, 'butter must not be in pool when cow is locked');
+    assert.strictEqual(poolWithoutCow.includes('strawberry_cake'), false, 'strawberry_cake must not be in pool when butter is unproducible');
+    assert.strictEqual(poolWithoutCow.includes('golden_custard_pie'), false, 'golden_custard_pie must not be in pool when milk/butter are unproducible');
+
+    // Generate many orders and verify none request butter or strawberry_cake
+    for (let trial = 0; trial < 20; trial++) {
+        farm.orders.slots = [];
+        FarmLogic.refreshOrders(farm, T0 + trial * 1000, '2026-12-21');
+        farm.orders.slots.forEach((order) => {
+            order.items.forEach((req) => {
+                assert.notStrictEqual(req.id, 'butter', 'Generated order must never request unproducible butter');
+                assert.notStrictEqual(req.id, 'strawberry_cake', 'Generated order must never request unproducible strawberry_cake');
+                assert.ok(poolWithoutCow.includes(req.id), `Generated order item ${req.id} must be in producible pool`);
+            });
+        });
+    }
+
+    // Once cow is unlocked, milk -> butter -> strawberry_cake all become producible
+    farm.animals.cow.unlocked = true;
+    farm.animals.cow.count = 1;
+    const poolWithCow = FarmLogic.getUnlockedOrderPool(farm);
+    assert.strictEqual(poolWithCow.includes('milk'), true, 'milk unlocked once cow is unlocked');
+    assert.strictEqual(poolWithCow.includes('butter'), true, 'butter producible once cow is unlocked');
+    assert.strictEqual(poolWithCow.includes('strawberry_cake'), true, 'strawberry_cake producible once cow is unlocked');
+});
+
 test('FarmLogic Neighbor Farms, Decor/Themes, and Ready Summary', () => {
     const { FarmLogic } = loadFarmEnv({ loadLogic: true });
     const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
