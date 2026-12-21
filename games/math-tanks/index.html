@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Tanks — LAUSD Grade 3–5 Math Arcade</title>
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <header id="hud">
+            <div class="hud-left">
+                <div class="hud-pill" title="Player Hearts">❤️ <span id="hud-hearts">3/3</span></div>
+                <div class="hud-pill" title="Star Base Shields">★ <span id="hud-shields">3/3</span></div>
+                <div class="hud-pill" title="Current Stage &amp; Wave">WAVE <span id="hud-wave">1/12</span></div>
+                <div class="hud-pill" title="Answer Streak">🔥 <span id="hud-streak">0</span></div>
+                <span id="hud-powerup" class="hud-powerup hidden"></span>
+                <span id="fast-track-hud-badge" class="fast-track-hud-badge hidden">⚡ Fast Track</span>
+            </div>
+            <div class="hud-controls">
+                <button id="auto-read-toggle" class="control-btn" type="button" aria-pressed="false" title="Toggle Auto-Read Narration">🗣️ Auto-Read: Off</button>
+                <button id="bgm-toggle" class="control-btn active" type="button" aria-pressed="true" title="Toggle Music">🎵 Music</button>
+                <button id="sound-toggle" class="control-btn active" type="button" aria-pressed="true" title="Toggle Sound">🔊 Sound</button>
+                <button id="hud-pause-btn" class="control-btn" type="button" title="Pause (Esc / P)">⏸️</button>
+                <a href="../../index.html" class="arcade-btn secondary hud-hub-btn" title="Arcade Hub">🏠 Hub</a>
+            </div>
+        </header>
+
+        <section id="mission-banner" aria-live="polite">
+            <span id="stage-badge" class="stage-badge">STAGE 1</span>
+            <span id="mission-prompt" class="mission-prompt">DEPLOY TO DEFEND THE STAR BASE!</span>
+            <span id="targets-left" class="targets-left">Targets Left: 0/0</span>
+            <button id="speak-btn" class="speak-btn" type="button" title="Read Mission Aloud">🔊</button>
+        </section>
+
+        <main id="arena-wrap">
+            <canvas id="game-canvas" width="720" height="528" aria-label="Math Tanks Arena"></canvas>
+        </main>
+
+        <div id="coach-strip" class="coach-strip" aria-live="polite">
+            <span id="coach-text">Move with WASD or Arrow keys. Press Space to fire!</span>
+        </div>
+
+        <!-- Start Menu Modal -->
+        <div id="start-screen" class="arcade-modal">
+            <div class="arcade-modal-card tank-modal-card">
+                <img src="../../assets/math-tanks-hero.png" alt="Math Tanks Hero" class="hero-thumb">
+                <h1 class="tank-title">MATH TANKS</h1>
+                <p class="tank-subtitle">Defend the golden <strong>Star Base (★)</strong>! Shoot only the Enemy Tanks carrying the matching math or geometry target.</p>
+                <div id="practice-banner" class="practice-missed-banner hidden"></div>
+
+                <div class="menu-grid">
+                    <label class="menu-field">
+                        <span>GRADE</span>
+                        <select id="grade-select" class="tank-select">
+                            <option value="3">Grade 3</option>
+                            <option value="4" selected>Grade 4</option>
+                            <option value="5">Grade 5</option>
+                        </select>
+                    </label>
+                    <label class="menu-field">
+                        <span>TOPIC</span>
+                        <select id="topic-select" class="tank-select">
+                            <option value="mixed" selected>Mixed (All)</option>
+                            <option value="number">Number &amp; Factors</option>
+                            <option value="geometry">Geometry &amp; Angles</option>
+                        </select>
+                    </label>
+                    <label class="menu-field">
+                        <span>MODE</span>
+                        <select id="mode-select" class="tank-select">
+                            <option value="arcade" selected>Arcade Mission</option>
+                            <option value="relaxed">Relaxed Patrol</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="controls-hint">
+                    <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Drive</span>
+                    <span><kbd>Space</kbd> Fire</span>
+                    <span><kbd>Esc</kbd> / <kbd>P</kbd> Pause</span>
+                </div>
+
+                <div id="best-banner" class="best-banner">BEST: 0 PTS | 0% ACC</div>
+
+                <div class="modal-actions">
+                    <button id="start-btn" class="arcade-btn" type="button">DEPLOY TANK</button>
+                    <a href="../../index.html" class="arcade-btn secondary hub-back-btn">🏠 Back to Arcade Hub</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pause Modal -->
+        <div id="pause-screen" class="arcade-modal hidden">
+            <div class="arcade-modal-card tank-modal-card">
+                <h2 class="tank-title">⏸️ MISSION PAUSED</h2>
+                <p class="tank-subtitle">Your tank and Star Base are holding position.</p>
+                <div class="modal-actions">
+                    <button id="resume-btn" class="arcade-btn" type="button">RESUME</button>
+                    <button id="pause-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Victory / Defeat End Modal -->
+        <div id="end-screen" class="arcade-modal hidden">
+            <div class="arcade-modal-card tank-modal-card">
+                <h2 id="end-title" class="tank-title">🏆 MISSION COMPLETE!</h2>
+                <p id="end-subtitle" class="tank-subtitle"></p>
+                <div class="end-stats">
+                    <div class="end-stat"><span>WAVES</span><strong id="end-waves">0/12</strong></div>
+                    <div class="end-stat"><span>ACCURACY</span><strong id="end-acc">0%</strong></div>
+                    <div class="end-stat"><span>STREAK</span><strong id="end-streak">0</strong></div>
+                    <div class="end-stat"><span>STARS</span><strong id="end-stars">+0 ⭐</strong></div>
+                </div>
+                <div id="farm-reward-bar" class="farm-reward-bar hidden"></div>
+                <div id="end-missed-wrap" class="end-missed-wrap hidden">
+                    <div class="end-missed-title">Review Missed Targets:</div>
+                    <div id="end-missed-list" class="end-missed-list"></div>
+                </div>
+                <div class="modal-actions">
+                    <button id="restart-btn" class="arcade-btn" type="button">PLAY AGAIN</button>
+                    <button id="practice-drill-btn" class="arcade-btn secondary hidden" type="button">🎯 Practice Drill</button>
+                    <button id="end-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                    <a href="../../index.html" class="arcade-btn secondary hub-back-btn">🏠 Back to Arcade Hub</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../../shared/profile.js"></script>
+    <script src="../../shared/skills.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/game-shell.js"></script>
+    <script src="../../db/math-tanks-bank.js"></script>
+    <script src="logic.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

@@ -504,6 +504,175 @@ test('Power-Ups: Star Shield, Base Fortress (12s steel + revert), and Turbo Bolt
     assert.strictEqual(game.bullets.length, 2, 'Turbo Bolt should allow 2 simultaneous bullets');
 });
 
+test('UI & Audio contract: index.html, style.css, and game.js glyph/shell/teardown integration', () => {
+    const fs = require('fs');
+    const vm = require('vm');
+    const rootDir = path.join(__dirname, '..');
+    const htmlPath = path.join(rootDir, 'games', 'math-tanks', 'index.html');
+    const cssPath = path.join(rootDir, 'games', 'math-tanks', 'style.css');
+    const jsPath = path.join(rootDir, 'games', 'math-tanks', 'game.js');
+
+    assert.ok(fs.existsSync(htmlPath), 'games/math-tanks/index.html must exist');
+    assert.ok(fs.existsSync(cssPath), 'games/math-tanks/style.css must exist');
+    assert.ok(fs.existsSync(jsPath), 'games/math-tanks/game.js must exist');
+
+    const html = fs.readFileSync(htmlPath, 'utf8');
+    assert.ok(/width=["']720["'][^>]*height=["']528["']/.test(html), 'Canvas must be 720x528');
+    assert.ok(/id=["']auto-read-toggle["']/.test(html), 'Must include Auto-Read toggle');
+    assert.ok(/id=["']fast-track-hud-badge["']/.test(html), 'Must include #fast-track-hud-badge');
+    assert.ok(/id=["']speak-btn["']/.test(html), 'Must include on-demand speak button');
+    assert.ok(/id=["']coach-strip["']/.test(html), 'Must include inline Coach Strip');
+    assert.ok(/value=["']arcade["']/.test(html) && /value=["']relaxed["']/.test(html), 'Must include Arcade Mission & Relaxed Patrol modes');
+    assert.ok(/value=["']mixed["']/.test(html) && /value=["']number["']/.test(html) && /value=["']geometry["']/.test(html), 'Must include Mixed/Number/Geometry topics');
+    assert.ok(/id=["']practice-drill-btn["']/.test(html), 'Must include Practice Drill button hook');
+
+    const jsCode = fs.readFileSync(jsPath, 'utf8');
+    assert.ok(/bgm-castle\.mp3/.test(jsCode), 'Must configure bgm-castle.mp3');
+    assert.ok(/bgm-boss\.mp3/.test(jsCode), 'Must configure bgm-boss.mp3');
+    assert.ok(/bpm:\s*136/.test(jsCode) && /drums:\s*true/.test(jsCode), 'Must configure ChiptuneSequencer fallback with bpm: 136, drums: true');
+    assert.ok(/modalMode:\s*['"]hidden['"]/.test(jsCode), 'Must configure ArcadeShell.create with modalMode: hidden');
+
+    // Verify all 33 bank glyphs render cleanly via the game's vector glyph helper if exposed or via canvas ctx
+    const bankCode = fs.readFileSync(path.join(rootDir, 'db', 'math-tanks-bank.js'), 'utf8');
+    const glyphNames = [...new Set([...bankCode.matchAll(/glyph:\s*'([^']+)'/g)].map((m) => m[1]))];
+    assert.strictEqual(glyphNames.length, 33, 'Expected 33 unique glyph names in MATH_TANKS_BANK');
+
+    // Smoke-load game.js in a lightweight mocked browser environment to verify init + teardown
+    const elements = new Map();
+    const makeClassList = () => {
+        const set = new Set();
+        return {
+            add: (...c) => c.forEach((x) => set.add(x)),
+            remove: (...c) => c.forEach((x) => set.delete(x)),
+            toggle: (c, force) => (force === undefined ? (set.has(c) ? set.delete(c) : set.add(c)) : (force ? set.add(c) : set.delete(c))),
+            contains: (c) => set.has(c)
+        };
+    };
+    const drawOps = [];
+    const mockCtx = {
+        clearRect() {}, fillRect() {}, strokeRect() {}, beginPath() {}, closePath() {},
+        moveTo() { drawOps.push('moveTo'); }, lineTo() { drawOps.push('lineTo'); },
+        arc() { drawOps.push('arc'); }, quadraticCurveTo() {}, bezierCurveTo() {},
+        fill() {}, stroke() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+        drawImage() {}, fillText() {}, strokeText() {}, roundRect() {}, setLineDash() {},
+        measureText: () => ({ width: 20 })
+    };
+    const makeEl = (id) => ({
+        id,
+        value: id === 'grade-select' ? '4' : (id === 'topic-select' ? 'mixed' : (id === 'mode-select' ? 'arcade' : '')),
+        checked: false,
+        disabled: false,
+        textContent: '',
+        innerText: '',
+        innerHTML: '',
+        style: {},
+        className: '',
+        width: 720,
+        height: 528,
+        classList: makeClassList(),
+        dataset: {},
+        addEventListener() {},
+        removeEventListener() {},
+        appendChild() {},
+        querySelectorAll: () => [],
+        querySelector: () => null,
+        getContext: () => mockCtx
+    });
+
+    let shellConfig = null;
+    let rafCancelled = 0;
+    let bgmStopped = 0;
+    let speechStopped = 0;
+
+    const sandbox = {
+        window: null,
+        document: {
+            getElementById(id) {
+                if (!elements.has(id)) elements.set(id, makeEl(id));
+                return elements.get(id);
+            },
+            querySelector: () => makeEl('qs'),
+            querySelectorAll: () => [],
+            addEventListener() {},
+            removeEventListener() {},
+            createElement: (tag) => makeEl(tag)
+        },
+        Image: class { set src(v) {} },
+        requestAnimationFrame: () => 42,
+        cancelAnimationFrame: () => { rafCancelled++; },
+        setTimeout, clearTimeout, setInterval, clearInterval,
+        Math, Date, Object, Array, String, Number, Boolean, Set, Map, JSON,
+        MathTanksLogic: require(logicPath),
+        ArcadeDB: {},
+        ArcadeAudio: {
+            BaseSoundManager: class {
+                constructor(tracks, def) {
+                    this.tracks = tracks;
+                    this.bgmController = {
+                        setTrack() {}, start() {}, stop() { bgmStopped++; }, setDucking() {}
+                    };
+                    this.soundEnabled = true;
+                    this.bgmEnabled = true;
+                    this.voiceEnabled = false;
+                }
+                init() {}
+                armAutoStart() {}
+                playClick() {}
+                playAction() {}
+                playGameStart() {}
+                playBossAlert() {}
+                playVictory() {}
+                playDefeat() {}
+                playStreak() {}
+                speak() {}
+                stopSpeech() { speechStopped++; }
+            },
+            stopSpeech() { speechStopped++; }
+        },
+        ArcadeProfile: {
+            getGradeParam: () => null,
+            getPracticeParam: () => false,
+            getProfile: () => ({ settings: { soundEnabled: true, bgmEnabled: true, weaknessFocus: false }, games: {} }),
+            getSkillWeights: () => ({}),
+            isFastTrackActive: () => false,
+            recordSession: () => ({ starsEarned: 1 })
+        },
+        ArcadeShell: {
+            create(cfg) {
+                shellConfig = cfg;
+                return {
+                    getInitialGrade: () => '4',
+                    getState: () => 'MENU',
+                    start() {}, pause() {}, resume() {}, end() {}, returnToMenu() {},
+                    setTimeout, clearTimer: clearTimeout,
+                    requestAnimationFrame: () => 42,
+                    renderFarmRewardBar() {},
+                    updatePracticeBanner() {}
+                };
+            },
+            updateFastTrackHud() {}
+        }
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(bankCode, sandbox, { filename: 'db/math-tanks-bank.js' });
+    vm.runInNewContext(jsCode, sandbox, { filename: 'games/math-tanks/game.js' });
+
+    assert.ok(shellConfig && shellConfig.gameId === 'math_tanks', 'ArcadeShell.create must be called with gameId: math_tanks');
+    assert.strictEqual(typeof sandbox.MathTanksRenderGlyph, 'function', 'Expose MathTanksRenderGlyph for deterministic glyph verification');
+    glyphNames.forEach((g) => {
+        const before = drawOps.length;
+        sandbox.MathTanksRenderGlyph(mockCtx, g, 100, 100, 28);
+        assert.ok(drawOps.length > before, `Glyph ${g} must issue vector draw operations`);
+    });
+
+    // Verify teardown on pause, restart, returnToMenu
+    shellConfig.onStart('4');
+    shellConfig.onPause();
+    assert.ok(bgmStopped >= 1 && speechStopped >= 1, 'onPause must stop BGM and speech');
+    shellConfig.onReturnToMenu();
+    assert.ok(rafCancelled >= 1, 'onReturnToMenu must cancel animation frame');
+});
+
 let passed = 0;
 for (const t of tests) {
     try {
