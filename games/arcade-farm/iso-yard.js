@@ -118,14 +118,14 @@
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
                 originY = Math.max(tileH * 1.3, (h - gridHeight) * 0.52 + tileH * 0.65);
             } else {
-                // Living Ranch: center 3x6 plots cleanly between left meadow & right workshop ridge
-                const maxTileWByWidth = (w * 0.56) / 4.65;
-                const maxTileWByHeight = (h * 0.58) / 2.25;
-                tileW = Math.max(62, Math.min(98, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+                // Living Ranch: center 3x6 plots prominently in the open central meadow
+                const maxTileWByWidth = (w * 0.58) / 4.55;
+                const maxTileWByHeight = (h * 0.58) / 2.2;
+                tileW = Math.max(70, Math.min(112, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
                 tileH = Math.round(tileW * 0.5);
-                originX = w * 0.505 - ((COLS - ROWS) * tileW) / 4;
+                originX = w * 0.51 - ((COLS - ROWS) * tileW) / 4;
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
-                originY = Math.max(h * 0.25, (h - gridHeight) * 0.45 + tileH * 0.72);
+                originY = Math.max(h * 0.40, (h - gridHeight) * 0.56 + tileH * 0.68);
             }
         }
 
@@ -374,45 +374,58 @@
             ctx.restore();
         }
 
-        function drawConstructionLot(lm, label, costText, isHovered) {
+        function drawConstructionLot(lm, label, costText, isHovered, previewSpriteFile) {
             ctx.save();
-            const padX = lm.x + 8;
-            const padY = lm.y + lm.h * 0.22;
-            const padW = lm.w - 16;
-            const padH = lm.h * 0.56;
+            // Soft grassy/dirt oval paddock ground
+            const rx = lm.w * 0.44;
+            const ry = lm.h * 0.24;
+            const cy = lm.y + lm.h * 0.62;
 
-            // Dirt construction lot oval
-            ctx.fillStyle = isHovered ? 'rgba(180, 134, 86, 0.85)' : 'rgba(155, 114, 72, 0.72)';
-            ctx.strokeStyle = isHovered ? '#fef08a' : '#7c4a1e';
-            ctx.lineWidth = isHovered ? 2.5 : 2;
+            ctx.fillStyle = isHovered ? 'rgba(196, 152, 98, 0.72)' : 'rgba(155, 118, 74, 0.58)';
+            ctx.strokeStyle = isHovered ? '#fef08a' : '#854d0e';
+            ctx.lineWidth = isHovered ? 2.6 : 2;
             ctx.beginPath();
-            ctx.roundRect(padX, padY, padW, padH, 14);
+            ctx.ellipse(lm.cx, cy, rx, ry, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
 
-            // Wooden fence rails & posts around construction lot
+            // Wooden fence rail posts around the oval perimeter
             ctx.strokeStyle = '#925420';
-            ctx.lineWidth = 3;
+            ctx.lineWidth = 2.4;
+            ctx.setLineDash([7, 5]);
             ctx.beginPath();
-            ctx.moveTo(padX + 6, padY + 6);
-            ctx.lineTo(padX + padW - 6, padY + 6);
-            ctx.moveTo(padX + 6, padY + padH - 6);
-            ctx.lineTo(padX + padW - 6, padY + padH - 6);
+            ctx.ellipse(lm.cx, cy - 4, rx * 0.94, ry * 0.88, 0, 0, Math.PI * 2);
             ctx.stroke();
+            ctx.setLineDash([]);
 
-            ctx.fillStyle = '#6b3b14';
-            const postXs = [padX + 8, padX + padW * 0.35, padX + padW * 0.65, padX + padW - 12];
-            for (const px of postXs) {
-                ctx.fillRect(px, padY - 3, 5, 16);
-                ctx.fillRect(px, padY + padH - 13, 5, 16);
+            // Subtle ghost preview of the animal habitat sprite so students see what unlocks here
+            const img = previewSpriteFile ? getSprite(previewSpriteFile) : null;
+            if (img && img.complete && img.naturalWidth > 0) {
+                ctx.globalAlpha = isHovered ? 0.62 : 0.44;
+                const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+                let drawH = lm.h * 0.74;
+                let drawW = drawH * aspect;
+                if (drawW > lm.w * 0.9) {
+                    drawW = lm.w * 0.9;
+                    drawH = drawW / aspect;
+                }
+                ctx.drawImage(img, lm.cx - drawW / 2, cy - drawH * 0.72, drawW, drawH);
+                ctx.globalAlpha = 1;
             }
 
-            // Construction hammer icon in center
-            ctx.font = '700 18px Fredoka, sans-serif';
+            // Small badge icon
+            ctx.fillStyle = 'rgba(69, 43, 21, 0.88)';
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(lm.cx, cy - 8, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = '700 13px Fredoka, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#fef3c7';
-            ctx.fillText('🔨', lm.cx, padY + padH * 0.5);
+            ctx.fillText('🔨', lm.cx, cy - 7.5);
 
             drawNameplate(lm.cx, lm.y + lm.h - 2, label, costText, isHovered, true);
             ctx.restore();
@@ -500,7 +513,7 @@
                     if (!spec) continue;
                     if (!pen || !pen.unlocked) {
                         const costText = `Lv ${spec.unlockLv} · ${spec.starCost > 0 ? `${spec.starCost} ⭐` : `${spec.coinCost} 🪙`}`;
-                        drawConstructionLot(lm, spec.name, costText, isHov);
+                        drawConstructionLot(lm, spec.name, costText, isHov, spec.idleSprite);
                     } else {
                         const sprite = readyCount > 0 ? spec.readySprite : spec.idleSprite;
                         const img = getSprite(sprite);
