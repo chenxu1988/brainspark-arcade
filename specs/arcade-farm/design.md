@@ -1,7 +1,7 @@
 # Design — Arcade Farm Meta-Game & Cross-Game Economy
 
 - **Spec:** `./requirements.md`
-- **Status:** `Approved`
+- **Status:** `Done`
 
 ## Architecture Overview
 

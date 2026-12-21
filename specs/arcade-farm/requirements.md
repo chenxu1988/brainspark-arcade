@@ -1,7 +1,7 @@
 # Requirements — Arcade Farm Meta-Game & Cross-Game Economy
 
 - **Slug:** `arcade-farm`
-- **Status:** `Approved`
+- **Status:** `Done`
 - **Tracking:** `TASKS.md` (`FARM-1`) / Linear (`FEN-87`)
 
 ## Goal
