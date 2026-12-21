@@ -41,6 +41,28 @@
       "skillId": "math_word_problems"
     },
     {
+      "code": "3.OA.4",
+      "aliases": [
+        "3.OA.A.4"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 3,
+      "domain": "OA",
+      "shortTitle": "Determine unknown whole numbers in multiplication and division equations",
+      "skillId": "math_multiplication"
+    },
+    {
+      "code": "3.OA.5",
+      "aliases": [
+        "3.OA.B.5"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 3,
+      "domain": "OA",
+      "shortTitle": "Apply commutative, associative, and distributive properties to multiply",
+      "skillId": "math_multiplication"
+    },
+    {
       "code": "3.OA.7",
       "aliases": [
         "3.OA.C.7"
@@ -181,7 +203,7 @@
       "grade": 3,
       "domain": "G",
       "shortTitle": "Classify shapes by attributes and quadrilaterals",
-      "skillId": "math_area_perimeter"
+      "skillId": "math_geometry"
     },
     {
       "code": "4.OA.1",
@@ -204,6 +226,17 @@
       "domain": "OA",
       "shortTitle": "Solve multistep word problems with remainders",
       "skillId": "math_word_problems"
+    },
+    {
+      "code": "4.OA.4",
+      "aliases": [
+        "4.OA.B.4"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 4,
+      "domain": "OA",
+      "shortTitle": "Find factor pairs and recognize prime or composite numbers",
+      "skillId": "math_multiplication"
     },
     {
       "code": "4.OA.5",
@@ -349,6 +382,17 @@
       "skillId": "math_area_perimeter"
     },
     {
+      "code": "4.MD.5",
+      "aliases": [
+        "4.MD.C.5"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 4,
+      "domain": "MD",
+      "shortTitle": "Recognize angles as geometric shapes and understand angle measurement",
+      "skillId": "math_geometry"
+    },
+    {
       "code": "4.G.1",
       "aliases": [
         "4.G.A.1"
@@ -357,7 +401,29 @@
       "grade": 4,
       "domain": "G",
       "shortTitle": "Draw and identify points, lines, rays, and angles",
-      "skillId": "math_area_perimeter"
+      "skillId": "math_geometry"
+    },
+    {
+      "code": "4.G.2",
+      "aliases": [
+        "4.G.A.2"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 4,
+      "domain": "G",
+      "shortTitle": "Classify 2D figures by parallel/perpendicular lines and angles",
+      "skillId": "math_geometry"
+    },
+    {
+      "code": "4.G.3",
+      "aliases": [
+        "4.G.A.3"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 4,
+      "domain": "G",
+      "shortTitle": "Recognize lines of symmetry for two-dimensional figures",
+      "skillId": "math_geometry"
     },
     {
       "code": "5.OA.1",
@@ -523,6 +589,28 @@
       "domain": "G",
       "shortTitle": "Use a coordinate system in the first quadrant",
       "skillId": "math_logic_patterns"
+    },
+    {
+      "code": "5.G.3",
+      "aliases": [
+        "5.G.B.3"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 5,
+      "domain": "G",
+      "shortTitle": "Understand shared attributes across 2D figure categories",
+      "skillId": "math_geometry"
+    },
+    {
+      "code": "5.G.4",
+      "aliases": [
+        "5.G.B.4"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 5,
+      "domain": "G",
+      "shortTitle": "Classify two-dimensional figures in a property hierarchy",
+      "skillId": "math_geometry"
     },
     {
       "code": "RL.3.1",

@@ -220,8 +220,8 @@ if (!fs.existsSync(skillsPath)) {
         vm.createContext(sandbox);
         vm.runInContext(fs.readFileSync(skillsPath, 'utf8'), sandbox, { filename: 'shared/skills.js' });
         const skillsList = sandbox.ArcadeSkills && sandbox.ArcadeSkills.SKILLS;
-        if (!Array.isArray(skillsList) || skillsList.length !== 19) {
-            fail(`shared/skills.js: expected 19 canonical Skill Areas, found ${Array.isArray(skillsList) ? skillsList.length : 'invalid'}`);
+        if (!Array.isArray(skillsList) || skillsList.length !== 20) {
+            fail(`shared/skills.js: expected 20 canonical Skill Areas, found ${Array.isArray(skillsList) ? skillsList.length : 'invalid'}`);
         } else {
             skillsList.forEach((s) => {
                 if (!s || !s.id || canonicalSkillIds.has(s.id)) {

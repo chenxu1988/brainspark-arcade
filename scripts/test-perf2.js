@@ -312,7 +312,7 @@ test('Teacher Dashboard roster & class-label APIs enforce teacher_dashboard enti
     const data = await okRoster.json();
     assert.strictEqual(data.studentCount, 1);
     assert.strictEqual(data.students[0].nickname, 'CometKid');
-    assert.strictEqual(data.skillSummary.length, 19);
+    assert.strictEqual(data.skillSummary.length, 20);
     const vocabSkill = data.skillSummary.find((s) => s.skillId === 'ela_vocabulary');
     assert.ok(vocabSkill && vocabSkill.status === 'needs_boost');
     assert.strictEqual(data.students[0].skillSummary.needsBoost, 1);
@@ -451,7 +451,7 @@ test('Shared backend analytics module: CLASS_CODE_RE, CANONICAL_SKILL_IDS, class
     assert.deepStrictEqual(Array.from(analytics.CANONICAL_SKILL_IDS), sharedSkillIds);
     assert.strictEqual(analytics.CLASS_CODE_RE.test('RM12AB'), true);
     assert.strictEqual(analytics.CLASS_CODE_RE.test('rm12ab'), false);
-    assert.strictEqual(analytics.CANONICAL_SKILL_IDS.length, 19);
+    assert.strictEqual(analytics.CANONICAL_SKILL_IDS.length, 20);
     assert.strictEqual(analytics.classifyAccuracy(0, 0), 'unpracticed');
     assert.strictEqual(analytics.classifyAccuracy(10, 6), 'needs_boost');
     assert.strictEqual(analytics.classifyAccuracy(10, 8), 'developing');

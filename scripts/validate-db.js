@@ -19,7 +19,7 @@ sandbox.window = sandbox;
 
 vm.runInNewContext(fs.readFileSync(skillsPath, 'utf8'), sandbox, { filename: 'shared/skills.js' });
 vm.runInNewContext(fs.readFileSync(profilePath, 'utf8'), sandbox, { filename: 'shared/profile.js' });
-for (const file of ['standards-catalog.js', 'sources.js', 'ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fossil-miner-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js', 'us-states-bank.js']) {
+for (const file of ['standards-catalog.js', 'sources.js', 'ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fossil-miner-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js', 'reading-bank.js', 'us-states-bank.js', 'math-tanks-bank.js']) {
     const code = fs.readFileSync(path.join(dbDir, file), 'utf8');
     vm.runInNewContext(code, sandbox, { filename: file });
 }
@@ -749,6 +749,103 @@ if (!Array.isArray(fmBank) || fmBank.length === 0) {
         for (const strand of validSciSkills) {
             if (!fmStrandsByGrade[g].has(strand)) {
                 fail(`fossil-miner-bank: Grade ${g} missing strand ${strand}`);
+            }
+        }
+    }
+}
+
+// 12. Validate Math Tanks Procedural Bank (db/math-tanks-bank.js)
+const mtBank = db.MATH_TANKS_BANK;
+if (!mtBank || typeof mtBank.createRng !== 'function' || typeof mtBank.generateWave !== 'function' || typeof mtBank.reconstruct !== 'function') {
+    fail('math-tanks-bank.js: missing ArcadeDB.MATH_TANKS_BANK (createRng/generateWave/reconstruct)');
+} else {
+    const allowedByGrade = {
+        3: new Set(['3.OA.4', '3.OA.5', '3.OA.9', '3.G.1']),
+        4: new Set(['4.OA.4', '4.OA.1', '4.MD.5', '4.G.1', '4.G.2', '4.G.3']),
+        5: new Set(['5.OA.2', '5.NBT.2', '5.MD.5', '5.G.3', '5.G.4'])
+    };
+    const seenStandardsByGrade = { 3: new Set(), 4: new Set(), 5: new Set() };
+
+    for (const grade of [3, 4, 5]) {
+        for (const topic of ['mixed', 'number', 'geometry']) {
+            for (let i = 0; i < 18; i++) {
+                const seed = 1000 + grade * 100 + i * 7;
+                const wave = mtBank.generateWave(grade, topic, seed, { waveIndex: i });
+                const pfx = `math-tanks-bank G${grade} ${topic} seed=${seed}`;
+                if (!wave || typeof wave !== 'object') {
+                    fail(`${pfx}: generateWave returned invalid wave`);
+                    continue;
+                }
+                if (wave.grade !== grade) fail(`${pfx}: grade mismatch (got ${wave.grade})`);
+                if (!allowedByGrade[grade].has(wave.standard)) {
+                    fail(`${pfx}: standard "${wave.standard}" violates Grade ${grade} isolation`);
+                } else {
+                    seenStandardsByGrade[grade].add(wave.standard);
+                }
+                if (wave.source !== 'arcade-original') {
+                    fail(`${pfx}: source must be "arcade-original", got "${wave.source}"`);
+                }
+                validateProvenance('mathTanksBank', pfx, wave.grade, wave.standard, wave.source, true);
+                if (!wave.skillId || !skillsApi || !skillsApi.getSkill(wave.skillId)) {
+                    fail(`${pfx}: unknown skillId "${wave.skillId}"`);
+                } else if (skillsApi.getSkillForStandard(wave.standard) !== wave.skillId) {
+                    fail(`${pfx}: skillId "${wave.skillId}" disagrees with standard "${wave.standard}"`);
+                }
+                if (!wave.prompt || typeof wave.prompt !== 'string' || wave.prompt.length > 44) {
+                    fail(`${pfx}: prompt missing or exceeds 44 chars (${wave.prompt && wave.prompt.length})`);
+                }
+                if (!['hunt', 'sweep'].includes(wave.waveType)) {
+                    fail(`${pfx}: invalid waveType "${wave.waveType}"`);
+                }
+                const expectedTargets = wave.waveType === 'hunt' ? 1 : 2;
+                if (wave.targetsNeeded !== expectedTargets) {
+                    fail(`${pfx}: targetsNeeded ${wave.targetsNeeded} !== ${expectedTargets} for ${wave.waveType}`);
+                }
+                if (!Array.isArray(wave.tanks) || wave.tanks.length !== 4) {
+                    fail(`${pfx}: tanks must be an array of 4`);
+                    continue;
+                }
+                const correctCount = wave.tanks.filter((t) => t && t.correct === true).length;
+                if (correctCount !== expectedTargets) {
+                    fail(`${pfx}: expected ${expectedTargets} correct tanks, got ${correctCount}`);
+                }
+                const choiceKeys = new Set();
+                wave.tanks.forEach((t, tIdx) => {
+                    const tp = `${pfx}.tanks[${tIdx}]`;
+                    if (!t || typeof t !== 'object') { fail(`${tp}: invalid tank`); return; }
+                    const key = t.glyph ? `glyph:${t.glyph}` : `label:${t.label}`;
+                    if (choiceKeys.has(key)) fail(`${tp}: duplicate choice "${key}" in wave`);
+                    choiceKeys.add(key);
+                    if (!t.glyph) {
+                        if (typeof t.label !== 'string' || t.label.length < 1 || t.label.length > 4) {
+                            fail(`${tp}: text/numeric label "${t.label}" must be 1..4 chars`);
+                        }
+                    }
+                    if (!t.explain || typeof t.explain !== 'string' || !t.explain.trim()) {
+                        fail(`${tp}: missing explain`);
+                    }
+                    if (typeof wave.predicate === 'function') {
+                        const pred = Boolean(wave.predicate(t));
+                        if (pred !== Boolean(t.correct)) {
+                            fail(`${tp}: distractor unambiguity failed (predicate=${pred}, correct=${Boolean(t.correct)})`);
+                        }
+                    }
+                });
+                const rebuilt = mtBank.reconstruct(wave.reconstructMeta);
+                if (!rebuilt || rebuilt.key !== wave.key || rebuilt.standard !== wave.standard || rebuilt.prompt !== wave.prompt || rebuilt.tanks.length !== 4) {
+                    fail(`${pfx}: reconstruct(meta) mismatch for "${wave.key}"`);
+                } else {
+                    for (let j = 0; j < 4; j++) {
+                        if (rebuilt.tanks[j].label !== wave.tanks[j].label || rebuilt.tanks[j].glyph !== wave.tanks[j].glyph || Boolean(rebuilt.tanks[j].correct) !== Boolean(wave.tanks[j].correct)) {
+                            fail(`${pfx}: reconstruct(meta) tank[${j}] mismatch`);
+                        }
+                    }
+                }
+            }
+        }
+        for (const std of allowedByGrade[grade]) {
+            if (!seenStandardsByGrade[grade].has(std)) {
+                fail(`math-tanks-bank: Grade ${grade} never generated standard "${std}"`);
             }
         }
     }
