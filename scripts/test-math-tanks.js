@@ -673,6 +673,140 @@ test('UI & Audio contract: index.html, style.css, and game.js glyph/shell/teardo
     assert.ok(rafCancelled >= 1, 'onReturnToMenu must cancel animation frame');
 });
 
+test('Adaptive flows: Smart Review buildPacedQueue, Weakness Focus, Fast Track, and Practice Drill', () => {
+    const fs = require('fs');
+    const vm = require('vm');
+    const rootDir = path.join(__dirname, '..');
+    const html = fs.readFileSync(path.join(rootDir, 'games', 'math-tanks', 'index.html'), 'utf8');
+    const jsCode = fs.readFileSync(path.join(rootDir, 'games', 'math-tanks', 'game.js'), 'utf8');
+    const bankCode = fs.readFileSync(path.join(rootDir, 'db', 'math-tanks-bank.js'), 'utf8');
+
+    const elStore = {};
+    const makeEl = (id) => {
+        if (!elStore[id]) {
+            elStore[id] = {
+                id,
+                value: id === 'grade-select' ? '4' : (id === 'topic-select' ? 'mixed' : 'arcade'),
+                textContent: '',
+                innerHTML: '',
+                listeners: {},
+                classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+                setAttribute() {},
+                appendChild() {},
+                addEventListener(ev, fn) { this.listeners[ev] = fn; },
+                getContext() {
+                    return {
+                        save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, closePath() {},
+                        moveTo() {}, lineTo() {}, arc() {}, bezierCurveTo() {}, rect() {}, roundRect() {},
+                        fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, fillText() {}, drawImage() {}
+                    };
+                },
+                width: 720,
+                height: 528
+            };
+        }
+        return elStore[id];
+    };
+
+    let pacedQueueCall = null;
+    let fastTrackHudArg = null;
+    let skillWeightsCalled = 0;
+    let shellConfig = null;
+    let clearedKeys = [];
+
+    const sandbox = {
+        console,
+        Math,
+        Date,
+        Number,
+        String,
+        Boolean,
+        Array,
+        Object,
+        Set,
+        Map,
+        Image: function () { return { _ready: false }; },
+        requestAnimationFrame: () => 1,
+        cancelAnimationFrame: () => {},
+        setTimeout,
+        clearTimeout,
+        document: {
+            getElementById: (id) => makeEl(id),
+            createElement: () => makeEl('dyn_' + Math.random()),
+            addEventListener() {}
+        },
+        MathTanksLogic,
+        ArcadeAudio: {
+            BaseSoundManager: class {
+                constructor(tracks) {
+                    this.tracks = tracks;
+                    this.bgmController = { setTrack() {}, start() {}, stop() {}, setDucking() {} };
+                    this.soundEnabled = true;
+                    this.bgmEnabled = true;
+                    this.voiceEnabled = false;
+                }
+                init() {}
+                armAutoStart() {}
+                playClick() {}
+                playAction() {}
+                playGameStart() {}
+                playBossAlert() {}
+                playVictory() {}
+                playDefeat() {}
+                playStreak() {}
+                speak() {}
+                stopSpeech() {}
+            },
+            stopSpeech() {}
+        },
+        ArcadeProfile: {
+            getGradeParam: () => '4',
+            getPracticeParam: () => true,
+            getProfile: () => ({ settings: { soundEnabled: true, bgmEnabled: true, weaknessFocus: true }, games: {} }),
+            getMissedItems: () => [
+                { key: 'mt:4:g4_factors:1042', item: 'SHOOT: FACTORS OF 24 — 6 / 8', meta: { grade: 4, generator: 'g4_factors', seed: 1042 } }
+            ],
+            clearMissedItem: (gameId, key) => { clearedKeys.push([gameId, key]); },
+            getSkillWeights: () => { skillWeightsCalled++; return { math_multiplication: 3, math_geometry: 1 }; },
+            isFastTrackActive: (skillId) => skillId === 'math_multiplication',
+            recordSession: () => ({ starsEarned: 1 })
+        },
+        ArcadeShell: {
+            create(cfg) {
+                shellConfig = cfg;
+                return {
+                    getInitialGrade: () => '4',
+                    getState: () => 'PLAYING',
+                    start() {}, pause() {}, resume() {}, end() {}, returnToMenu() {},
+                    setTimeout, clearTimer: clearTimeout,
+                    requestAnimationFrame: () => 1,
+                    renderFarmRewardBar() {},
+                    updatePracticeBanner() {}
+                };
+            },
+            buildPacedQueue(opts) {
+                pacedQueueCall = opts;
+                return (opts.missedItems || []).concat(opts.freshItems || []).slice(0, opts.count);
+            },
+            updateFastTrackHud(show) {
+                fastTrackHudArg = show;
+            }
+        }
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(bankCode, sandbox, { filename: 'db/math-tanks-bank.js' });
+    vm.runInNewContext(jsCode, sandbox, { filename: 'games/math-tanks/game.js' });
+
+    assert.ok(html.includes('id="fast-track-hud-badge"'), 'index.html must include #fast-track-hud-badge');
+    assert.ok(html.includes('id="practice-drill-btn"'), 'index.html must include #practice-drill-btn');
+
+    shellConfig.onStart('4');
+    assert.ok(skillWeightsCalled >= 1, 'Weakness Focus must call ArcadeProfile.getSkillWeights()');
+    assert.ok(pacedQueueCall && pacedQueueCall.practiceMode === true, 'Smart Review must invoke ArcadeShell.buildPacedQueue with practiceMode: true');
+    assert.ok(Array.isArray(pacedQueueCall.missedItems) && pacedQueueCall.missedItems.length === 1 && pacedQueueCall.missedItems[0].key === 'mt:4:g4_factors:1042', 'Smart Review must reconstruct missed wave via MATH_TANKS_BANK.reconstruct(meta)');
+    assert.strictEqual(fastTrackHudArg, true, 'Fast Track active skill on current wave must show #fast-track-hud-badge');
+});
+
 let passed = 0;
 for (const t of tests) {
     try {

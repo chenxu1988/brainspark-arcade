@@ -376,6 +376,37 @@ test('mergeProfiles dedupes skill history, trims FIFO-20, takes max counters, an
     assert.deepStrictEqual(merged2.skillStats, merged1.skillStats);
 });
 
+test('math_tanks registered in profile: SMART_REVIEW_GAMES, BADGE_CATALOG, all_rounder (15), and recordSession', () => {
+    const { ArcadeProfile } = createHarness();
+    assert.ok(Array.isArray(ArcadeProfile.SMART_REVIEW_GAMES), 'SMART_REVIEW_GAMES must be an array');
+    assert.ok(ArcadeProfile.SMART_REVIEW_GAMES.includes('math_tanks'), 'SMART_REVIEW_GAMES must include math_tanks');
+    assert.strictEqual(ArcadeProfile.SMART_REVIEW_GAMES.length, 15, 'SMART_REVIEW_GAMES must have 15 games');
+
+    const tankBadge = ArcadeProfile.BADGE_CATALOG.find((b) => b.id === 'math_tanks');
+    assert.ok(tankBadge, 'BADGE_CATALOG must include math_tanks');
+    assert.strictEqual(tankBadge.name, 'Tank Commander');
+
+    const allRounder = ArcadeProfile.BADGE_CATALOG.find((b) => b.id === 'all_rounder');
+    assert.ok(allRounder && /15/.test(allRounder.desc), 'all_rounder desc must reference 15 games');
+
+    const res = ArcadeProfile.recordSession({
+        gameId: 'math_tanks',
+        grade: '4',
+        accuracy: 92,
+        score: 1200,
+        completed: true,
+        attempts: 12,
+        badgeId: 'math_tanks',
+        bossDefeated: true,
+        missedItems: [{ item: 'SOLVE: ? × 6 = 42 — 7', key: 'mt:4:g4_factors:1', answer: '7', prompt: 'SOLVE: ? × 6 = 42' }],
+        skillBreakdown: { math_geometry: { correct: 5, total: 6 }, math_multiplication: { correct: 6, total: 6 } },
+        now: isoAt(0)
+    });
+    assert.ok(res.newlyUnlocked.includes('math_tanks'), 'Valid math_tanks run must unlock Tank Commander badge');
+    assert.ok(res.profile.games.math_tanks && res.profile.games.math_tanks.plays === 1, 'recordSession must record math_tanks stats');
+    assert.ok(res.profile.missedLog.some((m) => m.game === 'math_tanks'), 'missedLog must support math_tanks');
+});
+
 let passed = 0;
 for (const t of tests) {
     try {

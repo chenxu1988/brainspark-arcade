@@ -348,16 +348,70 @@
 
     window.MathTanksRenderGlyph = drawGeometryGlyph;
 
+    const MATH_TANKS_SKILL_IDS = ['math_multiplication', 'math_logic_patterns', 'math_geometry', 'math_order_of_ops', 'math_place_value', 'math_area_perimeter'];
+    const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
+
     function buildWaveList(grade, topic, isBossMode) {
-        const list = [];
-        if (!Bank) return list;
+        if (!Bank) return [];
+        if (state.isPracticeDrill && state.lastMissedItems.length > 0) {
+            const seenDrill = new Set();
+            const drillList = [];
+            for (let i = 0; i < state.lastMissedItems.length; i++) {
+                const m = state.lastMissedItems[i];
+                const wave = m && m.meta && Bank.reconstruct ? Bank.reconstruct(m.meta) : null;
+                if (wave && !seenDrill.has(wave.key)) {
+                    seenDrill.add(wave.key);
+                    drillList.push(wave);
+                }
+            }
+            if (drillList.length > 0) {
+                return drillList;
+            }
+        }
+
         const weights = (!state.isPracticeDrill && window.ArcadeProfile && window.ArcadeProfile.getSkillWeights)
-            ? window.ArcadeProfile.getSkillWeights(['math_multiplication', 'math_logic_patterns', 'math_geometry', 'math_order_of_ops', 'math_place_value', 'math_area_perimeter'])
+            ? window.ArcadeProfile.getSkillWeights(MATH_TANKS_SKILL_IDS)
             : null;
         const baseSeed = (Date.now() % 100000) + 17;
-        for (let i = 0; i < C.totalWaves; i++) {
-            list.push(Bank.generateWave(grade, topic, baseSeed + i * 31, { waveIndex: i, skillWeights: weights }));
+        const freshPool = [];
+        for (let i = 0; i < C.totalWaves + 6; i++) {
+            freshPool.push(Bank.generateWave(grade, topic, baseSeed + i * 31, { waveIndex: i, skillWeights: weights }));
         }
+
+        const missedWaves = [];
+        if (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems) {
+            const rawMissed = window.ArcadeProfile.getMissedItems('math_tanks') || [];
+            for (let i = 0; i < rawMissed.length; i++) {
+                const entry = rawMissed[i];
+                const wave = entry && entry.meta && Bank.reconstruct ? Bank.reconstruct(entry.meta) : null;
+                if (wave) {
+                    wave._missedKey = entry.key || entry.item;
+                    missedWaves.push(wave);
+                }
+            }
+        }
+
+        let list;
+        if (window.ArcadeShell && typeof window.ArcadeShell.buildPacedQueue === 'function') {
+            list = window.ArcadeShell.buildPacedQueue({
+                gameId: 'math_tanks',
+                grade,
+                count: C.totalWaves,
+                freshItems: freshPool,
+                missedItems: missedWaves,
+                resolveDueItem: (entry) => (entry && entry.meta && Bank.reconstruct ? Bank.reconstruct(entry.meta) : null),
+                resolveKey: (w) => (w && w.key) || '',
+                skillIds: MATH_TANKS_SKILL_IDS,
+                practiceMode: practiceMissedMode
+            });
+        } else {
+            list = missedWaves.concat(freshPool).slice(0, C.totalWaves);
+        }
+
+        for (let i = 0; list.length < C.totalWaves && i < freshPool.length; i++) {
+            if (!list.includes(freshPool[i])) list.push(freshPool[i]);
+        }
+
         if (isBossMode) {
             list.bossPhase2 = Bank.generateWave(grade, topic, baseSeed + 999, { waveIndex: C.totalWaves + 1, skillWeights: weights });
         }
@@ -384,9 +438,10 @@
     function updateHud() {
         const g = state.game;
         if (!g) return;
+        const totalWavesForRun = state.isPracticeDrill && state.waves.length > 0 ? state.waves.length : C.totalWaves;
         els.hudHearts.textContent = `${g.player.hearts}/${g.player.maxHearts}`;
         els.hudShields.textContent = `${g.baseShields}/${g.maxBaseShields}`;
-        els.hudWave.textContent = `${Math.min(C.totalWaves, g.waveIndex + 1)}/${C.totalWaves}`;
+        els.hudWave.textContent = `${Math.min(totalWavesForRun, g.waveIndex + 1)}/${totalWavesForRun}`;
         els.hudStreak.textContent = String(g.stats.streak);
 
         const activePu = [];
@@ -414,7 +469,7 @@
         const g = state.game;
         if (!g) return;
         const waveData = state.waves[g.waveIndex] || Bank.generateWave(g.grade, els.topicSelect.value, Date.now());
-        const isBoss = g.waveIndex === C.totalWaves - 1 && g.mode === 'arcade';
+        const isBoss = !state.isPracticeDrill && g.waveIndex === C.totalWaves - 1 && g.mode === 'arcade';
         const stageIdx = Math.min(Logic.STAGES.length - 1, Math.floor(g.waveIndex / C.wavesPerStage));
         Logic.loadWave(g, waveData, {
             stageIndex: stageIdx,
@@ -466,19 +521,22 @@
                 badgeId: summary.completed && summary.attempts >= 4 ? 'math_tanks' : null,
                 completed: summary.completed,
                 attempts: summary.attempts,
-                skillBreakdown: summary.skillBreakdown,
-                standardBreakdown: summary.standardBreakdown
+                skillBreakdown: practiceMissedMode ? undefined : summary.skillBreakdown,
+                standardBreakdown: practiceMissedMode ? undefined : summary.standardBreakdown
             });
         }
 
+        const totalWavesForRun = state.isPracticeDrill && state.waves.length > 0 ? state.waves.length : C.totalWaves;
         els.endTitle.textContent = victory ? '🏆 MISSION COMPLETE!' : '🛡️ BASE BREACHED!';
-        els.endSubtitle.textContent = victory
-            ? `Commander Tank defeated across all ${C.totalWaves} waves!`
-            : `Defended ${g.waveIndex + 1} waves. Review missed targets and deploy again!`;
-        els.endWaves.textContent = `${g.waveIndex + (victory ? 1 : 0)}/${C.totalWaves}`;
+        els.endSubtitle.textContent = state.isPracticeDrill
+            ? `Practice Drill complete (${totalWavesForRun} missed target waves)!`
+            : (victory
+                ? `Commander Tank defeated across all ${totalWavesForRun} waves!`
+                : `Defended ${g.waveIndex + 1} waves. Review missed targets and deploy again!`);
+        els.endWaves.textContent = `${Math.min(totalWavesForRun, g.waveIndex + (victory ? 1 : 0))}/${totalWavesForRun}`;
         els.endAcc.textContent = `${summary.accuracy}%`;
         els.endStreak.textContent = String(summary.maxStreak);
-        els.endStars.textContent = `+${(sessionRes && sessionRes.starsEarned) || 0} ⭐`;
+        els.endStars.textContent = state.isPracticeDrill ? '+0 ⭐ (Drill)' : `+${(sessionRes && sessionRes.starsEarned) || 0} ⭐`;
 
         state.lastMissedItems = summary.missedItems.slice();
         if (summary.missedItems.length > 0) {
@@ -515,9 +573,22 @@
             }
             if (ev.type === 'ready_next_wave') {
                 sound.stopSpeech();
+                const clearedWave = state.waves[state.game.waveIndex];
+                if (practiceMissedMode && state.game.stats.wrongInWave === 0 && clearedWave && window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
+                    window.ArcadeProfile.clearMissedItem('math_tanks', clearedWave._missedKey || clearedWave.key);
+                }
+                if (state.isPracticeDrill && state.game.waveIndex + 1 >= state.waves.length) {
+                    state.game.status = 'victory';
+                    finishGame(true);
+                    return;
+                }
                 state.game.waveIndex += 1;
                 loadCurrentWave();
             } else if (ev.type === 'victory') {
+                const clearedWave = state.waves[state.game.waveIndex];
+                if (practiceMissedMode && state.game.stats.wrongInWave === 0 && clearedWave && window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
+                    window.ArcadeProfile.clearMissedItem('math_tanks', clearedWave._missedKey || clearedWave.key);
+                }
                 finishGame(true);
                 return;
             } else if (ev.type === 'defeat') {
@@ -887,6 +958,9 @@
         startMission(true);
     });
 
+    if (practiceMissedMode && shell.updatePracticeBanner) {
+        shell.updatePracticeBanner({ gameId: 'math_tanks', active: true });
+    }
     // Stub renderFarmRewardBar check in case ArcadeShell didn't attach it in unit mocks
     void (typeof shell.renderFarmRewardBar === 'function');
     updateBestBanner();
