@@ -75,6 +75,7 @@
                     <span class="neighbor-hero-sub">${escapeHtml(neighbor.title)} · Unlocks Lv ${neighbor.unlockLv}</span>
                     <p class="neighbor-greeting">"${escapeHtml(neighbor.greeting)}"</p>
                 </div>
+                ${st.unlocked ? `<button type="button" class="btn-primary-farm" data-visit-neighbor="${neighbor.id}">Visit Farm →</button>` : ''}
             </div>
             ${choresHtml}
         `;
@@ -413,6 +414,25 @@
                     </div>
                 `;
             }).join('');
+        } else if (ui.upgradesTab === 'tools') {
+            const tools = Array.isArray(CAT.FARM_TOOLS) ? CAT.FARM_TOOLS : [];
+            const ownedTools = (farm && farm.tools) || {};
+            els.upgradesBody.innerHTML = tools.map((tool) => {
+                const isOwned = Boolean(ownedTools[tool.id]);
+                return `
+                    <div class="upgrade-row">
+                        <img src="${assetUrl(tool.icon)}" alt="${escapeHtml(tool.name)}">
+                        <div class="upgrade-info">
+                            <div class="upgrade-title">${escapeHtml(tool.name)}</div>
+                            <div class="upgrade-desc">${escapeHtml(tool.desc)}</div>
+                        </div>
+                        ${isOwned
+                            ? '<span class="order-tag">Unlocked</span>'
+                            : `<button type="button" class="btn-star-farm" data-buy-tool="${tool.id}" ${currentStars >= tool.starCost ? '' : 'disabled'}>Unlock (${tool.starCost} ⭐)</button>`
+                        }
+                    </div>
+                `;
+            }).join('');
         } else {
             const exotics = CAT.CROPS.filter((c) => c.exotic);
             const owned = new Set((farm.unlocks && farm.unlocks.crops) || []);
@@ -461,14 +481,22 @@
         const {
             getCtx, commitFarm, spendStarsAndCommit, applyActionResult,
             showToast, spawnFloat, spawnWaterSplash, announceLevelUp,
-            renderAll, switchWorkbenchTab, closeAllModals
+            renderAll, openRoom, closeAllModals,
+            enterNeighborVisit, bouncePlot
         } = hooks;
         const { els } = getCtx();
+        const FX = window.ArcadeFX || null;
 
         if (els.neighborsModal) {
             els.neighborsModal.addEventListener('click', (e) => {
                 const ctx = getCtx();
                 const { farm, ui, CAT, LOGIC, PROFILE, sound } = ctx;
+                const visitBtn = e.target.closest('[data-visit-neighbor]');
+                if (visitBtn && typeof enterNeighborVisit === 'function') {
+                    sound.playClick();
+                    enterNeighborVisit(visitBtn.dataset.visitNeighbor);
+                    return;
+                }
                 const tabBtn = e.target.closest('[data-neighbor-tab]');
                 if (tabBtn) {
                     ui.activeNeighbor = tabBtn.dataset.neighborTab;
@@ -483,6 +511,17 @@
                 const res = LOGIC.doNeighborChore(farm, choreBtn.dataset.neighborId, Number(choreBtn.dataset.choreIndex), today, nowMs, CAT);
                 if (res.ok) {
                     commitFarm();
+                    if (FX) {
+                        const portrait = els.neighborsBody.querySelector('.neighbor-portrait');
+                        if (portrait) FX.react(portrait, 'wobble');
+                        FX.burstAtElement(choreBtn, res.freeFertilizer > 0 ? 'confetti' : 'water', { count: res.freeFertilizer > 0 ? 24 : 14 });
+                        if (els.coinsPill) {
+                            FX.flyToTarget(choreBtn, els.coinsPill, {
+                                iconSrc: assetUrl(res.freeFertilizer > 0 ? 'icon-fertilizer.png' : 'icon-coin.png'),
+                                count: res.freeFertilizer > 0 ? 4 : 2
+                            });
+                        }
+                    }
                     if (res.freeFertilizer > 0) {
                         sound.playAction('farm_fertilize');
                         spawnFloat(choreBtn, '+1 Free Fertilizer!', 'xp');
@@ -660,9 +699,7 @@
             }
             if (e.target.closest('[data-go-feed-mill]')) {
                 closeAllModals();
-                ui.activeWorkshop = 'feed_mill';
-                switchWorkbenchTab('craft');
-                renderAll();
+                if (typeof openRoom === 'function') openRoom('ws_feed_mill');
                 sound.playClick();
                 return;
             }
@@ -704,6 +741,8 @@
                 if (spendStarsAndCommit(() => LOGIC.unlockPlot(farm, idx, currentStars, nowMs, CAT))) {
                     sound.playAction('farm_plant');
                     showToast(`Unlocked Plot #${idx + 1}!`);
+                    if (FX) FX.burstAtElement(unlockPlotBtn, 'star', { count: 18 });
+                    if (typeof bouncePlot === 'function') bouncePlot(idx);
                     renderUpgradesModal(getCtx());
                     renderAll();
                 }
@@ -716,6 +755,8 @@
                 if (res) {
                     sound.playAction('farm_fertilize');
                     showToast(`Upgraded Plot #${idx + 1} to ${CAT.SOIL_TIERS[res.soilTier].name}!`);
+                    if (FX) FX.burstAtElement(soilBtn, 'star', { count: 20 });
+                    if (typeof bouncePlot === 'function') bouncePlot(idx);
                     renderUpgradesModal(getCtx());
                     renderAll();
                 }
@@ -727,6 +768,20 @@
                 if (spendStarsAndCommit(() => LOGIC.unlockExoticCrop(farm, cropId, currentStars, nowMs, CAT))) {
                     sound.playAction('farm_levelup');
                     showToast(`Unlocked ${CAT.CROP_MAP[cropId].name}!`);
+                    if (FX) FX.burstAtElement(exoticBtn, 'confetti', { count: 22 });
+                    renderUpgradesModal(getCtx());
+                    renderAll();
+                }
+                return;
+            }
+            const toolBtn = e.target.closest('[data-buy-tool]');
+            if (toolBtn) {
+                const toolId = toolBtn.dataset.buyTool;
+                const tool = CAT.FARM_TOOL_MAP && CAT.FARM_TOOL_MAP[toolId];
+                if (spendStarsAndCommit(() => LOGIC.buyFarmTool(farm, toolId, currentStars, nowMs, CAT))) {
+                    sound.playAction('farm_levelup');
+                    showToast(`Unlocked ${tool ? tool.name : 'Farm Tool'}!`);
+                    if (FX) FX.burstAtElement(toolBtn, 'confetti', { count: 26 });
                     renderUpgradesModal(getCtx());
                     renderAll();
                 }

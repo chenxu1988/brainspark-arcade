@@ -252,7 +252,7 @@ html, body.farm-page {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1.75fr) minmax(355px, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 27vw, 390px);
     gap: 12px;
     padding: 10px 14px;
     overflow: hidden;
@@ -425,6 +425,138 @@ html, body.farm-page {
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 6px;
     align-items: center;
+}
+
+.iso-canvas-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.farm-iso-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    outline: none;
+}
+
+.farm-iso-canvas:focus-visible {
+    outline: 2px solid var(--farm-sky);
+    outline-offset: -2px;
+    border-radius: 12px;
+}
+
+.plots-grid.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---- Neighbor Farm Visit Bar ---- */
+.neighbor-visit-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: var(--farm-radius);
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    border: 2px solid #f59e0b;
+    box-shadow: 0 4px 12px rgba(180, 83, 9, 0.14);
+}
+
+.neighbor-visit-portrait {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #f59e0b;
+}
+
+.neighbor-visit-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.neighbor-visit-meta strong {
+    font-size: 0.9rem;
+    color: var(--farm-wood-dark);
+}
+
+.neighbor-visit-meta span {
+    font-size: 0.74rem;
+    color: var(--farm-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.neighbor-visit-progress {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1.5px solid #d97706;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #92400e;
+    white-space: nowrap;
+}
+
+/* ---- Idle Animal & Active Workshop Polish (Rich Mode) ---- */
+@keyframes farmAnimalIdle {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-2.5px) scale(1.02); }
+}
+
+@keyframes farmReadyGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.25); }
+    50% { box-shadow: 0 0 12px 2px rgba(245, 158, 11, 0.45); }
+}
+
+@keyframes farmCraftPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(47, 133, 90, 0.18); }
+    50% { box-shadow: 0 0 10px 2px rgba(47, 133, 90, 0.38); }
+}
+
+.animal-card:not(.locked) .animal-pen-img {
+    animation: farmAnimalIdle 3.2s ease-in-out infinite;
+}
+
+.animal-card.ready {
+    animation: farmReadyGlow 2.2s ease-in-out infinite;
+}
+
+.workshop-pill.has-ready,
+.workshop-queue-item.active {
+    animation: farmCraftPulse 2.4s ease-in-out infinite;
+}
+
+html[data-graphics="performance"] .animal-card .animal-pen-img,
+html[data-graphics="performance"] .animal-card.ready,
+html[data-graphics="performance"] .workshop-pill.has-ready,
+html[data-graphics="performance"] .workshop-queue-item.active {
+    animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animal-card .animal-pen-img,
+    .animal-card.ready,
+    .workshop-pill.has-ready,
+    .workshop-queue-item.active {
+        animation: none !important;
+    }
 }
 
 /* PLAT-9: Transparent PNG decor props with zero opaque box border */
@@ -2188,4 +2320,340 @@ html, body.farm-page {
     .seed-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
+
+
+/* ---- Living Ranch Single-Screen Stage & Illustrated Room Views (ADR 0008 / FEN-120) ---- */
+.ranch-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.farm-yard-view {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 14px 10px;
+    gap: 6px;
+}
+
+.yard-canvas-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    border-radius: var(--farm-radius);
+    overflow: hidden;
+}
+
+.yard-canvas-wrap .farm-iso-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.toolbar-btn.locked-tool {
+    background: linear-gradient(180deg, #fffdf5 0%, #f5ebd6 100%);
+    border-color: #d97706;
+    color: #7c4a21;
+    opacity: 0.94;
+}
+
+.toolbar-btn.locked-tool:hover {
+    background: #fef3c7;
+    transform: translateY(-1px);
+}
+
+.count-chip.star-lock-chip {
+    background: #fef08a;
+    color: #854d0e;
+    border: 1px solid #eab308;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+/* Full-Stage Illustrated Room View */
+.room-view {
+    position: relative;
+    z-index: 5;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 12px 18px 16px;
+    gap: 12px;
+}
+
+.room-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    z-index: 0;
+}
+
+.room-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(35, 22, 10, 0.42) 0%, rgba(35, 22, 10, 0.18) 38%, rgba(35, 22, 10, 0.36) 100%);
+    z-index: 1;
+}
+
+.room-header {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+    border-radius: var(--farm-radius);
+    background: rgba(255, 250, 240, 0.92);
+    border: 2px solid var(--farm-border);
+    box-shadow: var(--farm-shadow);
+}
+
+.back-to-yard-btn {
+    flex-shrink: 0;
+    background: linear-gradient(180deg, #fff8eb 0%, #f3dfc1 100%);
+    border: 2px solid var(--farm-wood);
+    color: var(--farm-wood-dark);
+    font-weight: 700;
+}
+
+.room-title-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.room-title {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.15;
+    color: var(--farm-wood-dark);
+}
+
+.room-subtitle {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--farm-muted);
+}
+
+.room-header-extra {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.room-body {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.room-two-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 16px;
+    height: 100%;
+    min-height: 0;
+}
+
+.room-card {
+    background: rgba(255, 251, 242, 0.93);
+    border: 2px solid var(--farm-border);
+    border-radius: var(--farm-radius);
+    padding: 16px;
+    box-shadow: var(--farm-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+}
+
+.room-card h2,
+.room-card h3 {
+    margin: 0;
+    color: var(--farm-wood-dark);
+}
+
+.room-locked-card {
+    margin: auto;
+    max-width: 520px;
+    width: 100%;
+    background: rgba(255, 251, 242, 0.95);
+    border: 2px solid var(--farm-border);
+    border-radius: 18px;
+    padding: 22px 24px;
+    box-shadow: var(--farm-shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+}
+
+.room-locked-sprite {
+    width: 148px;
+    height: 108px;
+    object-fit: contain;
+}
+
+.room-locked-desc,
+.room-locked-note {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--farm-ink);
+}
+
+.room-big-btn {
+    padding: 10px 18px;
+    font-size: 0.98rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.btn-inline-sprite {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+
+.room-pen-hero {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.room-pen-sprite {
+    width: 148px;
+    height: 98px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.room-meta-line {
+    margin: 2px 0;
+    font-size: 0.88rem;
+    color: var(--farm-muted);
+}
+
+.room-primary-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.room-action-row,
+.room-feed-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.room-timer-banner {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fef9c3;
+    border: 1px solid #eab308;
+    color: #854d0e;
+    font-size: 0.92rem;
+}
+
+.room-upgrade-strip {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px dashed var(--farm-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.86rem;
+    color: var(--farm-muted);
+}
+
+.room-fact-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: #14532d;
+}
+
+.room-fact-card p {
+    margin: 0;
+    flex: 1;
+}
+
+.room-fact-img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.room-barn-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 12px;
+    align-content: start;
+}
+
+.room-barn-card {
+    background: rgba(255, 251, 242, 0.94);
+    border: 2px solid var(--farm-border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    box-shadow: 0 3px 10px rgba(45, 32, 16, 0.1);
+}
+
+.room-orders-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 14px;
+    align-content: start;
+}
+
+.room-order-card {
+    background: rgba(255, 251, 242, 0.95);
+    box-shadow: var(--farm-shadow);
+}
+
+.almanac-modal {
+    width: min(680px, 94vw);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.almanac-modal-filters {
+    margin-bottom: 10px;
+}
+
+.almanac-modal .almanac-list {
+    overflow-y: auto;
+    max-height: 56vh;
 }

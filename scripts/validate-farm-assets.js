@@ -9,7 +9,7 @@ const farmAssetsDir = path.join(rootDir, 'assets', 'farm');
 
 const MAX_PNG_BYTES = 150 * 1024;
 const MAX_JPG_BYTES = 400 * 1024;
-const MAX_TOTAL_BYTES = Math.floor(3.8 * 1024 * 1024);
+const MAX_TOTAL_BYTES = Math.floor(4.8 * 1024 * 1024);
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -111,13 +111,29 @@ const MANIFEST = [
     { file: 'icon-crow.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'fx-water-drop.png', type: 'png', width: 128, height: 128, category: 'ui' },
 
+    // 2 Living Ranch Exterior Landmark Sprites (192x192 PNG, ADR 0008 / FEN-120)
+    { file: 'building-storage-barn.png', type: 'png', width: 192, height: 192, category: 'building' },
+    { file: 'building-order-board.png', type: 'png', width: 192, height: 192, category: 'building' },
+
     // 6 Compressed Backdrops (1280x720 JPG)
     { file: 'bg-valley.jpg', type: 'jpg', width: 1280, height: 720, category: 'backdrop' },
     { file: 'bg-coast.jpg', type: 'jpg', width: 1280, height: 720, category: 'backdrop' },
     { file: 'bg-sierra.jpg', type: 'jpg', width: 1280, height: 720, category: 'backdrop' },
     { file: 'bg-starlight.jpg', type: 'jpg', width: 1280, height: 720, category: 'backdrop' },
     { file: 'bg-neighbor-rosa.jpg', type: 'jpg', width: 1280, height: 720, category: 'backdrop' },
-    { file: 'bg-neighbor-leo.jpg', type: 'jpg', width: 1280, height: 720, category: 'backdrop' }
+    { file: 'bg-neighbor-leo.jpg', type: 'jpg', width: 1280, height: 720, category: 'backdrop' },
+
+    // 10 Compressed Room View Backgrounds (1280x610 JPG, ADR 0008 / FEN-120)
+    { file: 'room-pen-chicken.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-pen-cow.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-pen-bee.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-pen-duck.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-ws-feed-mill.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-ws-dairy.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-ws-bakery.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-ws-juice-press.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-storage-barn.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-order-board.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' }
 ];
 
 function paethPredictor(a, b, c) {
@@ -328,7 +344,7 @@ function runValidation() {
     }
 
     if (totalBytes > MAX_TOTAL_BYTES) {
-        errors.push(`Total bundle size exceeded (${(totalBytes / (1024 * 1024)).toFixed(2)} MB > 3.80 MB)`);
+        errors.push(`Total bundle size exceeded (${(totalBytes / (1024 * 1024)).toFixed(2)} MB > ${(MAX_TOTAL_BYTES / (1024 * 1024)).toFixed(2)} MB)`);
     }
 
     return {
@@ -360,7 +376,7 @@ if (require.main === module) {
     }
     const s = result.summary;
     console.log(
-        `validate-farm-assets OK: ${s.manifestCount} assets (${s.pngCount} RGBA PNG <= ${s.maxPngKb} KB, ${s.jpgCount} JPG <= ${s.maxJpgKb} KB), total ${s.totalMb} MB / 3.80 MB.`
+        `validate-farm-assets OK: ${s.manifestCount} assets (${s.pngCount} RGBA PNG <= ${s.maxPngKb} KB, ${s.jpgCount} JPG <= ${s.maxJpgKb} KB), total ${s.totalMb} MB / ${(MAX_TOTAL_BYTES / (1024 * 1024)).toFixed(2)} MB.`
     );
 }
 

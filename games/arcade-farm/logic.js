@@ -91,6 +91,11 @@
                 crops: [],
                 decor: []
             },
+            tools: {
+                sprinkler: false,
+                harvester: false,
+                ranchBell: false
+            },
             decor: {
                 theme: 'valley',
                 unlockedThemes: ['valley'],
@@ -1118,6 +1123,130 @@
         return { ok: true };
     }
 
+    // ---- Star-Unlocked Farm Tools (ADR 0008) ----
+
+    function ensureTools(farm) {
+        if (!farm.tools || typeof farm.tools !== 'object') {
+            farm.tools = { sprinkler: false, harvester: false, ranchBell: false };
+        }
+        return farm.tools;
+    }
+
+    function hasTool(farm, toolId) {
+        if (!farm || !farm.tools || typeof farm.tools !== 'object') return false;
+        return Boolean(farm.tools[toolId]);
+    }
+
+    function buyFarmTool(farm, toolId, starBalance = 0, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const tool = cat.FARM_TOOL_MAP && cat.FARM_TOOL_MAP[toolId];
+        if (!tool) return { ok: false, reason: 'Unknown Farm Tool.' };
+        const tools = ensureTools(farm);
+        if (tools[toolId]) return { ok: false, reason: `${tool.name} is already unlocked.` };
+        if (starBalance < tool.starCost) {
+            return { ok: false, reason: `Need ${tool.starCost} ⭐ to unlock ${tool.name}.`, starCost: tool.starCost };
+        }
+        tools[toolId] = true;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, toolId, name: tool.name, starCost: tool.starCost };
+    }
+
+    function waterAllPlots(farm, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const tool = cat.FARM_TOOL_MAP && cat.FARM_TOOL_MAP.sprinkler;
+        if (!hasTool(farm, 'sprinkler')) {
+            return {
+                ok: false,
+                lockedTool: 'sprinkler',
+                starCost: tool ? tool.starCost : 40,
+                reason: `Unlock Irrigation Sprinkler (${tool ? tool.starCost : 40} ⭐) in Upgrades -> Farm Tools to use Water All.`
+            };
+        }
+        tickFarm(farm, nowMs, cat);
+        const wateredIndices = [];
+        for (let i = 0; i < farm.plots.length; i++) {
+            const p = farm.plots[i];
+            if (p && p.unlocked && p.cropId && !p.watered && nowMs < p.readyAt) {
+                const res = waterPlot(farm, i, nowMs, cat);
+                if (res.ok) wateredIndices.push(i);
+            }
+        }
+        if (wateredIndices.length === 0) {
+            return { ok: false, wateredCount: 0, wateredIndices, reason: 'No unwatered growing plots right now.' };
+        }
+        return { ok: true, wateredCount: wateredIndices.length, wateredIndices };
+    }
+
+    function harvestAllPlots(farm, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const tool = cat.FARM_TOOL_MAP && cat.FARM_TOOL_MAP.harvester;
+        if (!hasTool(farm, 'harvester')) {
+            return {
+                ok: false,
+                lockedTool: 'harvester',
+                starCost: tool ? tool.starCost : 60,
+                reason: `Unlock Harvest Helper (${tool ? tool.starCost : 60} ⭐) in Upgrades -> Farm Tools to use Harvest All.`
+            };
+        }
+        tickFarm(farm, nowMs, cat);
+        const harvestedIndices = [];
+        let totalXp = 0;
+        let totalBonusCoins = 0;
+        let leveledUp = false;
+        let newLevel = farm.level;
+        let levelBonusCoins = 0;
+        for (let i = 0; i < farm.plots.length; i++) {
+            const p = farm.plots[i];
+            if (p && p.unlocked && p.cropId && nowMs >= p.readyAt) {
+                const res = harvestPlot(farm, i, nowMs, cat);
+                if (res.ok) {
+                    harvestedIndices.push(i);
+                    totalXp += res.xpEarned || 0;
+                    totalBonusCoins += res.soilBonusCoins || 0;
+                    if (res.leveledUp) {
+                        leveledUp = true;
+                        newLevel = res.newLevel;
+                        levelBonusCoins += res.levelBonusCoins || 0;
+                    }
+                }
+            }
+        }
+        if (harvestedIndices.length === 0) {
+            return { ok: false, harvestedCount: 0, harvestedIndices, reason: 'No ready crops to harvest right now.' };
+        }
+        return {
+            ok: true,
+            harvestedCount: harvestedIndices.length,
+            harvestedIndices,
+            xpEarned: totalXp,
+            soilBonusCoins: totalBonusCoins,
+            leveledUp,
+            newLevel,
+            levelBonusCoins
+        };
+    }
+
+    function collectExteriorReady(farm, kind, targetId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const tool = cat.FARM_TOOL_MAP && cat.FARM_TOOL_MAP.ranchBell;
+        if (!hasTool(farm, 'ranchBell')) {
+            return {
+                ok: false,
+                lockedTool: 'ranchBell',
+                starCost: tool ? tool.starCost : 80,
+                reason: `Unlock Ranch Bell (${tool ? tool.starCost : 80} ⭐) for 1-tap exterior collection.`
+            };
+        }
+        if (kind === 'animal') {
+            const res = collectAnimalPen(farm, targetId, nowMs, cat);
+            return res.ok ? { ...res, collectedCount: res.qty || 0 } : res;
+        }
+        if (kind === 'workshop') {
+            return collectWorkshopTray(farm, targetId, nowMs, cat);
+        }
+        return { ok: false, reason: 'Unsupported exterior collection target.' };
+    }
+
     // ---- Farm Almanac & Non-Blocking Science Facts ----
 
     function getAlmanacEntries(category = 'all', catalog = null) {
@@ -1265,6 +1394,11 @@
         equipBackdropTheme,
         getAlmanacEntries,
         getItemFact,
+        hasTool,
+        buyFarmTool,
+        waterAllPlots,
+        harvestAllPlots,
+        collectExteriorReady,
         getFarmReadySummary
     };
 })(typeof window !== 'undefined' ? window : globalThis);

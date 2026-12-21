@@ -217,7 +217,7 @@
         }),
         Object.freeze({
             id: 'cow',
-            name: 'Cow Pasture',
+            name: 'Cow Barn',
             animalName: 'Dairy Cow',
             unlockLv: 5,
             coinCost: 600,
@@ -511,6 +511,51 @@
         })
     ]);
 
+    const FARM_TOOLS = Object.freeze([
+        Object.freeze({
+            id: 'sprinkler',
+            name: 'Irrigation Sprinkler',
+            starCost: 40,
+            icon: 'icon-water-can.png',
+            toolbarAction: 'waterAll',
+            desc: 'Unlocks 1-click Water All in the Yard Toolbar to water every unwatered growing plot at once.'
+        }),
+        Object.freeze({
+            id: 'harvester',
+            name: 'Harvest Helper',
+            starCost: 60,
+            icon: 'icon-coin.png',
+            toolbarAction: 'harvestAll',
+            desc: 'Unlocks 1-click Harvest All in the Yard Toolbar to harvest every ready crop into your Storage Barn.'
+        }),
+        Object.freeze({
+            id: 'ranchBell',
+            name: 'Ranch Bell',
+            starCost: 80,
+            icon: 'farm-hero.png',
+            toolbarAction: 'exteriorCollect',
+            desc: 'Tap any Ready bubble on Animal Pens or Workshops in the Farm Yard to collect immediately in 1 tap.'
+        })
+    ]);
+
+    const LANDMARK_SPRITES = Object.freeze({
+        storage_barn: 'building-storage-barn.png',
+        order_board: 'building-order-board.png'
+    });
+
+    const ROOM_SCENES = Object.freeze({
+        pen_chicken: Object.freeze({ id: 'pen_chicken', archetype: 'animal', targetId: 'chicken', title: 'Chicken Coop', bg: 'room-pen-chicken.jpg' }),
+        pen_cow: Object.freeze({ id: 'pen_cow', archetype: 'animal', targetId: 'cow', title: 'Cow Barn', bg: 'room-pen-cow.jpg' }),
+        pen_bee: Object.freeze({ id: 'pen_bee', archetype: 'animal', targetId: 'bee', title: 'Bee Apiary', bg: 'room-pen-bee.jpg' }),
+        pen_golden_duck: Object.freeze({ id: 'pen_golden_duck', archetype: 'animal', targetId: 'golden_duck', title: 'Golden Duck Pond', bg: 'room-pen-duck.jpg' }),
+        ws_feed_mill: Object.freeze({ id: 'ws_feed_mill', archetype: 'workshop', targetId: 'feed_mill', title: 'Feed Mill', bg: 'room-ws-feed-mill.jpg' }),
+        ws_dairy: Object.freeze({ id: 'ws_dairy', archetype: 'workshop', targetId: 'dairy', title: 'Dairy', bg: 'room-ws-dairy.jpg' }),
+        ws_bakery: Object.freeze({ id: 'ws_bakery', archetype: 'workshop', targetId: 'bakery', title: 'Bakery', bg: 'room-ws-bakery.jpg' }),
+        ws_juice_press: Object.freeze({ id: 'ws_juice_press', archetype: 'workshop', targetId: 'juice_press', title: 'Juice & Jam Press', bg: 'room-ws-juice-press.jpg' }),
+        storage_barn: Object.freeze({ id: 'storage_barn', archetype: 'barn', targetId: 'storage_barn', title: 'Storage Barn', bg: 'room-storage-barn.jpg' }),
+        order_board: Object.freeze({ id: 'order_board', archetype: 'orders', targetId: 'order_board', title: 'Order Board', bg: 'room-order-board.jpg' })
+    });
+
     // Indexed lookup maps for O(1) access
     const CROP_MAP = Object.freeze(Object.fromEntries(CROPS.map((c) => [c.id, c])));
     const ANIMAL_MAP = Object.freeze(Object.fromEntries(ANIMALS.map((a) => [a.id, a])));
@@ -519,6 +564,7 @@
     const DECOR_MAP = Object.freeze(Object.fromEntries(DECOR_ITEMS.map((d) => [d.id, d])));
     const THEME_MAP = Object.freeze(Object.fromEntries(BACKDROP_THEMES.map((t) => [t.id, t])));
     const NEIGHBOR_MAP = Object.freeze(Object.fromEntries(NEIGHBORS.map((n) => [n.id, n])));
+    const FARM_TOOL_MAP = Object.freeze(Object.fromEntries(FARM_TOOLS.map((t) => [t.id, t])));
 
     // Unified item metadata lookup (crops, animal products, feeds, crafted goods)
     const ITEM_MAP = {};
@@ -575,6 +621,9 @@
         DECOR_ITEMS,
         BACKDROP_THEMES,
         NEIGHBORS,
+        FARM_TOOLS,
+        LANDMARK_SPRITES,
+        ROOM_SCENES,
         ALMANAC_FACTS,
         CROP_MAP,
         ANIMAL_MAP,
@@ -583,6 +632,7 @@
         DECOR_MAP,
         THEME_MAP,
         NEIGHBOR_MAP,
+        FARM_TOOL_MAP,
         ITEM_MAP
     });
 })(typeof window !== 'undefined' ? window : globalThis);

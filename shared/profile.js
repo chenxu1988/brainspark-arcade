@@ -296,7 +296,7 @@
         return out;
     }
 
-    const DEFAULT_SETTINGS = Object.freeze({ weaknessFocus: false, fastTrack: false });
+    const DEFAULT_SETTINGS = Object.freeze({ weaknessFocus: false, fastTrack: false, graphicsMode: null });
     const SKILL_HISTORY_LIMIT = 20;
     const SKILL_WINDOW_LIMIT = 10;
     const SKILL_MIN_QUESTIONS = 10;
@@ -309,13 +309,44 @@
     const SKILL_FAST_TRACK_EXIT_MIN_PCT = 75;
     const SKILL_WEAK_CAP = 0.65;
 
+    function normalizeGraphicsMode(raw) {
+        return (raw === 'rich' || raw === 'performance') ? raw : null;
+    }
+
     function normalizeSettings(raw) {
         const base = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? { ...raw } : {};
         return {
             ...base,
             weaknessFocus: Boolean(base.weaknessFocus),
-            fastTrack: Boolean(base.fastTrack)
+            fastTrack: Boolean(base.fastTrack),
+            graphicsMode: normalizeGraphicsMode(base.graphicsMode)
         };
+    }
+
+    function prefersReducedMotionNow() {
+        try {
+            return Boolean(
+                global && typeof global.matchMedia === 'function' &&
+                global.matchMedia('(prefers-reduced-motion: reduce)').matches
+            );
+        } catch (_err) {
+            return false;
+        }
+    }
+
+    function getGraphicsMode() {
+        const profile = loadProfile();
+        const stored = normalizeGraphicsMode(profile.settings && profile.settings.graphicsMode);
+        if (stored) return stored;
+        return prefersReducedMotionNow() ? 'performance' : 'rich';
+    }
+
+    function setGraphicsMode(mode) {
+        const profile = loadProfile();
+        const next = normalizeGraphicsMode(mode);
+        profile.settings = normalizeSettings({ ...(profile.settings || {}), graphicsMode: next });
+        saveProfile(profile);
+        return getGraphicsMode();
     }
 
     function normalizeSkillSnapshot(raw) {
@@ -574,6 +605,11 @@
                 crops: [],
                 decor: []
             },
+            tools: {
+                sprinkler: false,
+                harvester: false,
+                ranchBell: false
+            },
             decor: {
                 theme: 'valley',
                 unlockedThemes: ['valley'],
@@ -695,6 +731,7 @@
             : [];
 
         const rawUnlocks = (raw.unlocks && typeof raw.unlocks === 'object') ? raw.unlocks : {};
+        const rawTools = (raw.tools && typeof raw.tools === 'object') ? raw.tools : {};
         const rawDecor = (raw.decor && typeof raw.decor === 'object') ? raw.decor : {};
         const unlockedThemes = Array.from(new Set(['valley', ...dedupeStrings(rawDecor.unlockedThemes)]));
         const theme = unlockedThemes.includes(String(rawDecor.theme || '')) ? String(rawDecor.theme) : 'valley';
@@ -730,6 +767,11 @@
             unlocks: {
                 crops: dedupeStrings(rawUnlocks.crops),
                 decor: dedupeStrings(rawUnlocks.decor)
+            },
+            tools: {
+                sprinkler: Boolean(rawTools.sprinkler),
+                harvester: Boolean(rawTools.harvester),
+                ranchBell: Boolean(rawTools.ranchBell)
             },
             decor: {
                 theme,
@@ -2377,6 +2419,11 @@
                 crops: unionStrings(lf.unlocks && lf.unlocks.crops, rf.unlocks && rf.unlocks.crops),
                 decor: unionStrings(lf.unlocks && lf.unlocks.decor, rf.unlocks && rf.unlocks.decor)
             },
+            tools: {
+                sprinkler: Boolean((lf.tools && lf.tools.sprinkler) || (rf.tools && rf.tools.sprinkler)),
+                harvester: Boolean((lf.tools && lf.tools.harvester) || (rf.tools && rf.tools.harvester)),
+                ranchBell: Boolean((lf.tools && lf.tools.ranchBell) || (rf.tools && rf.tools.ranchBell))
+            },
             decor: {
                 theme: unlockedThemes.includes(prefDecor.theme) ? prefDecor.theme : 'valley',
                 unlockedThemes,
@@ -3112,6 +3159,8 @@
         getSkillWeights,
         pickWeightedSkill,
         isFastTrackActive,
+        getGraphicsMode,
+        setGraphicsMode,
         resetProfile
     };
 

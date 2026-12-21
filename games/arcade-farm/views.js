@@ -85,42 +85,8 @@
         }
     }
 
-    function renderYardDecor(ctx) {
-        const { farm, els, CAT, hasOpenModal } = ctx;
-        if (!els.scenicDecorLayer) return;
-        const slots = (farm.decor && Array.isArray(farm.decor.slots))
-            ? farm.decor.slots
-            : Array(CAT.CONSTANTS.DECOR_SLOTS).fill(null);
-
-        const focusedSlot = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.yardDecorSlot;
-        els.scenicDecorLayer.innerHTML = slots.map((decorId, idx) => {
-            const item = decorId ? CAT.DECOR_MAP[decorId] : null;
-            if (item) {
-                return `
-                    <button type="button" class="yard-decor-slot filled" data-yard-decor-slot="${idx}"
-                            title="${escapeHtml(item.name)} (Slot ${idx + 1} — click to customize)"
-                            aria-label="Scenic Slot ${idx + 1}: ${escapeHtml(item.name)}. Activate to open Decor drawer.">
-                        <img src="${assetUrl(item.sprite)}" alt="${escapeHtml(item.name)}">
-                    </button>
-                `;
-            }
-            return `
-                <button type="button" class="yard-decor-slot" data-yard-decor-slot="${idx}"
-                        title="Scenic Decor Slot ${idx + 1} (empty)"
-                        aria-label="Scenic Slot ${idx + 1}, empty. Activate to place decor.">
-                    <span class="yard-decor-plus" aria-hidden="true">+</span>
-                </button>
-            `;
-        }).join('');
-
-        if (focusedSlot !== undefined && focusedSlot !== null && !hasOpenModal()) {
-            const nextBtn = els.scenicDecorLayer.querySelector(`[data-yard-decor-slot="${focusedSlot}"]`);
-            if (nextBtn) nextBtn.focus({ preventScroll: true });
-        }
-    }
-
     function renderToolbar(ctx, nowMs) {
-        const { farm, ui, els, CAT } = ctx;
+        const { farm, ui, els, CAT, LOGIC } = ctx;
         const seed = CAT.CROP_MAP[ui.quickSeedId] || CAT.CROPS[0];
         els.quickSeedImg.src = assetUrl(seed.sprite);
         els.quickSeedName.textContent = `${seed.name} (${seed.seedCost})`;
@@ -139,23 +105,51 @@
             }
         });
 
-        els.harvestAllCount.textContent = String(readyCount);
-        els.btnHarvestAll.disabled = readyCount === 0;
+        const hasSprinkler = LOGIC.hasTool(farm, 'sprinkler');
+        const hasHarvester = LOGIC.hasTool(farm, 'harvester');
+        const sprinklerCost = (CAT.FARM_TOOL_MAP && CAT.FARM_TOOL_MAP.sprinkler && CAT.FARM_TOOL_MAP.sprinkler.starCost) || 40;
+        const harvesterCost = (CAT.FARM_TOOL_MAP && CAT.FARM_TOOL_MAP.harvester && CAT.FARM_TOOL_MAP.harvester.starCost) || 60;
 
-        els.waterAllCount.textContent = String(unwateredCount);
-        els.btnWaterAll.disabled = unwateredCount === 0;
+        if (hasSprinkler) {
+            els.btnWaterAll.classList.remove('locked-tool');
+            els.btnWaterAll.disabled = unwateredCount === 0;
+            els.waterAllCount.classList.remove('star-lock-chip');
+            els.waterAllCount.textContent = String(unwateredCount);
+            els.btnWaterAll.title = 'Water all unwatered growing plots (-10% time)';
+        } else {
+            els.btnWaterAll.classList.add('locked-tool');
+            els.btnWaterAll.disabled = false;
+            els.waterAllCount.classList.add('star-lock-chip');
+            els.waterAllCount.textContent = `${sprinklerCost} ⭐`;
+            els.btnWaterAll.title = `Locked: Unlock Irrigation Sprinkler (${sprinklerCost} ⭐) in Upgrades -> Farm Tools`;
+        }
+
+        if (hasHarvester) {
+            els.btnHarvestAll.classList.remove('locked-tool');
+            els.btnHarvestAll.disabled = readyCount === 0;
+            els.harvestAllCount.classList.remove('star-lock-chip');
+            els.harvestAllCount.textContent = String(readyCount);
+            els.btnHarvestAll.title = 'Harvest all ready crops into your Storage Barn';
+        } else {
+            els.btnHarvestAll.classList.add('locked-tool');
+            els.btnHarvestAll.disabled = false;
+            els.harvestAllCount.classList.add('star-lock-chip');
+            els.harvestAllCount.textContent = `${harvesterCost} ⭐`;
+            els.btnHarvestAll.title = `Locked: Unlock Harvest Helper (${harvesterCost} ⭐) in Upgrades -> Farm Tools`;
+        }
 
         if (readyCount > 0) {
             els.yardStatus.textContent = `${readyCount} crop${readyCount === 1 ? '' : 's'} ready to harvest!`;
         } else if (emptyCount > 0) {
-            els.yardStatus.textContent = `Click any empty plot to plant ${seed.name}`;
+            els.yardStatus.textContent = `Click an empty plot to plant ${seed.name}, or click any building to enter.`;
         } else {
-            els.yardStatus.textContent = 'All plots growing! Water or visit Orders.';
+            els.yardStatus.textContent = 'All plots growing! Click any Animal Pen, Workshop, Barn, or Order Board.';
         }
     }
 
     function renderPlots(ctx, nowMs) {
         const { farm, els, CAT, hasOpenModal } = ctx;
+        if (!els.plotsGrid) return;
         const frag = document.createDocumentFragment();
         farm.plots.forEach((plot, idx) => {
             const spec = CAT.PLOTS[idx];
@@ -165,55 +159,22 @@
             btn.dataset.plotIdx = String(idx);
             btn.setAttribute('role', 'gridcell');
 
-            let stateClass = 'empty';
-            let badgeText = `+ ${tier.name.split(' ')[0]}`;
-            let cropHtml = '';
-            let waterHtml = '';
-            let progressHtml = '';
             let ariaLabel = `Plot ${idx + 1}, ${tier.name}`;
-
             if (!plot.unlocked) {
-                stateClass = 'locked';
-                const costText = spec.starCost > 0 ? `${spec.starCost} ⭐` : `${spec.coinCost} Farm Coins`;
-                badgeText = `Lv ${spec.unlockLv} · ${costText}`;
+                const costText = spec.starCost > 0 ? `${spec.starCost} Stars` : `${spec.coinCost} Farm Coins`;
                 ariaLabel = `Plot ${idx + 1}, locked, unlocks at Farm Level ${spec.unlockLv} for ${costText}`;
             } else if (plot.cropId) {
                 const crop = CAT.CROP_MAP[plot.cropId];
                 const isReady = nowMs >= plot.readyAt;
-                stateClass = isReady ? 'ready' : 'growing';
-                const spriteFile = getCropStageSprite(plot, crop, nowMs);
-                cropHtml = `<img src="${assetUrl(spriteFile)}" alt="${escapeHtml(crop.name)}" class="plot-crop-img">`;
-                if (isReady) {
-                    badgeText = `Harvest ${crop.name}`;
-                    ariaLabel = `Plot ${idx + 1}, ${crop.name} ready to harvest`;
-                } else {
-                    const rem = Math.max(0, plot.readyAt - nowMs);
-                    const pct = Math.min(100, Math.max(4, Math.round((1 - rem / Math.max(1, plot.durationMs)) * 100)));
-                    badgeText = formatDuration(rem);
-                    progressHtml = `<div class="plot-progress"><div class="plot-progress-fill" style="width:${pct}%"></div></div>`;
-                    if (plot.watered) {
-                        waterHtml = `<img src="${assetUrl('fx-water-drop.png')}" alt="Watered" class="plot-water-fx">`;
-                    }
-                    ariaLabel = `Plot ${idx + 1}, ${crop.name} growing, ${badgeText} remaining`;
-                }
+                ariaLabel = isReady
+                    ? `Plot ${idx + 1}, ${crop.name} ready to harvest`
+                    : `Plot ${idx + 1}, ${crop.name} growing, ${formatDuration(Math.max(0, plot.readyAt - nowMs))} remaining`;
             } else {
                 ariaLabel = `Plot ${idx + 1}, ${tier.name}, empty. Activate to plant.`;
             }
 
-            const tierBadge = plot.unlocked && tier.tier > 0
-                ? `<span class="plot-tier-dot tier-${tier.tier}">${escapeHtml(tier.id)}</span>`
-                : '';
-
-            btn.className = `plot-tile ${stateClass}`;
             btn.setAttribute('aria-label', ariaLabel);
-            btn.innerHTML = `
-                ${tierBadge}
-                <img src="${assetUrl(tier.sprite)}" alt="" class="plot-soil-img">
-                ${cropHtml}
-                ${waterHtml}
-                ${progressHtml}
-                <span class="plot-badge">${escapeHtml(badgeText)}</span>
-            `;
+            btn.textContent = ariaLabel;
             frag.appendChild(btn);
         });
 
@@ -226,195 +187,234 @@
         }
     }
 
-    function renderAnimals(ctx, nowMs) {
-        const { farm, els, CAT, hasOpenModal } = ctx;
-        const frag = document.createDocumentFragment();
-        CAT.ANIMALS.forEach((spec, idx) => {
-            const pen = farm.animals[spec.id];
-            const wrap = document.createElement('div');
-            wrap.className = 'animal-card-wrap';
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.dataset.penId = spec.id;
-            btn.dataset.penIdx = String(idx);
+    function renderLandmarksA11y(ctx, nowMs) {
+        const { farm, ui, els, CAT, hasOpenModal } = ctx;
+        if (!els.yardLandmarksA11y) return;
+        if (ui.visitingNeighborId) {
+            els.yardLandmarksA11y.innerHTML = '';
+            return;
+        }
+        const items = [];
+        const totalBarn = Object.values(farm.barn || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+        items.push({ kind: 'barn', targetId: 'storage_barn', label: `Storage Barn, ${totalBarn} items. Enter Storage Barn Room View.` });
 
-            let stateClass = 'idle';
-            let statusHtml = '';
-            let sprite = spec.idleSprite;
-            let countPill = '';
-            let ariaLabel = spec.name;
+        const orderSlots = (farm.orders && Array.isArray(farm.orders.slots)) ? farm.orders.slots : [];
+        const readyOrders = orderSlots.filter((s) => canFulfillOrder(farm, s)).length;
+        items.push({ kind: 'orders', targetId: 'order_board', label: `Order Board, ${readyOrders} orders ready to deliver. Enter Order Board Room View.` });
 
+        CAT.ANIMALS.forEach((spec) => {
+            const pen = farm.animals && farm.animals[spec.id];
+            let desc;
             if (!pen || !pen.unlocked) {
-                stateClass = 'locked';
-                const cost = spec.starCost > 0 ? `${spec.starCost} ⭐` : `${spec.coinCost} Farm Coins`;
-                statusHtml = `Lv ${spec.unlockLv} · ${cost}`;
-                ariaLabel = `${spec.name}, locked, unlocks at Farm Level ${spec.unlockLv} for ${cost}`;
+                const cost = spec.starCost > 0 ? `${spec.starCost} Stars` : `${spec.coinCost} Farm Coins`;
+                desc = `${spec.name}, locked construction lot, unlocks at Farm Level ${spec.unlockLv} for ${cost}.`;
+            } else if (pen.readyCount > 0) {
+                desc = `${spec.name}, ${pen.readyCount} ${spec.productName} ready. Enter Room View.`;
+            } else if (pen.readyAt > nowMs) {
+                desc = `${spec.name}, producing, ${formatDuration(pen.readyAt - nowMs)} remaining. Enter Room View.`;
             } else {
-                countPill = `<span class="animal-count-pill">${pen.count}/${spec.maxCount}</span>`;
-                if (pen.readyCount > 0) {
-                    stateClass = 'ready';
-                    sprite = spec.readySprite;
-                    statusHtml = `<img src="${assetUrl(spec.productSprite)}" alt=""> Collect ×${pen.readyCount}`;
-                    ariaLabel = `${spec.name}, ${pen.readyCount} ${spec.productName} ready to collect`;
-                } else if (pen.readyAt > nowMs) {
-                    stateClass = 'active';
-                    statusHtml = formatDuration(pen.readyAt - nowMs);
-                    ariaLabel = `${spec.name}, producing, ${statusHtml} remaining`;
-                } else {
-                    const feedRecipe = CAT.RECIPE_MAP[spec.feedId];
-                    const haveFeed = (farm.barn && Number(farm.barn[spec.feedId])) || 0;
-                    const needFeed = Math.max(1, pen.count);
-                    const feedSprite = feedRecipe ? feedRecipe.sprite : 'feed-chicken.png';
-                    statusHtml = `<img src="${assetUrl(feedSprite)}" alt=""> Feed (${haveFeed}/${needFeed})`;
-                    ariaLabel = `${spec.name}, idle, ${haveFeed} of ${needFeed} feed ready`;
-                }
+                desc = `${spec.name}, idle (${pen.count} of ${spec.maxCount}). Enter Room View.`;
             }
-
-            btn.className = `animal-card ${stateClass}`;
-            btn.setAttribute('aria-label', ariaLabel);
-            btn.innerHTML = `
-                ${countPill}
-                <img src="${assetUrl(sprite)}" alt="${escapeHtml(spec.name)}" class="animal-pen-img">
-                <span class="animal-name">${escapeHtml(spec.name)}</span>
-                <span class="animal-status">${statusHtml}</span>
-            `;
-            const infoBtn = document.createElement('button');
-            infoBtn.type = 'button';
-            infoBtn.className = 'info-fact-btn';
-            infoBtn.dataset.factId = spec.id;
-            infoBtn.setAttribute('aria-label', `Science fact about ${spec.name}`);
-            infoBtn.title = 'California Science Fact';
-            infoBtn.textContent = 'i';
-
-            wrap.appendChild(btn);
-            wrap.appendChild(infoBtn);
-            frag.appendChild(wrap);
+            items.push({ kind: 'animal', targetId: spec.id, label: desc });
         });
 
-        const focusedPen = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.penId;
-        els.animalsRow.innerHTML = '';
-        els.animalsRow.appendChild(frag);
-        if (focusedPen && !hasOpenModal()) {
-            const nextBtn = els.animalsRow.querySelector(`[data-pen-id="${focusedPen}"]`);
+        CAT.WORKSHOPS.forEach((spec) => {
+            const ws = farm.workshops && farm.workshops[spec.id];
+            let desc;
+            if (!ws || !ws.unlocked) {
+                desc = `${spec.name}, locked, unlocks at Farm Level ${spec.unlockLv} for ${spec.coinCost} Farm Coins.`;
+            } else if (ws.readyTray && ws.readyTray.length > 0) {
+                desc = `${spec.name}, ${ws.readyTray.length} crafted items ready. Enter Room View.`;
+            } else {
+                desc = `${spec.name}, ${ws.queue ? ws.queue.length : 0} of ${ws.slots} crafting slots active. Enter Room View.`;
+            }
+            items.push({ kind: 'workshop', targetId: spec.id, label: desc });
+        });
+
+        const decorSlots = (farm.decor && Array.isArray(farm.decor.slots))
+            ? farm.decor.slots
+            : Array(CAT.CONSTANTS.DECOR_SLOTS).fill(null);
+        decorSlots.forEach((decorId, idx) => {
+            const item = decorId && CAT.DECOR_MAP ? CAT.DECOR_MAP[decorId] : null;
+            items.push({
+                kind: 'decor',
+                targetId: String(idx),
+                label: item
+                    ? `Scenic Decor Spot ${idx + 1}: ${item.name}. Open Decor placement.`
+                    : `Scenic Decor Spot ${idx + 1}, empty. Open Decor placement.`
+            });
+        });
+
+        const focusedKey = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.a11yLandmark;
+        els.yardLandmarksA11y.innerHTML = items.map((it) => {
+            const key = `${it.kind}:${it.targetId}`;
+            return `<button type="button" data-a11y-landmark="${escapeHtml(key)}" data-lm-kind="${escapeHtml(it.kind)}" data-lm-target="${escapeHtml(it.targetId)}" aria-label="${escapeHtml(it.label)}">${escapeHtml(it.label)}</button>`;
+        }).join('');
+
+        if (focusedKey && !hasOpenModal()) {
+            const nextBtn = els.yardLandmarksA11y.querySelector(`[data-a11y-landmark="${focusedKey}"]`);
             if (nextBtn) nextBtn.focus({ preventScroll: true });
         }
     }
 
-    function renderOrders(ctx, nowMs) {
-        const { farm, els, CAT } = ctx;
-        const slots = (farm.orders && Array.isArray(farm.orders.slots)) ? farm.orders.slots : [];
-        let readyOrders = 0;
-        const html = slots.map((slot, idx) => {
-            if (!slot || !Array.isArray(slot.items) || slot.items.length === 0) {
-                const rem = slot && slot.refreshReadyAt > nowMs ? formatDuration(slot.refreshReadyAt - nowMs) : 'Soon';
-                return `
-                    <div class="order-card cooling">
-                        <strong>New Order Arriving</strong>
-                        <span>Fresh request in ${escapeHtml(rem)}</span>
-                    </div>
-                `;
-            }
-            const ready = canFulfillOrder(farm, slot);
-            if (ready) readyOrders++;
-            const itemsHtml = slot.items.map((req) => {
-                const meta = CAT.ITEM_MAP[req.id] || { name: req.id, sprite: 'crop-wheat.png' };
-                const have = (farm.barn && Number(farm.barn[req.id])) || 0;
-                const met = have >= req.qty;
-                return `
-                    <span class="order-item-chip ${met ? 'met' : ''}">
-                        <img src="${assetUrl(meta.sprite)}" alt="${escapeHtml(meta.name)}">
-                        <span>${escapeHtml(meta.name)} ${have}/${req.qty}</span>
-                    </span>
-                `;
-            }).join('');
+    // ---- Illustrated Room View Archetypes ----
 
-            return `
-                <article class="order-card ${slot.isDailySpecial ? 'special' : ''}">
-                    <div class="order-head">
-                        <span class="order-tag">${slot.isDailySpecial ? 'Daily Special (1.5×)' : `Order #${idx + 1}`}</span>
-                        <span class="order-rewards">
-                            <img src="${assetUrl('icon-coin.png')}" alt="">
-                            <span>+${slot.rewardCoins}</span>
-                            <span class="order-xp-chip">+${slot.rewardXp} XP</span>
-                        </span>
-                    </div>
-                    <div class="order-items">${itemsHtml}</div>
-                    <div class="order-actions">
-                        <button type="button" class="btn-primary-farm" data-deliver-order="${idx}" ${ready ? '' : 'disabled'}>
-                            Deliver
-                        </button>
-                        <button type="button" class="btn-secondary-farm" data-discard-order="${idx}" title="Free discard (15m refresh)">
-                            Discard
-                        </button>
-                    </div>
-                </article>
+    function renderAnimalRoom(ctx, spec, nowMs) {
+        const { farm, currentStars, els, CAT, LOGIC } = ctx;
+        const pen = farm.animals[spec.id];
+        els.roomTitle.textContent = spec.name;
+        els.roomSubtitle.textContent = pen && pen.unlocked
+            ? `${pen.count} / ${spec.maxCount} ${spec.animalName}s · Produces ${spec.productName}`
+            : `Construction Lot · Unlocks at Farm Lv ${spec.unlockLv}`;
+        els.roomHeaderExtra.innerHTML = '';
+
+        if (!pen || !pen.unlocked) {
+            const isStar = spec.starCost > 0;
+            const lvOk = farm.level >= spec.unlockLv;
+            const affordable = isStar ? currentStars >= spec.starCost : farm.coins >= spec.coinCost;
+            const priceText = isStar ? `${spec.starCost} ⭐` : `${spec.coinCost} Farm Coins`;
+            els.roomBody.innerHTML = `
+                <div class="room-locked-card">
+                    <img src="${assetUrl(spec.idleSprite)}" alt="${escapeHtml(spec.name)}" class="room-locked-sprite">
+                    <h2>Build ${escapeHtml(spec.name)}</h2>
+                    <p class="room-locked-desc">Unlocks at <strong>Farm Level ${spec.unlockLv}</strong> · Cost: <strong>${escapeHtml(priceText)}</strong></p>
+                    <p class="room-locked-note">Raises ${escapeHtml(spec.animalName)}s that produce <strong>${escapeHtml(spec.productName)}</strong> every ${formatDuration(spec.cycleMs)}.</p>
+                    <button type="button" class="${isStar ? 'btn-star-farm' : 'btn-primary-farm'} room-big-btn"
+                            data-buy-pen="${spec.id}" ${lvOk && affordable ? '' : 'disabled'}>
+                        Build ${escapeHtml(spec.name)} (${escapeHtml(priceText)})
+                    </button>
+                    ${spec.fact ? `
+                        <div class="room-fact-card compact">
+                            <p><strong>California Science Note:</strong> ${escapeHtml(spec.fact)}</p>
+                            <button type="button" class="btn-secondary-farm fact-speak-btn" data-speak-fact="${escapeHtml(`${spec.name}. ${spec.fact}`)}" aria-label="Read ${escapeHtml(spec.name)} science note aloud">🔊</button>
+                        </div>
+                    ` : ''}
+                </div>
             `;
-        }).join('');
-
-        els.ordersList.innerHTML = html || '<div class="empty-state">Plant and harvest crops to unlock orders!</div>';
-        if (readyOrders > 0) {
-            els.badgeOrders.textContent = String(readyOrders);
-            els.badgeOrders.classList.remove('hidden');
-        } else {
-            els.badgeOrders.classList.add('hidden');
+            return;
         }
-    }
 
-    function renderWorkshops(ctx, nowMs) {
-        const { farm, currentStars, ui, els, CAT, LOGIC } = ctx;
-        let totalTray = 0;
-        els.workshopPills.innerHTML = CAT.WORKSHOPS.map((wsSpec) => {
-            const ws = farm.workshops[wsSpec.id];
-            const trayCount = ws && ws.unlocked && Array.isArray(ws.readyTray) ? ws.readyTray.length : 0;
-            totalTray += trayCount;
-            const active = ui.activeWorkshop === wsSpec.id;
-            const locked = !ws || !ws.unlocked;
-            return `
-                <button type="button" class="ws-pill ${active ? 'active' : ''} ${locked ? 'locked' : ''}"
-                        data-ws-select="${wsSpec.id}" role="tab" aria-selected="${active ? 'true' : 'false'}">
-                    ${trayCount > 0 ? `<span class="ws-pill-badge">${trayCount}</span>` : ''}
-                    <img src="${assetUrl(wsSpec.sprite)}" alt="">
-                    <span>${escapeHtml(wsSpec.name.split(' ')[0])}</span>
+        const rem = Math.max(0, pen.readyAt - nowMs);
+        const isProducing = rem > 0;
+        const isReady = pen.readyCount > 0;
+        const feedRecipe = CAT.RECIPE_MAP[spec.feedId];
+        const haveFeed = (farm.barn && Number(farm.barn[spec.feedId])) || 0;
+        const needFeed = Math.max(1, pen.count);
+        const hasEnoughFeed = haveFeed >= needFeed;
+        const starCost = LOGIC.getStarInstantCost(rem);
+        const canFert = isProducing && !pen.fertilized && (farm.fertilizer > 0 || farm.coins >= CAT.CONSTANTS.FERTILIZER_COIN_COST);
+        const canAddAnimal = pen.count < spec.maxCount && farm.coins >= spec.extraAnimalCoinCost;
+
+        let primaryActionHtml = '';
+        if (isReady) {
+            primaryActionHtml = `
+                <button type="button" class="btn-primary-farm room-big-btn" data-room-collect-pen="${spec.id}">
+                    <img src="${assetUrl(spec.productSprite)}" alt="" class="btn-inline-sprite">
+                    Collect ${pen.readyCount} ${escapeHtml(spec.productName)} (+${spec.baseXp * pen.readyCount} XP)
                 </button>
             `;
-        }).join('');
-
-        if (totalTray > 0) {
-            els.badgeCraft.textContent = String(totalTray);
-            els.badgeCraft.classList.remove('hidden');
+        } else if (isProducing) {
+            primaryActionHtml = `
+                <div class="room-timer-banner">
+                    <span>Producing <strong>${pen.count} ${escapeHtml(spec.productName)}</strong> · Ready in <strong>${formatDuration(rem)}</strong></span>
+                </div>
+                <div class="room-action-row">
+                    <button type="button" class="btn-secondary-farm" data-pen-fert="${spec.id}" ${canFert ? '' : 'disabled'}>
+                        ${pen.fertilized ? 'Already Fertilized' : (farm.fertilizer > 0 ? 'Free Fert (-15m)' : `Fert -15m (${CAT.CONSTANTS.FERTILIZER_COIN_COST} 🪙)`)}
+                    </button>
+                    <button type="button" class="btn-star-farm" data-pen-instant="${spec.id}" ${currentStars >= starCost ? '' : 'disabled'}>
+                        Instant Finish (${starCost} ⭐)
+                    </button>
+                </div>
+            `;
         } else {
-            els.badgeCraft.classList.add('hidden');
+            primaryActionHtml = `
+                <div class="room-feed-row">
+                    <button type="button" class="btn-primary-farm room-big-btn" data-room-feed-pen="${spec.id}" ${hasEnoughFeed ? '' : 'disabled'}>
+                        <img src="${assetUrl(feedRecipe ? feedRecipe.sprite : 'feed-chicken.png')}" alt="" class="btn-inline-sprite">
+                        Feed ${escapeHtml(spec.name)} (${haveFeed}/${needFeed} ${escapeHtml(feedRecipe ? feedRecipe.name : 'Feed')})
+                    </button>
+                    ${!hasEnoughFeed ? `
+                        <button type="button" class="btn-secondary-farm" data-go-feed-mill="1">
+                            Go to Feed Mill →
+                        </button>
+                    ` : ''}
+                </div>
+            `;
         }
 
-        const spec = CAT.WORKSHOP_MAP[ui.activeWorkshop] || CAT.WORKSHOPS[0];
+        els.roomBody.innerHTML = `
+            <div class="room-two-col">
+                <div class="room-card room-pen-main">
+                    <div class="room-pen-hero">
+                        <img src="${assetUrl(isReady ? spec.readySprite : spec.idleSprite)}" alt="${escapeHtml(spec.name)}" class="room-pen-sprite">
+                        <div>
+                            <h2>${escapeHtml(spec.name)}</h2>
+                            <p class="room-meta-line">Capacity: <strong>${pen.count} / ${spec.maxCount} ${escapeHtml(spec.animalName)}s</strong></p>
+                            <p class="room-meta-line">Cycle: ${formatDuration(spec.cycleMs)} · Sells ${spec.productSell} Farm Coins each</p>
+                        </div>
+                    </div>
+                    <div class="room-primary-actions">${primaryActionHtml}</div>
+                    ${pen.count < spec.maxCount ? `
+                        <div class="room-upgrade-strip">
+                            <span>Expand herd for more ${escapeHtml(spec.productName)} per feeding:</span>
+                            <button type="button" class="btn-primary-farm" data-pen-add="${spec.id}" ${canAddAnimal ? '' : 'disabled'}>
+                                + Add ${escapeHtml(spec.animalName)} (${spec.extraAnimalCoinCost} Farm Coins)
+                            </button>
+                        </div>
+                    ` : '<div class="room-upgrade-strip"><span>Maximum herd capacity reached!</span></div>'}
+                </div>
+
+                <div class="room-card room-side-card">
+                    <h3>California Science Note</h3>
+                    <div class="room-fact-card">
+                        <img src="${assetUrl(spec.productSprite)}" alt="${escapeHtml(spec.productName)}" class="room-fact-img">
+                        <p>${escapeHtml(spec.fact)}</p>
+                    </div>
+                    <button type="button" class="btn-secondary-farm" data-speak-fact="${escapeHtml(`${spec.name}. ${spec.fact}`)}">
+                        🔊 Listen to Science Fact
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderWorkshopRoom(ctx, spec, nowMs) {
+        const { farm, currentStars, els, CAT, LOGIC } = ctx;
         const ws = farm.workshops[spec.id];
+        els.roomTitle.textContent = spec.name;
+        els.roomSubtitle.textContent = ws && ws.unlocked
+            ? `Queue ${ws.queue.length} / ${ws.slots} · Ready Tray: ${ws.readyTray.length}`
+            : `Locked Workshop · Unlocks at Farm Lv ${spec.unlockLv}`;
+        els.roomHeaderExtra.innerHTML = '';
+
         if (!ws || !ws.unlocked) {
             const canLevel = farm.level >= spec.unlockLv;
             const canAfford = farm.coins >= spec.coinCost;
-            els.workshopStage.innerHTML = `
-                <div class="ws-locked-card">
-                    <img src="${assetUrl(spec.sprite)}" alt="${escapeHtml(spec.name)}">
-                    <strong>${escapeHtml(spec.name)}</strong>
-                    <span>Unlocks at Farm Lv ${spec.unlockLv} · ${spec.coinCost} Farm Coins</span>
-                    <button type="button" class="btn-primary-farm" data-buy-ws="${spec.id}" ${canLevel && canAfford ? '' : 'disabled'}>
-                        Build ${escapeHtml(spec.name)} (${spec.coinCost})
+            els.roomBody.innerHTML = `
+                <div class="room-locked-card">
+                    <img src="${assetUrl(spec.sprite)}" alt="${escapeHtml(spec.name)}" class="room-locked-sprite">
+                    <h2>Build ${escapeHtml(spec.name)}</h2>
+                    <p class="room-locked-desc">Unlocks at <strong>Farm Level ${spec.unlockLv}</strong> · Cost: <strong>${spec.coinCost} Farm Coins</strong></p>
+                    <button type="button" class="btn-primary-farm room-big-btn" data-buy-ws="${spec.id}" ${canLevel && canAfford ? '' : 'disabled'}>
+                        Build ${escapeHtml(spec.name)} (${spec.coinCost} Farm Coins)
                     </button>
                 </div>
             `;
             return;
         }
 
-        let stageHtml = '';
+        let leftHtml = '';
         if (ws.readyTray.length > 0) {
             const icons = ws.readyTray.map((entry) => {
                 const rec = CAT.RECIPE_MAP[entry.recipeId];
                 return rec ? `<img src="${assetUrl(rec.sprite)}" alt="${escapeHtml(rec.name)}" title="${escapeHtml(rec.name)}">` : '';
             }).join('');
-            stageHtml += `
+            leftHtml += `
                 <div class="ws-tray-banner">
                     <div class="ws-tray-icons">${icons}</div>
                     <button type="button" class="btn-primary-farm" data-collect-ws="${spec.id}">
-                        Collect (${ws.readyTray.length})
+                        Collect Ready (${ws.readyTray.length})
                     </button>
                 </div>
             `;
@@ -429,7 +429,7 @@
             return `
                 <span class="ws-slot-chip ${idx === 0 ? 'active' : ''}">
                     <img src="${assetUrl(rec ? rec.sprite : 'crop-wheat.png')}" alt="">
-                    <span>${escapeHtml(rem)}</span>
+                    <span>${escapeHtml(rec ? rec.name : '')} · ${escapeHtml(rem)}</span>
                 </span>
             `;
         }).join('');
@@ -438,7 +438,7 @@
         if (ws.queue.length > 0) {
             const headRem = Math.max(0, ws.queue[0].readyAt - nowMs);
             const starCost = LOGIC.getStarInstantCost(headRem);
-            const fertLabel = farm.fertilizer > 0 ? 'Free Fert -15m' : `Fert -15m (${CAT.CONSTANTS.FERTILIZER_COIN_COST})`;
+            const fertLabel = farm.fertilizer > 0 ? 'Free Fert -15m' : `Fert -15m (${CAT.CONSTANTS.FERTILIZER_COIN_COST} 🪙)`;
             queueActionHtml = `
                 <div class="ws-queue-actions">
                     <button type="button" class="btn-secondary-farm" data-fert-ws="${spec.id}" ${ws.fertilized ? 'disabled' : ''}>
@@ -451,14 +451,14 @@
             `;
         }
 
-        stageHtml += `
+        leftHtml += `
             <div class="ws-queue-box">
                 <div class="ws-queue-head">
-                    <span>${escapeHtml(spec.name)} Queue (${ws.queue.length}/${ws.slots})</span>
-                    ${nextSlotCost ? `<button type="button" class="btn-star-farm" data-slot-ws="${spec.id}" ${currentStars >= nextSlotCost ? '' : 'disabled'}>+Slot (${nextSlotCost} ⭐)</button>` : '<span>Max Slots</span>'}
+                    <span>Crafting Queue (${ws.queue.length}/${ws.slots})</span>
+                    ${nextSlotCost ? `<button type="button" class="btn-star-farm" data-slot-ws="${spec.id}" ${currentStars >= nextSlotCost ? '' : 'disabled'}>+Slot (${nextSlotCost} ⭐)</button>` : '<span class="order-tag">Max Slots</span>'}
                 </div>
                 <div class="ws-queue-slots">
-                    ${queueChips || '<span class="section-mini-hint">Queue empty — pick a recipe below</span>'}
+                    ${queueChips || '<span class="section-mini-hint">Queue empty — pick a recipe on the right!</span>'}
                 </div>
                 ${queueActionHtml}
             </div>
@@ -494,11 +494,18 @@
             `;
         }).join('');
 
-        stageHtml += `<div class="recipe-list">${recipesHtml}</div>`;
-        els.workshopStage.innerHTML = stageHtml;
+        els.roomBody.innerHTML = `
+            <div class="room-two-col">
+                <div class="room-card">${leftHtml}</div>
+                <div class="room-card">
+                    <h3>Recipes</h3>
+                    <div class="recipe-list">${recipesHtml}</div>
+                </div>
+            </div>
+        `;
     }
 
-    function renderBarn(ctx) {
+    function renderBarnRoom(ctx) {
         const { farm, ui, els, CAT } = ctx;
         const entries = Object.entries(farm.barn || {})
             .filter(([, qty]) => Number(qty) > 0)
@@ -506,31 +513,136 @@
             .filter((item) => item.meta);
 
         const totalQty = entries.reduce((sum, e) => sum + e.qty, 0);
-        els.badgeBarn.textContent = String(totalQty);
+        els.roomTitle.textContent = 'Storage Barn';
+        els.roomSubtitle.textContent = `${totalQty} total item${totalQty === 1 ? '' : 's'} stored`;
+
+        const filters = [
+            ['all', 'All'],
+            ['crop', 'Crops'],
+            ['animal', 'Animals'],
+            ['crafted', 'Crafted'],
+            ['feed', 'Feed']
+        ];
+        els.roomHeaderExtra.innerHTML = `
+            <div class="barn-filters" role="group" aria-label="Storage Barn Filter">
+                ${filters.map(([key, label]) => `
+                    <button type="button" class="barn-filter ${ui.barnFilter === key ? 'active' : ''}" data-filter="${key}">${label}</button>
+                `).join('')}
+            </div>
+        `;
 
         const filtered = ui.barnFilter === 'all'
             ? entries
             : entries.filter((e) => e.meta.kind === ui.barnFilter);
 
         if (filtered.length === 0) {
-            els.barnList.innerHTML = '<div class="empty-state">No items in this Barn category yet. Harvest crops or collect products!</div>';
+            els.roomBody.innerHTML = '<div class="room-card"><div class="empty-state">No items in this Storage Barn category yet. Harvest crops or collect animal &amp; workshop goods!</div></div>';
             return;
         }
 
-        els.barnList.innerHTML = filtered.map((item) => `
-            <div class="barn-row">
-                <img src="${assetUrl(item.meta.sprite)}" alt="${escapeHtml(item.meta.name)}">
-                <div class="barn-row-info">
-                    <div class="barn-row-name">${escapeHtml(item.meta.name)} ×${item.qty}</div>
-                    <div class="barn-row-sub">Direct Sell: ${item.meta.baseSell} Farm Coins each</div>
-                </div>
-                ${item.meta.fact ? `<button type="button" class="info-fact-btn" data-fact-id="${item.id}" aria-label="Science fact about ${escapeHtml(item.meta.name)}" title="Science Fact">i</button>` : ''}
-                <div class="barn-sell-btns">
-                    <button type="button" class="btn-secondary-farm" data-sell-item="${item.id}" data-sell-qty="1">Sell 1</button>
-                    <button type="button" class="btn-primary-farm" data-sell-item="${item.id}" data-sell-qty="${item.qty}">Sell All</button>
-                </div>
+        els.roomBody.innerHTML = `
+            <div class="room-barn-grid">
+                ${filtered.map((item) => `
+                    <div class="barn-row room-barn-card">
+                        <img src="${assetUrl(item.meta.sprite)}" alt="${escapeHtml(item.meta.name)}">
+                        <div class="barn-row-info">
+                            <div class="barn-row-name">${escapeHtml(item.meta.name)} ×${item.qty}</div>
+                            <div class="barn-row-sub">Direct Sell: ${item.meta.baseSell} Farm Coins each</div>
+                        </div>
+                        ${item.meta.fact ? `<button type="button" class="info-fact-btn" data-fact-id="${item.id}" aria-label="Science fact about ${escapeHtml(item.meta.name)}" title="Science Fact">i</button>` : ''}
+                        <div class="barn-sell-btns">
+                            <button type="button" class="btn-secondary-farm" data-sell-item="${item.id}" data-sell-qty="1">Sell 1</button>
+                            <button type="button" class="btn-primary-farm" data-sell-item="${item.id}" data-sell-qty="${item.qty}">Sell All</button>
+                        </div>
+                    </div>
+                `).join('')}
             </div>
-        `).join('');
+        `;
+    }
+
+    function renderOrdersRoom(ctx, nowMs) {
+        const { farm, els, CAT } = ctx;
+        const slots = (farm.orders && Array.isArray(farm.orders.slots)) ? farm.orders.slots : [];
+        els.roomTitle.textContent = 'Order Board';
+        els.roomSubtitle.textContent = 'Deliver unlocked crops & goods for 1.3× Farm Coins & 2× XP (Daily Special: 1.5× Coins & 3× XP)';
+        els.roomHeaderExtra.innerHTML = '';
+
+        const cardsHtml = slots.map((slot, idx) => {
+            if (!slot || !Array.isArray(slot.items) || slot.items.length === 0) {
+                const rem = slot && slot.refreshReadyAt > nowMs ? formatDuration(slot.refreshReadyAt - nowMs) : 'Soon';
+                return `
+                    <div class="order-card cooling room-order-card">
+                        <strong>New Order Arriving</strong>
+                        <span>Fresh request in ${escapeHtml(rem)}</span>
+                    </div>
+                `;
+            }
+            const ready = canFulfillOrder(farm, slot);
+            const itemsHtml = slot.items.map((req) => {
+                const meta = CAT.ITEM_MAP[req.id] || { name: req.id, sprite: 'crop-wheat.png' };
+                const have = (farm.barn && Number(farm.barn[req.id])) || 0;
+                const met = have >= req.qty;
+                return `
+                    <span class="order-item-chip ${met ? 'met' : ''}">
+                        <img src="${assetUrl(meta.sprite)}" alt="${escapeHtml(meta.name)}">
+                        <span>${escapeHtml(meta.name)} ${have}/${req.qty}</span>
+                    </span>
+                `;
+            }).join('');
+
+            return `
+                <article class="order-card room-order-card ${slot.isDailySpecial ? 'special' : ''}">
+                    <div class="order-head">
+                        <span class="order-tag">${slot.isDailySpecial ? 'Daily Special (1.5×)' : `Order #${idx + 1}`}</span>
+                        <span class="order-rewards">
+                            <img src="${assetUrl('icon-coin.png')}" alt="">
+                            <span>+${slot.rewardCoins}</span>
+                            <span class="order-xp-chip">+${slot.rewardXp} XP</span>
+                        </span>
+                    </div>
+                    <div class="order-items">${itemsHtml}</div>
+                    <div class="order-actions">
+                        <button type="button" class="btn-primary-farm" data-deliver-order="${idx}" ${ready ? '' : 'disabled'}>
+                            Deliver Order
+                        </button>
+                        <button type="button" class="btn-secondary-farm" data-discard-order="${idx}" title="Free discard (15m refresh)">
+                            Discard
+                        </button>
+                    </div>
+                </article>
+            `;
+        }).join('');
+
+        els.roomBody.innerHTML = `<div class="room-orders-grid">${cardsHtml || '<div class="room-card"><div class="empty-state">Plant and harvest crops to unlock orders!</div></div>'}</div>`;
+    }
+
+    function renderRoomView(ctx, nowMs) {
+        const { ui, els, CAT } = ctx;
+        if (!els.roomView || !els.farmYardView) return;
+        const scene = ui.activeRoom;
+        if (!scene) {
+            els.roomView.classList.add('hidden');
+            els.farmYardView.classList.remove('hidden');
+            return;
+        }
+
+        els.farmYardView.classList.add('hidden');
+        els.roomView.classList.remove('hidden');
+        if (els.roomBg && scene.bg) {
+            els.roomBg.style.backgroundImage = `url('${assetUrl(scene.bg)}')`;
+        }
+
+        if (scene.archetype === 'animal') {
+            const spec = CAT.ANIMAL_MAP[scene.targetId];
+            if (spec) renderAnimalRoom(ctx, spec, nowMs);
+        } else if (scene.archetype === 'workshop') {
+            const spec = CAT.WORKSHOP_MAP[scene.targetId];
+            if (spec) renderWorkshopRoom(ctx, spec, nowMs);
+        } else if (scene.archetype === 'barn') {
+            renderBarnRoom(ctx);
+        } else if (scene.archetype === 'orders') {
+            renderOrdersRoom(ctx, nowMs);
+        }
     }
 
     function renderAlmanac(ctx) {
@@ -563,13 +675,10 @@
         getCropStageSprite,
         canFulfillOrder,
         renderHud,
-        renderYardDecor,
         renderToolbar,
         renderPlots,
-        renderAnimals,
-        renderOrders,
-        renderWorkshops,
-        renderBarn,
+        renderLandmarksA11y,
+        renderRoomView,
         renderAlmanac
     };
 })();

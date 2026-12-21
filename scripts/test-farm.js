@@ -8,6 +8,7 @@ const vm = require('vm');
 const rootDir = path.join(__dirname, '..');
 const catalogPath = path.join(rootDir, 'db', 'farm-catalog.js');
 const logicPath = path.join(rootDir, 'games', 'arcade-farm', 'logic.js');
+const routerPath = path.join(rootDir, 'games', 'arcade-farm', 'room-router.js');
 const profilePath = path.join(rootDir, 'shared', 'profile.js');
 const shellPath = path.join(rootDir, 'shared', 'game-shell.js');
 
@@ -147,6 +148,9 @@ function loadFarmEnv(options = {}) {
     if (options.loadLogic) {
         vm.runInContext(fs.readFileSync(logicPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/logic.js' });
     }
+    if (options.loadRouter) {
+        vm.runInContext(fs.readFileSync(routerPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/room-router.js' });
+    }
     let mockDom = null;
     if (options.loadShell) {
         mockDom = createMockDom();
@@ -159,6 +163,7 @@ function loadFarmEnv(options = {}) {
         ArcadeDB: sandbox.ArcadeDB,
         FARM_CATALOG: sandbox.ArcadeDB && sandbox.ArcadeDB.FARM_CATALOG,
         FarmLogic: sandbox.FarmLogic,
+        ArcadeFarmRoomRouter: sandbox.ArcadeFarmRoomRouter,
         ArcadeShell: sandbox.ArcadeShell,
         mockDom,
         localStorage
@@ -170,7 +175,7 @@ function test(name, fn) {
     tests.push({ name, fn });
 }
 
-test('FARM_CATALOG exposes exact locked counts and Star sink total (1,659 Stars)', () => {
+test('FARM_CATALOG exposes exact locked counts and Star sink total (1,839 Stars including Farm Tools)', () => {
     const { FARM_CATALOG } = loadFarmEnv();
     assert.ok(FARM_CATALOG, 'FARM_CATALOG must be attached to window.ArcadeDB');
 
@@ -179,15 +184,21 @@ test('FARM_CATALOG exposes exact locked counts and Star sink total (1,659 Stars)
     assert.strictEqual(FARM_CATALOG.SOIL_TIERS.length, 4, '4 soil tiers');
     assert.strictEqual(FARM_CATALOG.PLOTS.length, 18, '18 plots');
     assert.strictEqual(FARM_CATALOG.ANIMALS.length, 4, '4 animal pens');
+    assert.strictEqual(FARM_CATALOG.ANIMAL_MAP.cow.name, 'Cow Barn', 'Cow Animal Pen is presented as Cow Barn');
     assert.strictEqual(FARM_CATALOG.WORKSHOPS.length, 4, '4 workshops');
     assert.strictEqual(FARM_CATALOG.RECIPES.length, 17, '17 workshop recipes');
     assert.strictEqual(FARM_CATALOG.LEVEL_THRESHOLDS.length, 25, '25 farm levels');
     assert.strictEqual(FARM_CATALOG.DECOR_ITEMS.length, 13, '13 decor items');
     assert.strictEqual(FARM_CATALOG.BACKDROP_THEMES.length, 4, '4 backdrop themes');
     assert.strictEqual(FARM_CATALOG.NEIGHBORS.length, 2, '2 neighbor farms');
+    assert.ok(Array.isArray(FARM_CATALOG.FARM_TOOLS) && FARM_CATALOG.FARM_TOOLS.length === 3, '3 permanent Star-unlocked Farm Tools');
+    assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.sprinkler.starCost, 40, 'Irrigation Sprinkler costs 40 Stars');
+    assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.harvester.starCost, 60, 'Harvest Helper costs 60 Stars');
+    assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.ranchBell.starCost, 80, 'Ranch Bell costs 80 Stars');
+    assert.ok(FARM_CATALOG.ROOM_SCENES && Object.keys(FARM_CATALOG.ROOM_SCENES).length === 10, '10 unique Room View scenes');
     assert.ok(FARM_CATALOG.ALMANAC_FACTS.length >= 15, 'Almanac facts populated');
 
-    // Verify exact permanent Star sink total = 1,659 Stars
+    // Verify exact permanent Star sink total = 1,839 Stars (1,659 + 180 Farm Tools)
     const soilStarsPerPlot = FARM_CATALOG.SOIL_TIERS.reduce((sum, t) => sum + t.starCost, 0);
     assert.strictEqual(soilStarsPerPlot, 48, '8 + 15 + 25 = 48 Stars per plot');
     const totalSoilStars = soilStarsPerPlot * 18; // 864
@@ -197,6 +208,7 @@ test('FARM_CATALOG exposes exact locked counts and Star sink total (1,659 Stars)
     const workshopSlotStars = FARM_CATALOG.WORKSHOPS.length * FARM_CATALOG.WORKSHOP_SLOT_STAR_COSTS.reduce((s, c) => s + c, 0); // 120
     const themeStars = FARM_CATALOG.BACKDROP_THEMES.reduce((sum, t) => sum + (t.starCost || 0), 0); // 180
     const decorStars = FARM_CATALOG.DECOR_ITEMS.reduce((sum, d) => sum + (d.starCost || 0), 0); // 180
+    const toolStars = FARM_CATALOG.FARM_TOOLS.reduce((sum, t) => sum + (t.starCost || 0), 0); // 180
 
     assert.strictEqual(totalSoilStars, 864);
     assert.strictEqual(plotStars, 140);
@@ -205,10 +217,11 @@ test('FARM_CATALOG exposes exact locked counts and Star sink total (1,659 Stars)
     assert.strictEqual(workshopSlotStars, 120);
     assert.strictEqual(themeStars, 180);
     assert.strictEqual(decorStars, 180);
+    assert.strictEqual(toolStars, 180);
     assert.strictEqual(
-        totalSoilStars + plotStars + exoticStars + animalStars + workshopSlotStars + themeStars + decorStars,
-        1659,
-        'Permanent Star sinks must total exactly 1,659 Stars'
+        totalSoilStars + plotStars + exoticStars + animalStars + workshopSlotStars + themeStars + decorStars + toolStars,
+        1839,
+        'Permanent Star sinks must total exactly 1,839 Stars'
     );
 
     // Verify Coin plots 4..12 total = 7,450 Coins
@@ -867,6 +880,114 @@ test('ArcadeProfile hybrid mergeProfiles(), spendStarsForFarm(), getFarmReadySum
     const csv = ArcadeProfile.exportProfileCSV();
     assert.strictEqual(/\bfarm\b/i.test(csv), false, 'CSV export must not contain farm section');
     assert.strictEqual(/\bcoins\b/i.test(csv), false, 'CSV export must not contain coins');
+    assert.strictEqual(/\bsprinkler\b|\bharvester\b|\branchBell\b/i.test(csv), false, 'CSV export must not contain farm tools');
+});
+
+test('FarmLogic & ArcadeProfile Farm Tools: Lv1 defaults, Star unlocks, gated bulk/exterior actions, legacy normalization & monotonic merge', () => {
+    const { ArcadeProfile, FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const MIN = 60 * 1000;
+
+    // 1. Lv 1 defaults: all 3 tools locked
+    const farm = FarmLogic.createInitialFarm(T0);
+    assert.deepStrictEqual({ ...farm.tools }, { sprinkler: false, harvester: false, ranchBell: false });
+    assert.strictEqual(FarmLogic.hasTool(farm, 'sprinkler'), false);
+    assert.strictEqual(FarmLogic.hasTool(farm, 'harvester'), false);
+    assert.strictEqual(FarmLogic.hasTool(farm, 'ranchBell'), false);
+
+    // 2. Plant 2 wheat plots -> bulk Water All & Harvest All rejected while locked
+    FarmLogic.plantCrop(farm, 0, 'wheat', T0);
+    FarmLogic.plantCrop(farm, 1, 'wheat', T0);
+    const lockedWater = FarmLogic.waterAllPlots(farm, T0);
+    assert.strictEqual(lockedWater.ok, false);
+    assert.strictEqual(lockedWater.lockedTool, 'sprinkler');
+    assert.strictEqual(lockedWater.starCost, 40);
+
+    const lockedHarvest = FarmLogic.harvestAllPlots(farm, T0 + 10 * MIN);
+    assert.strictEqual(lockedHarvest.ok, false);
+    assert.strictEqual(lockedHarvest.lockedTool, 'harvester');
+    assert.strictEqual(lockedHarvest.starCost, 60);
+
+    // 3. Buy Irrigation Sprinkler (40 Stars): insufficient Stars rejected, valid purchase unlocks, duplicate rejected
+    assert.strictEqual(FarmLogic.buyFarmTool(farm, 'sprinkler', 39, T0).ok, false);
+    assert.strictEqual(FarmLogic.buyFarmTool(farm, 'nonexistent', 100, T0).ok, false);
+    const buySprinkler = FarmLogic.buyFarmTool(farm, 'sprinkler', 40, T0);
+    assert.strictEqual(buySprinkler.ok, true);
+    assert.strictEqual(buySprinkler.starCost, 40);
+    assert.strictEqual(farm.tools.sprinkler, true);
+    assert.strictEqual(FarmLogic.buyFarmTool(farm, 'sprinkler', 100, T0).ok, false, 'duplicate tool unlock rejected');
+
+    // Now Water All waters both unwatered growing plots
+    const waterAllRes = FarmLogic.waterAllPlots(farm, T0);
+    assert.strictEqual(waterAllRes.ok, true);
+    assert.strictEqual(waterAllRes.wateredCount, 2);
+    assert.strictEqual(farm.plots[0].watered, true);
+    assert.strictEqual(farm.plots[1].watered, true);
+
+    // 4. Buy Harvest Helper (60 Stars) -> Harvest All harvests both ready plots
+    const buyHarvester = FarmLogic.buyFarmTool(farm, 'harvester', 60, T0);
+    assert.strictEqual(buyHarvester.ok, true);
+    assert.strictEqual(buyHarvester.starCost, 60);
+    const harvestAllRes = FarmLogic.harvestAllPlots(farm, T0 + 10 * MIN);
+    assert.strictEqual(harvestAllRes.ok, true);
+    assert.strictEqual(harvestAllRes.harvestedCount, 2);
+    assert.strictEqual(farm.plots[0].cropId, null);
+    assert.strictEqual(farm.plots[1].cropId, null);
+
+    // 5. Ranch Bell (80 Stars) gates exterior 1-tap collection on Animal Pens & Workshops
+    farm.level = 5;
+    farm.coins = 2000;
+    farm.animals.chicken.unlocked = true;
+    farm.animals.chicken.count = 2;
+    farm.animals.chicken.readyCount = 2;
+    farm.workshops.feed_mill.unlocked = true;
+    farm.workshops.feed_mill.readyTray = [{ recipeId: 'chicken_feed', completedAt: T0 }];
+
+    const lockedBellPen = FarmLogic.collectExteriorReady(farm, 'animal', 'chicken', T0);
+    assert.strictEqual(lockedBellPen.ok, false);
+    assert.strictEqual(lockedBellPen.lockedTool, 'ranchBell');
+    assert.strictEqual(lockedBellPen.starCost, 80);
+
+    const lockedBellWs = FarmLogic.collectExteriorReady(farm, 'workshop', 'feed_mill', T0);
+    assert.strictEqual(lockedBellWs.ok, false);
+    assert.strictEqual(lockedBellWs.lockedTool, 'ranchBell');
+
+    const buyBell = FarmLogic.buyFarmTool(farm, 'ranchBell', 80, T0);
+    assert.strictEqual(buyBell.ok, true);
+    assert.strictEqual(buyBell.starCost, 80);
+
+    const extPen = FarmLogic.collectExteriorReady(farm, 'animal', 'chicken', T0);
+    assert.strictEqual(extPen.ok, true);
+    assert.strictEqual(extPen.collectedCount, 2);
+    assert.strictEqual(farm.barn.egg, 2);
+
+    const extWs = FarmLogic.collectExteriorReady(farm, 'workshop', 'feed_mill', T0);
+    assert.strictEqual(extWs.ok, true);
+    assert.strictEqual(extWs.collectedCount, 1);
+    assert.strictEqual(farm.barn.chicken_feed, 2);
+
+    // 6. ArcadeProfile: legacy profile missing farm.tools normalizes safely & merges monotonically via OR
+    const legacyFarm = ArcadeProfile.getFarmState();
+    delete legacyFarm.tools;
+    const saved = ArcadeProfile.saveFarmState(legacyFarm);
+    assert.deepStrictEqual({ ...saved.tools }, { sprinkler: false, harvester: false, ranchBell: false });
+
+    const localProf = ArcadeProfile.loadProfile();
+    localProf.updatedAt = '2026-12-21T10:00:00.000Z';
+    localProf.farm.updatedAt = '2026-12-21T10:00:00.000Z';
+    localProf.farm.tools = { sprinkler: true, harvester: false, ranchBell: false };
+
+    const remoteProf = JSON.parse(JSON.stringify(localProf));
+    remoteProf.updatedAt = '2026-12-21T12:00:00.000Z';
+    remoteProf.farm.updatedAt = '2026-12-21T12:00:00.000Z';
+    remoteProf.farm.tools = { sprinkler: false, harvester: true, ranchBell: true };
+
+    const merged = ArcadeProfile.mergeProfiles(localProf, remoteProf);
+    assert.deepStrictEqual(
+        { ...merged.farm.tools },
+        { sprinkler: true, harvester: true, ranchBell: true },
+        'farm.tools must merge monotonically via boolean OR'
+    );
 });
 
 test('ArcadeShell.renderFarmRewardBar() renders coins, bonuses, diminishing returns, practice drill, ready badge, and is idempotent', () => {
@@ -974,6 +1095,170 @@ test('Hub index.html renders Coin pill + Farm spotlight strip above filters, kee
     const reportHtml = hubHtml.slice(reportStart, reportEnd);
     assert.strictEqual(/arcade-farm|farm\s*coins|hub-coins/i.test(reportHtml), false, '#report-modal must contain zero Arcade Farm / Farm Coins metrics');
     assert.strictEqual(/arcade-farm|farm\s*coins/i.test(parentHtml), false, 'parent.html must contain zero Arcade Farm / Farm Coins metrics');
+});
+
+test('Living Ranch RoomRouter seam: 10 landmarks -> unique Room Views, Escape/Back + stopSpeech, Ranch Bell 1-tap Ready bubbles, locked toolbar & Neighbor Visit isolation', () => {
+    const { FARM_CATALOG, FarmLogic, ArcadeFarmRoomRouter } = loadFarmEnv({ loadLogic: true, loadRouter: true });
+    assert.ok(ArcadeFarmRoomRouter, 'ArcadeFarmRoomRouter must be attached to window');
+
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 12;
+    farm.coins = 5000;
+
+    // Unlock chicken pen (ready) and feed_mill (readyTray) while leaving cow pen locked
+    farm.animals.chicken.unlocked = true;
+    farm.animals.chicken.count = 2;
+    farm.animals.chicken.readyCount = 2;
+    farm.workshops.feed_mill.unlocked = true;
+    farm.workshops.feed_mill.readyTray = [{ recipeId: 'chicken_feed', completedAt: T0 }];
+
+    // 1. Layout covers 10 landmarks + 8 perimeter decor spots inside 1280x610
+    const layout = ArcadeFarmRoomRouter.computeYardLayout(1280, 610, FARM_CATALOG);
+    assert.strictEqual(layout.landmarks.length, 10, '10 Farm Yard building/board landmarks');
+    assert.strictEqual(layout.decorSpots.length, 8, '8 perimeter Scenic Decor spots');
+    layout.landmarks.forEach((lm) => {
+        assert.ok(lm.x >= 0 && lm.x + lm.w <= 1280, `landmark ${lm.id} within width`);
+        assert.ok(lm.y >= 0 && lm.y + lm.h <= 610, `landmark ${lm.id} within height`);
+    });
+
+    // Hit-testing finds every landmark & decor spot by center point
+    const storageLm = layout.landmarks.find((l) => l.sceneId === 'storage_barn');
+    assert.ok(storageLm, 'Storage Barn landmark present');
+    const hitBarn = ArcadeFarmRoomRouter.hitTestYard(storageLm.x + storageLm.w / 2, storageLm.y + storageLm.h / 2, layout, { farm, nowMs: T0 });
+    assert.strictEqual(hitBarn.kind, 'barn');
+    assert.strictEqual(hitBarn.targetId, 'storage_barn');
+
+    const decor0 = layout.decorSpots[0];
+    const hitDecor = ArcadeFarmRoomRouter.hitTestYard(decor0.x, decor0.y, layout, { farm, nowMs: T0 });
+    assert.strictEqual(hitDecor.kind, 'decor');
+    assert.strictEqual(hitDecor.slotIdx, 0);
+
+    // 2. Router opens all 10 unique Room Views, invokes stopSpeech on open/close/Escape
+    let speechStops = 0;
+    let openedRooms = [];
+    let closedCount = 0;
+    let exteriorCollections = [];
+    let upgradesOpened = [];
+    let decorOpened = [];
+    let neighborChanges = [];
+
+    const router = ArcadeFarmRoomRouter.create({
+        catalog: FARM_CATALOG,
+        logic: FarmLogic,
+        getFarm: () => farm,
+        getNow: () => T0,
+        onOpenRoom: (scene) => openedRooms.push(scene),
+        onCloseRoom: () => { closedCount++; },
+        onExteriorCollect: (res, kind, id) => exteriorCollections.push({ res, kind, id }),
+        onOpenUpgrades: (tab, toolId) => upgradesOpened.push({ tab, toolId }),
+        onOpenDecor: (slotIdx) => decorOpened.push(slotIdx),
+        onStopSpeech: () => { speechStops++; },
+        onNeighborVisitChange: (nId) => neighborChanges.push(nId)
+    });
+
+    const seenBgs = new Set();
+    const expectedLandmarks = [
+        ['animal', 'chicken', 'animal'],
+        ['animal', 'cow', 'animal'],
+        ['animal', 'bee', 'animal'],
+        ['animal', 'golden_duck', 'animal'],
+        ['workshop', 'feed_mill', 'workshop'],
+        ['workshop', 'dairy', 'workshop'],
+        ['workshop', 'bakery', 'workshop'],
+        ['workshop', 'juice_press', 'workshop'],
+        ['barn', 'storage_barn', 'barn'],
+        ['orders', 'order_board', 'orders']
+    ];
+    for (const [kind, targetId, archetype] of expectedLandmarks) {
+        const res = router.activateLandmark(kind, targetId);
+        assert.strictEqual(res.action, 'open_room');
+        assert.strictEqual(res.scene.archetype, archetype);
+        assert.ok(res.scene.bg.endsWith('.jpg'), `${targetId} uses compressed .jpg room background`);
+        seenBgs.add(res.scene.bg);
+        assert.strictEqual(router.getState().activeRoom.id, res.scene.id);
+    }
+    assert.strictEqual(seenBgs.size, 10, 'all 10 landmarks open unique room background scenes');
+
+    // Escape closes active room and invokes stopSpeech()
+    const stopsBeforeEsc = speechStops;
+    assert.strictEqual(router.handleEscape(), true);
+    assert.strictEqual(router.getState().activeRoom, null);
+    assert.strictEqual(closedCount, 1);
+    assert.ok(speechStops > stopsBeforeEsc, 'Escape from Room View invokes stopSpeech()');
+
+    // Locked Animal Pen (cow) reports locked=true when activated
+    const cowLocked = router.activateLandmark('animal', 'cow');
+    assert.strictEqual(cowLocked.action, 'open_room');
+    assert.strictEqual(cowLocked.locked, true);
+    router.closeRoom();
+
+    // Decor spot click routes to onOpenDecor(slotIdx)
+    const decorRes = router.activateLandmark('decor', 3);
+    assert.strictEqual(decorRes.action, 'open_decor');
+    assert.deepStrictEqual(decorOpened, [3]);
+
+    // 3. Ready bubble: while ranchBell is locked, opens Room View; once unlocked, collects immediately without opening room
+    const penBubbleLocked = router.activateLandmark('animal', 'chicken', { isReadyBubble: true });
+    assert.strictEqual(penBubbleLocked.action, 'open_room', 'locked ranchBell Ready bubble opens Animal Pen Room View');
+    router.closeRoom();
+
+    FarmLogic.buyFarmTool(farm, 'ranchBell', 100, T0);
+    const penBubbleUnlocked = router.activateLandmark('animal', 'chicken', { isReadyBubble: true });
+    assert.strictEqual(penBubbleUnlocked.action, 'exterior_collect');
+    assert.strictEqual(router.getState().activeRoom, null, 'ranchBell 1-tap collection does not open Room View');
+    assert.strictEqual(farm.barn.egg, 2);
+
+    const wsBubbleUnlocked = router.activateLandmark('workshop', 'feed_mill', { isReadyBubble: true });
+    assert.strictEqual(wsBubbleUnlocked.action, 'exterior_collect');
+    assert.strictEqual(router.getState().activeRoom, null);
+    assert.strictEqual(farm.barn.chicken_feed, 2);
+    assert.strictEqual(exteriorCollections.length, 2);
+
+    // 4. Locked toolbar bulk buttons open Upgrades -> Farm Tools tab
+    const waterLocked = router.activateToolbarBulk('sprinkler');
+    assert.strictEqual(waterLocked.action, 'open_upgrades');
+    assert.strictEqual(waterLocked.tab, 'tools');
+    const harvestLocked = router.activateToolbarBulk('harvester');
+    assert.strictEqual(harvestLocked.action, 'open_upgrades');
+    assert.strictEqual(upgradesOpened.length, 2);
+
+    FarmLogic.buyFarmTool(farm, 'sprinkler', 100, T0);
+    assert.strictEqual(router.activateToolbarBulk('sprinkler').action, 'execute_bulk');
+
+    // 5. Neighbor Farm visit mode isolates homestead landmarks & restores cleanly on Escape
+    router.enterNeighborVisit('rosa');
+    assert.strictEqual(router.getState().visitingNeighborId, 'rosa');
+    assert.strictEqual(
+        ArcadeFarmRoomRouter.hitTestYard(storageLm.x + storageLm.w / 2, storageLm.y + storageLm.h / 2, layout, { farm, nowMs: T0, visitingNeighborId: 'rosa' }),
+        null,
+        'homestead landmarks hidden during Neighbor Farm visit'
+    );
+    assert.strictEqual(router.activateLandmark('barn', 'storage_barn').action, 'ignored_neighbor_visit');
+    assert.strictEqual(router.handleEscape(), true);
+    assert.strictEqual(router.getState().visitingNeighborId, null);
+    assert.deepStrictEqual(neighborChanges, ['rosa', null]);
+});
+
+test('Arcade Farm index.html static parity: Living Ranch single-screen stage, Room View, HUD Almanac, Farm Tools tab, accessible landmarks, no Split Workbench', () => {
+    const farmHtml = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'index.html'), 'utf8');
+
+    // Old Split Ranch Workbench elements removed
+    assert.strictEqual(/class=["'][^"']*workbench-panel/.test(farmHtml), false, 'Split Ranch Workbench sidebar removed');
+    assert.strictEqual(/id=["']workbench-tabs["']/.test(farmHtml), false, 'Workbench tab bar removed');
+    assert.strictEqual(/class=["'][^"']*pasture-section/.test(farmHtml), false, 'Bottom Animal Pasture card strip removed');
+    assert.strictEqual(/id=["']animals-row["']/.test(farmHtml), false, 'Bottom #animals-row removed');
+    assert.strictEqual(/id=["']scenic-decor-layer["']/.test(farmHtml), false, 'Duplicate top #scenic-decor-layer DOM bar removed');
+
+    // New Living Ranch & Room View elements present
+    assert.ok(/id=["']ranch-stage["']/.test(farmHtml), 'Fixed single-screen #ranch-stage present');
+    assert.ok(/id=["']room-view["']/.test(farmHtml), 'Full-stage illustrated #room-view present');
+    assert.ok(/id=["']btn-back-to-yard["']/.test(farmHtml) && farmHtml.includes('Back to Farm Yard'), '← Back to Farm Yard control present');
+    assert.ok(/id=["']btn-almanac["']/.test(farmHtml), 'Dedicated HUD Almanac button present');
+    assert.ok(/id=["']almanac-modal["']/.test(farmHtml), 'Non-blocking Almanac modal present');
+    assert.ok(/data-upg-tab=["']tools["']/.test(farmHtml), 'Farm Tools tab present in Upgrades modal');
+    assert.ok(/id=["']yard-landmarks-a11y["']/.test(farmHtml), 'Accessible landmark controls container present');
+    assert.ok(/src=["']\.\/room-router\.js["']/.test(farmHtml), 'room-router.js script included');
 });
 
 (async () => {

@@ -3,13 +3,16 @@
 
     const CAT = window.ArcadeDB && window.ArcadeDB.FARM_CATALOG;
     const LOGIC = window.FarmLogic;
+    const ROUTER = window.ArcadeFarmRoomRouter;
     const PROFILE = window.ArcadeProfile;
     const AUDIO = window.ArcadeAudio;
     const SHELL = window.ArcadeShell;
     const VIEWS = window.ArcadeFarmViews;
     const MODALS = window.ArcadeFarmModals;
+    const FX = window.ArcadeFX || null;
+    const ISO_YARD = window.ArcadeFarmIsoYard || null;
 
-    if (!CAT || !LOGIC || !PROFILE || !AUDIO || !SHELL || !VIEWS || !MODALS) {
+    if (!CAT || !LOGIC || !ROUTER || !PROFILE || !AUDIO || !SHELL || !VIEWS || !MODALS) {
         return;
     }
 
@@ -35,15 +38,15 @@
     const sound = new AUDIO.BaseSoundManager(FARM_BGM_TRACKS, 'farm');
 
     const ui = {
-        activeTab: 'orders',
-        activeWorkshop: 'feed_mill',
+        activeRoom: null,
         barnFilter: 'all',
         almanacFilter: 'all',
         quickSeedId: 'wheat',
         seedTargetPlotIdx: null,
-        activePopover: null, // { type: 'plot'|'animal', id }
+        activePopover: null, // { type: 'plot', id }
         upgradesTab: 'plots',
         activeNeighbor: 'rosa',
+        visitingNeighborId: null,
         decorTab: 'decor',
         selectedDecorId: null,
         activeFact: null,
@@ -55,10 +58,21 @@
     const $ = (sel) => document.querySelector(sel);
     const els = {
         hubBtn: $('#hub-btn'),
+        graphicsToggle: $('#graphics-toggle'),
         bgmToggle: $('#bgm-toggle'),
         soundToggle: $('#sound-toggle'),
+        coinsPill: $('#hud-coins'),
+        isoCanvas: $('#farm-iso-canvas'),
         themeLabel: $('#farm-theme-label'),
         backdrop: $('#ranch-backdrop'),
+        farmYardView: $('#farm-yard-view'),
+        roomView: $('#room-view'),
+        roomBg: $('#room-bg'),
+        roomTitle: $('#room-title'),
+        roomSubtitle: $('#room-subtitle'),
+        roomHeaderExtra: $('#room-header-extra'),
+        roomBody: $('#room-body'),
+        btnBackToYard: $('#btn-back-to-yard'),
         levelBadge: $('#hud-level-badge'),
         xpTrack: $('#hud-xp-track'),
         xpFill: $('#hud-xp-fill'),
@@ -71,6 +85,7 @@
         btnNeighbors: $('#btn-neighbors'),
         badgeNeighbors: $('#badge-neighbors'),
         btnDecor: $('#btn-decor'),
+        btnAlmanac: $('#btn-almanac'),
         btnQuickSeed: $('#btn-quick-seed'),
         quickSeedImg: $('#quick-seed-img'),
         quickSeedName: $('#quick-seed-name'),
@@ -79,18 +94,16 @@
         btnWaterAll: $('#btn-water-all'),
         waterAllCount: $('#water-all-count'),
         yardStatus: $('#yard-status-chip'),
-        scenicDecorLayer: $('#scenic-decor-layer'),
+        yardToolbar: document.querySelector('.yard-toolbar'),
+        neighborVisitBar: $('#neighbor-visit-bar'),
+        neighborVisitPortrait: $('#neighbor-visit-portrait'),
+        neighborVisitTitle: $('#neighbor-visit-title'),
+        neighborVisitSub: $('#neighbor-visit-sub'),
+        neighborVisitProgress: $('#neighbor-visit-progress'),
+        btnExitVisit: $('#btn-exit-visit'),
         plotsGrid: $('#plots-grid'),
-        animalsRow: $('#animals-row'),
-        workbenchTabs: $('#workbench-tabs'),
-        badgeOrders: $('#badge-orders'),
-        badgeCraft: $('#badge-craft'),
-        badgeBarn: $('#badge-barn'),
-        ordersList: $('#orders-list'),
-        workshopPills: $('#workshop-pills'),
-        workshopStage: $('#workshop-stage'),
-        barnFilters: $('#barn-filters'),
-        barnList: $('#barn-list'),
+        yardLandmarksA11y: $('#yard-landmarks-a11y'),
+        almanacModal: $('#almanac-modal'),
         almanacFilters: $('#almanac-filters'),
         almanacList: $('#almanac-list'),
         seedPopover: $('#seed-popover'),
@@ -120,6 +133,7 @@
 
     let farm = null;
     let currentStars = 0;
+    let isoYard = null;
 
     function loadState() {
         const profile = PROFILE.loadProfile();
@@ -152,6 +166,11 @@
     }
 
     function spawnFloat(targetEl, text, variant = 'coin') {
+        if (FX && targetEl) {
+            const color = variant === 'coin' ? '#fef08a' : (variant === 'xp' ? '#86efac' : '#e0f2fe');
+            FX.floatAtElement(targetEl, text, { color });
+            return;
+        }
         if (!els.floatLayer || !targetEl) return;
         const rect = targetEl.getBoundingClientRect();
         const el = document.createElement('div');
@@ -166,6 +185,10 @@
     }
 
     function spawnWaterSplash(targetEl) {
+        if (FX && targetEl) {
+            FX.burstAtElement(targetEl, 'water', { count: 12 });
+            return;
+        }
         if (!els.floatLayer || !targetEl) return;
         const rect = targetEl.getBoundingClientRect();
         const el = document.createElement('div');
@@ -183,6 +206,19 @@
         if (res && res.leveledUp) {
             sound.playAction('farm_levelup');
             showToast(`Farm Level ${res.newLevel}! +${res.levelBonusCoins} Farm Coins`, true);
+            if (FX) {
+                if (els.levelBadge) {
+                    FX.react(els.levelBadge, 'pop');
+                    FX.burstAtElement(els.levelBadge, 'confetti', { count: 30 });
+                    FX.floatAtElement(els.levelBadge, `🎉 Level ${res.newLevel}!`, { color: '#fef08a' });
+                }
+                if (els.coinsPill) {
+                    FX.flyToTarget(els.levelBadge || els.isoCanvas, els.coinsPill, {
+                        iconSrc: VIEWS.assetUrl('icon-coin.png'),
+                        count: 5
+                    });
+                }
+            }
         }
     }
 
@@ -191,7 +227,8 @@
             || !els.actionPopover.classList.contains('hidden')
             || !els.upgradesModal.classList.contains('hidden')
             || !els.neighborsModal.classList.contains('hidden')
-            || !els.decorModal.classList.contains('hidden');
+            || !els.decorModal.classList.contains('hidden')
+            || (els.almanacModal && !els.almanacModal.classList.contains('hidden'));
     }
 
     function closeAllModals() {
@@ -200,6 +237,7 @@
         els.upgradesModal.classList.add('hidden');
         els.neighborsModal.classList.add('hidden');
         els.decorModal.classList.add('hidden');
+        if (els.almanacModal) els.almanacModal.classList.add('hidden');
         ui.seedTargetPlotIdx = null;
         ui.activePopover = null;
         ui.selectedDecorId = null;
@@ -210,6 +248,63 @@
         return { farm, currentStars, ui, els, CAT, LOGIC, PROFILE, sound, hasOpenModal, closeAllModals };
     }
 
+    // ---- Room View & Farm Yard Router Seam ----
+
+    const roomRouter = ROUTER.create({
+        catalog: CAT,
+        logic: LOGIC,
+        getFarm: () => farm,
+        getNow: () => Date.now(),
+        onStopSpeech: () => sound.stopSpeech(),
+        onOpenRoom(scene) {
+            ui.activeRoom = scene;
+            if (isoYard) isoYard.pause();
+            sound.playClick();
+            renderAll();
+            if (els.btnBackToYard) els.btnBackToYard.focus({ preventScroll: true });
+        },
+        onCloseRoom() {
+            ui.activeRoom = null;
+            sound.playClick();
+            if (isoYard && !ui.isPaused) isoYard.resume();
+            renderAll();
+        },
+        onExteriorCollect(res, kind, targetId) {
+            commitFarm();
+            sound.playAction(kind === 'animal' ? 'farm_animal' : 'farm_craft');
+            const pt = isoYard ? isoYard.getLandmarkScreenPoint(kind, targetId) : null;
+            const label = kind === 'animal'
+                ? `+${res.qty} ${CAT.ANIMAL_MAP[targetId].productName} (+${res.xpEarned} XP)`
+                : `+${res.collectedCount} Crafted (+${res.xpEarned} XP)`;
+            if (FX && pt) {
+                FX.burst(pt.x, pt.y, 'sparkle', { count: 18 });
+                FX.floatText(pt.x, pt.y - 16, label, { color: '#86efac' });
+            }
+            showToast(`Ranch Bell collected ${label}!`);
+            announceLevelUp(res);
+            renderAll();
+        },
+        onOpenUpgrades(tab) {
+            ui.upgradesTab = tab || 'tools';
+            MODALS.renderUpgradesModal(getCtx());
+            els.upgradesModal.classList.remove('hidden');
+            sound.playClick();
+        },
+        onOpenDecor(slotIdx) {
+            ui.decorTab = 'decor';
+            ui.selectedDecorId = null;
+            MODALS.renderDecorModal(getCtx());
+            els.decorModal.classList.remove('hidden');
+            sound.playClick();
+            const target = els.decorBody && els.decorBody.querySelector(`[data-decor-slot="${slotIdx}"]`);
+            if (target) target.focus();
+        },
+        onNeighborVisitChange(neighborId) {
+            ui.visitingNeighborId = neighborId;
+            renderAll();
+        }
+    });
+
     function renderAll() {
         const nowMs = Date.now();
         LOGIC.tickFarm(farm, nowMs, CAT);
@@ -217,13 +312,14 @@
         const ctx = getCtx();
         VIEWS.renderHud(ctx);
         VIEWS.renderToolbar(ctx, nowMs);
-        VIEWS.renderYardDecor(ctx);
         VIEWS.renderPlots(ctx, nowMs);
-        VIEWS.renderAnimals(ctx, nowMs);
-        VIEWS.renderOrders(ctx, nowMs);
-        VIEWS.renderWorkshops(ctx, nowMs);
-        VIEWS.renderBarn(ctx);
-        VIEWS.renderAlmanac(ctx);
+        VIEWS.renderLandmarksA11y(ctx, nowMs);
+        syncNeighborVisitView(nowMs);
+        VIEWS.renderRoomView(ctx, nowMs);
+        if (isoYard && !ui.activeRoom) isoYard.update(farm, nowMs);
+        if (els.almanacModal && !els.almanacModal.classList.contains('hidden')) {
+            VIEWS.renderAlmanac(ctx);
+        }
         if (!els.actionPopover.classList.contains('hidden')) {
             MODALS.renderActionPopover(ctx, nowMs);
         }
@@ -232,19 +328,89 @@
         }
     }
 
-    function switchWorkbenchTab(tabName) {
-        ui.activeTab = tabName;
-        sound.stopSpeech();
-        els.workbenchTabs.querySelectorAll('.wb-tab').forEach((btn) => {
-            const active = btn.dataset.tab === tabName;
-            btn.classList.toggle('active', active);
-            btn.setAttribute('aria-selected', active ? 'true' : 'false');
-        });
-        document.querySelectorAll('.wb-panel').forEach((panel) => {
-            const active = panel.id === `panel-${tabName}`;
-            panel.classList.toggle('active', active);
-            panel.hidden = !active;
-        });
+    function syncNeighborVisitView(nowMs) {
+        if (!ui.visitingNeighborId) {
+            if (els.yardToolbar) els.yardToolbar.classList.remove('hidden');
+            if (els.neighborVisitBar) els.neighborVisitBar.classList.add('hidden');
+            if (isoYard) isoYard.setVisitMode(null);
+            return;
+        }
+        const neighbor = CAT.NEIGHBOR_MAP[ui.visitingNeighborId];
+        if (!neighbor) {
+            roomRouter.exitNeighborVisit();
+            return;
+        }
+        const today = PROFILE.getLocalDateKey(new Date(nowMs || Date.now()));
+        const nStatus = LOGIC.getNeighborStatus(farm, today, CAT);
+        const st = nStatus.neighbors.find((x) => x.id === neighbor.id);
+        if (!st || !st.unlocked) {
+            roomRouter.exitNeighborVisit();
+            return;
+        }
+        if (els.yardToolbar) els.yardToolbar.classList.add('hidden');
+        if (els.neighborVisitBar) els.neighborVisitBar.classList.remove('hidden');
+        if (els.neighborVisitPortrait) els.neighborVisitPortrait.src = VIEWS.assetUrl(neighbor.portrait);
+        if (els.neighborVisitTitle) els.neighborVisitTitle.textContent = `Visiting ${neighbor.name}'s Farm`;
+        if (els.neighborVisitSub) {
+            els.neighborVisitSub.textContent = st.allDone
+                ? `"${neighbor.greeting}" — All chores done for today!`
+                : 'Click the glowing chore badges on the isometric plots to help!';
+        }
+        if (els.neighborVisitProgress) els.neighborVisitProgress.textContent = `${st.doneCount} / ${st.totalChores} Helped`;
+        if (els.backdrop && neighbor.backdrop) {
+            els.backdrop.style.backgroundImage = `url('${VIEWS.assetUrl(neighbor.backdrop)}')`;
+        }
+        if (isoYard) isoYard.setVisitMode({ neighbor, status: st });
+    }
+
+    function enterNeighborVisit(neighborId) {
+        const neighbor = CAT.NEIGHBOR_MAP[neighborId];
+        if (!neighbor) return;
+        closeAllModals();
+        roomRouter.enterNeighborVisit(neighbor.id);
+    }
+
+    function exitNeighborVisit() {
+        if (!ui.visitingNeighborId) return;
+        sound.playClick();
+        roomRouter.exitNeighborVisit();
+    }
+
+    function handleNeighborCanvasChore(choreIdx, pt) {
+        if (!ui.visitingNeighborId) return;
+        const nowMs = Date.now();
+        const today = PROFILE.getLocalDateKey(new Date(nowMs));
+        const res = LOGIC.doNeighborChore(farm, ui.visitingNeighborId, choreIdx, today, nowMs, CAT);
+        if (res.ok) {
+            commitFarm();
+            if (FX && pt) {
+                FX.burst(pt.x, pt.y, res.freeFertilizer > 0 ? 'confetti' : 'water', { count: res.freeFertilizer > 0 ? 28 : 16 });
+                FX.floatText(
+                    pt.x,
+                    pt.y - 16,
+                    res.freeFertilizer > 0 ? '+1 Free Fertilizer!' : `+${res.coinsEarned} 🪙 · +${res.xpEarned} XP`,
+                    { color: res.freeFertilizer > 0 ? '#86efac' : '#fef08a' }
+                );
+                if (els.coinsPill) {
+                    FX.flyToTarget(pt, els.coinsPill, {
+                        iconSrc: VIEWS.assetUrl(res.freeFertilizer > 0 ? 'icon-fertilizer.png' : 'icon-coin.png'),
+                        count: res.freeFertilizer > 0 ? 4 : 3
+                    });
+                }
+                if (els.neighborVisitPortrait) FX.react(els.neighborVisitPortrait, 'wobble');
+            }
+            if (res.freeFertilizer > 0) {
+                sound.playAction('farm_fertilize');
+                showToast('3/3 Neighbor Chores done! +1 Free Fertilizer earned!');
+            } else {
+                sound.playAction('farm_water');
+            }
+            announceLevelUp(res);
+            renderAll();
+        } else {
+            sound.playError();
+            if (res.reason) showToast(res.reason);
+        }
     }
 
     // ---- Farm Actions ----
@@ -301,7 +467,14 @@
             if (res.ok) {
                 commitFarm();
                 sound.playAction('farm_plant');
-                spawnFloat(btnEl, `-${res.costCoins} Farm Coins`, 'coin');
+                const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
+                if (FX && pt) {
+                    FX.burst(pt.x, pt.y, 'plant');
+                    FX.floatText(pt.x, pt.y - 12, `-${res.costCoins} 🪙`, { color: '#fef08a' });
+                } else {
+                    spawnFloat(btnEl, `-${res.costCoins} Farm Coins`, 'coin');
+                }
+                if (isoYard) isoYard.bouncePlot(plotIdx);
                 renderAll();
             } else {
                 ui.seedTargetPlotIdx = plotIdx;
@@ -318,13 +491,31 @@
                 commitFarm();
                 sound.playAction('farm_harvest');
                 const crop = CAT.CROP_MAP[res.cropId];
-                spawnFloat(
-                    btnEl,
-                    res.soilBonusCoins > 0
-                        ? `+${res.soilBonusCoins} Farm Coins Soil Bonus!`
-                        : `+1 ${crop.name} (+${res.xpEarned} XP)`,
-                    res.soilBonusCoins > 0 ? 'coin' : 'xp'
-                );
+                const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
+                if (FX && pt) {
+                    FX.burst(pt.x, pt.y, 'harvest');
+                    FX.floatText(
+                        pt.x,
+                        pt.y - 16,
+                        res.soilBonusCoins > 0 ? `+${res.soilBonusCoins} 🪙` : `+1 ${crop.name} (+${res.xpEarned} XP)`,
+                        { color: res.soilBonusCoins > 0 ? '#fef08a' : '#86efac' }
+                    );
+                    if (res.soilBonusCoins > 0 && els.coinsPill) {
+                        FX.flyToTarget(pt, els.coinsPill, {
+                            iconSrc: VIEWS.assetUrl('icon-coin.png'),
+                            count: 3
+                        });
+                    }
+                } else {
+                    spawnFloat(
+                        btnEl,
+                        res.soilBonusCoins > 0
+                            ? `+${res.soilBonusCoins} Farm Coins Soil Bonus!`
+                            : `+1 ${crop.name} (+${res.xpEarned} XP)`,
+                        res.soilBonusCoins > 0 ? 'coin' : 'xp'
+                    );
+                }
+                if (isoYard) isoYard.bouncePlot(plotIdx);
                 announceLevelUp(res);
                 renderAll();
             }
@@ -338,99 +529,48 @@
     }
 
     function handleHarvestAll() {
-        const nowMs = Date.now();
-        let harvested = 0;
-        let totalBonus = 0;
-        let lastLevelRes = null;
-        farm.plots.forEach((plot, idx) => {
-            if (plot && plot.unlocked && plot.cropId && nowMs >= plot.readyAt) {
-                const res = LOGIC.harvestPlot(farm, idx, nowMs, CAT);
-                if (res.ok) {
-                    harvested++;
-                    totalBonus += res.soilBonusCoins || 0;
-                    if (res.leveledUp) lastLevelRes = res;
-                }
-            }
-        });
-        if (harvested > 0) {
+        const route = roomRouter.activateToolbarBulk('harvester');
+        if (route.action !== 'execute_bulk') return;
+        const res = LOGIC.harvestAllPlots(farm, Date.now(), CAT);
+        if (res.ok) {
             commitFarm();
             sound.playAction('farm_harvest');
-            showToast(totalBonus > 0
-                ? `Harvested ${harvested} crops! (+${totalBonus} Soil Bonus Farm Coins)`
-                : `Harvested ${harvested} crop${harvested === 1 ? '' : 's'} into Barn!`);
-            if (lastLevelRes) announceLevelUp(lastLevelRes);
+            showToast(res.soilBonusCoins > 0
+                ? `Harvested ${res.harvestedCount} crops! (+${res.soilBonusCoins} Soil Bonus Farm Coins)`
+                : `Harvested ${res.harvestedCount} crop${res.harvestedCount === 1 ? '' : 's'} into Storage Barn!`);
+            if (FX && els.isoCanvas) {
+                FX.burstAtElement(els.isoCanvas, 'harvest', { count: 24 });
+                if (els.coinsPill) {
+                    FX.flyToTarget(els.isoCanvas, els.coinsPill, {
+                        iconSrc: VIEWS.assetUrl('icon-coin.png'),
+                        count: Math.min(5, res.harvestedCount + 1)
+                    });
+                }
+            }
+            announceLevelUp(res);
             renderAll();
         }
     }
 
     function handleWaterAll() {
-        const nowMs = Date.now();
-        const wateredIndices = [];
-        farm.plots.forEach((plot, idx) => {
-            if (plot && plot.unlocked && plot.cropId && !plot.watered && plot.readyAt > nowMs) {
-                const res = LOGIC.waterPlot(farm, idx, nowMs, CAT);
-                if (res.ok) wateredIndices.push(idx);
-            }
-        });
-        if (wateredIndices.length > 0) {
+        const route = roomRouter.activateToolbarBulk('sprinkler');
+        if (route.action !== 'execute_bulk') return;
+        const res = LOGIC.waterAllPlots(farm, Date.now(), CAT);
+        if (res.ok) {
             commitFarm();
             sound.playAction('farm_water');
-            showToast(`Watered ${wateredIndices.length} plot${wateredIndices.length === 1 ? '' : 's'} (-10% growth time)!`);
+            showToast(`Watered ${res.wateredCount} plot${res.wateredCount === 1 ? '' : 's'} (-10% growth time)!`);
             renderAll();
-            wateredIndices.forEach((idx) => {
-                const tile = els.plotsGrid.querySelector(`[data-plot-idx="${idx}"]`);
-                if (tile) spawnWaterSplash(tile);
+            res.wateredIndices.forEach((idx) => {
+                if (FX && isoYard) {
+                    const pt = isoYard.getPlotScreenPoint(idx);
+                    FX.burst(pt.x, pt.y, 'water', { count: 10 });
+                    isoYard.bouncePlot(idx);
+                } else {
+                    const tile = els.plotsGrid.querySelector(`[data-plot-idx="${idx}"]`);
+                    if (tile) spawnWaterSplash(tile);
+                }
             });
-        }
-    }
-
-    function handleAnimalClick(penId, btnEl) {
-        const nowMs = Date.now();
-        LOGIC.tickFarm(farm, nowMs, CAT);
-        const spec = CAT.ANIMAL_MAP[penId];
-        const pen = farm.animals[penId];
-        if (!spec || !pen) return;
-
-        if (!pen.unlocked) {
-            if (spendStarsAndCommit(() => LOGIC.buyAnimalPen(farm, penId, currentStars, nowMs, CAT))) {
-                sound.playAction('farm_animal');
-                showToast(`Built ${spec.name}!`);
-                renderAll();
-            }
-            return;
-        }
-
-        if (pen.readyCount > 0) {
-            const res = LOGIC.collectAnimalPen(farm, penId, nowMs, CAT);
-            if (res.ok) {
-                commitFarm();
-                sound.playAction('farm_animal');
-                spawnFloat(btnEl, `+${res.qty} ${spec.productName} (+${res.xpEarned} XP)`, 'xp');
-                announceLevelUp(res);
-                renderAll();
-            }
-            return;
-        }
-
-        if (pen.readyAt > nowMs) {
-            ui.activePopover = { type: 'animal', id: penId };
-            MODALS.renderActionPopover(getCtx(), nowMs);
-            els.actionPopover.classList.remove('hidden');
-            sound.playClick();
-            return;
-        }
-
-        const feedRes = LOGIC.feedAnimalPen(farm, penId, nowMs, CAT);
-        if (feedRes.ok) {
-            commitFarm();
-            sound.playAction('farm_animal');
-            spawnFloat(btnEl, `Fed ${spec.name}!`, 'xp');
-            renderAll();
-        } else {
-            ui.activePopover = { type: 'animal', id: penId };
-            MODALS.renderActionPopover(getCtx(), nowMs);
-            els.actionPopover.classList.remove('hidden');
-            sound.playClick();
         }
     }
 
@@ -445,6 +585,12 @@
 
     els.btnHarvestAll.addEventListener('click', handleHarvestAll);
     els.btnWaterAll.addEventListener('click', handleWaterAll);
+
+    if (els.btnBackToYard) {
+        els.btnBackToYard.addEventListener('click', () => {
+            roomRouter.closeRoom();
+        });
+    }
 
     els.btnUpgrades.addEventListener('click', () => {
         MODALS.renderUpgradesModal(getCtx());
@@ -469,17 +615,11 @@
         });
     }
 
-    if (els.scenicDecorLayer) {
-        els.scenicDecorLayer.addEventListener('click', (e) => {
-            const slotBtn = e.target.closest('[data-yard-decor-slot]');
-            if (!slotBtn) return;
-            ui.decorTab = 'decor';
-            ui.selectedDecorId = null;
-            MODALS.renderDecorModal(getCtx());
-            els.decorModal.classList.remove('hidden');
+    if (els.btnAlmanac && els.almanacModal) {
+        els.btnAlmanac.addEventListener('click', () => {
+            VIEWS.renderAlmanac(getCtx());
+            els.almanacModal.classList.remove('hidden');
             sound.playClick();
-            const target = els.decorBody.querySelector(`[data-decor-slot="${slotBtn.dataset.yardDecorSlot}"]`);
-            if (target) target.focus();
         });
     }
 
@@ -488,136 +628,207 @@
         if (tile) handlePlotClick(Number(tile.dataset.plotIdx), tile);
     });
 
-    els.animalsRow.addEventListener('click', (e) => {
-        const factBtn = e.target.closest('[data-fact-id]');
-        if (factBtn) {
-            e.stopPropagation();
-            MODALS.showFactTooltip(getCtx(), factBtn.dataset.factId);
+    if (els.yardLandmarksA11y) {
+        els.yardLandmarksA11y.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-lm-kind]');
+            if (!btn) return;
+            roomRouter.activateLandmark(btn.dataset.lmKind, btn.dataset.lmTarget);
+        });
+    }
+
+    // Room View Header & Body Delegated Events (all 4 archetypes)
+    if (els.roomHeaderExtra) {
+        els.roomHeaderExtra.addEventListener('click', (e) => {
+            const filterBtn = e.target.closest('[data-filter]');
+            if (!filterBtn) return;
+            ui.barnFilter = filterBtn.dataset.filter;
             sound.playClick();
-            return;
-        }
-        const card = e.target.closest('[data-pen-id]');
-        if (card) handleAnimalClick(card.dataset.penId, card);
-    });
+            VIEWS.renderRoomView(getCtx(), Date.now());
+        });
+    }
 
-    els.workbenchTabs.addEventListener('click', (e) => {
-        const tab = e.target.closest('.wb-tab');
-        if (!tab || !tab.dataset.tab) return;
-        switchWorkbenchTab(tab.dataset.tab);
-        sound.playClick();
-    });
-
-    els.ordersList.addEventListener('click', (e) => {
-        const deliverBtn = e.target.closest('[data-deliver-order]');
-        if (deliverBtn) {
-            const idx = Number(deliverBtn.dataset.deliverOrder);
+    if (els.roomBody) {
+        els.roomBody.addEventListener('click', (e) => {
             const nowMs = Date.now();
-            const res = LOGIC.fulfillOrder(farm, idx, nowMs, PROFILE.getLocalDateKey(new Date(nowMs)), CAT);
-            if (res.ok) {
-                commitFarm();
-                sound.playAction('farm_harvest');
-                spawnFloat(deliverBtn, `+${res.coinsEarned} Farm Coins · +${res.xpEarned} XP`, 'coin');
-                announceLevelUp(res);
-                renderAll();
+
+            // Animal Pen Room actions
+            const buyPenBtn = e.target.closest('[data-buy-pen]');
+            if (buyPenBtn) {
+                const penId = buyPenBtn.dataset.buyPen;
+                const spec = CAT.ANIMAL_MAP[penId];
+                if (spendStarsAndCommit(() => LOGIC.buyAnimalPen(farm, penId, currentStars, nowMs, CAT))) {
+                    sound.playAction('farm_animal');
+                    showToast(`Built ${spec.name}!`);
+                    if (FX) FX.burstAtElement(buyPenBtn, 'confetti', { count: 22 });
+                    renderAll();
+                }
+                return;
             }
-            return;
-        }
-        const discardBtn = e.target.closest('[data-discard-order]');
-        if (discardBtn) {
-            const res = LOGIC.discardOrder(farm, Number(discardBtn.dataset.discardOrder), Date.now(), CAT);
-            if (res.ok) {
-                commitFarm();
+            const collectPenBtn = e.target.closest('[data-room-collect-pen]');
+            if (collectPenBtn) {
+                const penId = collectPenBtn.dataset.roomCollectPen;
+                const spec = CAT.ANIMAL_MAP[penId];
+                const res = LOGIC.collectAnimalPen(farm, penId, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_animal');
+                    if (FX) {
+                        FX.burstAtElement(collectPenBtn, 'sparkle', { count: 18 });
+                        FX.floatAtElement(collectPenBtn, `+${res.qty} ${spec.productName} (+${res.xpEarned} XP)`, { color: '#86efac' });
+                    }
+                    announceLevelUp(res);
+                    renderAll();
+                }
+                return;
+            }
+            const feedPenBtn = e.target.closest('[data-room-feed-pen]');
+            if (feedPenBtn) {
+                const penId = feedPenBtn.dataset.roomFeedPen;
+                const spec = CAT.ANIMAL_MAP[penId];
+                if (applyActionResult(LOGIC.feedAnimalPen(farm, penId, nowMs, CAT), 'farm_animal', `Fed ${spec.name}!`)) {
+                    if (FX) FX.burstAtElement(feedPenBtn, 'plant', { count: 12 });
+                }
+                return;
+            }
+            if (e.target.closest('[data-go-feed-mill]')) {
+                roomRouter.openRoom('ws_feed_mill');
+                return;
+            }
+            const penFert = e.target.closest('[data-pen-fert]');
+            if (penFert) {
+                applyActionResult(LOGIC.fertilizeAnimalPen(farm, penFert.dataset.penFert, nowMs, CAT), 'farm_fertilize');
+                return;
+            }
+            const penInst = e.target.closest('[data-pen-instant]');
+            if (penInst) {
+                if (spendStarsAndCommit(() => LOGIC.instantFinishAnimalPen(farm, penInst.dataset.penInstant, nowMs, currentStars, CAT))) {
+                    sound.playAction('farm_animal');
+                    renderAll();
+                }
+                return;
+            }
+            const penAdd = e.target.closest('[data-pen-add]');
+            if (penAdd) {
+                const penId = penAdd.dataset.penAdd;
+                applyActionResult(LOGIC.buyExtraAnimal(farm, penId, nowMs, CAT), 'farm_animal', `Added another ${CAT.ANIMAL_MAP[penId].animalName}!`);
+                return;
+            }
+
+            // Workshop Room actions
+            const buyWsBtn = e.target.closest('[data-buy-ws]');
+            if (buyWsBtn) {
+                const wsId = buyWsBtn.dataset.buyWs;
+                applyActionResult(LOGIC.buyWorkshop(farm, wsId, nowMs, CAT), 'farm_craft', `Built ${CAT.WORKSHOP_MAP[wsId].name}!`);
+                return;
+            }
+            const collectWsBtn = e.target.closest('[data-collect-ws]');
+            if (collectWsBtn) {
+                const res = LOGIC.collectWorkshopTray(farm, collectWsBtn.dataset.collectWs, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_craft');
+                    if (FX) {
+                        FX.burstAtElement(collectWsBtn, 'sparkle', { count: 16 });
+                        FX.floatAtElement(collectWsBtn, `+${res.collectedCount} Crafted (+${res.xpEarned} XP)`, { color: '#86efac' });
+                    }
+                    announceLevelUp(res);
+                    renderAll();
+                }
+                return;
+            }
+            const slotWsBtn = e.target.closest('[data-slot-ws]');
+            if (slotWsBtn) {
+                const res = spendStarsAndCommit(() => LOGIC.upgradeWorkshopSlot(farm, slotWsBtn.dataset.slotWs, currentStars, nowMs, CAT));
+                if (res) {
+                    sound.playAction('farm_craft');
+                    showToast(`Expanded queue to ${res.slots} slots!`);
+                    renderAll();
+                }
+                return;
+            }
+            const fertWsBtn = e.target.closest('[data-fert-ws]');
+            if (fertWsBtn) {
+                applyActionResult(LOGIC.fertilizeWorkshop(farm, fertWsBtn.dataset.fertWs, nowMs, CAT), 'farm_fertilize');
+                return;
+            }
+            const instWsBtn = e.target.closest('[data-instant-ws]');
+            if (instWsBtn) {
+                if (spendStarsAndCommit(() => LOGIC.instantFinishWorkshop(farm, instWsBtn.dataset.instantWs, nowMs, currentStars, CAT))) {
+                    sound.playAction('farm_craft');
+                    renderAll();
+                }
+                return;
+            }
+            const craftBtn = e.target.closest('[data-craft-recipe]');
+            if (craftBtn) {
+                const recipe = CAT.RECIPE_MAP[craftBtn.dataset.craftRecipe];
+                if (recipe && applyActionResult(LOGIC.queueCraft(farm, recipe.workshopId, recipe.id, nowMs, CAT), 'farm_craft')) {
+                    if (FX) {
+                        FX.react(craftBtn, 'squish');
+                        FX.burstAtElement(craftBtn, 'dust', { count: 8 });
+                    }
+                }
+                return;
+            }
+
+            // Storage Barn Room actions
+            const factBtn = e.target.closest('[data-fact-id]');
+            if (factBtn) {
+                MODALS.showFactTooltip(getCtx(), factBtn.dataset.factId);
                 sound.playClick();
-                showToast('Order discarded — new request in 15m.');
-                renderAll();
+                return;
             }
-        }
-    });
-
-    els.workshopPills.addEventListener('click', (e) => {
-        const pill = e.target.closest('[data-ws-select]');
-        if (!pill) return;
-        ui.activeWorkshop = pill.dataset.wsSelect;
-        sound.playClick();
-        VIEWS.renderWorkshops(getCtx(), Date.now());
-    });
-
-    els.workshopStage.addEventListener('click', (e) => {
-        const nowMs = Date.now();
-        const buyBtn = e.target.closest('[data-buy-ws]');
-        if (buyBtn) {
-            const wsId = buyBtn.dataset.buyWs;
-            applyActionResult(LOGIC.buyWorkshop(farm, wsId, nowMs, CAT), 'farm_craft', `Built ${CAT.WORKSHOP_MAP[wsId].name}!`);
-            return;
-        }
-        const collectBtn = e.target.closest('[data-collect-ws]');
-        if (collectBtn) {
-            const res = LOGIC.collectWorkshopTray(farm, collectBtn.dataset.collectWs, nowMs, CAT);
-            if (res.ok) {
-                commitFarm();
-                sound.playAction('farm_craft');
-                spawnFloat(collectBtn, `+${res.collectedCount} Crafted (+${res.xpEarned} XP)`, 'xp');
-                announceLevelUp(res);
-                renderAll();
+            const sellBtn = e.target.closest('[data-sell-item]');
+            if (sellBtn) {
+                const res = LOGIC.sellFromBarn(farm, sellBtn.dataset.sellItem, Number(sellBtn.dataset.sellQty) || 1, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('coin');
+                    if (FX) {
+                        FX.burstAtElement(sellBtn, 'sparkle', { count: 10 });
+                        FX.floatAtElement(sellBtn, `+${res.coinsEarned} 🪙`, { color: '#fef08a' });
+                        if (els.coinsPill) {
+                            FX.flyToTarget(sellBtn, els.coinsPill, { iconSrc: VIEWS.assetUrl('icon-coin.png'), count: 2 });
+                        }
+                    }
+                    renderAll();
+                }
+                return;
             }
-            return;
-        }
-        const slotBtn = e.target.closest('[data-slot-ws]');
-        if (slotBtn) {
-            const res = spendStarsAndCommit(() => LOGIC.upgradeWorkshopSlot(farm, slotBtn.dataset.slotWs, currentStars, nowMs, CAT));
-            if (res) {
-                sound.playAction('farm_craft');
-                showToast(`Expanded queue to ${res.slots} slots!`);
-                renderAll();
-            }
-            return;
-        }
-        const fertBtn = e.target.closest('[data-fert-ws]');
-        if (fertBtn) {
-            applyActionResult(LOGIC.fertilizeWorkshop(farm, fertBtn.dataset.fertWs, nowMs, CAT), 'farm_fertilize');
-            return;
-        }
-        const instBtn = e.target.closest('[data-instant-ws]');
-        if (instBtn) {
-            if (spendStarsAndCommit(() => LOGIC.instantFinishWorkshop(farm, instBtn.dataset.instantWs, nowMs, currentStars, CAT))) {
-                sound.playAction('farm_craft');
-                renderAll();
-            }
-            return;
-        }
-        const craftBtn = e.target.closest('[data-craft-recipe]');
-        if (craftBtn) {
-            const recipe = CAT.RECIPE_MAP[craftBtn.dataset.craftRecipe];
-            if (recipe) applyActionResult(LOGIC.queueCraft(farm, recipe.workshopId, recipe.id, nowMs, CAT), 'farm_craft');
-        }
-    });
 
-    els.barnFilters.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-filter]');
-        if (!btn) return;
-        ui.barnFilter = btn.dataset.filter;
-        els.barnFilters.querySelectorAll('.barn-filter').forEach((b) => b.classList.toggle('active', b === btn));
-        sound.playClick();
-        VIEWS.renderBarn(getCtx());
-    });
-
-    els.barnList.addEventListener('click', (e) => {
-        const factBtn = e.target.closest('[data-fact-id]');
-        if (factBtn) {
-            MODALS.showFactTooltip(getCtx(), factBtn.dataset.factId);
-            sound.playClick();
-            return;
-        }
-        const btn = e.target.closest('[data-sell-item]');
-        if (!btn) return;
-        const res = LOGIC.sellFromBarn(farm, btn.dataset.sellItem, Number(btn.dataset.sellQty) || 1, Date.now(), CAT);
-        if (res.ok) {
-            commitFarm();
-            sound.playAction('coin');
-            spawnFloat(btn, `+${res.coinsEarned} Farm Coins`, 'coin');
-            renderAll();
-        }
-    });
+            // Order Board Room actions
+            const deliverBtn = e.target.closest('[data-deliver-order]');
+            if (deliverBtn) {
+                const idx = Number(deliverBtn.dataset.deliverOrder);
+                const res = LOGIC.fulfillOrder(farm, idx, nowMs, PROFILE.getLocalDateKey(new Date(nowMs)), CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_harvest');
+                    if (FX) {
+                        FX.burstAtElement(deliverBtn, 'confetti', { count: 22 });
+                        FX.floatAtElement(deliverBtn, `+${res.coinsEarned} 🪙 · +${res.xpEarned} XP`, { color: '#fef08a' });
+                        if (els.coinsPill) {
+                            FX.flyToTarget(deliverBtn, els.coinsPill, { iconSrc: VIEWS.assetUrl('icon-coin.png'), count: 4 });
+                        }
+                        if (els.levelBadge) FX.react(els.levelBadge, 'pop');
+                    }
+                    announceLevelUp(res);
+                    renderAll();
+                }
+                return;
+            }
+            const discardBtn = e.target.closest('[data-discard-order]');
+            if (discardBtn) {
+                const res = LOGIC.discardOrder(farm, Number(discardBtn.dataset.discardOrder), nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playClick();
+                    showToast('Order discarded — new request in 15m.');
+                    renderAll();
+                }
+            }
+        });
+    }
 
     if (els.almanacFilters) {
         els.almanacFilters.addEventListener('click', (e) => {
@@ -644,6 +855,10 @@
         });
     }
 
+    if (els.btnExitVisit) {
+        els.btnExitVisit.addEventListener('click', exitNeighborVisit);
+    }
+
     MODALS.bindModalEvents({
         getCtx,
         commitFarm,
@@ -654,8 +869,10 @@
         spawnWaterSplash,
         announceLevelUp,
         renderAll,
-        switchWorkbenchTab,
-        closeAllModals
+        openRoom: (sceneId) => roomRouter.openRoom(sceneId),
+        closeAllModals,
+        enterNeighborVisit,
+        bouncePlot: (idx) => { if (isoYard) isoYard.bouncePlot(idx); }
     });
 
     document.addEventListener('click', (e) => {
@@ -690,6 +907,11 @@
                 e.preventDefault();
                 e.stopPropagation();
                 MODALS.hideFactTooltip(getCtx());
+                return;
+            }
+            if (roomRouter.handleEscape()) {
+                e.preventDefault();
+                e.stopPropagation();
             }
             return;
         }
@@ -719,78 +941,19 @@
             return;
         }
 
-        if (hasOpenModal()) return;
-
-        if (active.dataset && active.dataset.yardDecorSlot !== undefined) {
-            const sIdx = Number(active.dataset.yardDecorSlot);
-            let target = null;
-            if (e.key === 'ArrowRight') target = els.scenicDecorLayer.querySelector(`[data-yard-decor-slot="${(sIdx + 1) % 8}"]`);
-            else if (e.key === 'ArrowLeft') target = els.scenicDecorLayer.querySelector(`[data-yard-decor-slot="${(sIdx + 7) % 8}"]`);
-            else if (e.key === 'ArrowDown') target = els.plotsGrid.querySelector(`[data-plot-idx="${Math.min(5, Math.floor(sIdx * 6 / 8))}"]`);
-            if (target) {
-                e.preventDefault();
-                target.focus();
-            }
-            return;
-        }
+        if (hasOpenModal() || ui.activeRoom) return;
 
         if (active.dataset && active.dataset.plotIdx !== undefined) {
             const idx = Number(active.dataset.plotIdx);
             let nextIdx = null;
             if (e.key === 'ArrowRight') nextIdx = (idx + 1) % 18;
             else if (e.key === 'ArrowLeft') nextIdx = (idx + 17) % 18;
-            else if (e.key === 'ArrowDown') {
-                if (idx >= 12) {
-                    const penEl = els.animalsRow.querySelector(`[data-pen-idx="${Math.min(3, Math.floor((idx - 12) * 4 / 6))}"]`);
-                    if (penEl) {
-                        e.preventDefault();
-                        penEl.focus();
-                    }
-                    return;
-                }
-                nextIdx = idx + 6;
-            } else if (e.key === 'ArrowUp') {
-                if (idx < 6) {
-                    const slotEl = els.scenicDecorLayer && els.scenicDecorLayer.querySelector(`[data-yard-decor-slot="${Math.min(7, Math.floor(idx * 8 / 6))}"]`);
-                    if (slotEl) {
-                        e.preventDefault();
-                        slotEl.focus();
-                    }
-                    return;
-                }
-                nextIdx = idx - 6;
-            }
+            else if (e.key === 'ArrowDown') nextIdx = (idx + 6) % 18;
+            else if (e.key === 'ArrowUp') nextIdx = (idx + 12) % 18;
             if (nextIdx !== null) {
                 e.preventDefault();
                 const target = els.plotsGrid.querySelector(`[data-plot-idx="${nextIdx}"]`);
                 if (target) target.focus();
-            }
-            return;
-        }
-
-        if (active.dataset && active.dataset.penIdx !== undefined) {
-            const pIdx = Number(active.dataset.penIdx);
-            let target = null;
-            if (e.key === 'ArrowRight') target = els.animalsRow.querySelector(`[data-pen-idx="${(pIdx + 1) % 4}"]`);
-            else if (e.key === 'ArrowLeft') target = els.animalsRow.querySelector(`[data-pen-idx="${(pIdx + 3) % 4}"]`);
-            else if (e.key === 'ArrowUp') target = els.plotsGrid.querySelector(`[data-plot-idx="${12 + Math.min(5, Math.floor(pIdx * 6 / 4))}"]`);
-            if (target) {
-                e.preventDefault();
-                target.focus();
-            }
-            return;
-        }
-
-        if (active.classList && active.classList.contains('wb-tab')) {
-            const tabs = Array.from(els.workbenchTabs.querySelectorAll('.wb-tab'));
-            const cur = tabs.indexOf(active);
-            if (cur >= 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-                e.preventDefault();
-                const next = tabs[(cur + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-                if (next) {
-                    switchWorkbenchTab(next.dataset.tab);
-                    next.focus();
-                }
             }
         }
     }, true);
@@ -844,6 +1007,8 @@
         }
         if (sound.bgmController) sound.bgmController.stop();
         sound.stopSpeech();
+        if (isoYard) isoYard.pause();
+        if (FX) FX.clear();
     }
 
     const shell = window.ArcadeShell.create({
@@ -854,6 +1019,8 @@
         onResume: () => {
             ui.isPaused = false;
             if (sound.bgmEnabled && sound.bgmController) sound.bgmController.start();
+            if (isoYard && !ui.activeRoom) isoYard.resume();
+            if (FX) FX.resume();
             startTicker();
             renderAll();
         },
@@ -864,9 +1031,56 @@
     window.addEventListener('beforeunload', () => {
         shell.clearAllTimers();
         teardown();
+        if (isoYard) isoYard.destroy();
     });
 
     // ---- Boot ----
+    if (FX && els.graphicsToggle) {
+        FX.bindToggle(els.graphicsToggle, { compact: true });
+    }
+    if (ISO_YARD && els.isoCanvas) {
+        isoYard = ISO_YARD.create({
+            canvas: els.isoCanvas,
+            CAT,
+            VIEWS,
+            ROUTER,
+            onPlotActivate(idx) {
+                handlePlotClick(idx, els.isoCanvas);
+            },
+            onLandmarkActivate(hit) {
+                roomRouter.activateLandmark(hit.kind, hit.targetId, { isReadyBubble: hit.isReadyBubble });
+            },
+            onLandmarkHover(hit) {
+                if (!hit || !els.yardStatus) return;
+                if (hit.kind === 'decor') {
+                    els.yardStatus.textContent = `Scenic Decor Spot #${hit.slotIdx + 1} — click to place or swap decor`;
+                } else if (hit.isReadyBubble && LOGIC.hasTool(farm, 'ranchBell')) {
+                    els.yardStatus.textContent = `${hit.landmark.label} Ready! Click bubble to collect in 1 tap (Ranch Bell)`;
+                } else {
+                    els.yardStatus.textContent = `Click to enter ${hit.landmark.label}`;
+                }
+            },
+            onNeighborChoreActivate(choreIdx, pt) {
+                handleNeighborCanvasChore(choreIdx, pt);
+            },
+            onPlotHover(idx) {
+                if (idx < 0 || !farm || !farm.plots[idx]) return;
+                const p = farm.plots[idx];
+                if (!p.unlocked) {
+                    els.yardStatus.textContent = `Plot ${idx + 1} locked — click to open Upgrades`;
+                } else if (!p.cropId) {
+                    const seed = CAT.CROP_MAP[ui.quickSeedId] || CAT.CROPS[0];
+                    els.yardStatus.textContent = `Empty ${p.soilTier} soil — click to plant ${seed.name}`;
+                } else {
+                    const crop = CAT.CROP_MAP[p.cropId];
+                    const rem = Math.max(0, p.readyAt - Date.now());
+                    els.yardStatus.textContent = rem === 0
+                        ? `${crop.name} Ready! Click to harvest`
+                        : `${crop.name} (${VIEWS.formatDuration(rem)}) — click for Water/Fertilizer`;
+                }
+            }
+        });
+    }
     loadState();
     sound.syncAudioButtons();
     sound.armAutoStart(() => !ui.isPaused);
