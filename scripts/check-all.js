@@ -146,7 +146,7 @@ if (fs.existsSync(farmAssetsValidator)) {
 }
 
 // 2b. Run ArcadeProfile, ArcadeShell, Cloud API, PERF-2, Pattern Factory, Smart Review, Standards Catalog, Farm, and Audio unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-fossil-miner.js', 'test-smart-review.js', 'test-farm.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js']) {
+for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-fossil-miner.js', 'test-smart-review.js', 'test-farm.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js', 'test-math-tanks.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });
@@ -220,8 +220,8 @@ if (!fs.existsSync(skillsPath)) {
         vm.createContext(sandbox);
         vm.runInContext(fs.readFileSync(skillsPath, 'utf8'), sandbox, { filename: 'shared/skills.js' });
         const skillsList = sandbox.ArcadeSkills && sandbox.ArcadeSkills.SKILLS;
-        if (!Array.isArray(skillsList) || skillsList.length !== 19) {
-            fail(`shared/skills.js: expected 19 canonical Skill Areas, found ${Array.isArray(skillsList) ? skillsList.length : 'invalid'}`);
+        if (!Array.isArray(skillsList) || skillsList.length !== 20) {
+            fail(`shared/skills.js: expected 20 canonical Skill Areas, found ${Array.isArray(skillsList) ? skillsList.length : 'invalid'}`);
         } else {
             skillsList.forEach((s) => {
                 if (!s || !s.id || canonicalSkillIds.has(s.id)) {

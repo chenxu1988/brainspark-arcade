@@ -26,10 +26,11 @@
         { id: 'us_navigator', icon: '🗺️', name: 'Cross-Country Navigator', desc: 'Complete a US 50 States & Capitals run' },
         { id: 'spelling_bee', icon: '🐝', name: 'Spelling Bee Champ', desc: 'Complete a Spelling Bee run' },
         { id: 'fossil_miner', icon: '⛏️', name: 'Master Excavator', desc: 'Complete a Fossil Miner 5-stage expedition' },
+        { id: 'math_tanks', icon: '🛡️', name: 'Tank Commander', desc: 'Complete a Math Tanks mission' },
         { id: 'streak_3', icon: '🔥', name: '3-Day Streak', desc: 'Play on 3 consecutive days' },
         { id: 'streak_7', icon: '⚡', name: '7-Day Streak', desc: 'Play on 7 consecutive days' },
         { id: 'daily_hero', icon: '🌟', name: 'Daily Hero', desc: 'Complete all 3 Daily Quests in one day' },
-        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 14 Arcade games' },
+        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 15 Arcade games' },
         { id: 'mastery_8', icon: '🏅', name: 'Mastery Collector', desc: 'Earn 8+ grade mastery medals across games' }
     ];
 
@@ -134,8 +135,8 @@
 
     const DAILY_QUEST_REWARD = 2;
     const DAILY_CHEST_BONUS = 3;
-    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'fossil_miner', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee'];
-    const SMART_REVIEW_GAMES = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'fossil_miner', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee'];
+    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'fossil_miner', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee', 'math_tanks'];
+    const SMART_REVIEW_GAMES = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'fossil_miner', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee', 'math_tanks'];
     const SMART_REVIEW_SET = new Set(SMART_REVIEW_GAMES);
 
     const DAILY_QUEST_POOLS = {
@@ -153,7 +154,8 @@
             { id: 'math_life', slot: 1, subject: 'math', title: 'Time, Money & Area', desc: 'Complete a Time, Money & Area Dash run', targetGame: 'life_math', targetGames: ['life_math'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'math_logic', slot: 1, subject: 'math', title: 'Pattern Factory Run', desc: 'Complete a Pattern Factory run', targetGame: 'logic_patterns', targetGames: ['logic_patterns'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'math_star_market', slot: 1, subject: 'math', title: 'Star Market Shift', desc: 'Complete a Star Market shift', targetGame: 'star_market', targetGames: ['star_market'], minAcc: 0, reward: DAILY_QUEST_REWARD },
-            { id: 'math_acc_85', slot: 1, subject: 'math', title: 'Math Accuracy Star', desc: 'Finish any Math game with 85%+ accuracy', targetGame: null, targetGames: ['astro_math', 'fraction_dash', 'life_math', 'logic_patterns', 'star_market'], minAcc: 85, reward: DAILY_QUEST_REWARD }
+            { id: 'math_tanks', slot: 1, subject: 'math', title: 'Math Tanks Mission', desc: 'Complete a Math Tanks mission', targetGame: 'math_tanks', targetGames: ['math_tanks'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'math_acc_85', slot: 1, subject: 'math', title: 'Math Accuracy Star', desc: 'Finish any Math game with 85%+ accuracy', targetGame: null, targetGames: ['astro_math', 'fraction_dash', 'life_math', 'logic_patterns', 'star_market', 'math_tanks'], minAcc: 85, reward: DAILY_QUEST_REWARD }
         ],
         2: [
             { id: 'stem_science', slot: 2, subject: 'stem', title: 'Science Expedition', desc: 'Complete a Science Explorer run', targetGame: 'science_explorer', targetGames: ['science_explorer'], minAcc: 0, reward: DAILY_QUEST_REWARD },

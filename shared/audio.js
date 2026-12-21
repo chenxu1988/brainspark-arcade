@@ -1320,6 +1320,38 @@
                         this._playNote({ freq: f * 2, duration: 0.16, type: 'sine', volume: 0.032, delay: d + 0.015 });
                     });
                     break;
+                case 'tank_fire':
+                    // Crisp retro cartoon cannon pop
+                    this._playNote({ freq: this._jitter(420, 0.05), endFreq: 130, duration: 0.09, type: 'triangle', volume: 0.075, filterFreq: 1800 });
+                    this._playNoiseBurst({ duration: 0.045, filterType: 'bandpass', startFreq: 1100, endFreq: 420, q: 1.4, volume: 0.045 });
+                    break;
+                case 'tank_brick':
+                    // Soft masonry tap/crumble
+                    this._playNote({ freq: this._jitter(190, 0.06), endFreq: 75, duration: 0.09, type: 'triangle', volume: 0.08, filterFreq: 720 });
+                    this._playNoiseBurst({ duration: 0.08, filterType: 'lowpass', startFreq: 680, endFreq: 180, q: 1.0, volume: 0.065 });
+                    break;
+                case 'tank_steel':
+                    // Bright metallic clang
+                    this._playNote({ freq: this._jitter(980, 0.03), endFreq: 740, duration: 0.10, type: 'triangle', volume: 0.065, filterFreq: 3600 });
+                    this._playNote({ freq: 1480, endFreq: 1120, duration: 0.08, type: 'sine', volume: 0.04, delay: 0.01 });
+                    break;
+                case 'tank_ricochet':
+                    // Non-violent playful metallic deflect boing
+                    this._playNote({ freq: 520, endFreq: 260, duration: 0.11, type: 'sine', volume: 0.075 });
+                    this._playNote({ freq: 780, endFreq: 1160, duration: 0.09, type: 'triangle', volume: 0.045, delay: 0.035, filterFreq: 2800 });
+                    break;
+                case 'tank_pop':
+                    // Celebratory non-violent cartoon pop + sparkle
+                    this._playNote({ freq: 340, endFreq: 860, duration: 0.085, type: 'sine', volume: 0.085 });
+                    this._playNote({ freq: 1046.5, duration: 0.13, type: 'triangle', volume: 0.06, delay: 0.04, filterFreq: 3600 });
+                    this._playNoiseBurst({ duration: 0.04, filterType: 'highpass', startFreq: 2400, endFreq: 1200, q: 1.0, volume: 0.03 });
+                    break;
+                case 'tank_powerup':
+                    // Classic 4-note arcade power-up arpeggio
+                    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+                        this._playNote({ freq: f, duration: 0.12, type: 'triangle', volume: 0.07, delay: idx * 0.05, filterFreq: 3400 });
+                    });
+                    break;
                 default:
                     this.playClick();
             }

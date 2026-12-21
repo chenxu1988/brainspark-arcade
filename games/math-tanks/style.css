@@ -1,0 +1,357 @@
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b1120;
+    color: #f8fafc;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+#game-container {
+    width: 100%;
+    height: 100vh;
+    max-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 14px 8px;
+    gap: 6px;
+    overflow: hidden;
+}
+
+#hud {
+    width: 100%;
+    max-width: 1040px;
+    height: 44px;
+    flex: 0 0 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 12px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 2px solid #334155;
+    border-radius: 12px;
+}
+
+.hud-left,
+.hud-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hud-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #1e293b;
+    border: 1px solid #475569;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.hud-powerup {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #0ea5e9;
+    color: #082f49;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.control-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.control-btn.active {
+    background: #0f766e;
+    color: #f0fdfa;
+    border-color: #14b8a6;
+}
+
+#mission-banner {
+    width: 100%;
+    max-width: 1040px;
+    height: 44px;
+    flex: 0 0 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 14px;
+    background: #111827;
+    border: 2px solid #f59e0b;
+    border-radius: 12px;
+}
+
+.stage-badge {
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: #1e293b;
+    color: #93c5fd;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+.mission-prompt {
+    flex: 1;
+    text-align: center;
+    color: #fde047;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.targets-left {
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: #1e293b;
+    color: #e2e8f0;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.speak-btn {
+    background: #1e293b;
+    color: #fde047;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+#arena-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#game-canvas {
+    width: auto;
+    height: 100%;
+    max-height: 528px;
+    max-width: 720px;
+    aspect-ratio: 720 / 528;
+    background: #0f172a;
+    border: 3px solid #334155;
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    display: block;
+}
+
+.coach-strip {
+    width: 100%;
+    max-width: 1040px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.coach-strip.good {
+    background: #064e3b;
+    border-color: #10b981;
+    color: #d1fae5;
+}
+
+.coach-strip.warn {
+    background: #78350f;
+    border-color: #f59e0b;
+    color: #fef3c7;
+}
+
+.tank-modal-card {
+    max-width: 560px;
+    width: 92%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.hero-thumb {
+    width: 88px;
+    height: 88px;
+    object-fit: contain;
+}
+
+.tank-title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 900;
+    color: #fde047;
+    letter-spacing: 0.04em;
+}
+
+.tank-subtitle {
+    margin: 0;
+    font-size: 14px;
+    color: #cbd5e1;
+    line-height: 1.45;
+}
+
+.menu-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.menu-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #94a3b8;
+    text-align: left;
+}
+
+.tank-select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.controls-hint {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    font-size: 12px;
+    color: #94a3b8;
+}
+
+.controls-hint kbd {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #f8fafc;
+    font-weight: 700;
+}
+
+.best-banner {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #fde047;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.end-stats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.end-stat {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.end-stat strong {
+    font-size: 16px;
+    color: #f8fafc;
+}
+
+.end-missed-wrap {
+    width: 100%;
+    text-align: left;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 10px;
+    max-height: 110px;
+    overflow-y: auto;
+}
+
+.end-missed-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: #fca5a5;
+    margin-bottom: 4px;
+}
+
+.end-missed-list {
+    font-size: 12px;
+    color: #cbd5e1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.hidden {
+    display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}

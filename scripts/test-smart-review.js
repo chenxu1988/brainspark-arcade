@@ -411,21 +411,25 @@ test('life_math: HTML banner, no Clock/Coins/Area key collisions, meta + legacy 
     assert.ok(!remainingKeys.includes('clock'), 'legacy Clock key should be cleared');
 });
 
-test('hub & profile parity: SMART_REVIEW_GAMES covers all 9 games and matches index.html PRACTICE_GAME_MAP', () => {
+test('hub & profile parity: SMART_REVIEW_GAMES covers all games including math_tanks and matches index.html PRACTICE_GAME_MAP & QUEST_GAME_META', () => {
     const { ArcadeProfile } = loadGameHarness('games/astro-math/game.js');
-    const all9 = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns'];
+    const allGames = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'math_tanks'];
     const supported = Array.from(ArcadeProfile.SMART_REVIEW_GAMES || []);
-    for (const id of all9) {
+    for (const id of allGames) {
         assert.ok(supported.includes(id), `SMART_REVIEW_GAMES missing ${id}`);
     }
 
     const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
     const mapMatch = indexHtml.match(/const\s+PRACTICE_GAME_MAP\s*=\s*\{([\s\S]*?)\};/);
     assert.ok(mapMatch, 'index.html missing PRACTICE_GAME_MAP');
-    for (const id of all9) {
+    for (const id of allGames) {
         const entryRe = new RegExp(`\\b${id}\\s*:\\s*\\{[^}]*\\?practice=missed`);
         assert.ok(entryRe.test(mapMatch[1]), `index.html PRACTICE_GAME_MAP missing ?practice=missed entry for ${id}`);
     }
+    const questMatch = indexHtml.match(/const\s+QUEST_GAME_META\s*=\s*\{([\s\S]*?)\};/);
+    assert.ok(questMatch && /\bmath_tanks\s*:/.test(questMatch[1]), 'index.html QUEST_GAME_META missing math_tanks');
+    assert.ok(/data-game-id="math_tanks"/.test(indexHtml), 'index.html missing Math Tanks hub card');
+    assert.ok(/assets\/math-tanks-hero\.png/.test(indexHtml), 'index.html missing assets/math-tanks-hero.png on Math Tanks hub card');
 });
 
 let passed = 0;
