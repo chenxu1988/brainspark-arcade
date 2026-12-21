@@ -12,7 +12,7 @@ Deliver a zero-build, `file://`-safe LAUSD Grade 3–5 Math arcade game (**Math 
 
 - **REQ-1 (Core Tank Combat & Field-as-Answer Loop — `PLAT-1`, `PLAT-8`):**
   - Implement a top-down 4-way tank arena on a `15 × 11` grid (`48px` tiles, `720 × 528` logical canvas) where the player defends a **Star Base** (`★`) at `(7, 10)` wrapped in a 5-tile U-shaped destructible brick fortress.
-  - Support two **Field-as-Answer** wave types with **4 patrolling Answer Tanks** per wave (`0.8s` twinkling spawn telegraph at top 3 lanes before tanks become shootable):
+  - Support two **Field-as-Answer** wave types with **4 patrolling Answer Tanks** per wave (`0.8s` twinkling spawn telegraph at top-row spawn lanes before tanks become shootable):
     - **Single-Target Hunt:** `1` correct target + `3` plausible distractors (unknown factors, verbal expressions, mental volume). Hitting the correct tank pops it, dissolves remaining distractors, and advances the wave after `650ms`.
     - **Multi-Target Sweep:** `2` correct targets + `2` plausible distractors (factors, primes, polygons, angles, symmetry). HUD displays `Targets Left: 2/2`; clearing all correct targets dissolves remaining distractors and advances after `650ms`.
   - Keep Answer Tank badges visually uniform (neutral high-contrast pill styling) so color/shape never spoils correctness.

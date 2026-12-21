@@ -13,8 +13,8 @@ All pure arena simulation rules (grid collision, 14px auto-corner-snap, bullet/t
 
 | File | Action | Purpose |
 |------|--------|---------|
-| `db/standards-catalog.json` | Modify | Add `3.OA.4`, `3.OA.5`, `4.OA.4`, `4.MD.5`, `4.G.2`, `4.G.3`, `5.G.3`, `5.G.4` |
-| `shared/skills.js` | Modify | Add `math_geometry` as 20th canonical **Skill Area** (`3.G.1`, `4.G.1–3`, `4.MD.5`, `5.G.3–4`); add `'math_tanks'` to covered Math skills |
+| `db/standards-catalog.json`, `db/standards-catalog.js` | Modify | Add `3.OA.4`, `3.OA.5`, `4.OA.4`, `4.MD.5`, `4.G.2`, `4.G.3`, `5.G.3`, `5.G.4` |
+| `shared/skills.js`, `functions/api/_lib/analytics.js` | Modify | Add `math_geometry` as 20th canonical **Skill Area** (`3.G.1`, `4.G.1–3`, `4.MD.5`, `5.G.3–4`); add `'math_tanks'` to covered Math skills |
 | `db/math-tanks-bank.js` | Create | Hybrid seeded procedural **Curriculum Bank** (`window.ArcadeDB.MATH_TANKS_BANK`): `generateWave(grade, topic, seed, opts)`, `reconstruct(meta)`, static Geometry glyph specs, strict Grade 3/4/5 isolation, 1–4 char label cap |
 | `games/math-tanks/logic.js` | Create | Pure zero-DOM engine (`window.MathTanksLogic`): `15×11` stage maps, `14px` corner-snap physics, brick/steel/water/bush/base collision, Single-Target Hunt & Multi-Target Sweep rules, Power-Up timers, Commander Tank boss wave |
 | `games/math-tanks/index.html` | Create | `1280×720` zero-scroll DOM: `shared/ui.css` HUD (`🏠 Hub`, `⏸️ Pause`, Hearts, Base Shields, Streak, `Auto-Read`, `#fast-track-hud-badge`), Mission Banner + `🔊`, `720×528` `<canvas>`, Coach Strip, Start Menu (Grade/Topic/Mode), Pause & Victory/Defeat End modals (`2× 🏠 Back to Arcade Hub`, `MAIN MENU`, **Practice Drill**) |
@@ -26,7 +26,7 @@ All pure arena simulation rules (grid collision, 14px auto-corner-snap, bullet/t
 | `index.html` | Modify | Add **Math Tanks** Math Hub card (`assets/math-tanks-hero.png`), `?grade=3|4|5`, Smart Review wiring |
 | `scripts/validate-db.js` | Modify | Validate `MATH_TANKS_BANK` grade isolation, `standard`/`source`, label `<= 4` chars, zero duplicate choices, programmatic distractor unambiguity |
 | `scripts/test-math-tanks.js` | Create | Node unit tests for `MathTanksLogic` & `MATH_TANKS_BANK` (corner-snap, brick/water/steel, wave sweep/hunt, 1st-wrong ricochet vs 2nd-wrong Heart, Boss wave, `PLAT-7` Victory/Defeat) |
-| `scripts/check-all.js` | Modify | Update `SKILLS` count assertion (`19 -> 20`) and run `scripts/test-math-tanks.js` |
+| `scripts/check-all.js`, `scripts/test-{audio,perf2,profile,skills-profile,smart-review}.js` | Modify | Update `SKILLS` count assertion (`19 -> 20`), `15`-game parity checks, and run `scripts/test-math-tanks.js` |
 
 ## Prototype-Validated Feel Constants (`FEN-97` Variant B)
 
@@ -91,3 +91,11 @@ const ARENA_CONSTANTS = Object.freeze({
 - [x] `PLAT-7` `attempts >= 4` & `completed` Victory/Defeat integrity
 - [x] `PLAT-8` Non-blocking Coach Strip + `missedLog` + Smart Review + Practice Drill
 - [x] `PLAT-9` 7 transparent RGBA `.png` sprites (`<= 450 KB` total, zero emoji placeholders)
+
+## Post-Review Decisions
+
+1. **4-Column Top-Row Spawn (`SPAWN_COLS = [1, 5, 9, 13]`):** Accepted over 3 lanes so all 4 Answer Tanks appear simultaneously without spawn overlap during the `0.8s` twinkling telegraph; `REQ-1` reconciled.
+2. **Repo-Wide Parity File Map Reconciliation:** Kept `db/standards-catalog.js`, `functions/api/_lib/analytics.js`, and existing test harness updates (`scripts/test-{audio,perf2,profile,skills-profile,smart-review}.js`) for 20-skill / 15-game parity and added them to the File Map.
+3. **`drawGeometryGlyph` Switch in `games/math-tanks/game.js` (Accept As-Is):** Kept inline to preserve `PLAT-1` zero-build minimal `<script>` loading; defer extraction unless a second geometry game reuses the vector glyphs.
+4. **ADR `0008` Recorded:** Added [ADR 0008](../../docs/adr/0008-math-tanks-field-as-answer-and-procedural-bank.md) (numbered `0008` to avoid colliding with `0007` on `master`).
+5. **Branch Integration Boundary:** Keep `feat/FEN-113-math-tanks` isolated from uncommitted `master` WIP (`assets/audio/bgm-farm.mp3`, `specs/visual-fx-polish/`); full `check-all.js` exit `0` completes once merged with `master`'s committed `bgm-farm.mp3`.
