@@ -622,20 +622,39 @@
         }
 
         if (tile === TILE.BUSH) {
-            ctx.fillStyle = 'rgba(22, 101, 52, 0.78)';
-            ctx.fillRect(x + 2, y + 2, t - 4, t - 4);
-            ctx.fillStyle = 'rgba(34, 197, 94, 0.45)';
-            ctx.fillRect(x + 8, y + 8, t - 16, t - 16);
+            if (sprites.tiles._ready) {
+                ctx.save();
+                ctx.globalAlpha = 0.88;
+                ctx.drawImage(sprites.tiles, 192, 0, 64, 64, x, y, t, t);
+                ctx.restore();
+            } else {
+                ctx.fillStyle = 'rgba(22, 101, 52, 0.78)';
+                ctx.fillRect(x + 2, y + 2, t - 4, t - 4);
+                ctx.fillStyle = 'rgba(34, 197, 94, 0.45)';
+                ctx.fillRect(x + 8, y + 8, t - 16, t - 16);
+            }
             return;
         }
 
         if (sprites.tiles._ready) {
             let sx = 0;
-            if (tile === TILE.BRICK) sx = 0;
-            else if (tile === TILE.BRICK_DAMAGED) sx = 64;
-            else if (tile === TILE.STEEL) sx = 128;
-            else if (tile === TILE.WATER) sx = 192;
+            if (tile === TILE.BRICK || tile === TILE.BRICK_DAMAGED) sx = 0;
+            else if (tile === TILE.STEEL) sx = 64;
+            else if (tile === TILE.WATER) sx = 128;
             ctx.drawImage(sprites.tiles, sx, 0, 64, 64, x, y, t, t);
+            if (tile === TILE.BRICK_DAMAGED) {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+                ctx.fillRect(x, y, t, t);
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(x + 8, y + 10);
+                ctx.lineTo(x + 22, y + 24);
+                ctx.lineTo(x + 14, y + 38);
+                ctx.moveTo(x + 34, y + 12);
+                ctx.lineTo(x + 26, y + 28);
+                ctx.stroke();
+            }
             return;
         }
 
@@ -690,6 +709,22 @@
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, 0, w, h);
 
+        // Subtle 48px lane grid
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let c = 1; c < C.cols; c++) {
+            const gx = c * C.tilePx + 0.5;
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, h);
+        }
+        for (let r = 1; r < C.rows; r++) {
+            const gy = r * C.tilePx + 0.5;
+            ctx.moveTo(0, gy);
+            ctx.lineTo(w, gy);
+        }
+        ctx.stroke();
+
         // 1. Base & solid terrain (below tanks)
         for (let r = 0; r < C.rows; r++) {
             for (let c = 0; c < C.cols; c++) {
@@ -712,7 +747,7 @@
         // 3. Player tank
         const blink = g.player.invulnTimer > 0 && Math.floor(g.player.invulnTimer * 12) % 2 === 0;
         if (!blink) {
-            drawRotatedSprite(sprites.player, g.player.x, g.player.y, 42, g.player.dir, '#22c55e');
+            drawRotatedSprite(sprites.player, g.player.x, g.player.y, 44, g.player.dir, '#22c55e');
         }
 
         // 4. Enemy tanks
@@ -736,7 +771,7 @@
                 ctx.restore();
             } else {
                 const spr = e.isBoss ? sprites.boss : sprites.enemy;
-                const sz = e.isBoss ? 48 : 40;
+                const sz = e.isBoss ? 50 : 44;
                 drawRotatedSprite(spr, e.x, e.y, sz, e.dir, e.isBoss ? '#f43f5e' : '#ef4444');
             }
         }
@@ -766,12 +801,17 @@
             }
         }
 
-        // 7. Overhead Answer Tank Badges (above bush cover, clamped inside top edge)
+        // 7. Overhead Answer Tank Badges (above bush cover, flip below tank if near top edge)
         for (let i = 0; i < g.enemies.length; i++) {
             const e = g.enemies[i];
             if (!e.alive) continue;
-            const bx = Math.max(28, Math.min(w - 28, e.x));
-            const by = Math.max(24, e.y - 28);
+            const halfW = e.glyph ? 20 : 24;
+            const halfH = e.glyph ? 20 : 12;
+            const offset = (e.isBoss ? 26 : 23) + halfH;
+            const bx = Math.max(halfW + 4, Math.min(w - halfW - 4, e.x));
+            const by = (e.y - offset < halfH + 2)
+                ? Math.min(h - halfH - 2, e.y + offset)
+                : (e.y - offset);
             const fill = e.wrongMarked ? '#cbd5e1' : '#f8fafc';
             if (e.glyph) {
                 drawRoundedPill(bx - 20, by - 20, 40, 40, 8, fill, '#0f172a');
@@ -789,7 +829,7 @@
                 ctx.font = 'bold 16px system-ui, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText('✗', bx + 16, by - 12);
+                ctx.fillText('✗', bx + halfW - 4, by - halfH + 8);
             }
         }
 
