@@ -15,12 +15,12 @@
 
     const FARM_BGM_TRACKS = {
         farm: {
-            src: '../../assets/audio/bgm-fraction.mp3',
-            volume: 0.22,
+            src: '../../assets/audio/bgm-farm.mp3',
+            volume: 0.24,
             bpm: 108,
             drums: false,
-            leadType: 'triangle',
-            bassType: 'sine',
+            leadWave: 'triangle',
+            bassWave: 'sine',
             lead: [
                 'C5', 'E5', 'G5', 'A5', 'G5', 'E5', 'D5', 'E5',
                 'F5', 'A5', 'G5', 'E5', 'D5', 'C5', null, null
@@ -796,21 +796,31 @@
     }, true);
 
     // ---- Audio Toggles ----
-    function syncAudioButtons() {
-        if (els.soundToggle) els.soundToggle.textContent = sound.soundEnabled ? '🔊' : '🔇';
-        if (els.bgmToggle) els.bgmToggle.textContent = sound.bgmEnabled ? '🎵' : '🔇';
-    }
-
     if (els.soundToggle) {
         els.soundToggle.addEventListener('click', () => {
-            sound.toggleSound();
-            syncAudioButtons();
+            sound.soundEnabled = !sound.soundEnabled;
+            sound.saveAudioPrefs();
+            sound.syncAudioButtons();
+            if (sound.soundEnabled) sound.playClick();
         });
     }
     if (els.bgmToggle) {
         els.bgmToggle.addEventListener('click', () => {
-            sound.toggleBGM();
-            syncAudioButtons();
+            if (sound.bgmEnabled && sound.bgmController && sound.bgmController.autoplayBlocked) {
+                sound.init();
+                sound.bgmController.start();
+                sound.syncAudioButtons();
+                return;
+            }
+            sound.bgmEnabled = !sound.bgmEnabled;
+            if (sound.bgmEnabled) {
+                sound.init();
+                if (!ui.isPaused && sound.bgmController) sound.bgmController.start();
+            } else if (sound.bgmController) {
+                sound.bgmController.stop();
+            }
+            sound.saveAudioPrefs();
+            sound.syncAudioButtons();
         });
     }
 
@@ -832,7 +842,7 @@
             shell.clearTimer(ui.toastTimer);
             ui.toastTimer = null;
         }
-        sound.stopBGM();
+        if (sound.bgmController) sound.bgmController.stop();
         sound.stopSpeech();
     }
 
@@ -843,7 +853,7 @@
         onPause: teardown,
         onResume: () => {
             ui.isPaused = false;
-            if (sound.bgmEnabled) sound.startBGM();
+            if (sound.bgmEnabled && sound.bgmController) sound.bgmController.start();
             startTicker();
             renderAll();
         },
@@ -858,7 +868,7 @@
 
     // ---- Boot ----
     loadState();
-    syncAudioButtons();
+    sound.syncAudioButtons();
     sound.armAutoStart(() => !ui.isPaused);
     renderAll();
     startTicker();
