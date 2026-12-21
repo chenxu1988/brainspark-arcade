@@ -136,6 +136,17 @@ if (dbRes.status !== 0) {
     console.log(dbRes.stdout.trim());
 }
 
+// 2a. Run Arcade Farm PLAT-9 asset hygiene validator
+const farmAssetsValidator = path.join(__dirname, 'validate-farm-assets.js');
+if (fs.existsSync(farmAssetsValidator)) {
+    const farmAssetRes = spawnSync(process.execPath, [farmAssetsValidator], { encoding: 'utf8' });
+    if (farmAssetRes.status !== 0) {
+        fail(`validate-farm-assets.js failed:\n${farmAssetRes.stderr || farmAssetRes.stdout}`);
+    } else if (farmAssetRes.stdout.trim()) {
+        console.log(farmAssetRes.stdout.trim());
+    }
+}
+
 // 2b. Run ArcadeProfile, ArcadeShell, Cloud API, PERF-2, Pattern Factory, Smart Review, Standards Catalog, and Audio unit test harnesses
 for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-fossil-miner.js', 'test-smart-review.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
