@@ -1,0 +1,596 @@
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const rootDir = path.join(__dirname, '..');
+const catalogPath = path.join(rootDir, 'db', 'farm-catalog.js');
+const logicPath = path.join(rootDir, 'games', 'arcade-farm', 'logic.js');
+const profilePath = path.join(rootDir, 'shared', 'profile.js');
+
+function loadFarmEnv(options = {}) {
+    const store = new Map();
+    const localStorage = {
+        getItem(k) { return store.has(k) ? store.get(k) : null; },
+        setItem(k, v) { store.set(k, String(v)); },
+        removeItem(k) { store.delete(k); },
+        clear() { store.clear(); }
+    };
+    const sandbox = {
+        localStorage,
+        location: { search: '', protocol: options.protocol || 'https:' },
+        URLSearchParams,
+        Promise,
+        Date,
+        Math,
+        Number,
+        String,
+        Boolean,
+        Array,
+        Object,
+        Map,
+        Set,
+        JSON,
+        Error,
+        TypeError,
+        console
+    };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+
+    if (fs.existsSync(profilePath)) {
+        vm.runInContext(fs.readFileSync(profilePath, 'utf8'), sandbox, { filename: 'shared/profile.js' });
+    }
+    if (options.loadCatalog !== false) {
+        vm.runInContext(fs.readFileSync(catalogPath, 'utf8'), sandbox, { filename: 'db/farm-catalog.js' });
+    }
+    if (options.loadLogic) {
+        vm.runInContext(fs.readFileSync(logicPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/logic.js' });
+    }
+
+    return {
+        ArcadeProfile: sandbox.ArcadeProfile,
+        ArcadeDB: sandbox.ArcadeDB,
+        FARM_CATALOG: sandbox.ArcadeDB && sandbox.ArcadeDB.FARM_CATALOG,
+        FarmLogic: sandbox.FarmLogic,
+        localStorage
+    };
+}
+
+const tests = [];
+function test(name, fn) {
+    tests.push({ name, fn });
+}
+
+test('FARM_CATALOG exposes exact locked counts and Star sink total (1,659 Stars)', () => {
+    const { FARM_CATALOG } = loadFarmEnv();
+    assert.ok(FARM_CATALOG, 'FARM_CATALOG must be attached to window.ArcadeDB');
+
+    assert.strictEqual(FARM_CATALOG.CROPS.length, 15, '15 crops total');
+    assert.strictEqual(FARM_CATALOG.CROPS.filter((c) => c.exotic).length, 3, '3 exotic crops');
+    assert.strictEqual(FARM_CATALOG.SOIL_TIERS.length, 4, '4 soil tiers');
+    assert.strictEqual(FARM_CATALOG.PLOTS.length, 18, '18 plots');
+    assert.strictEqual(FARM_CATALOG.ANIMALS.length, 4, '4 animal pens');
+    assert.strictEqual(FARM_CATALOG.WORKSHOPS.length, 4, '4 workshops');
+    assert.strictEqual(FARM_CATALOG.RECIPES.length, 17, '17 workshop recipes');
+    assert.strictEqual(FARM_CATALOG.LEVEL_THRESHOLDS.length, 25, '25 farm levels');
+    assert.strictEqual(FARM_CATALOG.DECOR_ITEMS.length, 13, '13 decor items');
+    assert.strictEqual(FARM_CATALOG.BACKDROP_THEMES.length, 4, '4 backdrop themes');
+    assert.strictEqual(FARM_CATALOG.NEIGHBORS.length, 2, '2 neighbor farms');
+    assert.ok(FARM_CATALOG.ALMANAC_FACTS.length >= 15, 'Almanac facts populated');
+
+    // Verify exact permanent Star sink total = 1,659 Stars
+    const soilStarsPerPlot = FARM_CATALOG.SOIL_TIERS.reduce((sum, t) => sum + t.starCost, 0);
+    assert.strictEqual(soilStarsPerPlot, 48, '8 + 15 + 25 = 48 Stars per plot');
+    const totalSoilStars = soilStarsPerPlot * 18; // 864
+    const plotStars = FARM_CATALOG.PLOTS.reduce((sum, p) => sum + (p.starCost || 0), 0); // 140
+    const exoticStars = FARM_CATALOG.CROPS.reduce((sum, c) => sum + (c.starUnlock || 0), 0); // 125
+    const animalStars = FARM_CATALOG.ANIMALS.reduce((sum, a) => sum + (a.starCost || 0), 0); // 50
+    const workshopSlotStars = FARM_CATALOG.WORKSHOPS.length * FARM_CATALOG.WORKSHOP_SLOT_STAR_COSTS.reduce((s, c) => s + c, 0); // 120
+    const themeStars = FARM_CATALOG.BACKDROP_THEMES.reduce((sum, t) => sum + (t.starCost || 0), 0); // 180
+    const decorStars = FARM_CATALOG.DECOR_ITEMS.reduce((sum, d) => sum + (d.starCost || 0), 0); // 180
+
+    assert.strictEqual(totalSoilStars, 864);
+    assert.strictEqual(plotStars, 140);
+    assert.strictEqual(exoticStars, 125);
+    assert.strictEqual(animalStars, 50);
+    assert.strictEqual(workshopSlotStars, 120);
+    assert.strictEqual(themeStars, 180);
+    assert.strictEqual(decorStars, 180);
+    assert.strictEqual(
+        totalSoilStars + plotStars + exoticStars + animalStars + workshopSlotStars + themeStars + decorStars,
+        1659,
+        'Permanent Star sinks must total exactly 1,659 Stars'
+    );
+
+    // Verify Coin plots 4..12 total = 7,450 Coins
+    const plotCoins = FARM_CATALOG.PLOTS.reduce((sum, p) => sum + (p.coinCost || 0), 0);
+    assert.strictEqual(plotCoins, 7450, 'Plots 4-12 must total 7,450 Coins');
+
+    // Verify 25-level XP curve boundaries
+    assert.strictEqual(FARM_CATALOG.LEVEL_THRESHOLDS[0], 0);
+    assert.strictEqual(FARM_CATALOG.LEVEL_THRESHOLDS[24], 82000);
+    for (let i = 1; i < FARM_CATALOG.LEVEL_THRESHOLDS.length; i++) {
+        assert.ok(FARM_CATALOG.LEVEL_THRESHOLDS[i] > FARM_CATALOG.LEVEL_THRESHOLDS[i - 1], 'XP thresholds strictly increasing');
+    }
+});
+
+test('FarmLogic crop cycle: plant, Soil Tier speed & instant Coin bonus, Water -10%, Fertilizer -15m, Star Instant, 3-harvest regrow, zero withering', () => {
+    const { FarmLogic } = loadFarmEnv({ loadLogic: true });
+    assert.ok(FarmLogic, 'FarmLogic must be attached to window.FarmLogic');
+
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const MIN = 60 * 1000;
+    const farm = FarmLogic.createInitialFarm(T0);
+
+    assert.strictEqual(farm.coins, 100);
+    assert.strictEqual(farm.plots.length, 18);
+    assert.strictEqual(farm.plots.filter((p) => p.unlocked).length, 3);
+    assert.strictEqual(farm.barn.wheat, 3);
+
+    // Plant Wheat on plot 0 (Normal soil, 5m = 300,000 ms, seed 4 coins)
+    const plantRes = FarmLogic.plantCrop(farm, 0, 'wheat', T0);
+    assert.strictEqual(plantRes.ok, true);
+    assert.strictEqual(farm.coins, 96);
+    assert.strictEqual(farm.plots[0].durationMs, 5 * MIN);
+    assert.strictEqual(farm.plots[0].readyAt, T0 + 5 * MIN);
+
+    // Water once (-10% remaining time = -30s), second water rejected
+    const waterRes = FarmLogic.waterPlot(farm, 0, T0);
+    assert.strictEqual(waterRes.ok, true);
+    assert.strictEqual(farm.plots[0].readyAt, T0 + 4.5 * MIN);
+    assert.strictEqual(FarmLogic.waterPlot(farm, 0, T0).ok, false, 'Water allowed once per cycle');
+
+    // Fertilizer costs 15 coins when free inventory is 0, clamps readyAt to nowMs
+    const fertRes = FarmLogic.fertilizePlot(farm, 0, T0);
+    assert.strictEqual(fertRes.ok, true);
+    assert.strictEqual(farm.coins, 81);
+    assert.strictEqual(farm.plots[0].readyAt, T0);
+    assert.strictEqual(FarmLogic.fertilizePlot(farm, 0, T0).ok, false, 'Fertilizer allowed once per cycle');
+
+    // Harvest far in the future (7 days later) -> zero withering!
+    const harvestRes = FarmLogic.harvestPlot(farm, 0, T0 + 7 * 86400000);
+    assert.strictEqual(harvestRes.ok, true);
+    assert.strictEqual(harvestRes.soilBonusCoins, 0);
+    assert.strictEqual(farm.barn.wheat, 4);
+    assert.strictEqual(farm.xp, 2);
+    assert.strictEqual(farm.plots[0].cropId, null);
+
+    // Upgrade plot 1 through Red -> Black -> Gold soil & verify Star Instant brackets
+    assert.strictEqual(FarmLogic.getStarInstantCost(0), 0);
+    assert.strictEqual(FarmLogic.getStarInstantCost(30 * MIN), 1);
+    assert.strictEqual(FarmLogic.getStarInstantCost(31 * MIN), 2);
+    assert.strictEqual(FarmLogic.getStarInstantCost(120 * MIN), 2);
+    assert.strictEqual(FarmLogic.getStarInstantCost(121 * MIN), 3);
+
+    assert.strictEqual(FarmLogic.upgradePlotSoil(farm, 1, 100).starCost, 8);  // Red
+    assert.strictEqual(FarmLogic.upgradePlotSoil(farm, 1, 100).starCost, 15); // Black
+    assert.strictEqual(FarmLogic.upgradePlotSoil(farm, 1, 100).starCost, 25); // Gold
+    assert.strictEqual(farm.plots[1].soilTier, 3);
+
+    // Exotic crop (Golden Apple) requires Lv10, Star unlock, AND Gold Soil
+    farm.level = 10;
+    farm.coins = 500;
+    assert.strictEqual(FarmLogic.plantCrop(farm, 1, 'golden_apple', T0).ok, false, 'Locked exotic crop rejected');
+    const exRes = FarmLogic.unlockExoticCrop(farm, 'golden_apple', 30);
+    assert.strictEqual(exRes.ok, true);
+    assert.strictEqual(exRes.starCost, 25);
+    assert.strictEqual(FarmLogic.plantCrop(farm, 0, 'golden_apple', T0).ok, false, 'Normal soil rejects exotic crop');
+
+    // Plant Golden Apple on Gold Soil (3h * 0.55 = 99m), 3 harvests
+    const gaPlant = FarmLogic.plantCrop(farm, 1, 'golden_apple', T0);
+    assert.strictEqual(gaPlant.ok, true);
+    assert.strictEqual(farm.plots[1].durationMs, Math.round(180 * MIN * 0.55));
+    assert.strictEqual(farm.plots[1].harvestsLeft, 3);
+
+    // Star Instant Finish (99m remaining -> 2 Stars)
+    const instRes = FarmLogic.instantFinishPlot(farm, 1, T0, 10);
+    assert.strictEqual(instRes.ok, true);
+    assert.strictEqual(instRes.starCost, 2);
+
+    // Harvest 1 -> instant Gold Soil bonus (+3 coins min) + regrows at 50% time (49.5m)
+    const coinsBefore = farm.coins;
+    const h1 = FarmLogic.harvestPlot(farm, 1, T0);
+    assert.strictEqual(h1.ok, true);
+    assert.strictEqual(h1.soilBonusCoins, 3);
+    assert.strictEqual(farm.coins, coinsBefore + 3);
+    assert.strictEqual(farm.barn.golden_apple, 1);
+    assert.strictEqual(farm.plots[1].harvestsLeft, 2);
+    assert.strictEqual(farm.plots[1].durationMs, Math.round(180 * MIN * 0.5 * 0.55));
+
+    // Harvest 2 & Harvest 3 -> auto-clears after harvest 3
+    FarmLogic.harvestPlot(farm, 1, farm.plots[1].readyAt);
+    assert.strictEqual(farm.plots[1].harvestsLeft, 1);
+    FarmLogic.harvestPlot(farm, 1, farm.plots[1].readyAt);
+    assert.strictEqual(farm.plots[1].cropId, null);
+    assert.strictEqual(farm.barn.golden_apple, 3);
+});
+
+test('FarmLogic backward clock-jump clamping [0, durationMs]', () => {
+    const { FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const MIN = 60 * 1000;
+    const farm = FarmLogic.createInitialFarm(T0);
+
+    FarmLogic.plantCrop(farm, 0, 'carrot', T0); // 10m
+    // Clock jumps backward 2 hours
+    const T_BACK = T0 - 120 * MIN;
+    FarmLogic.tickFarm(farm, T_BACK);
+    assert.strictEqual(farm.plots[0].startedAt, T_BACK);
+    assert.strictEqual(farm.plots[0].readyAt, T_BACK + 10 * MIN);
+    assert.strictEqual(farm.plots[0].readyAt - T_BACK, farm.plots[0].durationMs);
+});
+
+test('FarmLogic Animal Pens, non-blocking FIFO Workshops (offline readyTray), and Barn Direct Sell', () => {
+    const { FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const MIN = 60 * 1000;
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 12;
+    farm.coins = 5000;
+    farm.barn = { wheat: 10, milk: 5 };
+
+    // Build Feed Mill (Lv2, 150 coins), upgrade queue slot 3 (5 Stars)
+    const fmBuy = FarmLogic.buyWorkshop(farm, 'feed_mill', T0);
+    assert.strictEqual(fmBuy.ok, true);
+    assert.strictEqual(farm.workshops.feed_mill.slots, 2);
+    const slotUp = FarmLogic.upgradeWorkshopSlot(farm, 'feed_mill', 10, T0);
+    assert.strictEqual(slotUp.ok, true);
+    assert.strictEqual(slotUp.starCost, 5);
+    assert.strictEqual(farm.workshops.feed_mill.slots, 3);
+
+    // Queue 3 Chicken Feeds (1m each, yields 2 feed per craft -> 6 total)
+    assert.strictEqual(FarmLogic.queueCraft(farm, 'feed_mill', 'chicken_feed', T0).ok, true);
+    assert.strictEqual(FarmLogic.queueCraft(farm, 'feed_mill', 'chicken_feed', T0).ok, true);
+    assert.strictEqual(FarmLogic.queueCraft(farm, 'feed_mill', 'chicken_feed', T0).ok, true);
+    assert.strictEqual(FarmLogic.queueCraft(farm, 'feed_mill', 'chicken_feed', T0).ok, false, 'Queue full at 3 slots');
+    assert.strictEqual(farm.barn.wheat, 4);
+
+    // Advance 2m 30s offline -> first 2 items pop into readyTray non-blocking; 3rd is halfway done!
+    FarmLogic.tickFarm(farm, T0 + 2.5 * MIN);
+    assert.strictEqual(farm.workshops.feed_mill.readyTray.length, 2);
+    assert.strictEqual(farm.workshops.feed_mill.queue.length, 1);
+    assert.strictEqual(farm.workshops.feed_mill.queue[0].startedAt, T0 + 2 * MIN);
+    assert.strictEqual(farm.workshops.feed_mill.queue[0].readyAt, T0 + 3 * MIN);
+
+    // Collect readyTray -> yields 4 chicken_feed (2 per craft) + 6 XP
+    const colWs = FarmLogic.collectWorkshopTray(farm, 'feed_mill', T0 + 2.5 * MIN);
+    assert.strictEqual(colWs.ok, true);
+    assert.strictEqual(colWs.collectedCount, 2);
+    assert.strictEqual(farm.barn.chicken_feed, 4);
+    assert.strictEqual(farm.workshops.feed_mill.readyTray.length, 0);
+
+    // Buy Chicken Coop (bundles 1st hen free) + 1 extra hen (120 coins)
+    const coopBuy = FarmLogic.buyAnimalPen(farm, 'chicken', 0, T0 + 2.5 * MIN);
+    assert.strictEqual(coopBuy.ok, true);
+    assert.strictEqual(farm.animals.chicken.count, 1);
+    const hen2 = FarmLogic.buyExtraAnimal(farm, 'chicken', T0 + 2.5 * MIN);
+    assert.strictEqual(hen2.ok, true);
+    assert.strictEqual(farm.animals.chicken.count, 2);
+
+    // Feed 2 hens -> consumes 2 chicken_feed, 20m cycle
+    const feedRes = FarmLogic.feedAnimalPen(farm, 'chicken', T0 + 2.5 * MIN);
+    assert.strictEqual(feedRes.ok, true);
+    assert.strictEqual(farm.barn.chicken_feed, 2);
+
+    // Fertilize animal pen (-15m -> 5m remaining)
+    const fertPen = FarmLogic.fertilizeAnimalPen(farm, 'chicken', T0 + 2.5 * MIN);
+    assert.strictEqual(fertPen.ok, true);
+
+    // Collect after 5m -> 2 eggs + 10 XP, pen returns to happy napping (readyCount=0)
+    const colPen = FarmLogic.collectAnimalPen(farm, 'chicken', T0 + 7.5 * MIN);
+    assert.strictEqual(colPen.ok, true);
+    assert.strictEqual(colPen.qty, 2);
+    assert.strictEqual(farm.barn.egg, 2);
+    assert.strictEqual(farm.animals.chicken.readyCount, 0);
+
+    // Direct Sell 2 eggs (7 coins each = 14 coins), barn entry pruned
+    const coinsBeforeSell = farm.coins;
+    const sellRes = FarmLogic.sellFromBarn(farm, 'egg', 2, T0 + 7.5 * MIN);
+    assert.strictEqual(sellRes.ok, true);
+    assert.strictEqual(sellRes.coinsEarned, 14);
+    assert.strictEqual(farm.coins, coinsBeforeSell + 14);
+    assert.strictEqual(farm.barn.egg, undefined, 'Zero-qty barn key pruned');
+});
+
+test('FarmLogic Order Board unlocked-only filtering, Daily Special, discard cooldown, and 25-Level bonuses', () => {
+    const { FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const MIN = 60 * 1000;
+    const farm = FarmLogic.createInitialFarm(T0);
+
+    // At Lv1 with no animals/workshops, only wheat & carrot are unlocked
+    const poolLv1 = FarmLogic.getUnlockedOrderPool(farm);
+    assert.deepStrictEqual(Array.from(poolLv1).sort(), ['carrot', 'wheat']);
+
+    FarmLogic.refreshOrders(farm, T0, '2026-12-21');
+    assert.strictEqual(farm.orders.slots.length, 2, 'Lv1 has 2 Order Board slots');
+    assert.strictEqual(farm.orders.slots.filter((s) => s && s.isDailySpecial).length, 1, '1 Daily Special per day');
+    farm.orders.slots.forEach((order) => {
+        order.items.forEach((req) => {
+            assert.ok(poolLv1.includes(req.id), `Order item ${req.id} must be unlocked at Lv1`);
+        });
+    });
+
+    // Fulfill the Daily Special order
+    const specialIdx = farm.orders.slots.findIndex((s) => s && s.isDailySpecial);
+    const special = farm.orders.slots[specialIdx];
+    special.items.forEach((req) => { farm.barn[req.id] = (farm.barn[req.id] || 0) + req.qty; });
+    const coinsBefore = farm.coins;
+    const ful = FarmLogic.fulfillOrder(farm, specialIdx, T0, '2026-12-21');
+    assert.strictEqual(ful.ok, true);
+    assert.strictEqual(farm.orders.dailySpecialDone, true);
+    assert.strictEqual(farm.coins, coinsBefore + special.rewardCoins + ful.levelBonusCoins);
+
+    // Discard slot 0 -> 15m cooldown
+    const otherIdx = specialIdx === 0 ? 1 : 0;
+    const disc = FarmLogic.discardOrder(farm, otherIdx, T0);
+    assert.strictEqual(disc.ok, true);
+    assert.strictEqual(farm.orders.slots[otherIdx].items.length, 0);
+    assert.strictEqual(farm.orders.slots[otherIdx].refreshReadyAt, T0 + 15 * MIN);
+
+    // Still cooling down at +10m, refreshes at +15m
+    FarmLogic.refreshOrders(farm, T0 + 10 * MIN, '2026-12-21');
+    assert.strictEqual(farm.orders.slots[otherIdx].items.length, 0);
+    FarmLogic.refreshOrders(farm, T0 + 15 * MIN, '2026-12-21');
+    assert.ok(farm.orders.slots[otherIdx].items.length > 0);
+    assert.strictEqual(farm.orders.slots[otherIdx].isDailySpecial, false, 'No second Daily Special same day');
+
+    // Level-up bonuses across 25 levels: Lv1 -> Lv2 (75 XP) awards +50 coins
+    const farm2 = FarmLogic.createInitialFarm(T0);
+    const lvRes = FarmLogic.addFarmXp(farm2, 75);
+    assert.strictEqual(lvRes.leveledUp, true);
+    assert.strictEqual(lvRes.newLevel, 2);
+    assert.strictEqual(lvRes.bonusCoins, 50);
+    assert.strictEqual(farm2.coins, 150);
+
+    // Lv4 gets 3 order slots, Lv8 gets 4 order slots
+    assert.strictEqual(FarmLogic.getOrderSlotCount(1), 2);
+    assert.strictEqual(FarmLogic.getOrderSlotCount(4), 3);
+    assert.strictEqual(FarmLogic.getOrderSlotCount(8), 4);
+});
+
+test('FarmLogic Neighbor Farms, Decor/Themes, and Ready Summary', () => {
+    const { FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+
+    // Leo locked at Lv1, Rosa unlocked at Lv1
+    assert.strictEqual(FarmLogic.doNeighborChore(farm, 'leo', 0, '2026-12-21').ok, false);
+    const c0 = FarmLogic.doNeighborChore(farm, 'rosa', 0, '2026-12-21');
+    assert.strictEqual(c0.ok, true);
+    assert.strictEqual(c0.coinsEarned, 10);
+    assert.strictEqual(c0.xpEarned, 5);
+    assert.strictEqual(c0.freeFertilizer, 0);
+    assert.strictEqual(FarmLogic.doNeighborChore(farm, 'rosa', 0, '2026-12-21').ok, false, 'Chore once per day');
+
+    FarmLogic.doNeighborChore(farm, 'rosa', 1, '2026-12-21');
+    const c2 = FarmLogic.doNeighborChore(farm, 'rosa', 2, '2026-12-21');
+    assert.strictEqual(c2.ok, true);
+    assert.strictEqual(c2.freeFertilizer, 1, '3/3 chores grants 1 free Fertilizer');
+    assert.strictEqual(farm.fertilizer, 1);
+
+    // Next local day resets neighbor chores
+    const nextDayChore = FarmLogic.doNeighborChore(farm, 'rosa', 0, '2026-12-22');
+    assert.strictEqual(nextDayChore.ok, true);
+
+    // Decor & Backdrop Themes
+    farm.coins = 5000;
+    farm.level = 10;
+    const decBuy = FarmLogic.buyDecor(farm, 'scarecrow', 0, T0);
+    assert.strictEqual(decBuy.ok, true);
+    assert.strictEqual(FarmLogic.placeDecor(farm, 0, 'scarecrow', T0).ok, true);
+    assert.strictEqual(farm.decor.slots[0], 'scarecrow');
+
+    const themeBuy = FarmLogic.buyBackdropTheme(farm, 'coast', 50, T0);
+    assert.strictEqual(themeBuy.ok, true);
+    assert.strictEqual(themeBuy.starCost, 40);
+    assert.strictEqual(farm.decor.theme, 'coast');
+
+    // Ready summary detects ready crops & neighbor chores
+    FarmLogic.plantCrop(farm, 0, 'wheat', T0);
+    const summary = FarmLogic.getFarmReadySummary(farm, T0 + 10 * 60 * 1000, '2026-12-22');
+    assert.strictEqual(summary.readyCrops, 1);
+    assert.strictEqual(summary.totalReady, 1);
+    assert.ok(summary.neighborChoresLeft >= 2);
+});
+
+test('ArcadeProfile Starter Grant, Retroactive Bonus (capped at 200), and idempotency', () => {
+    const { ArcadeProfile } = loadFarmEnv({ loadCatalog: false });
+    const fresh = ArcadeProfile.loadProfile();
+    assert.strictEqual(fresh.farm.schemaVersion, 1);
+    assert.strictEqual(fresh.farm.starterGranted, true);
+    assert.strictEqual(fresh.farm.coins, 100);
+    assert.strictEqual(fresh.farm.plots.filter((p) => p.unlocked).length, 3);
+    assert.strictEqual(fresh.farm.barn.wheat, 3);
+
+    // Pre-Farm v1 JSON import with 12 prior valid runs -> 100 starter + 120 retroactive = 220 coins
+    const preFarmJson = JSON.stringify({
+        version: 1,
+        name: 'Veteran12',
+        profile: {
+            stars: 25,
+            games: {
+                astro_math: { plays: 10, validPlays: 8, bestScore: 500, bestAcc: 90 },
+                word_quest: { plays: 4, validPlays: 4, bestScore: 300, bestAcc: 85 }
+            }
+        }
+    });
+    const imp12 = ArcadeProfile.importProfileJSON(preFarmJson);
+    assert.strictEqual(imp12.ok, true);
+    assert.strictEqual(imp12.profile.farm.coins, 220, '100 starter + 12 * 10 retroactive = 220');
+    assert.strictEqual(imp12.profile.farm.starterGranted, true);
+
+    // Re-importing / normalizing an already-granted profile must NOT double-grant
+    const reExport = ArcadeProfile.exportProfileJSON('Veteran12');
+    const impAgain = ArcadeProfile.importProfileJSON(reExport);
+    assert.strictEqual(impAgain.profile.farm.coins, 220, 'Retroactive bonus is idempotent');
+
+    // Pre-Farm profile with 50 prior valid runs -> capped at +200 (total 300 coins)
+    const preFarm50 = JSON.stringify({
+        version: 1,
+        name: 'Veteran50',
+        profile: {
+            stars: 80,
+            games: {
+                plane: { plays: 50, validPlays: 50, bestScore: 1000, bestAcc: 98 }
+            }
+        }
+    });
+    const imp50 = ArcadeProfile.importProfileJSON(preFarm50);
+    assert.strictEqual(imp50.profile.farm.coins, 300, '100 starter + 200 cap = 300');
+});
+
+test('ArcadeProfile Coin Bridge: accuracy tiers, Practice Drill 0 coins, 8-run/day 50% cap, Daily Quest +30 & Chest +60', () => {
+    const { ArcadeProfile } = loadFarmEnv({ loadCatalog: false });
+    ArcadeProfile.switchUser('CoinTester');
+    const day1 = new Date(2026, 11, 21, 10, 0, 0);
+    const day2 = new Date(2026, 11, 22, 10, 0, 0);
+
+    // Practice Drill earns 0 Farm Coins and does not consume daily run cap
+    const drillRes = ArcadeProfile.recordSession({
+        gameId: 'astro_math',
+        grade: '4',
+        accuracy: 100,
+        completed: true,
+        attempts: 10,
+        isPracticeDrill: true,
+        now: day1
+    });
+    assert.strictEqual(drillRes.farmCoinsEarned, 0);
+    assert.strictEqual(ArcadeProfile.loadProfile().farm.dailyCoinRuns.count, 0);
+
+    // Run 1 (<80%) -> 25 coins; Run 2 (80-94%) -> 40 coins; Run 3 (95%+) -> 60 coins
+    const r1 = ArcadeProfile.recordSession({ gameId: 'astro_math', grade: '4', accuracy: 70, completed: true, attempts: 10, now: day1 });
+    assert.strictEqual(r1.farmCoinsEarned, 25);
+    const r2 = ArcadeProfile.recordSession({ gameId: 'word_quest', grade: '4', accuracy: 88, completed: true, attempts: 10, now: day1 });
+    assert.strictEqual(r2.farmCoinsEarned, 40);
+    const r3 = ArcadeProfile.recordSession({ gameId: 'science_explorer', grade: '4', accuracy: 96, completed: true, attempts: 10, now: day1 });
+    assert.strictEqual(r3.farmCoinsEarned, 60);
+
+    // Complete all 3 Daily Quests -> verify +30 per quest and +60 Daily Chest
+    const dq = ArcadeProfile.getDailyQuests(day1);
+    let totalQuestCoins = (r1.questCoinsEarned || 0) + (r2.questCoinsEarned || 0) + (r3.questCoinsEarned || 0);
+    let totalChestCoins = (r1.dailyChestCoins || 0) + (r2.dailyChestCoins || 0) + (r3.dailyChestCoins || 0);
+    dq.quests.forEach((q) => {
+        if (!q.done) {
+            const gId = q.targetGame || (q.targetGames && q.targetGames[0]) || 'plane';
+            const res = ArcadeProfile.recordSession({ gameId: gId, grade: '4', accuracy: 98, completed: true, attempts: 10, now: day1 });
+            totalQuestCoins += res.questCoinsEarned || 0;
+            totalChestCoins += res.dailyChestCoins || 0;
+        }
+    });
+    assert.strictEqual(totalQuestCoins, 90, '3 quests * 30 coins = 90 coins');
+    assert.strictEqual(totalChestCoins, 60, 'Daily Chest = 60 coins');
+
+    // Fill up to 8 valid runs on day1, then verify run 9 earns 50% (never 0)
+    while (ArcadeProfile.loadProfile().farm.dailyCoinRuns.count < 8) {
+        const res = ArcadeProfile.recordSession({ gameId: 'plane', grade: '4', accuracy: 95, completed: true, attempts: 10, now: day1 });
+        assert.strictEqual(res.farmCoinsEarned, 60);
+    }
+    const r9 = ArcadeProfile.recordSession({ gameId: 'plane', grade: '4', accuracy: 95, completed: true, attempts: 10, now: day1 });
+    assert.strictEqual(r9.farmCoinsEarned, 30, 'Run 9 earns 50% of 60 = 30');
+    const r10 = ArcadeProfile.recordSession({ gameId: 'plane', grade: '4', accuracy: 60, completed: true, attempts: 10, now: day1 });
+    assert.strictEqual(r10.farmCoinsEarned, 12, 'Run 10 earns 50% of 25 = 12 (never 0)');
+
+    // Next local day resets daily cap to 100%
+    const nextDayRun = ArcadeProfile.recordSession({ gameId: 'plane', grade: '4', accuracy: 95, completed: true, attempts: 10, now: day2 });
+    assert.strictEqual(nextDayRun.farmCoinsEarned, 60, 'New local day restores 100% Coin award');
+});
+
+test('ArcadeProfile hybrid mergeProfiles(), spendStarsForFarm(), getFarmReadySummary(), <12KB cap, and CSV isolation', () => {
+    const { ArcadeProfile, FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const localProf = ArcadeProfile.loadProfile();
+    localProf.stars = 50;
+    localProf.farm.updatedAt = '2026-12-21T10:00:00.000Z';
+    localProf.farm.coins = 500;
+    localProf.farm.xp = 400;
+    localProf.farm.level = 4;
+    localProf.farm.plots[3].unlocked = true;
+    localProf.farm.plots[0].soilTier = 2; // Black locally
+    localProf.farm.animals.chicken.unlocked = true;
+    localProf.farm.animals.chicken.count = 2;
+    localProf.farm.workshops.feed_mill.unlocked = true;
+    localProf.farm.workshops.feed_mill.slots = 4;
+    localProf.farm.unlocks.crops = ['golden_apple'];
+    localProf.farm.decor.unlockedThemes = ['valley', 'coast'];
+    localProf.farm.barn = { wheat: 10 };
+    localProf.farm.dailyCoinRuns = { date: '2026-12-21', count: 5 };
+    localProf.farm.neighbors = { date: '2026-12-21', done: { rosa: [true, false, false], leo: [false, false, false] } };
+
+    const remoteProf = JSON.parse(JSON.stringify(localProf));
+    remoteProf.farm.updatedAt = '2026-12-21T14:00:00.000Z'; // Remote is newer
+    remoteProf.updatedAt = '2026-12-21T14:00:00.000Z';
+    remoteProf.farm.coins = 250; // Newer balance wins
+    remoteProf.farm.xp = 200;    // Lower XP must NOT regress local 400
+    remoteProf.farm.level = 3;   // Lower level must NOT regress local 4
+    remoteProf.farm.plots[3].unlocked = false; // Must stay unlocked
+    remoteProf.farm.plots[4].unlocked = true;  // Union unlock
+    remoteProf.farm.plots[0].soilTier = 1;     // Must stay Black (2)
+    remoteProf.farm.animals.chicken.count = 1; // Must stay 2
+    remoteProf.farm.workshops.feed_mill.slots = 3; // Must stay 4
+    remoteProf.farm.unlocks.crops = ['rainbow_melon']; // Union
+    remoteProf.farm.decor.unlockedThemes = ['valley', 'sierra']; // Union
+    remoteProf.farm.decor.theme = 'sierra';    // Newer equipped theme wins
+    remoteProf.farm.barn = { carrot: 7 };      // Newer barn wins
+    remoteProf.farm.dailyCoinRuns = { date: '2026-12-21', count: 3 }; // Same-day max = 5
+    remoteProf.farm.neighbors = { date: '2026-12-21', done: { rosa: [false, true, false], leo: [false, false, false] } };
+
+    const merged = ArcadeProfile.mergeProfiles(localProf, remoteProf);
+    assert.strictEqual(merged.farm.coins, 250, 'Newer timestamp wins for coins');
+    assert.strictEqual(merged.farm.barn.carrot, 7, 'Newer timestamp wins for barn');
+    assert.strictEqual(merged.farm.barn.wheat, undefined);
+    assert.strictEqual(merged.farm.xp, 400, 'Monotonic XP');
+    assert.strictEqual(merged.farm.level, 4, 'Monotonic level');
+    assert.strictEqual(merged.farm.plots[3].unlocked, true, 'Monotonic plot 3');
+    assert.strictEqual(merged.farm.plots[4].unlocked, true, 'Monotonic plot 4');
+    assert.strictEqual(merged.farm.plots[0].soilTier, 2, 'Monotonic soilTier');
+    assert.strictEqual(merged.farm.animals.chicken.count, 2, 'Monotonic animal count');
+    assert.strictEqual(merged.farm.workshops.feed_mill.slots, 4, 'Monotonic workshop slots');
+    assert.ok(merged.farm.unlocks.crops.includes('golden_apple') && merged.farm.unlocks.crops.includes('rainbow_melon'));
+    assert.ok(merged.farm.decor.unlockedThemes.includes('coast') && merged.farm.decor.unlockedThemes.includes('sierra'));
+    assert.strictEqual(merged.farm.decor.theme, 'sierra');
+    assert.strictEqual(merged.farm.dailyCoinRuns.count, 5);
+    assert.deepStrictEqual(Array.from(merged.farm.neighbors.done.rosa), [true, true, false]);
+
+    // spendStarsForFarm validates balance and debits atomically
+    ArcadeProfile.awardStars(20);
+    assert.strictEqual(ArcadeProfile.spendStarsForFarm(50).ok, false);
+    const spend = ArcadeProfile.spendStarsForFarm(8);
+    assert.strictEqual(spend.ok, true);
+    assert.strictEqual(ArcadeProfile.loadProfile().stars, 12);
+
+    // Payload size budget: maxed farm < 12 KB
+    const maxFarm = FarmLogic.createInitialFarm(T0);
+    maxFarm.plots.forEach((p) => { p.unlocked = true; p.soilTier = 3; p.cropId = 'starfruit'; p.startedAt = T0; p.readyAt = T0 + 10000; p.durationMs = 10000; p.harvestsLeft = 3; });
+    FarmLogic.refreshOrders(maxFarm, T0, '2026-12-21');
+    const farmBytes = Buffer.byteLength(JSON.stringify(maxFarm), 'utf8');
+    assert.ok(farmBytes < 12 * 1024, `profile.farm payload (${farmBytes} bytes) must stay under 12 KB`);
+
+    // getFarmReadySummary works on ArcadeProfile directly
+    ArcadeProfile.saveFarmState(maxFarm);
+    const ready = ArcadeProfile.getFarmReadySummary(T0 + 20000);
+    assert.strictEqual(ready.readyCrops, 18);
+
+    // Academic isolation: exportProfileCSV() must contain zero farm/coins references
+    const csv = ArcadeProfile.exportProfileCSV();
+    assert.strictEqual(/\bfarm\b/i.test(csv), false, 'CSV export must not contain farm section');
+    assert.strictEqual(/\bcoins\b/i.test(csv), false, 'CSV export must not contain coins');
+});
+
+(async () => {
+    let passed = 0;
+    for (const t of tests) {
+        await t.fn();
+        passed++;
+        console.log(`PASS: ${t.name}`);
+    }
+    console.log(`\ntest-farm OK: ${passed} tests passed.`);
+})().catch((err) => {
+    console.error(err);
+    process.exit(1);
+});

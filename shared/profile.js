@@ -525,6 +525,229 @@
         return Array.from(seen).sort((a, b) => a - b);
     }
 
+    function createDefaultFarm(now = new Date()) {
+        const today = getLocalDateKey(now);
+        const plots = [];
+        for (let i = 0; i < 18; i++) {
+            plots.push({
+                unlocked: i < 3,
+                soilTier: 0,
+                cropId: null,
+                startedAt: 0,
+                readyAt: 0,
+                durationMs: 0,
+                watered: false,
+                fertilized: false,
+                harvestsLeft: 0
+            });
+        }
+        return {
+            schemaVersion: 1,
+            updatedAt: now instanceof Date ? now.toISOString() : new Date().toISOString(),
+            starterGranted: true,
+            coins: 100,
+            xp: 0,
+            level: 1,
+            fertilizer: 0,
+            plots,
+            animals: {
+                chicken: { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 },
+                cow: { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 },
+                bee: { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 },
+                golden_duck: { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 }
+            },
+            workshops: {
+                feed_mill: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false },
+                dairy: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false },
+                bakery: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false },
+                juice_press: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false }
+            },
+            barn: { wheat: 3 },
+            orders: {
+                slots: [],
+                dailySpecialDate: today,
+                dailySpecialDone: false
+            },
+            unlocks: {
+                crops: [],
+                decor: []
+            },
+            decor: {
+                theme: 'valley',
+                unlockedThemes: ['valley'],
+                slots: Array(8).fill(null)
+            },
+            dailyCoinRuns: { date: today, count: 0 },
+            neighbors: {
+                date: today,
+                done: {
+                    rosa: [false, false, false],
+                    leo: [false, false, false]
+                }
+            }
+        };
+    }
+
+    function normalizeFarmBarn(rawBarn) {
+        const out = {};
+        if (!rawBarn || typeof rawBarn !== 'object' || Array.isArray(rawBarn)) return out;
+        Object.keys(rawBarn).forEach((k) => {
+            const qty = Math.floor(Number(rawBarn[k]) || 0);
+            if (k && qty > 0) out[String(k)] = qty;
+        });
+        return out;
+    }
+
+    function normalizeFarm(raw, parsedProfile) {
+        const base = createDefaultFarm();
+        const isFirstGrant = !raw || typeof raw !== 'object' || !raw.starterGranted;
+        if (isFirstGrant) {
+            let priorValidRuns = 0;
+            if (parsedProfile && parsedProfile.games && typeof parsedProfile.games === 'object') {
+                Object.values(parsedProfile.games).forEach((g) => {
+                    priorValidRuns += getValidPlays(g);
+                });
+            }
+            const retroBonus = Math.min(200, Math.max(0, priorValidRuns) * 10);
+            base.coins = 100 + retroBonus;
+            base.starterGranted = true;
+            if (parsedProfile && typeof parsedProfile.updatedAt === 'string' && parsedProfile.updatedAt) {
+                base.updatedAt = parsedProfile.updatedAt;
+            }
+            return base;
+        }
+
+        const plots = [];
+        const rawPlots = Array.isArray(raw.plots) ? raw.plots : [];
+        for (let i = 0; i < 18; i++) {
+            const rp = rawPlots[i] && typeof rawPlots[i] === 'object' ? rawPlots[i] : {};
+            plots.push({
+                unlocked: i < 3 ? true : Boolean(rp.unlocked),
+                soilTier: Math.max(0, Math.min(3, Math.floor(Number(rp.soilTier) || 0))),
+                cropId: rp.cropId ? String(rp.cropId) : null,
+                startedAt: Math.max(0, Number(rp.startedAt) || 0),
+                readyAt: Math.max(0, Number(rp.readyAt) || 0),
+                durationMs: Math.max(0, Number(rp.durationMs) || 0),
+                watered: Boolean(rp.watered),
+                fertilized: Boolean(rp.fertilized),
+                harvestsLeft: Math.max(0, Math.floor(Number(rp.harvestsLeft) || 0))
+            });
+        }
+
+        const animals = {};
+        ['chicken', 'cow', 'bee', 'golden_duck'].forEach((k) => {
+            const ra = (raw.animals && raw.animals[k] && typeof raw.animals[k] === 'object') ? raw.animals[k] : {};
+            const unlocked = Boolean(ra.unlocked);
+            animals[k] = {
+                unlocked,
+                count: unlocked ? Math.max(1, Math.min(3, Math.floor(Number(ra.count) || 1))) : 0,
+                startedAt: Math.max(0, Number(ra.startedAt) || 0),
+                readyAt: Math.max(0, Number(ra.readyAt) || 0),
+                durationMs: Math.max(0, Number(ra.durationMs) || 0),
+                fertilized: Boolean(ra.fertilized),
+                readyCount: Math.max(0, Math.floor(Number(ra.readyCount) || 0))
+            };
+        });
+
+        const workshops = {};
+        ['feed_mill', 'dairy', 'bakery', 'juice_press'].forEach((k) => {
+            const rw = (raw.workshops && raw.workshops[k] && typeof raw.workshops[k] === 'object') ? raw.workshops[k] : {};
+            const queue = Array.isArray(rw.queue)
+                ? rw.queue.filter((q) => q && typeof q === 'object' && q.recipeId).map((q) => ({
+                    recipeId: String(q.recipeId),
+                    startedAt: Math.max(0, Number(q.startedAt) || 0),
+                    durationMs: Math.max(0, Number(q.durationMs) || 0),
+                    readyAt: Math.max(0, Number(q.readyAt) || 0)
+                }))
+                : [];
+            const readyTray = Array.isArray(rw.readyTray)
+                ? rw.readyTray.filter((t) => t && typeof t === 'object' && t.recipeId).map((t) => ({
+                    recipeId: String(t.recipeId),
+                    completedAt: Math.max(0, Number(t.completedAt) || 0)
+                }))
+                : [];
+            workshops[k] = {
+                unlocked: Boolean(rw.unlocked),
+                slots: Math.max(2, Math.min(5, Math.floor(Number(rw.slots) || 2))),
+                queue,
+                readyTray,
+                fertilized: Boolean(rw.fertilized)
+            };
+        });
+
+        const rawOrders = (raw.orders && typeof raw.orders === 'object') ? raw.orders : {};
+        const orderSlots = Array.isArray(rawOrders.slots)
+            ? rawOrders.slots.slice(0, 4).map((o) => {
+                if (!o || typeof o !== 'object') return null;
+                return {
+                    id: String(o.id || ''),
+                    isDailySpecial: Boolean(o.isDailySpecial),
+                    items: Array.isArray(o.items)
+                        ? o.items.filter((it) => it && it.id).map((it) => ({ id: String(it.id), qty: Math.max(1, Math.floor(Number(it.qty) || 1)) }))
+                        : [],
+                    rewardCoins: Math.max(0, Math.floor(Number(o.rewardCoins) || 0)),
+                    rewardXp: Math.max(0, Math.floor(Number(o.rewardXp) || 0)),
+                    refreshReadyAt: Math.max(0, Number(o.refreshReadyAt) || 0)
+                };
+            })
+            : [];
+
+        const rawUnlocks = (raw.unlocks && typeof raw.unlocks === 'object') ? raw.unlocks : {};
+        const rawDecor = (raw.decor && typeof raw.decor === 'object') ? raw.decor : {};
+        const unlockedThemes = Array.from(new Set(['valley', ...dedupeStrings(rawDecor.unlockedThemes)]));
+        const theme = unlockedThemes.includes(String(rawDecor.theme || '')) ? String(rawDecor.theme) : 'valley';
+        const decorSlots = Array(8).fill(null);
+        if (Array.isArray(rawDecor.slots)) {
+            for (let i = 0; i < 8; i++) {
+                decorSlots[i] = rawDecor.slots[i] ? String(rawDecor.slots[i]) : null;
+            }
+        }
+
+        const today = getLocalDateKey();
+        const rawDaily = (raw.dailyCoinRuns && typeof raw.dailyCoinRuns === 'object') ? raw.dailyCoinRuns : {};
+        const rawNeighbors = (raw.neighbors && typeof raw.neighbors === 'object') ? raw.neighbors : {};
+        const normNeighborArr = (arr) => [0, 1, 2].map((i) => Boolean(Array.isArray(arr) && arr[i]));
+
+        return {
+            schemaVersion: 1,
+            updatedAt: (typeof raw.updatedAt === 'string' && raw.updatedAt.trim()) ? raw.updatedAt.trim() : base.updatedAt,
+            starterGranted: true,
+            coins: Math.max(0, Math.floor(Number(raw.coins) || 0)),
+            xp: Math.max(0, Math.floor(Number(raw.xp) || 0)),
+            level: Math.max(1, Math.min(25, Math.floor(Number(raw.level) || 1))),
+            fertilizer: Math.max(0, Math.floor(Number(raw.fertilizer) || 0)),
+            plots,
+            animals,
+            workshops,
+            barn: normalizeFarmBarn(raw.barn),
+            orders: {
+                slots: orderSlots,
+                dailySpecialDate: rawOrders.dailySpecialDate ? String(rawOrders.dailySpecialDate) : today,
+                dailySpecialDone: Boolean(rawOrders.dailySpecialDone)
+            },
+            unlocks: {
+                crops: dedupeStrings(rawUnlocks.crops),
+                decor: dedupeStrings(rawUnlocks.decor)
+            },
+            decor: {
+                theme,
+                unlockedThemes,
+                slots: decorSlots
+            },
+            dailyCoinRuns: {
+                date: rawDaily.date ? String(rawDaily.date) : today,
+                count: Math.max(0, Math.floor(Number(rawDaily.count) || 0))
+            },
+            neighbors: {
+                date: rawNeighbors.date ? String(rawNeighbors.date) : today,
+                done: {
+                    rosa: normNeighborArr(rawNeighbors.done && rawNeighbors.done.rosa),
+                    leo: normNeighborArr(rawNeighbors.done && rawNeighbors.done.leo)
+                }
+            }
+        };
+    }
+
     function createDefaultProfile() {
         return {
             profileId: generateProfileId(),
@@ -542,6 +765,7 @@
             sessions: { count: 0, lastPlayedAt: null },
             questsCompleted: 0,
             dailyQuests: createDefaultDailyQuests(),
+            farm: createDefaultFarm(),
             games: {},
             gameData: {},
             mastery: {},
@@ -578,6 +802,7 @@
             sessions: { count: 0, lastPlayedAt: null, ...(parsed.sessions || {}) },
             questsCompleted: Math.max(0, Number(parsed.questsCompleted) || 0),
             dailyQuests: normalizeDailyQuests(parsed.dailyQuests),
+            farm: normalizeFarm(parsed.farm, parsed),
             equipped: { ...DEFAULT_EQUIPPED, ...(parsed.equipped || {}) },
             settings: normalizeSettings(parsed.settings),
             games: parsed.games || {},
@@ -963,14 +1188,16 @@
         };
     }
 
-    function evaluateDailyQuests(profile, gameId, effectiveAcc, validRun) {
+    function evaluateDailyQuests(profile, gameId, effectiveAcc, validRun, sessionIso) {
         const completedQuests = [];
         let questStarsEarned = 0;
+        let questCoinsEarned = 0;
         let dailyChestAwarded = false;
+        let dailyChestCoins = 0;
         let dailyHeroUnlocked = false;
 
         if (!validRun || !profile.dailyQuests || !Array.isArray(profile.dailyQuests.quests)) {
-            return { questStarsEarned, dailyChestAwarded, dailyHeroUnlocked, completedQuests };
+            return { questStarsEarned, questCoinsEarned, dailyChestAwarded, dailyChestCoins, dailyHeroUnlocked, completedQuests };
         }
 
         profile.dailyQuests.quests.forEach(q => {
@@ -987,6 +1214,7 @@
                 const reward = Math.max(0, Number(q.reward) || DAILY_QUEST_REWARD);
                 profile.stars += reward;
                 questStarsEarned += reward;
+                questCoinsEarned += 30;
                 profile.questsCompleted = (profile.questsCompleted || 0) + 1;
                 completedQuests.push(q.id);
             }
@@ -1000,11 +1228,17 @@
             profile.dailyQuests.bonusClaimed = true;
             profile.stars += DAILY_CHEST_BONUS;
             questStarsEarned += DAILY_CHEST_BONUS;
+            dailyChestCoins = 60;
             dailyChestAwarded = true;
             dailyHeroUnlocked = unlockBadgeInProfile(profile, 'daily_hero');
         }
 
-        return { questStarsEarned, dailyChestAwarded, dailyHeroUnlocked, completedQuests };
+        if ((questCoinsEarned > 0 || dailyChestCoins > 0) && profile.farm) {
+            profile.farm.coins = Math.max(0, Number(profile.farm.coins) || 0) + questCoinsEarned + dailyChestCoins;
+            profile.farm.updatedAt = sessionIso || new Date().toISOString();
+        }
+
+        return { questStarsEarned, questCoinsEarned, dailyChestAwarded, dailyChestCoins, dailyHeroUnlocked, completedQuests };
     }
 
     function unlockBadgeInProfile(profile, badgeId) {
@@ -1614,10 +1848,12 @@
             skillBreakdown = null,
             standardBreakdown = null,
             scheduleUpdates = null,
+            isPracticeDrill = false,
             now = new Date()
         } = options;
 
         const sessionDate = now instanceof Date ? now : new Date(now);
+        const sessionIso = sessionDate.toISOString();
         const hasAttempts = attempts === null ? true : Number(attempts) > 0;
         const validRun = Boolean(completed) && hasAttempts;
         const effectiveAcc = hasAttempts ? Math.max(0, Math.min(100, Number(accuracy) || 0)) : 0;
@@ -1630,10 +1866,25 @@
         ensureDailyQuests(profile, activeUser, sessionDate);
 
         profile.sessions.count += 1;
-        profile.sessions.lastPlayedAt = sessionDate.toISOString();
+        profile.sessions.lastPlayedAt = sessionIso;
 
         const starsEarned = computeMasteryStars(effectiveAcc, validRun, attempts);
         profile.stars += starsEarned;
+
+        // Learning-to-Farm Coin Bridge (soft 50% diminishing returns after 8 valid runs/day, 0 for Practice Drills)
+        let farmCoinsEarned = 0;
+        if (validRun && !isPracticeDrill && profile.farm) {
+            const todayKey = getLocalDateKey(sessionDate);
+            if (!profile.farm.dailyCoinRuns || profile.farm.dailyCoinRuns.date !== todayKey) {
+                profile.farm.dailyCoinRuns = { date: todayKey, count: 0 };
+            }
+            const priorCount = Math.max(0, Number(profile.farm.dailyCoinRuns.count) || 0);
+            const baseCoins = effectiveAcc >= 95 ? 60 : (effectiveAcc >= 80 ? 40 : 25);
+            farmCoinsEarned = priorCount >= 8 ? Math.max(1, Math.floor(baseCoins * 0.5)) : baseCoins;
+            profile.farm.dailyCoinRuns.count = priorCount + 1;
+            profile.farm.coins = Math.max(0, Number(profile.farm.coins) || 0) + farmCoinsEarned;
+            profile.farm.updatedAt = sessionIso;
+        }
 
         const prevGame = profile.games[gameId] || { plays: 0, validPlays: 0, bestScore: 0, bestWpm: 0, bestAcc: 0 };
         profile.games[gameId] = {
@@ -1655,7 +1906,7 @@
             }
         }
 
-        const questResult = evaluateDailyQuests(profile, gameId, effectiveAcc, validRun);
+        const questResult = evaluateDailyQuests(profile, gameId, effectiveAcc, validRun, sessionIso);
 
         const newlyUnlocked = [];
         streakBadgesUnlocked.forEach(id => newlyUnlocked.push(id));
@@ -1667,14 +1918,17 @@
         if (validRun && summarizeMastery(profile).count >= 8 && unlockBadgeInProfile(profile, 'mastery_8')) newlyUnlocked.push('mastery_8');
 
         logMissedItems(profile, gameId, missedItems);
-        recordSkillBreakdown(profile, gameId, gradeKey, skillBreakdown, sessionDate.toISOString());
-        recordStandardBreakdown(profile, standardBreakdown, sessionDate.toISOString());
+        recordSkillBreakdown(profile, gameId, gradeKey, skillBreakdown, sessionIso);
+        recordStandardBreakdown(profile, standardBreakdown, sessionIso);
         recordScheduleUpdates(profile, gameId, gradeKey, scheduleUpdates, sessionDate);
         commitProfile(store, activeUser, profile);
 
         return {
             starsEarned,
             questStarsEarned: questResult.questStarsEarned,
+            farmCoinsEarned,
+            questCoinsEarned: questResult.questCoinsEarned,
+            dailyChestCoins: questResult.dailyChestCoins,
             streakMilestoneStars: streakResult.milestoneStars,
             streakMilestonesAwarded: streakResult.milestonesAwarded,
             dailyChestAwarded: questResult.dailyChestAwarded,
@@ -1682,6 +1936,85 @@
             newlyUnlocked,
             profile: store.users[activeUser]
         };
+    }
+
+    function getFarmState() {
+        return loadProfile().farm;
+    }
+
+    function saveFarmState(farmObj) {
+        const profile = loadProfile();
+        const nextFarm = normalizeFarm(farmObj, profile);
+        nextFarm.updatedAt = new Date().toISOString();
+        profile.farm = nextFarm;
+        const saved = saveProfile(profile);
+        return saved.farm;
+    }
+
+    function spendStarsForFarm(cost) {
+        const amount = Math.max(0, Math.floor(Number(cost) || 0));
+        const profile = loadProfile();
+        if (amount === 0) return { ok: true, stars: profile.stars, profile };
+        if ((Number(profile.stars) || 0) < amount) {
+            return { ok: false, reason: 'Not enough stars', stars: profile.stars, profile };
+        }
+        profile.stars -= amount;
+        const saved = saveProfile(profile);
+        return { ok: true, stars: saved.stars, profile: saved };
+    }
+
+    function getFarmReadySummary(nowMs = Date.now(), profileInput = null) {
+        const profile = (profileInput && typeof profileInput === 'object') ? normalizeProfile(profileInput) : loadProfile();
+        const farm = profile.farm;
+        const today = getLocalDateKey(new Date(nowMs));
+        if (!farm || typeof farm !== 'object') {
+            return { readyCrops: 0, readyAnimals: 0, readyWorkshops: 0, totalReady: 0, neighborChoresLeft: 3, starterOnly: true };
+        }
+
+        let readyCrops = 0;
+        let anyPlanted = false;
+        (Array.isArray(farm.plots) ? farm.plots : []).forEach((p) => {
+            if (!p || !p.unlocked || !p.cropId) return;
+            anyPlanted = true;
+            if (p.readyAt > 0 && p.readyAt <= nowMs) readyCrops += 1;
+        });
+
+        let readyAnimals = 0;
+        Object.values(farm.animals || {}).forEach((pen) => {
+            if (!pen || !pen.unlocked) return;
+            const ready = (Number(pen.readyCount) || 0) + ((pen.readyAt > 0 && pen.readyAt <= nowMs) ? Math.max(1, Number(pen.count) || 1) : 0);
+            if (ready > 0) readyAnimals += 1;
+        });
+
+        let readyWorkshops = 0;
+        Object.values(farm.workshops || {}).forEach((ws) => {
+            if (!ws || !ws.unlocked) return;
+            let count = Array.isArray(ws.readyTray) ? ws.readyTray.length : 0;
+            if (Array.isArray(ws.queue)) {
+                ws.queue.forEach((item) => {
+                    if (item && item.readyAt > 0 && item.readyAt <= nowMs) count += 1;
+                });
+            }
+            readyWorkshops += count;
+        });
+
+        const lv = Math.max(1, Number(farm.level) || 1);
+        const sameDay = farm.neighbors && farm.neighbors.date === today;
+        let neighborChoresLeft = 0;
+        [
+            { id: 'rosa', unlockLv: 1 },
+            { id: 'leo', unlockLv: 4 }
+        ].forEach((n) => {
+            if (lv < n.unlockLv) return;
+            const doneArr = sameDay && farm.neighbors.done && Array.isArray(farm.neighbors.done[n.id])
+                ? farm.neighbors.done[n.id]
+                : [false, false, false];
+            neighborChoresLeft += doneArr.filter((d) => !d).length;
+        });
+
+        const totalReady = readyCrops + readyAnimals + readyWorkshops;
+        const starterOnly = (Number(farm.xp) || 0) === 0 && !anyPlanted && totalReady === 0;
+        return { readyCrops, readyAnimals, readyWorkshops, totalReady, neighborChoresLeft, starterOnly };
     }
 
     function getGameData(gameId, fallback = {}) {
@@ -1922,6 +2255,133 @@
         return normalizeDailyQuests(localDQ);
     }
 
+    function mergeFarmStates(localFarm, remoteFarm, localProfileTs, remoteProfileTs) {
+        const lf = localFarm;
+        const rf = remoteFarm;
+        const lTs = parseTimestamp(lf.updatedAt) || localProfileTs;
+        const rTs = parseTimestamp(rf.updatedAt) || remoteProfileTs;
+        const remoteNewer = rTs > lTs;
+        const pref = remoteNewer ? rf : lf;
+
+        const plots = [];
+        for (let i = 0; i < 18; i++) {
+            const lp = (lf.plots && lf.plots[i]) || {};
+            const rp = (rf.plots && rf.plots[i]) || {};
+            const pp = remoteNewer ? rp : lp;
+            plots.push({
+                unlocked: Boolean(lp.unlocked || rp.unlocked),
+                soilTier: Math.max(Number(lp.soilTier) || 0, Number(rp.soilTier) || 0),
+                cropId: pp.cropId || null,
+                startedAt: Number(pp.startedAt) || 0,
+                readyAt: Number(pp.readyAt) || 0,
+                durationMs: Number(pp.durationMs) || 0,
+                watered: Boolean(pp.watered),
+                fertilized: Boolean(pp.fertilized),
+                harvestsLeft: Number(pp.harvestsLeft) || 0
+            });
+        }
+
+        const animals = {};
+        ['chicken', 'cow', 'bee', 'golden_duck'].forEach((k) => {
+            const la = (lf.animals && lf.animals[k]) || {};
+            const ra = (rf.animals && rf.animals[k]) || {};
+            const pa = remoteNewer ? ra : la;
+            const unlocked = Boolean(la.unlocked || ra.unlocked);
+            animals[k] = {
+                unlocked,
+                count: unlocked ? Math.max(1, Number(la.count) || 0, Number(ra.count) || 0) : 0,
+                startedAt: Number(pa.startedAt) || 0,
+                readyAt: Number(pa.readyAt) || 0,
+                durationMs: Number(pa.durationMs) || 0,
+                fertilized: Boolean(pa.fertilized),
+                readyCount: Number(pa.readyCount) || 0
+            };
+        });
+
+        const workshops = {};
+        ['feed_mill', 'dairy', 'bakery', 'juice_press'].forEach((k) => {
+            const lw = (lf.workshops && lf.workshops[k]) || {};
+            const rw = (rf.workshops && rf.workshops[k]) || {};
+            const pw = remoteNewer ? rw : lw;
+            workshops[k] = {
+                unlocked: Boolean(lw.unlocked || rw.unlocked),
+                slots: Math.max(2, Number(lw.slots) || 2, Number(rw.slots) || 2),
+                queue: Array.isArray(pw.queue) ? pw.queue.map((q) => ({ ...q })) : [],
+                readyTray: Array.isArray(pw.readyTray) ? pw.readyTray.map((t) => ({ ...t })) : [],
+                fertilized: Boolean(pw.fertilized)
+            };
+        });
+
+        const lDaily = lf.dailyCoinRuns || { date: '', count: 0 };
+        const rDaily = rf.dailyCoinRuns || { date: '', count: 0 };
+        let dailyCoinRuns;
+        if (lDaily.date && rDaily.date && lDaily.date === rDaily.date) {
+            dailyCoinRuns = { date: lDaily.date, count: Math.max(Number(lDaily.count) || 0, Number(rDaily.count) || 0) };
+        } else if (rDaily.date && (!lDaily.date || rDaily.date > lDaily.date)) {
+            dailyCoinRuns = { date: rDaily.date, count: Number(rDaily.count) || 0 };
+        } else {
+            dailyCoinRuns = { date: lDaily.date || getLocalDateKey(), count: Number(lDaily.count) || 0 };
+        }
+
+        const lN = lf.neighbors || { date: '', done: { rosa: [false, false, false], leo: [false, false, false] } };
+        const rN = rf.neighbors || { date: '', done: { rosa: [false, false, false], leo: [false, false, false] } };
+        let neighbors;
+        if (lN.date && rN.date && lN.date === rN.date) {
+            neighbors = {
+                date: lN.date,
+                done: {
+                    rosa: [0, 1, 2].map((i) => Boolean((lN.done && lN.done.rosa && lN.done.rosa[i]) || (rN.done && rN.done.rosa && rN.done.rosa[i]))),
+                    leo: [0, 1, 2].map((i) => Boolean((lN.done && lN.done.leo && lN.done.leo[i]) || (rN.done && rN.done.leo && rN.done.leo[i])))
+                }
+            };
+        } else if (rN.date && (!lN.date || rN.date > lN.date)) {
+            neighbors = {
+                date: rN.date,
+                done: {
+                    rosa: [0, 1, 2].map((i) => Boolean(rN.done && rN.done.rosa && rN.done.rosa[i])),
+                    leo: [0, 1, 2].map((i) => Boolean(rN.done && rN.done.leo && rN.done.leo[i]))
+                }
+            };
+        } else {
+            neighbors = {
+                date: lN.date || getLocalDateKey(),
+                done: {
+                    rosa: [0, 1, 2].map((i) => Boolean(lN.done && lN.done.rosa && lN.done.rosa[i])),
+                    leo: [0, 1, 2].map((i) => Boolean(lN.done && lN.done.leo && lN.done.leo[i]))
+                }
+            };
+        }
+
+        const unlockedThemes = unionStrings(lf.decor && lf.decor.unlockedThemes, rf.decor && rf.decor.unlockedThemes);
+        const prefDecor = pref.decor || { theme: 'valley', slots: Array(8).fill(null) };
+
+        return {
+            schemaVersion: 1,
+            updatedAt: maxIsoTimestamp(lf.updatedAt, rf.updatedAt),
+            starterGranted: Boolean(lf.starterGranted || rf.starterGranted),
+            coins: Number(pref.coins) || 0,
+            xp: Math.max(Number(lf.xp) || 0, Number(rf.xp) || 0),
+            level: Math.max(Number(lf.level) || 1, Number(rf.level) || 1),
+            fertilizer: Number(pref.fertilizer) || 0,
+            plots,
+            animals,
+            workshops,
+            barn: normalizeFarmBarn(pref.barn),
+            orders: pref.orders ? JSON.parse(JSON.stringify(pref.orders)) : { slots: [], dailySpecialDate: getLocalDateKey(), dailySpecialDone: false },
+            unlocks: {
+                crops: unionStrings(lf.unlocks && lf.unlocks.crops, rf.unlocks && rf.unlocks.crops),
+                decor: unionStrings(lf.unlocks && lf.unlocks.decor, rf.unlocks && rf.unlocks.decor)
+            },
+            decor: {
+                theme: unlockedThemes.includes(prefDecor.theme) ? prefDecor.theme : 'valley',
+                unlockedThemes,
+                slots: Array.isArray(prefDecor.slots) ? prefDecor.slots.slice(0, 8) : Array(8).fill(null)
+            },
+            dailyCoinRuns,
+            neighbors
+        };
+    }
+
     function mergeProfiles(localInput, remoteInput) {
         const local = normalizeProfile(localInput);
         if (!remoteInput || typeof remoteInput !== 'object') return local;
@@ -2139,6 +2599,7 @@
             },
             questsCompleted: Math.max(Number(local.questsCompleted) || 0, Number(remote.questsCompleted) || 0),
             dailyQuests: mergeDailyQuests(local.dailyQuests, remote.dailyQuests),
+            farm: mergeFarmStates(local.farm, remote.farm, localTs, remoteTs),
             games,
             gameData,
             mastery,
@@ -2609,6 +3070,10 @@
         mergeProfiles,
         hasEntitlement,
         recordSession,
+        getFarmState,
+        saveFarmState,
+        spendStarsForFarm,
+        getFarmReadySummary,
         getDailyQuests,
         getStreakGraceStatus,
         getLocalDateKey,
