@@ -1,0 +1,146 @@
+# Design — Arcade Farm Meta-Game & Cross-Game Economy
+
+- **Spec:** `./requirements.md`
+- **Status:** `Approved`
+
+## Architecture Overview
+
+**Arcade Farm** (`games/arcade-farm/`) is a zero-build, `file://`-safe persistent reward sanctuary built with vanilla HTML/CSS/JS, `Daylight Theme` (`data-theme="daylight"`), `shared/ui.css`, `shared/profile.js`, `shared/audio.js`, and `shared/game-shell.js`.
+
+Core domain rules live in a pure, zero-DOM module (`games/arcade-farm/logic.js`, exported as `window.FarmLogic`) paired with a static catalog (`db/farm-catalog.js`, exported as `window.ArcadeDB.FARM_CATALOG`). All persistent state lives in `profile.farm` (`schemaVersion: 1`) inside `shared/profile.js` (`arcadeProfiles`), ensuring zero extra `localStorage` keys, seamless JSON export/import, and hybrid cloud-sync merging under the `256 KB` Cloudflare D1 cap.
+
+## File Map
+
+| File | Action | Purpose |
+|------|--------|---------|
+| `db/farm-catalog.js` | Create | Static catalog (`window.ArcadeDB.FARM_CATALOG`): 15 crops, 4 Soil Tiers, 4 Animal Pens, 4 Workshops & 17 recipes, 18 plot expansion thresholds, 25 Farm Level XP/bonus table, 13 Decor items, 4 Backdrop Themes, 2 Neighbor Farms, and Farm Almanac science facts |
+| `games/arcade-farm/logic.js` | Create | Pure zero-DOM farm engine (`window.FarmLogic`): timer advancement, offline FIFO workshop tray popping, `[0, durationMs]` backward-jump clamping, watering/Fertilizer/Star Instant-Finish math, Soil Tier instant on-harvest Coin bonus, Order Board generation/fulfillment/Daily Special, Neighbor Farm chores, and ready-badge counter |
+| `games/arcade-farm/index.html` | Create | Variant B (`Split Ranch Workbench`) `1280×720` DOM: `shared/ui.css` top HUD (`🏠 Hub`, Farm Level bar, `⭐`, `🪙`, `#sound-toggle`, `#bgm-toggle`), left open Farm Yard (Quick-Plant/bulk bar + `3×6` Soil Grid + 4-pen Animal Pasture), right persistent workbench (`Orders`, `Craft`, `Barn` + `Almanac` tab), plus modals/drawers for Land/Soil Upgrades, Decor & Themes, and Neighbor Farms |
+| `games/arcade-farm/style.css` | Create | `Daylight Theme` + QQ Farm wooden/parchment styling, responsive `1280×720` zero-scroll layout, lightweight CSS sway/pop/splash animations, `@media (prefers-reduced-motion: reduce)`, and clean `PLAT-9` sprite presentation |
+| `games/arcade-farm/game.js` | Create | IIFE-wrapped UI controller wired to `ArcadeShell.create({ gameId: 'arcade-farm', ... })`, 1s display ticker (cleaned on pause/exit), smart 1-click + inline popovers, Arrow/Tab/`Enter`/`Space`/`Esc` keyboard navigation, Neighbor Farm view swap, Almanac `🔊` TTS + `stopSpeech()` teardown |
+| `assets/farm/*` | Create | 78 illustrated QQ Farm assets (`72` RGBA `.png` sprites `<= 150 KB` each + `6` compressed `.jpg` backdrops `<= 400 KB` each; `<= 3.8 MB` total) |
+| `shared/profile.js` | Modify | Add `profile.farm` (`schemaVersion: 1`) initialization + Starter/Retroactive grants in `normalizeProfile()`, Coin awards & 8-run/day diminishing returns in `recordSession()` + Daily Quest/Chest claims, `getFarmReadySummary()`, `getFarmState()` / `saveFarmState()`, and hybrid `mergeProfiles()` |
+| `shared/audio.js` | Modify | Add 7 procedural farm SFX (`farm_plant`, `farm_water`, `farm_harvest`, `farm_fertilize`, `farm_animal`, `farm_craft`, `farm_levelup`) in `BaseSoundManager.playAction()` |
+| `shared/game-shell.js` | Modify | Add shared post-game `renderFarmRewardBar()` helper showing `🪙 +N Farm Coins` and `🌾 Visit Arcade Farm` CTA with ready badge |
+| `index.html` | Modify | Add `🪙` Farm Coins pill in `.profile-bar`, always-visible Hub Farm Strip above Subject/Grade filters (`Date.now()` ready badge), and `Arcade Farm` launch link (excluded from `#games-grid` and Parent Report) |
+| `games/*/game.js` & `index.html` | Modify | Wire shared `ArcadeShell` post-game Coin/Farm CTA on end screens across the 14 learning games |
+| `scripts/test-farm.js` | Create | Dependency-free Node unit tests for `FarmLogic`, `profile.farm` normalization, retroactive bonus, 8-run cap, hybrid `mergeProfiles()`, clock-skew clamping, offline FIFO workshops, Order Board unlocked-only filtering, and Parent Report/CSV isolation |
+| `scripts/validate-farm-assets.js` | Create | Static validator verifying all 78 `assets/farm/` files exist, `.png <= 150 KB`, `.jpg <= 400 KB`, and total bundle `<= 3.8 MB` |
+| `scripts/check-all.js` | Modify | Add `SANCTUARY_GAMES = new Set(['arcade-farm'])` (exempting only `MAIN MENU` and `>= 2 Back to Arcade Hub` while keeping IIFE, `ArcadeShell.create()`, `stopSpeech()`, zero `localStorage`, and `<header> 🏠 Hub`), plus run `test-farm.js` and `validate-farm-assets.js` |
+
+## Data & State Model
+
+### `profile.farm` Schema (`schemaVersion: 1`, `< 12 KB` budget)
+
+```js
+farm: {
+  schemaVersion: 1,
+  updatedAt: '2026-12-21T00:00:00.000Z',
+  starterGranted: true,
+  coins: 100,
+  xp: 0,
+  level: 1,
+  fertilizer: 0, // optional free fertilizer inventory from Neighbor chores
+  plots: [ /* length 18: { unlocked, soilTier: 0..3, cropId, startedAt, readyAt, durationMs, watered, fertilized, harvestsLeft } */ ],
+  animals: {
+    chicken:     { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 },
+    cow:         { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 },
+    bee:         { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 },
+    golden_duck: { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 }
+  },
+  workshops: {
+    feed_mill:   { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false },
+    dairy:       { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false },
+    bakery:      { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false },
+    juice_press: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false }
+  },
+  barn: { wheat: 3 }, // itemId -> qty (pruned when <= 0)
+  orders: {
+    slots: [ /* max 4: { id, isDailySpecial, items: [{ id, qty }], rewardCoins, rewardXp, refreshReadyAt } */ ],
+    dailySpecialDate: 'YYYY-MM-DD',
+    dailySpecialDone: false
+  },
+  unlocks: {
+    crops: [],  // Star-unlocked Exotic crop IDs
+    decor: []   // Owned decor IDs
+  },
+  decor: {
+    theme: 'valley',
+    unlockedThemes: ['valley'],
+    slots: [null, null, null, null, null, null, null, null]
+  },
+  dailyCoinRuns: { date: 'YYYY-MM-DD', count: 0 },
+  neighbors: {
+    date: 'YYYY-MM-DD',
+    done: { rosa: [false, false, false], leo: [false, false, false] }
+  }
+}
+```
+
+### Hybrid `mergeProfiles(local, remote)` Rules
+
+- **Monotonic (never regresses):** `xp`, `level` (`Math.max`), `starterGranted` (`||`), per-plot `unlocked` (`||`) and `soilTier` (`Math.max`), per-pen `unlocked` (`||`) and `count` (`Math.max`), per-workshop `unlocked` (`||`) and `slots` (`Math.max`), `unlocks.crops` / `unlocks.decor` / `decor.unlockedThemes` (set union), and `dailyCoinRuns` / `neighbors` (same-date `Math.max` / `||`, or newer date wins).
+- **Newer `farm.updatedAt` wins (fallback `profile.updatedAt`):** `coins`, `fertilizer`, `barn`, active plot/animal/workshop timers, `queue`, `readyTray`, `orders`, and equipped `decor.theme` / `decor.slots`.
+
+### Clock-Skew & Timer Safety
+
+- All active timers store `startedAt`, `readyAt`, and `durationMs` in UTC epoch ms (`Date.now()`).
+- **Backward clock-jump clamp:** If `readyAt - now > durationMs`, rebase `startedAt = now`, `readyAt = now + durationMs`.
+- **Forward clock-jump / offline:** `now >= readyAt` completes immediately with zero withering or anti-cheat penalties.
+- **Offline FIFO workshops:** Pop completed front items into `readyTray` and chain `next.startedAt = prev.readyAt`, `next.readyAt = next.startedAt + next.durationMs`.
+
+## Economy & Progression Tables (`FEN-99`)
+
+### Crops (15 Total)
+
+| Crop | Lv | Growth | Harvests | Seed (`🪙`) | Base Sell (`🪙`) | Base XP | Star Unlock |
+|---|---:|---|---:|---:|---:|---:|---|
+| Wheat | 1 | 5m | 1 | 4 | 5 | 2 | — |
+| Carrot | 1 | 10m | 1 | 5 | 6 | 3 | — |
+| Lettuce | 2 | 15m | 1 | 8 | 10 | 4 | — |
+| Corn | 3 | 30m | 1 | 10 | 12 | 5 | — |
+| Potato | 5 | 45m | 1 | 12 | 15 | 7 | — |
+| Tomato | 6 | 45m (22.5m regrow) | 3 | 16 | 7 | 5 | — |
+| Strawberry | 8 | 60m (30m regrow) | 3 | 21 | 9 | 6 | — |
+| Sugarcane | 10 | 90m | 1 | 15 | 18 | 9 | — |
+| Pumpkin | 12 | 2h | 1 | 18 | 22 | 12 | — |
+| Blueberry | 14 | 3h (1.5h regrow) | 3 | 28 | 12 | 10 | — |
+| Sunflower | 16 | 4h | 1 | 20 | 24 | 15 | — |
+| Watermelon | 19 | 8h | 1 | 25 | 30 | 20 | — |
+| Golden Apple *(Gold Soil)* | 10 | 3h (1.5h regrow) | 3 | 30 | 13 | 12 | `25 ⭐` |
+| Rainbow Melon *(Gold Soil)* | 15 | 6h | 1 | 30 | 36 | 20 | `40 ⭐` |
+| Starfruit *(Gold Soil)* | 20 | 8h (4h regrow) | 3 | 42 | 18 | 18 | `60 ⭐` |
+
+### Soil Tiers, Plots, Animals, Workshops & 25-Level Curve
+
+- **Plots:** 1–3 free; Plots 4–12 Coins (`150, 250, 400, 550, 750, 950, 1200, 1450, 1750 🪙` at Lv `2,3,4,5,7,8,10,11,13`); Plots 13–18 Stars (`10, 15, 20, 25, 30, 40 ⭐` at Lv `14,16,18,20,22,24`).
+- **Soil Tiers:** Red `8 ⭐` (`-15%` time, `+20%` net profit, min `+1 🪙`), Black `15 ⭐` (`-30%`, `+40%`, min `+2 🪙`), Gold `25 ⭐` (`-45%`, `+60%`, min `+3 🪙` + Exotic unlock).
+- **Animal Pens:** Chicken Coop (Lv2 `250 🪙`, extra `120 🪙`, 20m, Egg `7 🪙`, `+5 XP`), Cow Pasture (Lv5 `600 🪙`, extra `300 🪙`, 45m, Milk `12 🪙`, `+8 XP`), Bee Apiary (Lv9 `1,200 🪙`, extra `600 🪙`, 90m, Honey `14 🪙`, `+12 XP`), Golden Duck Pond (Lv12 `50 ⭐`, extra `900 🪙`, 2h, Golden Egg `24 🪙`, `+16 XP`).
+- **Workshops:** Feed Mill (Lv2 `150 🪙`), Dairy (Lv4 `500 🪙`), Bakery (Lv6 `1,000 🪙`), Juice & Jam Press (Lv10 `2,000 🪙`); queue slots 3–5 cost `5 / 10 / 15 ⭐` per station.
+- **25 Farm Levels (`XP`):** `[0, 75, 180, 330, 540, 850, 1300, 1950, 2800, 3900, 5300, 7100, 9300, 12000, 15200, 19000, 23200, 28000, 33400, 39500, 46400, 54100, 62600, 71900, 82000]`. Level-up Coin bonuses: `50 🪙` (Lv2–5), `100 🪙` (Lv6–10), `150 🪙` (Lv11–15), `200 🪙` (Lv16–20), `300 🪙` (Lv21–25).
+
+## Art (`assets/farm/`) & Audio (`shared/audio.js`)
+
+- **78 Assets (`<= 3.8 MB` total):**
+  - 4 Soil Tiles (`192×128` `.png`), 21 Crop Sprites (`crop-stage-seed.png`, `crop-stage-sprout.png`, 4 `crop-leafy-*.png`, 15 `crop-*.png`), 8 Animal Pen Sprites (`pen-{chicken,cow,bee,duck}-{idle,ready}.png`), 4 Workshop Sprites, 21 Product/Feed Icons (`128×128`), 13 Decor Props (`192×192`), 2 NPC Portraits + `farm-hero.png` (`256×256`), 5 UI/FX icons (`128×128`), and 6 `.jpg` backdrops (`1280×720`).
+- **Audio:** `../../assets/audio/bgm-fraction.mp3` + pastoral `ChiptuneSequencer` (`bpm: 108`, `drums: false`), 7 procedural Web Audio actions (`farm_plant`, `farm_water`, `farm_harvest`, `farm_fertilize`, `farm_animal`, `farm_craft`, `farm_levelup`), no auto-TTS, optional Almanac `🔊` with **Audio Ducking**.
+
+## Cleanup Invariants
+
+- On `pause()`, `returnToMenu()`, or `onHubExit()` / `beforeunload`: clear the 1-second UI refresh interval, stop BGM, and call `stopSpeech()`.
+- `scripts/check-all.js` enforces IIFE, `ArcadeShell.create()`, `stopSpeech()`, zero `localStorage`, and `<header> 🏠 Hub` on `arcade-farm`, while `SANCTUARY_GAMES = new Set(['arcade-farm'])` exempts only the learning-game `MAIN MENU` and `>= 2 Back to Arcade Hub` checks.
+
+## Verification Plan
+
+- `node scripts/test-farm.js` (pure logic, profile schema, 8-run cap, hybrid merge, clock-skew, FIFO queue, Parent Report isolation).
+- `node scripts/validate-farm-assets.js` (78-file manifest, `.png <= 150 KB`, `.jpg <= 400 KB`, total `<= 3.8 MB`).
+- `node scripts/check-all.js` (full repo syntax, DB, parity, and path checks).
+
+## Arcade Parity Checklist
+
+- [x] `file://` safe (`PLAT-1`, zero bundler/CORS dependencies)
+- [x] Shared HUD parity (`🏠 Hub`, `#sound-toggle`, `#bgm-toggle`, `shared/ui.css`)
+- [x] Clean timer/`stopSpeech()` teardown on exit and modal transitions
+- [x] Full keyboard navigation (`Tab` / Arrows / `Enter` / `Space` / `Esc`)
+- [x] Integrates `shared/audio.js` (`PLAT-4`) and `shared/profile.js` (`PLAT-3`)
+- [x] `PLAT-9` transparent `.png` + `.jpg` hygiene enforced by validator

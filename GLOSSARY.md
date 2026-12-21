@@ -95,3 +95,51 @@ _Avoid_: Parent portal, teacher dashboard, analytics page
 **Daylight Theme**:
 The bright sky-and-cream visual theme applied to the Hub and shared legal/info pages via a scoped theme attribute (`data-theme="daylight"`), keeping legacy dark-canvas games isolated until they opt in.
 _Avoid_: Light mode toggle, global skin, CSS override
+
+**Arcade Farm**:
+The persistent, quiz-free farm sanctuary where players spend **Farm Coins** and **Stars** earned from learning games on crops, animals, workshops, orders, and decor.
+_Avoid_: Farm mode, garden, meta-game
+
+**Stars**:
+The premium learning-only currency (`⭐`) earned from valid game runs, Daily Quests, Daily Chests, and Streak Milestones, spent on Star Shop items, Sticker Board items, and permanent rare unlocks or optional instant speedups in **Arcade Farm**.
+_Avoid_: Points, gems, diamonds, gold stars
+
+**Farm Coins**:
+The normal soft currency (`🪙`) earned primarily from valid learning runs and Daily Quests plus modest net profit from harvesting and orders, spent on everyday **Arcade Farm** supplies, expansions, and upgrades.
+_Avoid_: Coins, gold, farm cash, money
+
+**Fertilizer**:
+A consumable **Arcade Farm** item bought with **Farm Coins** to shorten the remaining growth or crafting timer on a single plot, animal, or workshop.
+_Avoid_: Run boost, speedup token, timer skip
+
+**Soil Tier**:
+A permanent per-plot fertility upgrade in **Arcade Farm** (Normal, Red, Black, or Gold) purchased with **Stars** that speeds up crop growth, increases harvest value, and unlocks exotic crops at the highest tier.
+_Avoid_: Plot level, dirt grade, fertile tile
+
+**Animal Pen**:
+A dedicated **Arcade Farm** habitat (such as a Chicken Coop, Cow Pasture, Bee Apiary, or Golden Duck Pond) housing livestock that produce goods when fed and nap happily without penalty when idle.
+_Avoid_: Barn slot, ranch cage, livestock building
+
+**Workshop**:
+A processing station in **Arcade Farm** (such as a Feed Mill, Dairy, Bakery, or Juice & Jam Press) that transforms harvested crops and animal products into feed or higher-value goods through a queued crafting timer.
+_Avoid_: Factory, machine, crafting bench
+
+**Order Board**:
+The **Arcade Farm** NPC delivery board where players fulfill unlocked crop and **Workshop** product requests for bonus **Farm Coins** and primary **Farm Level** progression.
+_Avoid_: Quest board, truck orders, mission board
+
+**Farm Level**:
+A player's overall progression rank in **Arcade Farm**, earned through harvesting, animal care, **Workshop** crafting, and **Order Board** deliveries to unlock new plots, crops, **Animal Pens**, **Workshops**, and decor.
+_Avoid_: Sanctuary rank, farmer grade, farm tier
+
+**Neighbor Farm**:
+An offline, kid-safe NPC farm (such as Sunny Rosa's or Ranger Leo's) that a player can visit daily to complete zero-stealing help chores for bonus **Farm Coins**, **Farm Level** XP, and **Fertilizer**.
+_Avoid_: Friend farm, social visit, raid
+
+**Farm Almanac**:
+An optional, non-blocking reference tab inside **Arcade Farm** that displays fun California plant and animal science facts alongside unlocked items without interrupting gameplay.
+_Avoid_: Encyclopedia popup, science quiz, wiki
+
+**Field-as-Answer**:
+An arcade interaction pattern where candidate answers appear as live, interactive entities in the playfield so performing the core game mechanic directly submits an answer, without pausing for modal multiple-choice popups.
+_Avoid_: In-arena quiz, live choices, action multiple-choice

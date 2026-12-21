@@ -1,0 +1,79 @@
+# Requirements — Arcade Farm Meta-Game & Cross-Game Economy
+
+- **Slug:** `arcade-farm`
+- **Status:** `Approved`
+- **Tracking:** `TASKS.md` (`FARM-1`) / Linear (`FEN-87`)
+
+## Goal
+
+Deliver **Arcade Farm**, a persistent, 100% quiz-free QQ Farm / Happy Farm-inspired reward sanctuary (`games/arcade-farm/`) fueled by the 14+ learning games via a dual-currency economy (**Stars** as premium learning-only currency + **Farm Coins** as normal soft currency), featuring real-time growth timers (`Date.now()`), zero crop withering, 15 crops, 4 Soil Tiers, 4 Animal Pens, 4 Workshops, an unlocked-only Order Board, 25 Farm Levels, scenic decor/themes, and 2 friendly offline California NPC Neighbor Farms.
+
+## Functional Requirements
+
+- **REQ-1 (Dual-Currency Economy & Learning-to-Farm Bridge):**
+  - Keep **Stars** (`⭐`) strictly learning-only (`+1–3 ⭐` per valid learning run, `+2 ⭐` per Daily Quest, `+3 ⭐` Daily Chest, and Streak Milestones at 7/14/30/60/100/180 days). Spend Stars in **Arcade Farm** only on permanent prestige unlocks (Soil Tiers, workshop queue slots 3–5, Plots 13–18, 3 Exotic crops, Golden Duck Pond, 3 Prestige Backdrop Themes, 5 Prestige Decor pieces — `1,659 ⭐` total) plus optional **Star Instant-Finish** (`1/2/3 ⭐`). Never gate core farm progression behind Stars.
+  - Award **Farm Coins** (`🪙`) from valid learning runs via `ArcadeProfile.recordSession()` (`<80%` accuracy = `25 🪙`, `80–94%` = `40 🪙`, `95%+` = `60 🪙`), Daily Quest completion (`+30 🪙` each), and Daily Chest (`+60 🪙`). **Smart Review** runs earn full Farm Coins; **Practice Drills** earn `0 🪙`.
+  - Apply soft daily diminishing returns after 8 valid runs/day (runs 1–8 earn 100% Farm Coins; run 9+ earn 50% Farm Coins, never `0`), keyed by local `YYYY-MM-DD`.
+  - Grant every profile a one-time, idempotent **Starter Grant** (`100 🪙` + 3 Normal-soil plots + 3 starter seeds) plus a one-time retroactive bonus for existing/imported pre-Farm profiles (`min(200, priorValidRuns * 10) 🪙`).
+  - Grant zero direct learning Run Boost tokens; speedups are purchased inside **Arcade Farm** only.
+
+- **REQ-2 (Plots, Land Expansion & Cumulative Soil Tiers):**
+  - Start with 3 unlocked plots and expand up to 18 plots (`3×6` grid): Plots 4–12 unlock via **Farm Level** + **Farm Coins** (`7,450 🪙` total), and Plots 13–18 unlock via **Farm Level** + **Stars** (`140 ⭐` total).
+  - Support 4 permanent per-plot **Soil Tiers** (`Normal`, `Red 8 ⭐`, `Black 15 ⭐`, `Gold 25 ⭐`; `864 ⭐` across all 18 plots) with cumulative bonuses: `Red` (`-15%` growth time, `+20%` harvest net profit), `Black` (`-30%` time, `+40%` profit), `Gold` (`-45%` time, `+60%` profit, plus unlocks planting Exotic crops).
+  - Pay out the Soil Tier Coin bonus (`+20% / +40% / +60%` of base harvest net profit, minimum `+1 / +2 / +3 🪙` per harvest) immediately on harvest click with floating `+🪙` feedback so Barn stacks remain unified (`barn[cropId]`).
+
+- **REQ-3 (Crops, Real-Time Timers, Watering & Speedups):**
+  - Include 15 crops (12 core `5m–8h` crops + 3 Exotic Star-unlocked crops on Gold Soil).
+  - Support 3-harvest regrow crops (Tomato, Strawberry, Blueberry, Golden Apple, Starfruit) where harvests 2 and 3 regrow at 50% of initial growth time and auto-clear after harvest 3.
+  - Enforce zero crop withering and zero spoilage.
+  - Allow 1 free **Water** action per active crop cycle (`-10%` remaining time + splash animation, stacking with Soil Tier), 1 **Fertilizer** per active cycle (`15 🪙` in Farm Shop, `-15m` on a plot, animal pen, or workshop), and **Star Instant-Finish** (`1 ⭐` for `<=30m`, `2 ⭐` for `31m–2h`, `3 ⭐` for `>2h` remaining).
+
+- **REQ-4 (Zero-Punishment Animal Pens):**
+  - Provide 4 **Animal Pens** (max 3 animals/pen; buying a pen bundles the 1st animal free; slots 2–3 cost Farm Coins): **Chicken Coop** (Lv2, `250 🪙`, 20m → Egg `7 🪙`), **Cow Pasture** (Lv5, `600 🪙`, 45m → Milk `12 🪙`), **Bee Apiary** (Lv9, `1,200 🪙`, 90m → Honey `14 🪙`), and **Golden Duck Pond** (Lv12, `50 ⭐`, 2h → Golden Egg `24 🪙`).
+  - Require pen-specific **Animal Feed** crafted in the **Feed Mill** to start each production cycle; unfed animals nap happily with zero sickness, hunger penalties, or death.
+
+- **REQ-5 (Non-Blocking FIFO Workshops & Crafting Chains):**
+  - Provide 4 **Workshops** (**Feed Mill** Lv2 `150 🪙`, **Dairy** Lv4 `500 🪙`, **Bakery** Lv6 `1,000 🪙`, **Juice & Jam Press** Lv10 `2,000 🪙`) across 17 recipes (`+28–33%` value-add over raw inputs; Feed Mill yields 2 feed per craft).
+  - Each Workshop starts with 2 serial FIFO queue slots (expandable to 5 via `5 / 10 / 15 ⭐` per station = `120 ⭐` total) and a non-blocking `readyTray` that pops completed items offline deterministically without blocking subsequent queued crafts.
+
+- **REQ-6 (Unlimited Barn, Direct Sell, Order Board & 25 Farm Levels):**
+  - Provide unlimited **Barn** storage in `v1` and 1-click **Direct Sell** at base sell value anytime.
+  - Provide an **Order Board** (`2` slots at Lv1 → `3` at Lv4 → `4` at Lv8) that generates requests strictly from crops, animals, and workshops the player has already unlocked/built, allows free discard with a 15-minute refresh cooldown, pays `+30%` Coins + `~2×` base item XP, and offers 1 **Daily Special** order per local day paying `+50%` Coins + `~3×` XP.
+  - Implement 25 **Farm Levels** (`0` → `82,000 XP`) awarding catalog unlocks and `50–300 🪙` level-up bonuses.
+
+- **REQ-7 (Split Ranch Workbench UI, Chromebook Ergonomics & Decor):**
+  - Render the **Variant B (`Split Ranch Workbench`)** layout (`FEN-92`) under `Daylight Theme` (`data-theme="daylight"`) in a zero-scroll `1280×720` Chromebook frame: left `~65%` open Farm Yard (Quick-Plant / `Harvest All` / `Water All` strip + `3×6` Soil Grid + 4-pen Animal Pasture row) and right `~35%` always-visible tabbed workbench (`Orders`, `Craft`, `Barn`).
+  - Support smart 1-click harvest/collect, Quick-Plant + compact inline Seed Picker popover, growing-item popover (`Water -10%`, `Fertilizer -15m`, `Star Instant`), and full keyboard navigation (`Tab` / Arrow keys / `Enter` / `Space` / `Esc`).
+  - Support 8 fixed scenic decor slots (`~15,000 🪙` Coin decor + `180 ⭐` Prestige decor) and 4 swappable **Farm Backdrop Themes** (Default California Valley + 3 Star Prestige themes `40/60/80 ⭐`).
+
+- **REQ-8 (Offline Neighbor Farms & Optional Farm Almanac):**
+  - Include 2 offline California NPC **Neighbor Farms**: **Sunny Rosa** (Lv1, SoCal Citrus & Flower Grove) and **Ranger Leo** (Lv4, Sierra Berry & Bee Meadow), each with 3 daily zero-stealing chores (`+10 🪙` + `+5 Farm XP` each; completing 3/3 grants 1 free **Fertilizer**; resets at local midnight `YYYY-MM-DD`).
+  - Surface optional California plant/animal science facts strictly in non-blocking `(i)` tooltips and a **Farm Almanac** tab inside the Barn/Reference view (never modal gates or quizzes).
+
+- **REQ-9 (Arcade Hub & Learning Game Bridge):**
+  - Display a `🪙` **Farm Coins** pill in the Hub `.profile-bar` alongside `#hub-stars`.
+  - Render an always-visible **Arcade Farm** spotlight strip above Subject/Grade filters (keeping **Arcade Farm** out of `#games-grid`) showing an on-demand `Date.now()` ready badge (`🌾 N ready!`, `👋 Neighbors`, or `🌱 Start Your Farm!`).
+  - Update the shared `ArcadeShell` post-game end-screen helper across all learning games to display earned `🪙 +N Farm Coins` and a direct `🌾 Visit Arcade Farm` CTA (with ready badge when items wait).
+
+- **REQ-10 (Profile Storage, Time-Safety, Cloud Sync & Academic Isolation):**
+  - Store `profile.farm` (`schemaVersion: 1`, `< 12 KB` payload cap under the `256 KB` Cloudflare D1 limit) inside `arcadeProfiles` via `shared/profile.js`, preserving `v1` JSON export/import backward compatibility.
+  - Implement hybrid `mergeProfiles()` (monotonic `xp`, `level`, `starterGranted`, unlocks, soil tiers, plot/pen/workshop capacities; newer `farm.updatedAt` wins for `coins`, `barn`, active timers/queues, `orders`, and equipped `decor`).
+  - Use UTC epoch ms (`Date.now()`) for all timers with `[0, durationMs]` backward clock-jump clamping and zero forward-jump penalties; use `getLocalDateKey()` (`YYYY-MM-DD`) for daily resets.
+  - Keep **Arcade Farm** and **Farm Coins** 100% hidden from the Hub **Parent Report** modal, `exportProfileCSV()`, and **Parent & Teacher Portal** (`parent.html`).
+
+- **REQ-11 (QQ Farm Art Pack, Unified Audio & Verification Parity):**
+  - Ship crisp illustrated 2D RGBA `.png` sprites and `.jpg` backdrops under `assets/farm/` (`<= 3.8 MB` total, `.png <= 150 KB`, `.jpg <= 400 KB`, zero emoji placeholders in production, zero CSS box borders masking sprites, `PLAT-9`).
+  - Reuse `../../assets/audio/bgm-fraction.mp3` (with pastoral `ChiptuneSequencer` fallback) and add 7 procedural Web Audio farm SFX cues to `shared/audio.js` (`PLAT-4`, ADR `0003`); no auto-TTS during farm play, optional `🔊` Almanac read-aloud with **Audio Ducking** and `stopSpeech()` teardown.
+  - Run `file://`-safe (`PLAT-1`), IIFE-wrapped, `ArcadeShell.create()`-managed, and pass `node scripts/check-all.js` (`PLAT-6`).
+
+## Non-Goals (Out of Scope)
+
+- No in-farm academic quizzes or modal trivia gates (**Arcade Farm** stays a 100% quiz-free reward sanctuary).
+- No real-time multiplayer neighbor visiting, trading, or crop stealing in `v1`.
+- No crop withering, spoilage, or animal sickness/death penalties.
+- No **Arcade Farm** or **Farm Coins** metrics in Hub **Parent Report**, CSV exports, or **Parent & Teacher Portal**.
+- No freeform pixel drag-and-drop decor editor (fixed 8 scenic slots + backdrop themes only).
+
+## Open Questions
+
+- None (all decisions locked across `FEN-88`–`FEN-92`, `FEN-99`–`FEN-101`).
