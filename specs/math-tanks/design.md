@@ -1,7 +1,7 @@
 # Design — Math Tanks (Battle City Math Pilot)
 
 - **Spec:** `./requirements.md`
-- **Status:** `Approved`
+- **Status:** `Done`
 
 ## Architecture Overview
 

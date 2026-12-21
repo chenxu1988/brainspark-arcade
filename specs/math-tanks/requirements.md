@@ -1,7 +1,7 @@
 # Requirements — Math Tanks (Battle City Math Pilot)
 
 - **Slug:** `math-tanks`
-- **Status:** `Approved`
+- **Status:** `Done`
 - **Tracking:** `TASKS.md` (`MATH-1`) | Linear `FEN-93`
 
 ## Goal
