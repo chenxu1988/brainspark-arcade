@@ -398,6 +398,147 @@ test('FarmLogic Neighbor Farms, Decor/Themes, and Ready Summary', () => {
     assert.ok(summary.neighborChoresLeft >= 2);
 });
 
+test('FarmLogic Neighbor Farms: getNeighborStatus, Leo Lv4 unlock, 3/3 Fertilizer on both, midnight reset, zero stealing', () => {
+    const { FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.barn = { wheat: 5, carrot: 2 };
+
+    // Lv1: Rosa unlocked (3 chores left), Leo locked (0 available)
+    const stLv1 = FarmLogic.getNeighborStatus(farm, '2026-12-21');
+    assert.strictEqual(stLv1.totalRemaining, 3);
+    assert.strictEqual(stLv1.neighbors.length, 2);
+    assert.strictEqual(stLv1.neighbors[0].id, 'rosa');
+    assert.strictEqual(stLv1.neighbors[0].unlocked, true);
+    assert.strictEqual(stLv1.neighbors[0].remainingChores, 3);
+    assert.strictEqual(stLv1.neighbors[1].id, 'leo');
+    assert.strictEqual(stLv1.neighbors[1].unlocked, false);
+    assert.strictEqual(stLv1.neighbors[1].remainingChores, 0);
+
+    // Complete all 3 chores on Rosa -> +30 coins, +15 XP, +1 free Fertilizer; zero barn items stolen
+    const coinsStart = farm.coins;
+    for (let i = 0; i < 3; i++) {
+        const res = FarmLogic.doNeighborChore(farm, 'rosa', i, '2026-12-21', T0);
+        assert.strictEqual(res.ok, true);
+        assert.strictEqual(res.coinsEarned, 10);
+        assert.strictEqual(res.xpEarned, 5);
+        assert.strictEqual(res.freeFertilizer, i === 2 ? 1 : 0);
+    }
+    assert.strictEqual(farm.coins, coinsStart + 30);
+    assert.strictEqual(farm.xp, 15);
+    assert.strictEqual(farm.fertilizer, 1);
+    assert.deepStrictEqual(farm.barn, { wheat: 5, carrot: 2 }, 'Zero stealing or barn mutation');
+
+    // Level up to Lv4 -> Leo unlocks with 3 chores available on same day
+    farm.level = 4;
+    const stLv4 = FarmLogic.getNeighborStatus(farm, '2026-12-21');
+    assert.strictEqual(stLv4.neighbors[0].doneCount, 3);
+    assert.strictEqual(stLv4.neighbors[0].remainingChores, 0);
+    assert.strictEqual(stLv4.neighbors[1].unlocked, true);
+    assert.strictEqual(stLv4.neighbors[1].remainingChores, 3);
+    assert.strictEqual(stLv4.totalRemaining, 3);
+
+    // Complete all 3 chores on Leo -> grants 2nd free Fertilizer
+    for (let i = 0; i < 3; i++) {
+        const res = FarmLogic.doNeighborChore(farm, 'leo', i, '2026-12-21', T0);
+        assert.strictEqual(res.ok, true);
+        assert.strictEqual(res.freeFertilizer, i === 2 ? 1 : 0);
+    }
+    assert.strictEqual(farm.fertilizer, 2);
+    assert.strictEqual(FarmLogic.getNeighborStatus(farm, '2026-12-21').totalRemaining, 0);
+
+    // Next local day resets both neighbors read-only without mutating farm.neighbors.date
+    const stNextDay = FarmLogic.getNeighborStatus(farm, '2026-12-22');
+    assert.strictEqual(stNextDay.totalRemaining, 6);
+    assert.strictEqual(farm.neighbors.date, '2026-12-21', 'getNeighborStatus must be read-only');
+});
+
+test('FarmLogic Scenic Decor (8 fixed slots, Coin & Star Prestige) and Backdrop Themes (Valley + 3 Star Prestige)', () => {
+    const { FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 18;
+    farm.coins = 1000;
+
+    // Coin decor purchase & duplicate rejection
+    const d1 = FarmLogic.buyDecor(farm, 'scarecrow', 0, T0);
+    assert.strictEqual(d1.ok, true);
+    assert.strictEqual(d1.coinCost, 400);
+    assert.strictEqual(farm.coins, 600);
+    assert.strictEqual(FarmLogic.buyDecor(farm, 'scarecrow', 0, T0).ok, false, 'Cannot buy owned decor twice');
+
+    // Star Prestige decor requires Stars
+    assert.strictEqual(FarmLogic.buyDecor(farm, 'weathervane', 10, T0).ok, false, 'Insufficient Stars');
+    const d2 = FarmLogic.buyDecor(farm, 'weathervane', 30, T0);
+    assert.strictEqual(d2.ok, true);
+    assert.strictEqual(d2.starCost, 25);
+
+    // 8 fixed scenic slots (0..7), moving placed decor clears previous slot, invalid slot rejected
+    assert.strictEqual(farm.decor.slots.length, 8);
+    assert.strictEqual(FarmLogic.placeDecor(farm, -1, 'scarecrow', T0).ok, false);
+    assert.strictEqual(FarmLogic.placeDecor(farm, 8, 'scarecrow', T0).ok, false);
+    assert.strictEqual(FarmLogic.placeDecor(farm, 0, 'windmill', T0).ok, false, 'Cannot place unowned decor');
+
+    assert.strictEqual(FarmLogic.placeDecor(farm, 0, 'scarecrow', T0).ok, true);
+    assert.strictEqual(FarmLogic.placeDecor(farm, 7, 'weathervane', T0).ok, true);
+    assert.strictEqual(farm.decor.slots[0], 'scarecrow');
+    assert.strictEqual(farm.decor.slots[7], 'weathervane');
+
+    // Moving scarecrow from slot 0 to slot 3 leaves slot 0 null (no duplicates)
+    assert.strictEqual(FarmLogic.placeDecor(farm, 3, 'scarecrow', T0).ok, true);
+    assert.strictEqual(farm.decor.slots[0], null);
+    assert.strictEqual(farm.decor.slots[3], 'scarecrow');
+
+    // Removing decor clears slot
+    assert.strictEqual(FarmLogic.removeDecor(farm, 3, T0).ok, true);
+    assert.strictEqual(farm.decor.slots[3], null);
+
+    // Backdrop Themes: Default valley unlocked; 3 Star Prestige themes (40, 60, 80 Stars)
+    assert.strictEqual(farm.decor.theme, 'valley');
+    assert.strictEqual(FarmLogic.equipBackdropTheme(farm, 'sierra', T0).ok, false, 'Locked theme cannot be equipped');
+    assert.strictEqual(FarmLogic.buyBackdropTheme(farm, 'coast', 39, T0).ok, false);
+
+    const tCoast = FarmLogic.buyBackdropTheme(farm, 'coast', 40, T0);
+    assert.strictEqual(tCoast.ok, true);
+    assert.strictEqual(tCoast.starCost, 40);
+    assert.strictEqual(farm.decor.theme, 'coast');
+
+    const tSierra = FarmLogic.buyBackdropTheme(farm, 'sierra', 60, T0);
+    assert.strictEqual(tSierra.ok, true);
+    assert.strictEqual(tSierra.starCost, 60);
+    assert.strictEqual(farm.decor.theme, 'sierra');
+
+    const tStar = FarmLogic.buyBackdropTheme(farm, 'starlight', 80, T0);
+    assert.strictEqual(tStar.ok, true);
+    assert.strictEqual(tStar.starCost, 80);
+    assert.strictEqual(farm.decor.theme, 'starlight');
+
+    // Swap back to Default California Valley at 0 cost
+    assert.strictEqual(FarmLogic.equipBackdropTheme(farm, 'valley', T0).ok, true);
+    assert.strictEqual(farm.decor.theme, 'valley');
+    const reEquip = FarmLogic.buyBackdropTheme(farm, 'coast', 0, T0);
+    assert.strictEqual(reEquip.ok, true);
+    assert.strictEqual(reEquip.starCost, 0);
+    assert.strictEqual(farm.decor.theme, 'coast');
+});
+
+test('FarmLogic Almanac helpers: getAlmanacEntries category filtering and getItemFact lookup', () => {
+    const { FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const allFacts = FarmLogic.getAlmanacEntries('all');
+    assert.strictEqual(allFacts.length, 21, '15 crops + 4 animals + 2 soil/water = 21 facts');
+    assert.strictEqual(FarmLogic.getAlmanacEntries('Crops').length, 15);
+    assert.strictEqual(FarmLogic.getAlmanacEntries('Animals').length, 4);
+    assert.strictEqual(FarmLogic.getAlmanacEntries('Soil & Water').length, 2);
+
+    const wheatFact = FarmLogic.getItemFact('wheat');
+    assert.ok(wheatFact && wheatFact.title === 'Wheat' && wheatFact.text.length > 20);
+    const chickenFact = FarmLogic.getItemFact('chicken');
+    assert.ok(chickenFact && chickenFact.title === 'Chicken Coop' && chickenFact.text.length > 20);
+    const eggFact = FarmLogic.getItemFact('egg');
+    assert.ok(eggFact && eggFact.title === 'Egg' && eggFact.text.length > 20);
+    assert.strictEqual(FarmLogic.getItemFact('nonexistent_item'), null);
+});
+
 test('ArcadeProfile Starter Grant, Retroactive Bonus (capped at 200), and idempotency', () => {
     const { ArcadeProfile } = loadFarmEnv({ loadCatalog: false });
     const fresh = ArcadeProfile.loadProfile();

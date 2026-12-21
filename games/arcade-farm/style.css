@@ -200,6 +200,22 @@ html, body.farm-page {
     gap: 6px;
 }
 
+.hud-btn-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    margin-left: 3px;
+    border-radius: 999px;
+    background: #16a34a;
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
 .hud-icon-btn {
     padding: 4px 9px !important;
     font-size: 0.9rem !important;
@@ -386,27 +402,85 @@ html, body.farm-page {
     white-space: nowrap;
 }
 
-/* ---- 3x6 Soil Tier Plot Grid ---- */
+/* ---- 3x6 Soil Tier Plot Grid + 8 Fixed Scenic Decor Slots ---- */
 .plots-stage {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     justify-content: center;
-    padding: 6px 10px;
+    gap: 4px;
+    padding: 4px 10px 6px;
     border-radius: var(--farm-radius);
     background: rgba(255, 252, 242, 0.46);
     border: 2px solid rgba(255, 255, 255, 0.65);
     backdrop-filter: blur(2px);
 }
 
+.scenic-decor-layer {
+    flex: 0 0 56px;
+    height: 56px;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+    align-items: center;
+}
+
+/* PLAT-9: Transparent PNG decor props with zero opaque box border */
+.yard-decor-slot {
+    position: relative;
+    appearance: none;
+    border: 1px dashed rgba(124, 74, 33, 0.25);
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    height: 52px;
+    padding: 2px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    font-family: inherit;
+    color: var(--farm-wood-dark);
+}
+
+.yard-decor-slot.filled {
+    border-color: transparent;
+    background: transparent;
+}
+
+.yard-decor-slot:hover,
+.yard-decor-slot:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--farm-gold);
+    background: rgba(255, 251, 235, 0.42);
+    outline: 2px solid var(--farm-gold);
+    outline-offset: 0;
+}
+
+.yard-decor-slot img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 4px rgba(30, 20, 10, 0.28));
+}
+
+.yard-decor-plus {
+    font-size: 0.72rem;
+    font-weight: 700;
+    opacity: 0.5;
+}
+
 .plots-grid {
+    flex: 1 1 auto;
+    min-height: 0;
     width: 100%;
-    height: 100%;
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: 6px;
     align-items: stretch;
 }
 
@@ -1541,6 +1615,515 @@ html, body.farm-page {
     background: linear-gradient(135deg, #d97706, #f59e0b);
     color: #fff;
     border: 2px solid #fef3c7;
+}
+
+/* ---- Almanac Panel ---- */
+.almanac-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.almanac-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px 9px;
+    border-radius: 11px;
+    border: 1px solid #e2d5be;
+    background: #fff;
+}
+
+.almanac-card img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    flex: 0 0 38px;
+}
+
+.almanac-card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.almanac-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.almanac-card-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--farm-wood-dark);
+}
+
+.fact-cat-chip {
+    font-size: 0.64rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #075985;
+    white-space: nowrap;
+}
+
+.almanac-card-text {
+    margin: 0;
+    font-size: 0.74rem;
+    line-height: 1.35;
+    color: var(--farm-ink);
+}
+
+.fact-speak-btn {
+    padding: 4px 8px !important;
+    min-width: 32px;
+    height: 28px;
+    font-size: 0.8rem !important;
+    flex: 0 0 auto;
+}
+
+/* ---- Non-Blocking (i) Info Buttons & Tooltip ---- */
+.info-fact-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1.5px solid #0284c7;
+    background: #e0f2fe;
+    color: #0369a1;
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-style: italic;
+    cursor: pointer;
+    line-height: 1;
+    flex: 0 0 auto;
+    transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.info-fact-btn:hover,
+.info-fact-btn:focus-visible {
+    background: #0284c7;
+    color: #fff;
+    transform: scale(1.08);
+    outline: 2px solid var(--farm-gold);
+    outline-offset: 1px;
+}
+
+.animal-card-wrap {
+    position: relative;
+    display: flex;
+}
+
+.animal-card-wrap .animal-card {
+    width: 100%;
+}
+
+.animal-card-wrap .info-fact-btn {
+    position: absolute;
+    top: 4px;
+    left: 5px;
+    z-index: 2;
+}
+
+.seed-card-wrap {
+    position: relative;
+    display: flex;
+}
+
+.seed-card-wrap .seed-card {
+    width: 100%;
+}
+
+.seed-card-wrap .info-fact-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 2;
+}
+
+.popover-fact-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    font-size: 0.74rem;
+    line-height: 1.35;
+    color: #0c4a6e;
+}
+
+.popover-fact-box p {
+    margin: 0;
+    flex: 1;
+}
+
+.fact-tooltip {
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    width: min(440px, calc(100vw - 32px));
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: #fffdf7;
+    border: 2px solid #0284c7;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24);
+    z-index: 85;
+}
+
+.fact-tooltip-img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    flex: 0 0 44px;
+}
+
+.fact-tooltip-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.fact-tooltip-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+}
+
+.fact-tooltip-text {
+    margin: 0;
+    font-size: 0.77rem;
+    line-height: 1.38;
+    color: var(--farm-ink);
+}
+
+.fact-tooltip-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+
+.fact-close-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 0.76rem;
+}
+
+/* ---- Offline Neighbor Farms Modal ---- */
+.neighbors-modal {
+    max-width: 660px;
+}
+
+.neighbors-body {
+    padding: 12px 16px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.neighbor-hero {
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+    border: 2px solid var(--farm-border);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.neighbor-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(255, 252, 245, 0.92) 0%, rgba(255, 252, 245, 0.78) 65%, rgba(255, 252, 245, 0.55) 100%);
+}
+
+.neighbor-hero > * {
+    position: relative;
+    z-index: 1;
+}
+
+.neighbor-portrait {
+    width: 78px;
+    height: 78px;
+    object-fit: contain;
+    flex: 0 0 78px;
+    filter: drop-shadow(0 4px 6px rgba(30, 20, 10, 0.24));
+}
+
+.neighbor-hero-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.neighbor-hero-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--farm-wood-dark);
+}
+
+.neighbor-hero-sub {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--farm-green);
+}
+
+.neighbor-greeting {
+    margin: 2px 0 0;
+    font-size: 0.78rem;
+    color: var(--farm-ink);
+}
+
+.neighbor-bonus-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: #fef9e7;
+    border: 1px solid #f3dfb0;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--farm-wood-dark);
+}
+
+.neighbor-bonus-bar.complete {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+    color: #065f46;
+}
+
+.neighbor-chores-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.chore-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    border: 2px solid #e2d5be;
+    background: #fff;
+}
+
+.chore-row.done {
+    border-color: #86efac;
+    background: #f0fdf4;
+}
+
+.chore-row img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    flex: 0 0 38px;
+}
+
+.chore-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.chore-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--farm-ink);
+}
+
+.chore-sub {
+    font-size: 0.73rem;
+    color: var(--farm-muted);
+}
+
+/* ---- Scenic Decor & Backdrop Themes Modal ---- */
+.decor-modal {
+    max-width: 720px;
+}
+
+.decor-body {
+    padding: 12px 16px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.decor-hint-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: #fef9e7;
+    border: 1px solid #f3dfb0;
+    font-size: 0.76rem;
+    color: var(--farm-wood-dark);
+}
+
+.decor-slots-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.decor-slot-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 76px;
+    padding: 6px;
+    border-radius: 12px;
+    border: 2px dashed var(--farm-border);
+    background: #fff;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--farm-wood-dark);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.decor-slot-btn.filled {
+    border-style: solid;
+    border-color: #86efac;
+    background: #f0fdf4;
+}
+
+.decor-slot-btn.placing {
+    border-color: #f59e0b;
+    background: #fffbeb;
+}
+
+.decor-slot-btn:hover,
+.decor-slot-btn:focus-visible {
+    transform: translateY(-1px);
+    border-color: var(--farm-gold);
+    outline: 2px solid var(--farm-gold);
+    outline-offset: 1px;
+}
+
+.decor-slot-btn img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+}
+
+.decor-catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.decor-item-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px;
+    border-radius: 12px;
+    border: 2px solid #e2d5be;
+    background: #fff;
+    text-align: center;
+}
+
+.decor-item-card.selected {
+    border-color: var(--farm-green);
+    background: #f0fdf4;
+}
+
+.decor-item-card img {
+    width: 52px;
+    height: 52px;
+    object-fit: contain;
+}
+
+.decor-item-name {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--farm-ink);
+}
+
+.decor-item-meta {
+    font-size: 0.69rem;
+    color: var(--farm-muted);
+}
+
+.themes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.theme-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    border: 2px solid #e2d5be;
+    background: #fff;
+    overflow: hidden;
+}
+
+.theme-card.active {
+    border-color: var(--farm-green);
+    box-shadow: 0 0 0 2px rgba(47, 133, 90, 0.2);
+}
+
+.theme-preview {
+    height: 92px;
+    background-size: cover;
+    background-position: center;
+}
+
+.theme-card-body {
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.theme-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.theme-card-name {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--farm-wood-dark);
+}
+
+.theme-card-desc {
+    font-size: 0.72rem;
+    color: var(--farm-muted);
 }
 
 /* ---- Reduced Motion ---- */

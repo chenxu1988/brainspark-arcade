@@ -44,7 +44,14 @@
             <button type="button" id="btn-upgrades" class="farm-hud-btn" title="Unlock Plots, Upgrade Soil Tiers & Exotic Crops">
                 Upgrades
             </button>
-            <div id="hud-extra-actions" class="hud-extra-actions"></div>
+            <div id="hud-extra-actions" class="hud-extra-actions">
+                <button type="button" id="btn-neighbors" class="farm-hud-btn" title="Visit California Neighbor Farms for Daily Chores">
+                    Neighbors <span id="badge-neighbors" class="hud-btn-badge hidden">0</span>
+                </button>
+                <button type="button" id="btn-decor" class="farm-hud-btn" title="Place Scenic Decor & Swap Backdrop Themes">
+                    Decor
+                </button>
+            </div>
             <button type="button" id="bgm-toggle" class="arcade-btn secondary hud-icon-btn" aria-label="Toggle Background Music" title="Toggle Music">🎵</button>
             <button type="button" id="sound-toggle" class="arcade-btn secondary hud-icon-btn" aria-label="Toggle Sound Effects" title="Toggle Sound">🔊</button>
         </div>
@@ -85,8 +92,9 @@
                 </div>
             </div>
 
-            <!-- 3x6 Soil Tier Plot Grid -->
+            <!-- 3x6 Soil Tier Plot Grid + 8 Fixed Scenic Decor Slots -->
             <div class="plots-stage">
+                <div id="scenic-decor-layer" class="scenic-decor-layer" role="region" aria-label="Scenic Farm Decor Slots"></div>
                 <div id="plots-grid" class="plots-grid" role="grid" aria-label="Farm Plots 3 by 6"></div>
             </div>
 
@@ -111,6 +119,9 @@
                 </button>
                 <button type="button" class="wb-tab" role="tab" id="tab-barn" data-tab="barn" aria-selected="false" aria-controls="panel-barn">
                     Barn <span id="badge-barn" class="tab-badge">0</span>
+                </button>
+                <button type="button" class="wb-tab" role="tab" id="tab-almanac" data-tab="almanac" aria-selected="false" aria-controls="panel-almanac">
+                    Almanac
                 </button>
             </div>
 
@@ -141,6 +152,20 @@
                         </div>
                     </div>
                     <div id="barn-list" class="barn-list"></div>
+                </div>
+
+                <!-- Almanac Panel -->
+                <div id="panel-almanac" class="wb-panel" role="tabpanel" aria-labelledby="tab-almanac" hidden>
+                    <div class="wb-panel-intro">
+                        <span>Optional California plant, animal &amp; soil science notes. Tap <strong>🔊</strong> to listen!</span>
+                    </div>
+                    <div id="almanac-filters" class="barn-filters" role="group" aria-label="Almanac Category Filter">
+                        <button type="button" class="barn-filter active" data-almanac-filter="all">All</button>
+                        <button type="button" class="barn-filter" data-almanac-filter="Crops">Crops</button>
+                        <button type="button" class="barn-filter" data-almanac-filter="Animals">Animals</button>
+                        <button type="button" class="barn-filter" data-almanac-filter="Soil & Water">Soil &amp; Water</button>
+                    </div>
+                    <div id="almanac-list" class="almanac-list"></div>
                 </div>
             </div>
         </aside>
@@ -184,6 +209,49 @@
             <div id="upgrades-body" class="upgrades-body"></div>
         </div>
     </div>
+
+    <!-- Offline Neighbor Farms Modal -->
+    <div id="neighbors-modal" class="farm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="neighbors-modal-title">
+        <div class="farm-modal neighbors-modal">
+            <div class="farm-modal-header">
+                <h2 id="neighbors-modal-title">California Neighbor Farms</h2>
+                <button type="button" class="modal-close-btn" data-close-modal="neighbors-modal" aria-label="Close Neighbor Farms">✕</button>
+            </div>
+            <div id="neighbor-tabs" class="upgrades-tabs" role="tablist" aria-label="Neighbor Farms"></div>
+            <div id="neighbors-body" class="neighbors-body"></div>
+        </div>
+    </div>
+
+    <!-- Scenic Decor & Backdrop Themes Drawer/Modal -->
+    <div id="decor-modal" class="farm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="decor-modal-title">
+        <div class="farm-modal decor-modal">
+            <div class="farm-modal-header">
+                <h2 id="decor-modal-title">Scenic Decor &amp; Backdrop Themes</h2>
+                <button type="button" class="modal-close-btn" data-close-modal="decor-modal" aria-label="Close Decor and Themes">✕</button>
+            </div>
+            <div class="upgrades-tabs" role="tablist" aria-label="Decor Sections">
+                <button type="button" class="upg-tab active" data-decor-tab="decor" role="tab" aria-selected="true">Scenic Decor (8 Slots)</button>
+                <button type="button" class="upg-tab" data-decor-tab="themes" role="tab" aria-selected="false">Backdrop Themes (4)</button>
+            </div>
+            <div id="decor-body" class="decor-body"></div>
+        </div>
+    </div>
+
+    <!-- Non-Blocking Science Fact Tooltip -->
+    <aside id="fact-tooltip" class="fact-tooltip hidden" role="status" aria-live="polite" aria-label="California Science Fact">
+        <img id="fact-tooltip-img" src="../../assets/farm/crop-wheat.png" alt="" class="fact-tooltip-img">
+        <div class="fact-tooltip-content">
+            <div class="fact-tooltip-head">
+                <strong id="fact-tooltip-title">Wheat</strong>
+                <span id="fact-tooltip-cat" class="fact-cat-chip">Crops</span>
+            </div>
+            <p id="fact-tooltip-text" class="fact-tooltip-text"></p>
+        </div>
+        <div class="fact-tooltip-actions">
+            <button type="button" id="fact-tooltip-speak" class="btn-secondary-farm fact-speak-btn" aria-label="Read science fact aloud" title="Read aloud">🔊</button>
+            <button type="button" id="fact-tooltip-close" class="modal-close-btn fact-close-btn" aria-label="Dismiss science fact">✕</button>
+        </div>
+    </aside>
 
     <!-- Floating Feedback & Toast Layer -->
     <div id="float-layer" class="float-layer" aria-hidden="true"></div>
