@@ -23,7 +23,7 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     padding: 6px 14px 8px;
     gap: 6px;
     overflow: hidden;
@@ -153,8 +153,9 @@ body {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
+    padding-top: 4px;
 }
 
 #game-canvas {
@@ -347,6 +348,11 @@ body {
 
 .hidden {
     display: none !important;
+}
+
+.arcade-modal:not(.hidden) {
+    opacity: 1;
+    pointer-events: all;
 }
 
 @media (prefers-reduced-motion: reduce) {

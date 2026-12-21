@@ -527,10 +527,12 @@ test('UI & Audio contract: index.html, style.css, and game.js glyph/shell/teardo
     assert.ok(/id=["']practice-drill-btn["']/.test(html), 'Must include Practice Drill button hook');
 
     const jsCode = fs.readFileSync(jsPath, 'utf8');
+    const cssCode = fs.readFileSync(cssPath, 'utf8');
     assert.ok(/bgm-castle\.mp3/.test(jsCode), 'Must configure bgm-castle.mp3');
     assert.ok(/bgm-boss\.mp3/.test(jsCode), 'Must configure bgm-boss.mp3');
     assert.ok(/bpm:\s*136/.test(jsCode) && /drums:\s*true/.test(jsCode), 'Must configure ChiptuneSequencer fallback with bpm: 136, drums: true');
     assert.ok(/modalMode:\s*['"]hidden['"]/.test(jsCode), 'Must configure ArcadeShell.create with modalMode: hidden');
+    assert.ok(/\.arcade-modal:not\(\.hidden\)\s*\{[^}]*opacity:\s*1[^}]*pointer-events:\s*all/s.test(cssCode), 'Must reveal hidden-mode .arcade-modal when .hidden is absent');
 
     // Verify all 33 bank glyphs render cleanly via the game's vector glyph helper if exposed or via canvas ctx
     const bankCode = fs.readFileSync(path.join(rootDir, 'db', 'math-tanks-bank.js'), 'utf8');
