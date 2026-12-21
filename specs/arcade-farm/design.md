@@ -20,14 +20,14 @@ Core domain rules live in a pure, zero-DOM module (`games/arcade-farm/logic.js`,
 | `games/arcade-farm/views.js` | Create | IIFE-wrapped pure DOM view renderers (`window.ArcadeFarmViews`) for HUD, Farm Yard (Soil Grid, Animal Pasture, Scenic Decor Layer, Quick-Plant bar), and Workbench tabs (`Orders`, `Craft`, `Barn`, `Almanac`) |
 | `games/arcade-farm/modals.js` | Create | IIFE-wrapped modal/popover renderers (`window.ArcadeFarmModals`) for Seed Picker popover, Growing Plot/Animal action popover, Land/Soil/Exotic Upgrades modal, Neighbor Farms modal, Decor & Backdrop Themes drawer, and non-blocking Science Fact tooltip |
 | `games/arcade-farm/game.js` | Create | IIFE-wrapped coordinator wired to `ArcadeShell.create({ gameId: 'arcade-farm', ... })`, state/commit helpers, 1s display ticker (cleaned on pause/exit), audio/BGM/TTS (`stopSpeech()`), floating feedback + water splash, event delegation, and Arrow/Tab/`Enter`/`Space`/`Esc` keyboard navigation |
-| `assets/farm/*` | Create | 78 illustrated QQ Farm assets (`72` RGBA `.png` sprites `<= 150 KB` each + `6` compressed `.jpg` backdrops `<= 400 KB` each; `<= 3.8 MB` total) |
+| `assets/farm/*` | Create | 85 illustrated QQ Farm assets (`79` RGBA `.png` sprites `<= 150 KB` each + `6` compressed `.jpg` backdrops `<= 400 KB` each; `<= 3.8 MB` total) |
 | `shared/profile.js` | Modify | Add `profile.farm` (`schemaVersion: 1`) initialization + Starter/Retroactive grants in `normalizeProfile()`, Coin awards & 8-run/day diminishing returns in `recordSession()` + Daily Quest/Chest claims, `getFarmReadySummary()`, `getFarmState()` / `saveFarmState()`, and hybrid `mergeProfiles()` |
 | `shared/audio.js` | Modify | Add 7 procedural farm SFX (`farm_plant`, `farm_water`, `farm_harvest`, `farm_fertilize`, `farm_animal`, `farm_craft`, `farm_levelup`) in `BaseSoundManager.playAction()` |
 | `shared/game-shell.js` | Modify | Add shared post-game `renderFarmRewardBar()` helper showing `🪙 +N Farm Coins` and `🌾 Visit Arcade Farm` CTA with ready badge |
 | `index.html` | Modify | Add `🪙` Farm Coins pill in `.profile-bar`, always-visible Hub Farm Strip above Subject/Grade filters (`Date.now()` ready badge), and `Arcade Farm` launch link (excluded from `#games-grid` and Parent Report) |
 | `games/*/game.js` & `index.html` | Modify | Wire shared `ArcadeShell` post-game Coin/Farm CTA on end screens across the 14 learning games |
 | `scripts/test-farm.js` | Create | Dependency-free Node unit tests for `FarmLogic`, `profile.farm` normalization, retroactive bonus, 8-run cap, hybrid `mergeProfiles()`, clock-skew clamping, offline FIFO workshops, Order Board unlocked-only filtering, and Parent Report/CSV isolation |
-| `scripts/validate-farm-assets.js` | Create | Static validator verifying all 78 `assets/farm/` files exist, `.png <= 150 KB`, `.jpg <= 400 KB`, and total bundle `<= 3.8 MB` |
+| `scripts/validate-farm-assets.js` | Create | Static validator verifying all 85 `assets/farm/` files exist, `.png <= 150 KB`, `.jpg <= 400 KB`, and total bundle `<= 3.8 MB` |
 | `scripts/check-all.js` | Modify | Add `SANCTUARY_GAMES = new Set(['arcade-farm'])` (exempting only `MAIN MENU` and `>= 2 Back to Arcade Hub` while keeping IIFE, `ArcadeShell.create()`, `stopSpeech()`, zero `localStorage`, and `<header> 🏠 Hub`), plus run `test-farm.js` and `validate-farm-assets.js` |
 
 ## Data & State Model
@@ -123,8 +123,8 @@ farm: {
 
 ## Art (`assets/farm/`) & Audio (`shared/audio.js`)
 
-- **78 Assets (`<= 3.8 MB` total):**
-  - 4 Soil Tiles (`192×128` `.png`), 21 Crop Sprites (`crop-stage-seed.png`, `crop-stage-sprout.png`, 4 `crop-leafy-*.png`, 15 `crop-*.png`), 8 Animal Pen Sprites (`pen-{chicken,cow,bee,duck}-{idle,ready}.png`), 4 Workshop Sprites, 21 Product/Feed Icons (`128×128`), 13 Decor Props (`192×192`), 2 NPC Portraits + `farm-hero.png` (`256×256`), 5 UI/FX icons (`128×128`), and 6 `.jpg` backdrops (`1280×720`).
+- **85 Assets (`<= 3.8 MB` total):**
+  - 4 Soil Tiles (`192×128` `.png`), 21 Crop Sprites (`crop-stage-seed.png`, `crop-stage-sprout.png`, 4 `crop-leafy-*.png`, 15 `crop-*.png`), 8 Animal Pen Sprites (`pen-{chicken,cow,bee,duck}-{idle,ready}.png`), 4 Workshop Sprites, 21 Product/Feed Icons (`128×128`), 13 Decor Props (`192×192`), 2 NPC Portraits + `farm-hero.png` (`256×256`), 5 UI/FX icons (`128×128`), plus 1 empty plot frame/badge sprite (`79` RGBA `.png` total), and 6 `.jpg` backdrops (`1280×720`).
 - **Audio:** `../../assets/audio/bgm-fraction.mp3` + pastoral `ChiptuneSequencer` (`bpm: 108`, `drums: false`), 7 procedural Web Audio actions (`farm_plant`, `farm_water`, `farm_harvest`, `farm_fertilize`, `farm_animal`, `farm_craft`, `farm_levelup`), no auto-TTS, optional Almanac `🔊` with **Audio Ducking**.
 
 ## Cleanup Invariants
@@ -135,7 +135,7 @@ farm: {
 ## Verification Plan
 
 - `node scripts/test-farm.js` (pure logic, profile schema, 8-run cap, hybrid merge, clock-skew, FIFO queue, Parent Report isolation).
-- `node scripts/validate-farm-assets.js` (78-file manifest, `.png <= 150 KB`, `.jpg <= 400 KB`, total `<= 3.8 MB`).
+- `node scripts/validate-farm-assets.js` (85-file manifest, `.png <= 150 KB`, `.jpg <= 400 KB`, total `<= 3.8 MB`).
 - `node scripts/check-all.js` (full repo syntax, DB, parity, and path checks).
 
 ## Arcade Parity Checklist
@@ -146,3 +146,14 @@ farm: {
 - [x] Full keyboard navigation (`Tab` / Arrows / `Enter` / `Space` / `Esc`)
 - [x] Integrates `shared/audio.js` (`PLAT-4`) and `shared/profile.js` (`PLAT-3`)
 - [x] `PLAT-9` transparent `.png` + `.jpg` hygiene enforced by validator
+
+## Follow-Up Cleanup Decisions (`FARM-2` — Post-Review Grill-with-Doc)
+
+Resolved using recommended options for remaining post-review cleanup and merge-gate decisions:
+
+1. **Shared Farm Defaults & Ready Summary (`shared/profile.js` + `games/arcade-farm/logic.js` — `FARM-2`, ADR `0006`):** Define and export frozen `FARM_DEFAULTS`, `createDefaultFarm(now)`, and `computeFarmReadySummary(farm, nowMs, localDateKey)` in `shared/profile.js` (zero runtime dependency on `games/arcade-farm/` or `db/farm-catalog.js`, zero new `<script>` tags). Have `games/arcade-farm/logic.js` delegate `createInitialFarm()` and `getFarmReadySummary()` to `ArcadeProfile` when loaded (keeping a small catalog fallback only for standalone VM unit tests), and add a parity test in `scripts/test-farm.js` verifying `ArcadeProfile.FARM_DEFAULTS` matches `ArcadeDB.FARM_CATALOG`.
+2. **Asset Manifest Count Reconciliation:** Updated `specs/arcade-farm/design.md` to match the shipped and validated **85-asset** manifest (`79` RGBA `.png <= 77.5 KB` + `6` `.jpg <= 192.3 KB`, `3.0 MB / 3.80 MB`).
+3. **`games/arcade-farm/logic.js` Structure (Accept As-Is):** Keep `games/arcade-farm/logic.js` (`1,153` lines) as a single pure, zero-DOM simulation module (`window.FarmLogic`) rather than adding extra `<script>` tags to `games/arcade-farm/index.html` and test VM harnesses (`views.js` and `modals.js` already decomposed the UI layer in `8066280`).
+4. **Live `1280×720` Chromebook Smoke Verification (Manual Pre-Merge Gate):** Keep `PLAT-1` zero-build discipline (no Playwright/Puppeteer npm dependencies). Gate the `feat/FEN-103-arcade-farm` → `master` merge on a short manual `1280×720` `file://` smoke check (Hub Coin pill + Farm Strip, zero scrollbars in Split Ranch Workbench, transparent sprites, 1-click plant/water/harvest, Neighbor chore, and clean `🏠 Hub` / `Esc` teardown).
+5. **Glossary & ADR Coverage (`GLOSSARY.md`, ADR `0006`):** All 11 canonical **Arcade Farm** terms are already present in `GLOSSARY.md` (internal constant deduplication is an implementation detail and stays out of `GLOSSARY.md`); recorded [ADR 0006](../../docs/adr/0006-arcade-farm-profile-boundary-and-hybrid-sync.md) for the storage boundary and hybrid sync trade-off.
+6. **Branch Integration Boundary:** Keep `FARM-2` scoped as a standalone `P2` cleanup commit on `feat/FEN-103-arcade-farm`, and merge `feat/FEN-103-arcade-farm` into `master` only after `FARM-2` (optional) and the manual `1280×720` smoke check, preserving uncommitted `MATH-1` spec files on `master`.
