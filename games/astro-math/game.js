@@ -1023,13 +1023,14 @@ function endGame() {
     const missedList = Array.from(missedFacts.values());
 
     let isNewBest = false;
+    let sessionRes = null;
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.astro_math;
         isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
         const activeGrade = getAstroActiveGrade();
         const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
         const hasStdBreakdown = Object.keys(standardBreakdown).length > 0;
-        window.ArcadeProfile.recordSession({
+        sessionRes = window.ArcadeProfile.recordSession({
             gameId: 'astro_math',
             grade: activeGrade,
             accuracy: acc,
@@ -1072,6 +1073,7 @@ function endGame() {
     }
 
     shell.end({ score });
+    shell.renderFarmRewardBar(sessionRes || {});
 }
 
 function returnToMenu() {

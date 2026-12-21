@@ -529,6 +529,7 @@
             <span id="hub-rank-xp" class="rank-xp-text">0/80 XP</span>
         </div>
         <span id="hub-stars" class="arcade-pill arcade-star-pill">⭐ 0 Stars</span>
+        <span id="hub-coins" class="arcade-pill arcade-coin-pill" title="Farm Coins earned from learning games &amp; Daily Quests">🪙 0 Coins</span>
         <span id="hub-streak" class="arcade-pill arcade-streak-pill">🔥 0-Day Streak</span>
         <span id="hub-streak-grace" class="streak-grace-badge" title="1-day weekly streak grace freeze: missing 1 day keeps your streak alive once per week.">🛡️ Grace Ready</span>
         <span id="hub-badges-count" class="arcade-pill">🏆 0/16 Badges</span>
@@ -571,6 +572,22 @@
             <span id="trophy-strip-meta" class="trophy-strip-meta">0/8 placed · 0/36 stickers</span>
         </div>
         <button id="open-trophy-strip-btn" class="arcade-btn secondary" type="button">🏆 Open Trophy Room</button>
+    </section>
+
+    <section id="farm-spotlight-strip" class="farm-spotlight-strip" aria-label="Arcade Farm Sanctuary">
+        <div class="farm-spotlight-left">
+            <img src="assets/farm/farm-hero.png" alt="Arcade Farm" class="farm-spotlight-emblem">
+            <div class="farm-spotlight-copy">
+                <div class="farm-spotlight-title-row">
+                    <h2 class="farm-spotlight-title">Arcade Farm</h2>
+                    <span id="farm-strip-badge" class="farm-ready-badge">🌱 Start Your Farm!</span>
+                </div>
+                <p id="farm-strip-desc" class="farm-spotlight-desc">Earn Farm Coins in learning games, then plant, craft &amp; decorate your cozy ranch!</p>
+            </div>
+        </div>
+        <div class="farm-spotlight-actions">
+            <a id="farm-strip-cta" href="games/arcade-farm/index.html" class="arcade-btn farm-spotlight-cta">🌾 Visit Arcade Farm →</a>
+        </div>
     </section>
 
     <div class="filter-row arcade-tabs" role="tablist" aria-label="Subject Filter" style="margin-bottom: 10px;">
@@ -1165,6 +1182,31 @@
 
             document.getElementById('open-player-btn').innerText = `${avatarIcon} Player: ${activeUser} ▾`;
             document.getElementById('hub-stars').innerText = `⭐ ${profile.stars} Stars`;
+            const coinsEl = document.getElementById('hub-coins');
+            if (coinsEl) {
+                const farmCoins = (profile.farm && typeof profile.farm.coins === 'number') ? profile.farm.coins : 0;
+                coinsEl.innerText = `🪙 ${farmCoins} Coins`;
+            }
+            const farmBadgeEl = document.getElementById('farm-strip-badge');
+            const farmDescEl = document.getElementById('farm-strip-desc');
+            if (farmBadgeEl && window.ArcadeProfile && typeof window.ArcadeProfile.getFarmReadySummary === 'function') {
+                const summary = window.ArcadeProfile.getFarmReadySummary(Date.now(), profile);
+                const farmLv = (profile.farm && Number(profile.farm.level)) || 1;
+                const farmCoins = (profile.farm && Number(profile.farm.coins)) || 0;
+                if (summary.totalReady > 0) {
+                    farmBadgeEl.textContent = `🌾 ${summary.totalReady} ready!`;
+                    if (farmDescEl) farmDescEl.textContent = `Level ${farmLv} Ranch · 🪙 ${farmCoins} Coins — Harvest crops, collect pens, or fulfill orders!`;
+                } else if (summary.starterOnly) {
+                    farmBadgeEl.textContent = '🌱 Start Your Farm!';
+                    if (farmDescEl) farmDescEl.textContent = `🪙 ${farmCoins} Starter Coins & 3 plots waiting — plant your first crops anytime!`;
+                } else if (summary.neighborChoresLeft > 0) {
+                    farmBadgeEl.textContent = '👋 Neighbors';
+                    if (farmDescEl) farmDescEl.textContent = `Level ${farmLv} Ranch · 🪙 ${farmCoins} Coins — ${summary.neighborChoresLeft} daily neighbor chore${summary.neighborChoresLeft === 1 ? '' : 's'} ready!`;
+                } else {
+                    farmBadgeEl.textContent = `🌾 Lv.${farmLv} Ranch`;
+                    if (farmDescEl) farmDescEl.textContent = `🪙 ${farmCoins} Coins · Crops growing — visit to plant, craft, or decorate!`;
+                }
+            }
             document.getElementById('hub-streak').innerText = `🔥 ${profile.streak.count || 0}-Day Streak`;
             document.getElementById('hub-badges-count').innerText = `🏆 ${profile.badges.length}/${catalog.length} Badges`;
             const stickersBtn = document.getElementById('open-stickers-btn');

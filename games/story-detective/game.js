@@ -694,6 +694,7 @@
         els.newRecordBadge.classList.add('hidden');
         els.practiceDrillBtn.classList.add('hidden');
 
+        let farmSessionRes = null;
         if (!runtime.isPracticeDrill && global.ArcadeProfile && typeof global.ArcadeProfile.recordSession === 'function') {
             const prevProfile = typeof global.ArcadeProfile.loadProfile === 'function'
                 ? global.ArcadeProfile.loadProfile()
@@ -716,9 +717,13 @@
             if (sessionRes && typeof sessionRes.starsEarned === 'number') {
                 stars = sessionRes.starsEarned;
             }
+            farmSessionRes = sessionRes;
             if (completed && runtime.score > prevBest && runtime.score > 0) {
                 els.newRecordBadge.classList.remove('hidden');
             }
+        }
+        if (global.ArcadeShell && typeof global.ArcadeShell.renderFarmRewardBar === 'function') {
+            global.ArcadeShell.renderFarmRewardBar(els.endScreen, runtime.isPracticeDrill ? { isPracticeDrill: true } : (farmSessionRes || {}));
         }
         runtime.skillBreakdown = {};
         runtime.standardBreakdown = {};

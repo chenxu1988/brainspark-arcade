@@ -9,6 +9,103 @@ const rootDir = path.join(__dirname, '..');
 const catalogPath = path.join(rootDir, 'db', 'farm-catalog.js');
 const logicPath = path.join(rootDir, 'games', 'arcade-farm', 'logic.js');
 const profilePath = path.join(rootDir, 'shared', 'profile.js');
+const shellPath = path.join(rootDir, 'shared', 'game-shell.js');
+
+function createMockDom() {
+    function makeEl(tagName) {
+        const el = {
+            tagName: String(tagName || 'div').toUpperCase(),
+            id: '',
+            className: '',
+            textContent: '',
+            innerHTML: '',
+            href: '',
+            children: [],
+            attributes: {},
+            dataset: {},
+            style: {},
+            parentNode: null,
+            classList: {
+                add(...cls) {
+                    const set = new Set((el.className || '').split(/\s+/).filter(Boolean));
+                    cls.forEach((c) => set.add(c));
+                    el.className = Array.from(set).join(' ');
+                },
+                remove(...cls) {
+                    const set = new Set((el.className || '').split(/\s+/).filter(Boolean));
+                    cls.forEach((c) => set.delete(c));
+                    el.className = Array.from(set).join(' ');
+                },
+                toggle(c, force) {
+                    const set = new Set((el.className || '').split(/\s+/).filter(Boolean));
+                    const has = set.has(c);
+                    const next = force === undefined ? !has : Boolean(force);
+                    if (next) set.add(c); else set.delete(c);
+                    el.className = Array.from(set).join(' ');
+                    return next;
+                },
+                contains(c) {
+                    return (el.className || '').split(/\s+/).includes(c);
+                }
+            },
+            setAttribute(k, v) {
+                const sv = String(v);
+                el.attributes[k] = sv;
+                if (k === 'href') el.href = sv;
+                if (k === 'id') el.id = sv;
+                if (k === 'class') el.className = sv;
+            },
+            getAttribute(k) {
+                if (k === 'href') return el.href || el.attributes.href || null;
+                return Object.prototype.hasOwnProperty.call(el.attributes, k) ? el.attributes[k] : null;
+            },
+            appendChild(child) {
+                if (child.parentNode && child.parentNode.children) {
+                    const idx = child.parentNode.children.indexOf(child);
+                    if (idx !== -1) child.parentNode.children.splice(idx, 1);
+                }
+                child.parentNode = el;
+                el.children.push(child);
+                return child;
+            },
+            insertBefore(child, ref) {
+                if (!ref) return el.appendChild(child);
+                const idx = el.children.indexOf(ref);
+                if (idx === -1) return el.appendChild(child);
+                child.parentNode = el;
+                el.children.splice(idx, 0, child);
+                return child;
+            },
+            querySelector(sel) {
+                return el.querySelectorAll(sel)[0] || null;
+            },
+            querySelectorAll(sel) {
+                const results = [];
+                const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
+                function matches(node, s) {
+                    if (s.startsWith('.')) return node.classList.contains(s.slice(1));
+                    if (s.startsWith('#')) return node.id === s.slice(1);
+                    return node.tagName.toLowerCase() === s.toLowerCase();
+                }
+                function walk(node) {
+                    for (const c of node.children) {
+                        if (parts.some((s) => matches(c, s))) results.push(c);
+                        walk(c);
+                    }
+                }
+                walk(el);
+                return results;
+            }
+        };
+        return el;
+    }
+    const document = {
+        createElement: makeEl,
+        addEventListener() {},
+        removeEventListener() {}
+    };
+    return { document, makeEl };
+}
 
 function loadFarmEnv(options = {}) {
     const store = new Map();
@@ -50,12 +147,20 @@ function loadFarmEnv(options = {}) {
     if (options.loadLogic) {
         vm.runInContext(fs.readFileSync(logicPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/logic.js' });
     }
+    let mockDom = null;
+    if (options.loadShell) {
+        mockDom = createMockDom();
+        sandbox.document = mockDom.document;
+        vm.runInContext(fs.readFileSync(shellPath, 'utf8'), sandbox, { filename: 'shared/game-shell.js' });
+    }
 
     return {
         ArcadeProfile: sandbox.ArcadeProfile,
         ArcadeDB: sandbox.ArcadeDB,
         FARM_CATALOG: sandbox.ArcadeDB && sandbox.ArcadeDB.FARM_CATALOG,
         FarmLogic: sandbox.FarmLogic,
+        ArcadeShell: sandbox.ArcadeShell,
+        mockDom,
         localStorage
     };
 }
@@ -493,6 +598,7 @@ test('ArcadeProfile Coin Bridge: accuracy tiers, Practice Drill 0 coins, 8-run/d
     }
     const r9 = ArcadeProfile.recordSession({ gameId: 'plane', grade: '4', accuracy: 95, completed: true, attempts: 10, now: day1 });
     assert.strictEqual(r9.farmCoinsEarned, 30, 'Run 9 earns 50% of 60 = 30');
+    assert.strictEqual(r9.farmCoinsDiminished, true, 'Run 9 flags farmCoinsDiminished = true');
     const r10 = ArcadeProfile.recordSession({ gameId: 'plane', grade: '4', accuracy: 60, completed: true, attempts: 10, now: day1 });
     assert.strictEqual(r10.farmCoinsEarned, 12, 'Run 10 earns 50% of 25 = 12 (never 0)');
 
@@ -580,6 +686,113 @@ test('ArcadeProfile hybrid mergeProfiles(), spendStarsForFarm(), getFarmReadySum
     const csv = ArcadeProfile.exportProfileCSV();
     assert.strictEqual(/\bfarm\b/i.test(csv), false, 'CSV export must not contain farm section');
     assert.strictEqual(/\bcoins\b/i.test(csv), false, 'CSV export must not contain coins');
+});
+
+test('ArcadeShell.renderFarmRewardBar() renders coins, bonuses, diminishing returns, practice drill, ready badge, and is idempotent', () => {
+    const { ArcadeProfile, ArcadeShell, mockDom } = loadFarmEnv({ loadShell: true });
+    assert.strictEqual(typeof ArcadeShell.renderFarmRewardBar, 'function', 'ArcadeShell.renderFarmRewardBar must be exported');
+
+    function collectText(node) {
+        if (!node) return '';
+        let out = node.textContent || '';
+        if (Array.isArray(node.children)) {
+            node.children.forEach((c) => { out += ' ' + collectText(c); });
+        }
+        return out;
+    }
+
+    const modal = mockDom.makeEl('div');
+    const card = mockDom.makeEl('div');
+    card.className = 'arcade-modal-card';
+    const actions = mockDom.makeEl('div');
+    actions.className = 'modal-actions';
+    card.appendChild(actions);
+    modal.appendChild(card);
+
+    // 1. Starter state + standard run with quest & chest bonuses
+    const bar1 = ArcadeShell.renderFarmRewardBar(modal, {
+        farmCoinsEarned: 60,
+        questCoinsEarned: 30,
+        dailyChestCoins: 60
+    });
+    assert.ok(bar1, 'renderFarmRewardBar returns rendered bar element');
+    assert.strictEqual(modal.querySelectorAll('.farm-reward-bar').length, 1);
+    const link1 = bar1.querySelector('a');
+    assert.ok(link1, 'renders Visit Arcade Farm anchor');
+    assert.strictEqual(link1.getAttribute('href'), '../arcade-farm/index.html');
+    const barText1 = collectText(bar1);
+    assert.ok(barText1.includes('+150'), 'shows total earned Farm Coins (+150)');
+    assert.ok(barText1.includes('Start Your Farm'), 'shows starter badge when starterOnly');
+
+    // 2. Idempotent re-render with 50% diminishing returns + ready crops
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const farm = ArcadeProfile.getFarmState();
+    farm.xp = 10;
+    farm.plots[0].cropId = 'wheat';
+    farm.plots[0].startedAt = T0 - 600000;
+    farm.plots[0].readyAt = T0 - 1000;
+    farm.plots[0].durationMs = 300000;
+    farm.plots[1].cropId = 'carrot';
+    farm.plots[1].startedAt = T0 - 600000;
+    farm.plots[1].readyAt = T0 - 1000;
+    farm.plots[1].durationMs = 600000;
+    ArcadeProfile.saveFarmState(farm);
+
+    const bar2 = ArcadeShell.renderFarmRewardBar(modal, {
+        farmCoinsEarned: 30,
+        farmCoinsDiminished: true,
+        nowMs: T0
+    });
+    assert.strictEqual(modal.querySelectorAll('.farm-reward-bar').length, 1, 'idempotent: does not duplicate bar');
+    const barText2 = collectText(bar2);
+    assert.ok(barText2.includes('+30'), 'shows +30 Farm Coins');
+    assert.ok(barText2.includes('50%'), 'shows 50% diminishing-returns note');
+    assert.ok(barText2.includes('2 ready'), 'shows live ready badge (2 ready)');
+
+    // 3. Practice Drill shows 0 coins and still keeps Visit Arcade Farm CTA
+    const bar3 = ArcadeShell.renderFarmRewardBar(modal, { isPracticeDrill: true, nowMs: T0 });
+    assert.strictEqual(modal.querySelectorAll('.farm-reward-bar').length, 1);
+    const barText3 = collectText(bar3);
+    assert.ok(barText3.includes('Practice Drill') && barText3.includes('0'), 'shows Practice Drill 0 coins');
+    assert.ok(bar3.querySelector('a'), 'still renders Visit Arcade Farm CTA');
+});
+
+test('Hub index.html renders Coin pill + Farm spotlight strip above filters, keeps Arcade Farm out of #games-grid & Parent Report / parent.html', () => {
+    const hubHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const parentHtml = fs.readFileSync(path.join(rootDir, 'parent.html'), 'utf8');
+
+    // Coin pill beside #hub-stars
+    assert.ok(/id=["']hub-coins["']/.test(hubHtml), 'index.html must include #hub-coins pill');
+    const starsIdx = hubHtml.indexOf('id="hub-stars"');
+    const coinsIdx = hubHtml.indexOf('id="hub-coins"');
+    assert.ok(starsIdx !== -1 && coinsIdx !== -1 && Math.abs(coinsIdx - starsIdx) < 400, '#hub-coins must sit alongside #hub-stars in .profile-bar');
+
+    // Always-visible Farm spotlight strip above Subject/Grade filters
+    const stripIdx = hubHtml.indexOf('id="farm-spotlight-strip"');
+    const filterIdx = hubHtml.indexOf('class="filter-row');
+    assert.ok(stripIdx !== -1, 'index.html must include #farm-spotlight-strip');
+    assert.ok(filterIdx !== -1 && stripIdx < filterIdx, '#farm-spotlight-strip must appear above Subject/Grade .filter-row');
+    const stripSection = hubHtml.slice(stripIdx, filterIdx);
+    assert.ok(stripSection.includes('assets/farm/farm-hero.png'), 'Farm strip must use illustrated assets/farm/farm-hero.png emblem');
+    assert.ok(stripSection.includes('games/arcade-farm/index.html'), 'Farm strip must link to games/arcade-farm/index.html');
+    assert.ok(hubHtml.includes('getFarmReadySummary'), 'index.html must update Farm strip badge via ArcadeProfile.getFarmReadySummary()');
+
+    // Arcade Farm must NOT be in #games-grid
+    const gridStart = hubHtml.indexOf('id="games-grid"');
+    const gridEnd = hubHtml.indexOf('<!-- Report Modal', gridStart) !== -1
+        ? hubHtml.indexOf('<!-- Report Modal', gridStart)
+        : hubHtml.indexOf('id="report-modal"', gridStart);
+    assert.ok(gridStart !== -1 && gridEnd > gridStart, 'located #games-grid');
+    const gridHtml = hubHtml.slice(gridStart, gridEnd);
+    assert.strictEqual(/arcade-farm/i.test(gridHtml), false, 'Arcade Farm must NOT appear inside #games-grid');
+
+    // Parent Report modal and parent.html must contain ZERO Arcade Farm or Farm Coins metrics
+    const reportStart = hubHtml.indexOf('id="report-modal"');
+    const reportEnd = hubHtml.indexOf('<script', reportStart);
+    assert.ok(reportStart !== -1 && reportEnd > reportStart, 'located #report-modal');
+    const reportHtml = hubHtml.slice(reportStart, reportEnd);
+    assert.strictEqual(/arcade-farm|farm\s*coins|hub-coins/i.test(reportHtml), false, '#report-modal must contain zero Arcade Farm / Farm Coins metrics');
+    assert.strictEqual(/arcade-farm|farm\s*coins/i.test(parentHtml), false, 'parent.html must contain zero Arcade Farm / Farm Coins metrics');
 });
 
 (async () => {

@@ -851,6 +851,7 @@
         const acc = state.attempts > 0 ? Math.round((state.correct / state.attempts) * 100) : 0;
         const validVictory = Boolean(isVictory) && state.attempts > 0;
         let starsEarned = 0;
+        let farmSessionRes = null;
 
         if (!state.isPracticeDrill && Profile && typeof Profile.recordSession === 'function') {
             const sessionRes = Profile.recordSession({
@@ -866,6 +867,7 @@
                 standardBreakdown: state.standardBuckets
             });
             starsEarned = (sessionRes && sessionRes.starsEarned) ? sessionRes.starsEarned : 0;
+            farmSessionRes = sessionRes;
         }
 
         if (validVictory) {
@@ -897,6 +899,7 @@
         }
 
         shell.end();
+        shell.renderFarmRewardBar(state.isPracticeDrill ? { isPracticeDrill: true } : (farmSessionRes || {}));
         if (Shell && typeof Shell.applyMissionEndCta === 'function') {
             Shell.applyMissionEndCta(endModal, { endHubBtn: document.getElementById('end-hub-btn') });
         }

@@ -767,6 +767,7 @@ function showVictory(completed = true) {
     lastMissedWords = Array.from(missedWords);
     practiceMissedBtn.style.display = lastMissedWords.length > 0 ? 'inline-block' : 'none';
 
+    let sessionRes = null;
     if (window.ArcadeProfile && !practiceDrillMode) {
         const typingCorrect = Math.max(0, totalTyped - errors);
         const skillBreakdown = totalTyped > 0
@@ -787,6 +788,7 @@ function showVictory(completed = true) {
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
         }
+        sessionRes = res;
     }
     fastTrackG34Active = false;
     fastTrackG5Tier = false;
@@ -818,6 +820,7 @@ function showVictory(completed = true) {
     newRecordBadge.style.display = isNewBest ? 'block' : 'none';
     renderPracticeSummary(completed);
     shell.end({ completed });
+    shell.renderFarmRewardBar(practiceDrillMode ? { isPracticeDrill: true } : (sessionRes || {}));
 }
 
 let pendingDrillWords = null;

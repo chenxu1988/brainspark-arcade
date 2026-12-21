@@ -725,6 +725,7 @@
             }
 
             let starsEarned = 0;
+            let sessionRes = null;
             if (window.ArcadeProfile) {
                 const hasBreakdown = !state.practiceMissedMode && Object.keys(state.skillBreakdown).length > 0;
                 const hasStdBreakdown = Object.keys(state.standardBreakdown).length > 0;
@@ -743,6 +744,7 @@
                     scheduleUpdates: state.scheduleUpdates.length > 0 ? state.scheduleUpdates : null
                 });
                 starsEarned = (rec.starsEarned || 0) + (rec.questStarsEarned || 0);
+                sessionRes = rec;
             }
             state.skillBreakdown = {};
             state.standardBreakdown = {};
@@ -768,6 +770,9 @@
                 });
             } else {
                 els.endMissedWrap.classList.add('hidden');
+            }
+            if (window.ArcadeShell && typeof window.ArcadeShell.renderFarmRewardBar === 'function') {
+                window.ArcadeShell.renderFarmRewardBar(els.endModal, sessionRes || {});
             }
         }
     });

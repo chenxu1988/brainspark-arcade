@@ -938,12 +938,13 @@ function finishShift(rushExpired = false) {
 
     const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
     let isNewBest = false;
+    let sessionRes = null;
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.fraction_dash;
         isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
         const hasBreakdown = !practiceMissedMode && Object.keys(skillBreakdown).length > 0;
         const hasStdBreakdown = Object.keys(standardBreakdown).length > 0;
-        window.ArcadeProfile.recordSession({
+        sessionRes = window.ArcadeProfile.recordSession({
             gameId: 'fraction_dash',
             grade: gradeSelect ? gradeSelect.value : '3',
             accuracy: acc,
@@ -981,6 +982,7 @@ function finishShift(rushExpired = false) {
         });
     }
     shell.end({ rushExpired });
+    shell.renderFarmRewardBar(sessionRes || {});
 }
 
 function handlePause() {

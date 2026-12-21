@@ -1441,10 +1441,11 @@
         });
 
         let stampAwarded = false;
+        let sessionRes = null;
         if (!isDrill && global.ArcadeProfile) {
             const hasBreakdown = Object.keys(skillBreakdown).length > 0;
             const hasStdBreakdown = Object.keys(standardBreakdown).length > 0;
-            global.ArcadeProfile.recordSession({
+            sessionRes = global.ArcadeProfile.recordSession({
                 gameId: 'us_states',
                 score,
                 accuracy: outcome.accuracy,
@@ -1535,6 +1536,7 @@
         }
 
         shell.end();
+        shell.renderFarmRewardBar(isDrill ? { isPracticeDrill: true } : (sessionRes || {}));
     }
 
     // -------------------------------------------------------------------------

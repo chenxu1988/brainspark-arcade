@@ -1873,6 +1873,7 @@
 
         // Learning-to-Farm Coin Bridge (soft 50% diminishing returns after 8 valid runs/day, 0 for Practice Drills)
         let farmCoinsEarned = 0;
+        let farmCoinsDiminished = false;
         if (validRun && !isPracticeDrill && profile.farm) {
             const todayKey = getLocalDateKey(sessionDate);
             if (!profile.farm.dailyCoinRuns || profile.farm.dailyCoinRuns.date !== todayKey) {
@@ -1880,7 +1881,8 @@
             }
             const priorCount = Math.max(0, Number(profile.farm.dailyCoinRuns.count) || 0);
             const baseCoins = effectiveAcc >= 95 ? 60 : (effectiveAcc >= 80 ? 40 : 25);
-            farmCoinsEarned = priorCount >= 8 ? Math.max(1, Math.floor(baseCoins * 0.5)) : baseCoins;
+            farmCoinsDiminished = priorCount >= 8;
+            farmCoinsEarned = farmCoinsDiminished ? Math.max(1, Math.floor(baseCoins * 0.5)) : baseCoins;
             profile.farm.dailyCoinRuns.count = priorCount + 1;
             profile.farm.coins = Math.max(0, Number(profile.farm.coins) || 0) + farmCoinsEarned;
             profile.farm.updatedAt = sessionIso;
@@ -1927,6 +1929,7 @@
             starsEarned,
             questStarsEarned: questResult.questStarsEarned,
             farmCoinsEarned,
+            farmCoinsDiminished,
             questCoinsEarned: questResult.questCoinsEarned,
             dailyChestCoins: questResult.dailyChestCoins,
             streakMilestoneStars: streakResult.milestoneStars,
