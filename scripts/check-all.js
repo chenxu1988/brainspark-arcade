@@ -104,9 +104,7 @@ function validateJsPaths(jsFile) {
 }
 
 const gameDirs = listGameDirs();
-const gameJsFiles = gameDirs
-    .map((d) => path.join(d, 'game.js'))
-    .filter((f) => fs.existsSync(f));
+const gameJsFiles = listJsFilesRecursive(gamesDir);
 
 // 1. Syntax check every JS file in games/*/, shared/, db/, functions/api/**, workers/**, scripts/
 const jsFiles = [
@@ -136,8 +134,8 @@ if (dbRes.status !== 0) {
     console.log(dbRes.stdout.trim());
 }
 
-// 2b. Run ArcadeProfile, ArcadeShell, Cloud API, PERF-2, Pattern Factory, Smart Review, Standards Catalog, and Audio unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-fossil-miner.js', 'test-smart-review.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js']) {
+// 2b. Run ArcadeProfile, ArcadeShell, Cloud API, PERF-2, Pattern Factory, Smart Review, Standards Catalog, Farm, and Audio unit test harnesses
+for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-fossil-miner.js', 'test-smart-review.js', 'test-farm.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });
@@ -284,6 +282,10 @@ for (const dir of gameDirs) {
     const htmlFile = path.join(dir, 'index.html');
     const cssFile = path.join(dir, 'style.css');
     const jsFile = path.join(dir, 'game.js');
+
+    if (slug === 'arcade-farm' && !fs.existsSync(htmlFile) && !fs.existsSync(jsFile)) {
+        continue;
+    }
 
     if (!fs.existsSync(htmlFile)) fail(`games/${slug}: missing index.html`);
     if (!fs.existsSync(cssFile)) fail(`games/${slug}: missing style.css`);

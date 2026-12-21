@@ -1,0 +1,1203 @@
+(function (global) {
+    'use strict';
+
+    function getCatalog(catalog) {
+        const cat = catalog || (global.ArcadeDB && global.ArcadeDB.FARM_CATALOG);
+        if (!cat) {
+            throw new Error('FarmLogic: window.ArcadeDB.FARM_CATALOG is required');
+        }
+        return cat;
+    }
+
+    function getLocalDateKey(nowMs) {
+        const d = new Date(typeof nowMs === 'number' ? nowMs : Date.now());
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function createEmptyPlot(unlocked) {
+        return {
+            unlocked: Boolean(unlocked),
+            soilTier: 0,
+            cropId: null,
+            startedAt: 0,
+            readyAt: 0,
+            durationMs: 0,
+            watered: false,
+            fertilized: false,
+            harvestsLeft: 0
+        };
+    }
+
+    function createEmptyAnimalPen() {
+        return {
+            unlocked: false,
+            count: 0,
+            startedAt: 0,
+            readyAt: 0,
+            durationMs: 0,
+            fertilized: false,
+            readyCount: 0
+        };
+    }
+
+    function createEmptyWorkshop() {
+        return {
+            unlocked: false,
+            slots: 2,
+            queue: [],
+            readyTray: [],
+            fertilized: false
+        };
+    }
+
+    function createInitialFarm(nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const today = getLocalDateKey(nowMs);
+        const plots = [];
+        for (let i = 0; i < cat.PLOTS.length; i++) {
+            plots.push(createEmptyPlot(i < cat.CONSTANTS.STARTER_PLOTS));
+        }
+        return {
+            schemaVersion: cat.CONSTANTS.SCHEMA_VERSION,
+            updatedAt: new Date(nowMs).toISOString(),
+            starterGranted: true,
+            coins: cat.CONSTANTS.STARTER_COINS,
+            xp: 0,
+            level: 1,
+            fertilizer: 0,
+            plots,
+            animals: {
+                chicken: createEmptyAnimalPen(),
+                cow: createEmptyAnimalPen(),
+                bee: createEmptyAnimalPen(),
+                golden_duck: createEmptyAnimalPen()
+            },
+            workshops: {
+                feed_mill: createEmptyWorkshop(),
+                dairy: createEmptyWorkshop(),
+                bakery: createEmptyWorkshop(),
+                juice_press: createEmptyWorkshop()
+            },
+            barn: { [cat.CONSTANTS.STARTER_SEED_CROP]: cat.CONSTANTS.STARTER_SEED_QTY },
+            orders: {
+                slots: [],
+                dailySpecialDate: today,
+                dailySpecialDone: false
+            },
+            unlocks: {
+                crops: [],
+                decor: []
+            },
+            decor: {
+                theme: 'valley',
+                unlockedThemes: ['valley'],
+                slots: Array(cat.CONSTANTS.DECOR_SLOTS).fill(null)
+            },
+            dailyCoinRuns: { date: today, count: 0 },
+            neighbors: {
+                date: today,
+                done: {
+                    rosa: [false, false, false],
+                    leo: [false, false, false]
+                }
+            }
+        };
+    }
+
+    function addBarnItem(farm, itemId, qty) {
+        const amount = Math.floor(Number(qty) || 0);
+        if (!itemId || amount === 0) return;
+        if (!farm.barn || typeof farm.barn !== 'object') farm.barn = {};
+        const next = (Number(farm.barn[itemId]) || 0) + amount;
+        if (next <= 0) {
+            delete farm.barn[itemId];
+        } else {
+            farm.barn[itemId] = next;
+        }
+    }
+
+    function getLevelForXp(xp, catalog = null) {
+        const cat = getCatalog(catalog);
+        const val = Math.max(0, Number(xp) || 0);
+        let lv = 1;
+        for (let i = cat.LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
+            if (val >= cat.LEVEL_THRESHOLDS[i]) {
+                lv = i + 1;
+                break;
+            }
+        }
+        return lv;
+    }
+
+    function addFarmXp(farm, amount, catalog = null) {
+        const cat = getCatalog(catalog);
+        const gain = Math.max(0, Math.round(Number(amount) || 0));
+        if (gain <= 0) return { leveledUp: false, newLevel: farm.level, bonusCoins: 0 };
+        const prevLevel = Math.max(1, Number(farm.level) || 1);
+        farm.xp = Math.max(0, Number(farm.xp) || 0) + gain;
+        const computed = getLevelForXp(farm.xp, cat);
+        const nextLevel = Math.max(prevLevel, computed);
+        let bonusCoins = 0;
+        if (nextLevel > prevLevel) {
+            for (let lv = prevLevel + 1; lv <= nextLevel; lv++) {
+                bonusCoins += cat.getLevelUpCoinBonus(lv);
+            }
+            farm.level = nextLevel;
+            farm.coins = Math.max(0, Number(farm.coins) || 0) + bonusCoins;
+        }
+        return { leveledUp: nextLevel > prevLevel, newLevel: farm.level, bonusCoins };
+    }
+
+    function clampTimerEntry(entry, nowMs) {
+        if (!entry || !entry.durationMs || entry.durationMs <= 0 || !entry.readyAt) return false;
+        if (entry.readyAt - nowMs > entry.durationMs) {
+            entry.startedAt = nowMs;
+            entry.readyAt = nowMs + entry.durationMs;
+            return true;
+        }
+        return false;
+    }
+
+    function tickFarm(farm, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        if (!farm || typeof farm !== 'object') return farm;
+
+        // 1. Clamp plots (zero withering on forward jumps)
+        if (Array.isArray(farm.plots)) {
+            for (let i = 0; i < farm.plots.length; i++) {
+                const plot = farm.plots[i];
+                if (plot && plot.cropId) {
+                    clampTimerEntry(plot, nowMs);
+                }
+            }
+        }
+
+        // 2. Clamp & advance animal pens
+        if (farm.animals && typeof farm.animals === 'object') {
+            Object.keys(farm.animals).forEach((penId) => {
+                const pen = farm.animals[penId];
+                if (!pen || !pen.unlocked) return;
+                if (pen.readyAt > 0 && pen.durationMs > 0) {
+                    clampTimerEntry(pen, nowMs);
+                    if (nowMs >= pen.readyAt) {
+                        const produced = Math.max(1, Number(pen.count) || 1);
+                        pen.readyCount = (Number(pen.readyCount) || 0) + produced;
+                        pen.startedAt = 0;
+                        pen.readyAt = 0;
+                        pen.durationMs = 0;
+                        pen.fertilized = false;
+                    }
+                }
+            });
+        }
+
+        // 3. Clamp & advance FIFO workshops deterministically into readyTray
+        if (farm.workshops && typeof farm.workshops === 'object') {
+            Object.keys(farm.workshops).forEach((wsId) => {
+                const ws = farm.workshops[wsId];
+                if (!ws || !ws.unlocked || !Array.isArray(ws.queue) || ws.queue.length === 0) return;
+                if (!Array.isArray(ws.readyTray)) ws.readyTray = [];
+
+                // Clamp front active item if clock jumped backward
+                const head = ws.queue[0];
+                if (head && clampTimerEntry(head, nowMs)) {
+                    // Re-chain subsequent queued items cleanly after clamped head
+                    for (let i = 1; i < ws.queue.length; i++) {
+                        ws.queue[i].startedAt = ws.queue[i - 1].readyAt;
+                        ws.queue[i].readyAt = ws.queue[i].startedAt + ws.queue[i].durationMs;
+                    }
+                }
+
+                // Pop completed front items offline deterministically
+                while (ws.queue.length > 0 && ws.queue[0].readyAt <= nowMs) {
+                    const doneItem = ws.queue.shift();
+                    ws.readyTray.push({
+                        recipeId: doneItem.recipeId,
+                        completedAt: doneItem.readyAt
+                    });
+                    ws.fertilized = false;
+                    if (ws.queue.length > 0) {
+                        const next = ws.queue[0];
+                        next.startedAt = doneItem.readyAt;
+                        next.readyAt = next.startedAt + next.durationMs;
+                        for (let i = 1; i < ws.queue.length; i++) {
+                            ws.queue[i].startedAt = ws.queue[i - 1].readyAt;
+                            ws.queue[i].readyAt = ws.queue[i].startedAt + ws.queue[i].durationMs;
+                        }
+                    }
+                }
+            });
+        }
+
+        return farm;
+    }
+
+    function getStarInstantCost(remainingMs) {
+        const rem = Number(remainingMs) || 0;
+        if (rem <= 0) return 0;
+        const MIN = 60 * 1000;
+        if (rem <= 30 * MIN) return 1;
+        if (rem <= 120 * MIN) return 2;
+        return 3;
+    }
+
+    function plantCrop(farm, plotIdx, cropId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
+        if (!plot || !plot.unlocked) return { ok: false, reason: 'Plot is locked' };
+        if (plot.cropId) return { ok: false, reason: 'Plot is already planted' };
+
+        const crop = cat.CROP_MAP[cropId];
+        if (!crop) return { ok: false, reason: 'Unknown crop' };
+        if ((Number(farm.level) || 1) < crop.unlockLv) return { ok: false, reason: `Unlocks at Farm Lv ${crop.unlockLv}` };
+
+        const tier = cat.SOIL_TIERS[plot.soilTier] || cat.SOIL_TIERS[0];
+        if (crop.exotic) {
+            const unlockedCrops = (farm.unlocks && Array.isArray(farm.unlocks.crops)) ? farm.unlocks.crops : [];
+            if (!unlockedCrops.includes(cropId)) return { ok: false, reason: 'Exotic crop not unlocked' };
+            if (!tier.allowsExotic) return { ok: false, reason: 'Exotic crops require Gold Soil' };
+        }
+
+        if ((Number(farm.coins) || 0) < crop.seedCost) {
+            return { ok: false, reason: 'Not enough Farm Coins' };
+        }
+
+        const durationMs = Math.max(1000, Math.round(crop.growthMs * tier.timeMult));
+        farm.coins -= crop.seedCost;
+        plot.cropId = crop.id;
+        plot.startedAt = nowMs;
+        plot.durationMs = durationMs;
+        plot.readyAt = nowMs + durationMs;
+        plot.watered = false;
+        plot.fertilized = false;
+        plot.harvestsLeft = crop.harvests;
+        farm.updatedAt = new Date(nowMs).toISOString();
+
+        return { ok: true, durationMs, costCoins: crop.seedCost };
+    }
+
+    function waterPlot(farm, plotIdx, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
+        if (!plot || !plot.cropId) return { ok: false, reason: 'Plot is empty' };
+        if (plot.watered) return { ok: false, reason: 'Already watered this cycle' };
+        const remaining = plot.readyAt - nowMs;
+        if (remaining <= 0) return { ok: false, reason: 'Crop is already ready' };
+
+        const reduction = Math.round(remaining * cat.CONSTANTS.WATER_REDUCTION_PCT);
+        plot.readyAt = Math.max(nowMs, plot.readyAt - reduction);
+        plot.watered = true;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, reducedMs: reduction };
+    }
+
+    function consumeFertilizer(farm, cat) {
+        if ((Number(farm.fertilizer) || 0) > 0) {
+            farm.fertilizer -= 1;
+            return { ok: true, usedFree: true, costCoins: 0 };
+        }
+        const cost = cat.CONSTANTS.FERTILIZER_COIN_COST;
+        if ((Number(farm.coins) || 0) < cost) {
+            return { ok: false, reason: 'Not enough Farm Coins' };
+        }
+        farm.coins -= cost;
+        return { ok: true, usedFree: false, costCoins: cost };
+    }
+
+    function fertilizePlot(farm, plotIdx, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
+        if (!plot || !plot.cropId) return { ok: false, reason: 'Plot is empty' };
+        if (plot.fertilized) return { ok: false, reason: 'Already fertilized this cycle' };
+        if (plot.readyAt <= nowMs) return { ok: false, reason: 'Crop is already ready' };
+
+        const pay = consumeFertilizer(farm, cat);
+        if (!pay.ok) return pay;
+
+        plot.readyAt = Math.max(nowMs, plot.readyAt - cat.CONSTANTS.FERTILIZER_REDUCTION_MS);
+        plot.fertilized = true;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, usedFree: pay.usedFree, costCoins: pay.costCoins };
+    }
+
+    function instantFinishPlot(farm, plotIdx, nowMs = Date.now(), starBalance = 0, catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
+        if (!plot || !plot.cropId) return { ok: false, reason: 'Plot is empty' };
+        const remaining = plot.readyAt - nowMs;
+        if (remaining <= 0) return { ok: false, reason: 'Crop is already ready' };
+        const starCost = getStarInstantCost(remaining);
+        if ((Number(starBalance) || 0) < starCost) {
+            return { ok: false, reason: 'Not enough Stars', starCost };
+        }
+        plot.readyAt = nowMs;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, starCost };
+    }
+
+    function harvestPlot(farm, plotIdx, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
+        if (!plot || !plot.cropId) return { ok: false, reason: 'Plot is empty' };
+        if (nowMs < plot.readyAt) return { ok: false, reason: 'Crop is still growing' };
+
+        const crop = cat.CROP_MAP[plot.cropId];
+        if (!crop) return { ok: false, reason: 'Unknown crop' };
+        const tier = cat.SOIL_TIERS[plot.soilTier] || cat.SOIL_TIERS[0];
+
+        // Unified Barn stack + immediate Soil Tier Coin bonus on base harvest net profit
+        addBarnItem(farm, crop.id, 1);
+        let soilBonusCoins = 0;
+        if (tier.tier > 0) {
+            const baseNetPerHarvest = Math.max(0, crop.baseSell - (crop.seedCost / crop.harvests));
+            soilBonusCoins = Math.max(tier.minBonus, Math.round(baseNetPerHarvest * tier.profitBonusPct));
+            farm.coins = Math.max(0, Number(farm.coins) || 0) + soilBonusCoins;
+        }
+
+        const xpRes = addFarmXp(farm, crop.baseXp, cat);
+
+        const nextHarvestsLeft = Math.max(0, (Number(plot.harvestsLeft) || 1) - 1);
+        if (nextHarvestsLeft > 0) {
+            const regrowMs = Math.max(1000, Math.round(crop.growthMs * 0.5 * tier.timeMult));
+            plot.harvestsLeft = nextHarvestsLeft;
+            plot.startedAt = nowMs;
+            plot.durationMs = regrowMs;
+            plot.readyAt = nowMs + regrowMs;
+            plot.watered = false;
+            plot.fertilized = false;
+        } else {
+            plot.cropId = null;
+            plot.startedAt = 0;
+            plot.durationMs = 0;
+            plot.readyAt = 0;
+            plot.watered = false;
+            plot.fertilized = false;
+            plot.harvestsLeft = 0;
+        }
+        farm.updatedAt = new Date(nowMs).toISOString();
+
+        return {
+            ok: true,
+            cropId: crop.id,
+            soilBonusCoins,
+            xpEarned: crop.baseXp,
+            leveledUp: xpRes.leveledUp,
+            newLevel: xpRes.newLevel,
+            levelBonusCoins: xpRes.bonusCoins,
+            regrowing: nextHarvestsLeft > 0
+        };
+    }
+
+    function unlockPlot(farm, plotIdx, starBalance = 0, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
+        const spec = cat.PLOTS[plotIdx];
+        if (!plot || !spec) return { ok: false, reason: 'Invalid plot' };
+        if (plot.unlocked) return { ok: false, reason: 'Plot already unlocked' };
+        if ((Number(farm.level) || 1) < spec.unlockLv) {
+            return { ok: false, reason: `Requires Farm Lv ${spec.unlockLv}` };
+        }
+        if (spec.starCost > 0) {
+            if ((Number(starBalance) || 0) < spec.starCost) {
+                return { ok: false, reason: 'Not enough Stars', starCost: spec.starCost };
+            }
+            plot.unlocked = true;
+            farm.updatedAt = new Date(nowMs).toISOString();
+            return { ok: true, starCost: spec.starCost, coinCost: 0 };
+        }
+        if ((Number(farm.coins) || 0) < spec.coinCost) {
+            return { ok: false, reason: 'Not enough Farm Coins', coinCost: spec.coinCost };
+        }
+        farm.coins -= spec.coinCost;
+        plot.unlocked = true;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, starCost: 0, coinCost: spec.coinCost };
+    }
+
+    function upgradePlotSoil(farm, plotIdx, starBalance = 0, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
+        if (!plot || !plot.unlocked) return { ok: false, reason: 'Plot is locked' };
+        const nextTierIdx = (Number(plot.soilTier) || 0) + 1;
+        const nextTier = cat.SOIL_TIERS[nextTierIdx];
+        if (!nextTier) return { ok: false, reason: 'Soil is already Gold Tier' };
+        if ((Number(starBalance) || 0) < nextTier.starCost) {
+            return { ok: false, reason: 'Not enough Stars', starCost: nextTier.starCost };
+        }
+        plot.soilTier = nextTierIdx;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, soilTier: nextTierIdx, starCost: nextTier.starCost };
+    }
+
+    function unlockExoticCrop(farm, cropId, starBalance = 0, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const crop = cat.CROP_MAP[cropId];
+        if (!crop || !crop.exotic) return { ok: false, reason: 'Not an exotic crop' };
+        if (!farm.unlocks) farm.unlocks = { crops: [], decor: [] };
+        if (!Array.isArray(farm.unlocks.crops)) farm.unlocks.crops = [];
+        if (farm.unlocks.crops.includes(cropId)) return { ok: false, reason: 'Already unlocked' };
+        if ((Number(farm.level) || 1) < crop.unlockLv) {
+            return { ok: false, reason: `Requires Farm Lv ${crop.unlockLv}` };
+        }
+        if ((Number(starBalance) || 0) < crop.starUnlock) {
+            return { ok: false, reason: 'Not enough Stars', starCost: crop.starUnlock };
+        }
+        farm.unlocks.crops.push(cropId);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, starCost: crop.starUnlock };
+    }
+
+    // ---- Animal Pens ----
+
+    function buyAnimalPen(farm, penId, starBalance = 0, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const spec = cat.ANIMAL_MAP[penId];
+        const pen = farm && farm.animals ? farm.animals[penId] : null;
+        if (!spec || !pen) return { ok: false, reason: 'Unknown animal pen' };
+        if (pen.unlocked) return { ok: false, reason: 'Pen already built' };
+        if ((Number(farm.level) || 1) < spec.unlockLv) {
+            return { ok: false, reason: `Requires Farm Lv ${spec.unlockLv}` };
+        }
+        if (spec.starCost > 0) {
+            if ((Number(starBalance) || 0) < spec.starCost) {
+                return { ok: false, reason: 'Not enough Stars', starCost: spec.starCost };
+            }
+            pen.unlocked = true;
+            pen.count = 1;
+            farm.updatedAt = new Date(nowMs).toISOString();
+            return { ok: true, starCost: spec.starCost, coinCost: 0 };
+        }
+        if ((Number(farm.coins) || 0) < spec.coinCost) {
+            return { ok: false, reason: 'Not enough Farm Coins', coinCost: spec.coinCost };
+        }
+        farm.coins -= spec.coinCost;
+        pen.unlocked = true;
+        pen.count = 1;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, starCost: 0, coinCost: spec.coinCost };
+    }
+
+    function buyExtraAnimal(farm, penId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const spec = cat.ANIMAL_MAP[penId];
+        const pen = farm && farm.animals ? farm.animals[penId] : null;
+        if (!spec || !pen || !pen.unlocked) return { ok: false, reason: 'Pen not built' };
+        if ((Number(pen.count) || 0) >= spec.maxCount) return { ok: false, reason: 'Pen is full' };
+        if ((Number(farm.coins) || 0) < spec.extraAnimalCoinCost) {
+            return { ok: false, reason: 'Not enough Farm Coins', coinCost: spec.extraAnimalCoinCost };
+        }
+        farm.coins -= spec.extraAnimalCoinCost;
+        pen.count = (Number(pen.count) || 0) + 1;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, count: pen.count, coinCost: spec.extraAnimalCoinCost };
+    }
+
+    function feedAnimalPen(farm, penId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const spec = cat.ANIMAL_MAP[penId];
+        const pen = farm && farm.animals ? farm.animals[penId] : null;
+        if (!spec || !pen || !pen.unlocked || pen.count <= 0) return { ok: false, reason: 'Pen not built' };
+        if (pen.readyAt > nowMs) return { ok: false, reason: 'Animals are already producing' };
+        const needed = Math.max(1, Number(pen.count) || 1);
+        const have = (farm.barn && Number(farm.barn[spec.feedId])) || 0;
+        if (have < needed) return { ok: false, reason: `Need ${needed} ${spec.feedId}` };
+
+        addBarnItem(farm, spec.feedId, -needed);
+        pen.startedAt = nowMs;
+        pen.durationMs = spec.cycleMs;
+        pen.readyAt = nowMs + spec.cycleMs;
+        pen.fertilized = false;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, feedUsed: needed, readyAt: pen.readyAt };
+    }
+
+    function fertilizeAnimalPen(farm, penId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const pen = farm && farm.animals ? farm.animals[penId] : null;
+        if (!pen || !pen.unlocked || pen.readyAt <= nowMs) return { ok: false, reason: 'Pen is not active' };
+        if (pen.fertilized) return { ok: false, reason: 'Already fertilized this cycle' };
+
+        const pay = consumeFertilizer(farm, cat);
+        if (!pay.ok) return pay;
+
+        pen.readyAt = Math.max(nowMs, pen.readyAt - cat.CONSTANTS.FERTILIZER_REDUCTION_MS);
+        pen.fertilized = true;
+        tickFarm(farm, nowMs, cat);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, usedFree: pay.usedFree, costCoins: pay.costCoins };
+    }
+
+    function instantFinishAnimalPen(farm, penId, nowMs = Date.now(), starBalance = 0, catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const pen = farm && farm.animals ? farm.animals[penId] : null;
+        if (!pen || !pen.unlocked || pen.readyAt <= nowMs) return { ok: false, reason: 'Pen is not active' };
+        const starCost = getStarInstantCost(pen.readyAt - nowMs);
+        if ((Number(starBalance) || 0) < starCost) {
+            return { ok: false, reason: 'Not enough Stars', starCost };
+        }
+        pen.readyAt = nowMs;
+        tickFarm(farm, nowMs, cat);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, starCost };
+    }
+
+    function collectAnimalPen(farm, penId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const spec = cat.ANIMAL_MAP[penId];
+        const pen = farm && farm.animals ? farm.animals[penId] : null;
+        if (!spec || !pen || !pen.unlocked) return { ok: false, reason: 'Pen not built' };
+        const qty = Math.max(0, Number(pen.readyCount) || 0);
+        if (qty <= 0) return { ok: false, reason: 'Nothing ready to collect' };
+
+        addBarnItem(farm, spec.productId, qty);
+        pen.readyCount = 0;
+        const xpEarned = spec.baseXp * qty;
+        const xpRes = addFarmXp(farm, xpEarned, cat);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return {
+            ok: true,
+            productId: spec.productId,
+            qty,
+            xpEarned,
+            leveledUp: xpRes.leveledUp,
+            newLevel: xpRes.newLevel,
+            levelBonusCoins: xpRes.bonusCoins
+        };
+    }
+
+    // ---- Workshops (Non-Blocking FIFO) ----
+
+    function buyWorkshop(farm, wsId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const spec = cat.WORKSHOP_MAP[wsId];
+        const ws = farm && farm.workshops ? farm.workshops[wsId] : null;
+        if (!spec || !ws) return { ok: false, reason: 'Unknown workshop' };
+        if (ws.unlocked) return { ok: false, reason: 'Workshop already built' };
+        if ((Number(farm.level) || 1) < spec.unlockLv) {
+            return { ok: false, reason: `Requires Farm Lv ${spec.unlockLv}` };
+        }
+        if ((Number(farm.coins) || 0) < spec.coinCost) {
+            return { ok: false, reason: 'Not enough Farm Coins', coinCost: spec.coinCost };
+        }
+        farm.coins -= spec.coinCost;
+        ws.unlocked = true;
+        ws.slots = Math.max(cat.CONSTANTS.BASE_WORKSHOP_SLOTS, Number(ws.slots) || cat.CONSTANTS.BASE_WORKSHOP_SLOTS);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, coinCost: spec.coinCost };
+    }
+
+    function upgradeWorkshopSlot(farm, wsId, starBalance = 0, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const ws = farm && farm.workshops ? farm.workshops[wsId] : null;
+        if (!ws || !ws.unlocked) return { ok: false, reason: 'Workshop not built' };
+        const curSlots = Math.max(cat.CONSTANTS.BASE_WORKSHOP_SLOTS, Number(ws.slots) || cat.CONSTANTS.BASE_WORKSHOP_SLOTS);
+        if (curSlots >= cat.CONSTANTS.MAX_WORKSHOP_SLOTS) return { ok: false, reason: 'Max queue slots reached' };
+        const upgradeIdx = curSlots - cat.CONSTANTS.BASE_WORKSHOP_SLOTS;
+        const starCost = cat.WORKSHOP_SLOT_STAR_COSTS[upgradeIdx];
+        if ((Number(starBalance) || 0) < starCost) {
+            return { ok: false, reason: 'Not enough Stars', starCost };
+        }
+        ws.slots = curSlots + 1;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, slots: ws.slots, starCost };
+    }
+
+    function queueCraft(farm, wsId, recipeId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const ws = farm && farm.workshops ? farm.workshops[wsId] : null;
+        const recipe = cat.RECIPE_MAP[recipeId];
+        if (!ws || !ws.unlocked) return { ok: false, reason: 'Workshop not built' };
+        if (!recipe || recipe.workshopId !== wsId) return { ok: false, reason: 'Recipe does not belong to workshop' };
+        if ((Number(farm.level) || 1) < recipe.unlockLv) {
+            return { ok: false, reason: `Requires Farm Lv ${recipe.unlockLv}` };
+        }
+        if (!Array.isArray(ws.queue)) ws.queue = [];
+        const maxSlots = Math.max(cat.CONSTANTS.BASE_WORKSHOP_SLOTS, Number(ws.slots) || cat.CONSTANTS.BASE_WORKSHOP_SLOTS);
+        if (ws.queue.length >= maxSlots) return { ok: false, reason: 'Workshop queue is full' };
+
+        const inputKeys = Object.keys(recipe.inputs);
+        for (let i = 0; i < inputKeys.length; i++) {
+            const k = inputKeys[i];
+            const need = recipe.inputs[k];
+            const have = (farm.barn && Number(farm.barn[k])) || 0;
+            if (have < need) return { ok: false, reason: `Not enough ${k}` };
+        }
+
+        inputKeys.forEach((k) => addBarnItem(farm, k, -recipe.inputs[k]));
+
+        const prev = ws.queue.length > 0 ? ws.queue[ws.queue.length - 1] : null;
+        const startedAt = prev ? prev.readyAt : nowMs;
+        const entry = {
+            recipeId: recipe.id,
+            startedAt,
+            durationMs: recipe.craftMs,
+            readyAt: startedAt + recipe.craftMs
+        };
+        ws.queue.push(entry);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, entry };
+    }
+
+    function fertilizeWorkshop(farm, wsId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const ws = farm && farm.workshops ? farm.workshops[wsId] : null;
+        if (!ws || !ws.unlocked || !Array.isArray(ws.queue) || ws.queue.length === 0) {
+            return { ok: false, reason: 'Nothing crafting' };
+        }
+        if (ws.fertilized) return { ok: false, reason: 'Already fertilized current craft' };
+
+        const pay = consumeFertilizer(farm, cat);
+        if (!pay.ok) return pay;
+
+        const head = ws.queue[0];
+        head.readyAt = Math.max(nowMs, head.readyAt - cat.CONSTANTS.FERTILIZER_REDUCTION_MS);
+        ws.fertilized = true;
+        for (let i = 1; i < ws.queue.length; i++) {
+            ws.queue[i].startedAt = ws.queue[i - 1].readyAt;
+            ws.queue[i].readyAt = ws.queue[i].startedAt + ws.queue[i].durationMs;
+        }
+        tickFarm(farm, nowMs, cat);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, usedFree: pay.usedFree, costCoins: pay.costCoins };
+    }
+
+    function instantFinishWorkshop(farm, wsId, nowMs = Date.now(), starBalance = 0, catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const ws = farm && farm.workshops ? farm.workshops[wsId] : null;
+        if (!ws || !ws.unlocked || !Array.isArray(ws.queue) || ws.queue.length === 0) {
+            return { ok: false, reason: 'Nothing crafting' };
+        }
+        const head = ws.queue[0];
+        const remaining = head.readyAt - nowMs;
+        if (remaining <= 0) return { ok: false, reason: 'Craft is already ready' };
+        const starCost = getStarInstantCost(remaining);
+        if ((Number(starBalance) || 0) < starCost) {
+            return { ok: false, reason: 'Not enough Stars', starCost };
+        }
+        head.readyAt = nowMs;
+        tickFarm(farm, nowMs, cat);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, starCost };
+    }
+
+    function collectWorkshopTray(farm, wsId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const ws = farm && farm.workshops ? farm.workshops[wsId] : null;
+        if (!ws || !ws.unlocked) return { ok: false, reason: 'Workshop not built' };
+        if (!Array.isArray(ws.readyTray) || ws.readyTray.length === 0) {
+            return { ok: false, reason: 'Tray is empty' };
+        }
+        let collectedCount = 0;
+        let xpEarned = 0;
+        const collectedItems = [];
+        ws.readyTray.forEach((item) => {
+            const recipe = item && cat.RECIPE_MAP[item.recipeId];
+            if (!recipe) return;
+            addBarnItem(farm, recipe.outputId, recipe.yieldQty);
+            xpEarned += recipe.baseXp;
+            collectedCount += 1;
+            collectedItems.push({ outputId: recipe.outputId, qty: recipe.yieldQty });
+        });
+        ws.readyTray = [];
+        const xpRes = addFarmXp(farm, xpEarned, cat);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return {
+            ok: true,
+            collectedCount,
+            collectedItems,
+            xpEarned,
+            leveledUp: xpRes.leveledUp,
+            newLevel: xpRes.newLevel,
+            levelBonusCoins: xpRes.bonusCoins
+        };
+    }
+
+    // ---- Barn Direct Sell ----
+
+    function sellFromBarn(farm, itemId, qty = 1, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const amount = Math.floor(Number(qty) || 0);
+        if (amount <= 0) return { ok: false, reason: 'Invalid quantity' };
+        const meta = cat.ITEM_MAP[itemId];
+        if (!meta) return { ok: false, reason: 'Unknown item' };
+        const have = (farm.barn && Number(farm.barn[itemId])) || 0;
+        if (have < amount) return { ok: false, reason: 'Not enough in Barn' };
+
+        const coinsEarned = meta.baseSell * amount;
+        addBarnItem(farm, itemId, -amount);
+        farm.coins = Math.max(0, Number(farm.coins) || 0) + coinsEarned;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, coinsEarned, itemId, qty: amount };
+    }
+
+    // ---- Order Board (Unlocked-Only + Daily Special) ----
+
+    function getOrderSlotCount(level) {
+        const lv = Math.max(1, Number(level) || 1);
+        if (lv >= 8) return 4;
+        if (lv >= 4) return 3;
+        return 2;
+    }
+
+    function hasGoldSoilPlot(farm) {
+        return Array.isArray(farm && farm.plots) && farm.plots.some((p) => p && p.unlocked && Number(p.soilTier) >= 3);
+    }
+
+    function getUnlockedOrderPool(farm, catalog = null) {
+        const cat = getCatalog(catalog);
+        const lv = Math.max(1, Number(farm && farm.level) || 1);
+        const unlockedExotics = new Set((farm && farm.unlocks && Array.isArray(farm.unlocks.crops)) ? farm.unlocks.crops : []);
+        const hasGold = hasGoldSoilPlot(farm);
+        const pool = [];
+
+        cat.CROPS.forEach((c) => {
+            if (lv < c.unlockLv) return;
+            if (c.exotic && (!unlockedExotics.has(c.id) || !hasGold)) return;
+            pool.push(c.id);
+        });
+
+        cat.ANIMALS.forEach((a) => {
+            const pen = farm && farm.animals ? farm.animals[a.id] : null;
+            if (pen && pen.unlocked) {
+                pool.push(a.productId);
+            }
+        });
+
+        cat.RECIPES.forEach((r) => {
+            if (r.isFeed) return; // Animal feeds are intermediate, not Order Board deliverables
+            if (lv < r.unlockLv) return;
+            const ws = farm && farm.workshops ? farm.workshops[r.workshopId] : null;
+            if (!ws || !ws.unlocked) return;
+            // Ensure every ingredient is also producible (all unlocked crops/animals/workshops)
+            const canProduceInputs = Object.keys(r.inputs).every((inId) => {
+                if (pool.includes(inId)) return true;
+                const rec = cat.RECIPE_MAP[inId];
+                if (rec && !rec.isFeed && farm.workshops[rec.workshopId] && farm.workshops[rec.workshopId].unlocked) return true;
+                return false;
+            });
+            if (canProduceInputs) {
+                pool.push(r.outputId);
+            }
+        });
+
+        return pool;
+    }
+
+    function buildOrder(pool, isDailySpecial, nowMs, slotIdx, cat, rng) {
+        const rand = typeof rng === 'function' ? rng : Math.random;
+        const safePool = pool.length > 0 ? pool : ['wheat'];
+        const maxLines = isDailySpecial ? Math.min(3, safePool.length) : Math.min(2, safePool.length);
+        const lineCount = maxLines > 1 && rand() > 0.35 ? maxLines : 1;
+
+        const chosen = [];
+        const available = safePool.slice();
+        for (let i = 0; i < lineCount && available.length > 0; i++) {
+            const pickIdx = Math.floor(rand() * available.length) % available.length;
+            const id = available.splice(pickIdx, 1)[0];
+            const meta = cat.ITEM_MAP[id];
+            const qty = (meta && meta.kind === 'crafted') ? 1 : (1 + (Math.floor(rand() * (isDailySpecial ? 3 : 2))));
+            chosen.push({ id, qty });
+        }
+
+        let rawCoins = 0;
+        let rawXp = 0;
+        chosen.forEach((line) => {
+            const meta = cat.ITEM_MAP[line.id] || { baseSell: 5, baseXp: 2 };
+            rawCoins += meta.baseSell * line.qty;
+            rawXp += meta.baseXp * line.qty;
+        });
+
+        const coinMult = isDailySpecial ? cat.CONSTANTS.ORDER_SPECIAL_COIN_MULT : cat.CONSTANTS.ORDER_REGULAR_COIN_MULT;
+        const xpMult = isDailySpecial ? cat.CONSTANTS.ORDER_SPECIAL_XP_MULT : cat.CONSTANTS.ORDER_REGULAR_XP_MULT;
+
+        return {
+            id: `ord_${nowMs}_${slotIdx}_${Math.floor(rand() * 10000)}`,
+            isDailySpecial: Boolean(isDailySpecial),
+            items: chosen,
+            rewardCoins: Math.max(1, Math.round(rawCoins * coinMult)),
+            rewardXp: Math.max(1, Math.round(rawXp * xpMult)),
+            refreshReadyAt: 0
+        };
+    }
+
+    function refreshOrders(farm, nowMs = Date.now(), localDateKey = null, catalog = null, rng = null) {
+        const cat = getCatalog(catalog);
+        const today = localDateKey || getLocalDateKey(nowMs);
+        if (!farm.orders || typeof farm.orders !== 'object') {
+            farm.orders = { slots: [], dailySpecialDate: today, dailySpecialDone: false };
+        }
+        if (farm.orders.dailySpecialDate !== today) {
+            farm.orders.dailySpecialDate = today;
+            farm.orders.dailySpecialDone = false;
+        }
+        if (!Array.isArray(farm.orders.slots)) farm.orders.slots = [];
+
+        const targetCount = getOrderSlotCount(farm.level);
+        const pool = getUnlockedOrderPool(farm, cat);
+
+        let hasActiveSpecial = farm.orders.slots.some((o) => o && o.isDailySpecial && Array.isArray(o.items) && o.items.length > 0);
+        const needSpecial = !farm.orders.dailySpecialDone && !hasActiveSpecial;
+
+        for (let i = 0; i < targetCount; i++) {
+            const slot = farm.orders.slots[i];
+            const isCooling = slot && (!slot.items || slot.items.length === 0) && slot.refreshReadyAt > nowMs;
+            if (isCooling) continue;
+            const isEmpty = !slot || !Array.isArray(slot.items) || slot.items.length === 0;
+            if (isEmpty) {
+                const makeSpecial = needSpecial && !hasActiveSpecial;
+                farm.orders.slots[i] = buildOrder(pool, makeSpecial, nowMs, i, cat, rng);
+                if (makeSpecial) hasActiveSpecial = true;
+            }
+        }
+        if (farm.orders.slots.length > targetCount) {
+            farm.orders.slots.length = targetCount;
+        }
+        return farm.orders;
+    }
+
+    function fulfillOrder(farm, slotIdx, nowMs = Date.now(), localDateKey = null, catalog = null, rng = null) {
+        const cat = getCatalog(catalog);
+        const today = localDateKey || getLocalDateKey(nowMs);
+        const slot = farm && farm.orders && Array.isArray(farm.orders.slots) ? farm.orders.slots[slotIdx] : null;
+        if (!slot || !Array.isArray(slot.items) || slot.items.length === 0) {
+            return { ok: false, reason: 'No active order in slot' };
+        }
+        for (let i = 0; i < slot.items.length; i++) {
+            const req = slot.items[i];
+            const have = (farm.barn && Number(farm.barn[req.id])) || 0;
+            if (have < req.qty) return { ok: false, reason: `Need ${req.qty} ${req.id}` };
+        }
+
+        slot.items.forEach((req) => addBarnItem(farm, req.id, -req.qty));
+        const coinsEarned = Math.max(0, Number(slot.rewardCoins) || 0);
+        const xpEarned = Math.max(0, Number(slot.rewardXp) || 0);
+        farm.coins = Math.max(0, Number(farm.coins) || 0) + coinsEarned;
+        const xpRes = addFarmXp(farm, xpEarned, cat);
+
+        if (slot.isDailySpecial) {
+            farm.orders.dailySpecialDate = today;
+            farm.orders.dailySpecialDone = true;
+        }
+
+        // Immediately replace with a fresh regular order
+        farm.orders.slots[slotIdx] = null;
+        refreshOrders(farm, nowMs, today, cat, rng);
+        farm.updatedAt = new Date(nowMs).toISOString();
+
+        return {
+            ok: true,
+            coinsEarned,
+            xpEarned,
+            wasDailySpecial: Boolean(slot.isDailySpecial),
+            leveledUp: xpRes.leveledUp,
+            newLevel: xpRes.newLevel,
+            levelBonusCoins: xpRes.bonusCoins
+        };
+    }
+
+    function discardOrder(farm, slotIdx, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const slot = farm && farm.orders && Array.isArray(farm.orders.slots) ? farm.orders.slots[slotIdx] : null;
+        if (!slot || !Array.isArray(slot.items) || slot.items.length === 0) {
+            return { ok: false, reason: 'No active order in slot' };
+        }
+        farm.orders.slots[slotIdx] = {
+            id: '',
+            isDailySpecial: false,
+            items: [],
+            rewardCoins: 0,
+            rewardXp: 0,
+            refreshReadyAt: nowMs + cat.CONSTANTS.ORDER_DISCARD_COOLDOWN_MS
+        };
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, refreshReadyAt: farm.orders.slots[slotIdx].refreshReadyAt };
+    }
+
+    // ---- Neighbor Farms (Offline California NPCs, Zero Stealing) ----
+
+    function ensureNeighborDay(farm, localDateKey) {
+        if (!farm.neighbors || typeof farm.neighbors !== 'object' || farm.neighbors.date !== localDateKey) {
+            farm.neighbors = {
+                date: localDateKey,
+                done: {
+                    rosa: [false, false, false],
+                    leo: [false, false, false]
+                }
+            };
+        }
+        if (!farm.neighbors.done || typeof farm.neighbors.done !== 'object') {
+            farm.neighbors.done = { rosa: [false, false, false], leo: [false, false, false] };
+        }
+        ['rosa', 'leo'].forEach((id) => {
+            if (!Array.isArray(farm.neighbors.done[id]) || farm.neighbors.done[id].length !== 3) {
+                farm.neighbors.done[id] = [false, false, false];
+            }
+        });
+        return farm.neighbors;
+    }
+
+    function doNeighborChore(farm, neighborId, choreIdx, localDateKey = null, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const neighbor = cat.NEIGHBOR_MAP[neighborId];
+        if (!neighbor) return { ok: false, reason: 'Unknown neighbor' };
+        if ((Number(farm.level) || 1) < neighbor.unlockLv) {
+            return { ok: false, reason: `Unlocks at Farm Lv ${neighbor.unlockLv}` };
+        }
+        const idx = Number(choreIdx);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= cat.CONSTANTS.NEIGHBOR_CHORES_PER_DAY) {
+            return { ok: false, reason: 'Invalid chore index' };
+        }
+        const today = localDateKey || getLocalDateKey(nowMs);
+        ensureNeighborDay(farm, today);
+        if (farm.neighbors.done[neighborId][idx]) {
+            return { ok: false, reason: 'Chore already done today' };
+        }
+
+        farm.neighbors.done[neighborId][idx] = true;
+        const coinsEarned = cat.CONSTANTS.NEIGHBOR_CHORE_COINS;
+        const xpEarned = cat.CONSTANTS.NEIGHBOR_CHORE_XP;
+        farm.coins = Math.max(0, Number(farm.coins) || 0) + coinsEarned;
+        const xpRes = addFarmXp(farm, xpEarned, cat);
+
+        const allDone = farm.neighbors.done[neighborId].every(Boolean);
+        let freeFertilizer = 0;
+        if (allDone) {
+            farm.fertilizer = Math.max(0, Number(farm.fertilizer) || 0) + 1;
+            freeFertilizer = 1;
+        }
+        farm.updatedAt = new Date(nowMs).toISOString();
+
+        return {
+            ok: true,
+            coinsEarned,
+            xpEarned,
+            freeFertilizer,
+            allDone,
+            leveledUp: xpRes.leveledUp,
+            newLevel: xpRes.newLevel,
+            levelBonusCoins: xpRes.bonusCoins
+        };
+    }
+
+    // ---- Scenic Decor & Backdrop Themes ----
+
+    function buyDecor(farm, decorId, starBalance = 0, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const item = cat.DECOR_MAP[decorId];
+        if (!item) return { ok: false, reason: 'Unknown decor item' };
+        if ((Number(farm.level) || 1) < item.unlockLv) {
+            return { ok: false, reason: `Requires Farm Lv ${item.unlockLv}` };
+        }
+        if (!farm.unlocks) farm.unlocks = { crops: [], decor: [] };
+        if (!Array.isArray(farm.unlocks.decor)) farm.unlocks.decor = [];
+        if (farm.unlocks.decor.includes(decorId)) return { ok: false, reason: 'Already owned' };
+
+        if (item.starCost > 0) {
+            if ((Number(starBalance) || 0) < item.starCost) {
+                return { ok: false, reason: 'Not enough Stars', starCost: item.starCost };
+            }
+            farm.unlocks.decor.push(decorId);
+            farm.updatedAt = new Date(nowMs).toISOString();
+            return { ok: true, starCost: item.starCost, coinCost: 0 };
+        }
+        if ((Number(farm.coins) || 0) < item.coinCost) {
+            return { ok: false, reason: 'Not enough Farm Coins', coinCost: item.coinCost };
+        }
+        farm.coins -= item.coinCost;
+        farm.unlocks.decor.push(decorId);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, starCost: 0, coinCost: item.coinCost };
+    }
+
+    function placeDecor(farm, slotIdx, decorId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const idx = Number(slotIdx);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= cat.CONSTANTS.DECOR_SLOTS) {
+            return { ok: false, reason: 'Invalid decor slot' };
+        }
+        const owned = (farm.unlocks && Array.isArray(farm.unlocks.decor)) ? farm.unlocks.decor : [];
+        if (!owned.includes(decorId)) return { ok: false, reason: 'Decor not owned' };
+        if (!farm.decor) farm.decor = { theme: 'valley', unlockedThemes: ['valley'], slots: Array(cat.CONSTANTS.DECOR_SLOTS).fill(null) };
+        if (!Array.isArray(farm.decor.slots)) farm.decor.slots = Array(cat.CONSTANTS.DECOR_SLOTS).fill(null);
+        for (let i = 0; i < farm.decor.slots.length; i++) {
+            if (farm.decor.slots[i] === decorId) farm.decor.slots[i] = null;
+        }
+        farm.decor.slots[idx] = decorId;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true };
+    }
+
+    function removeDecor(farm, slotIdx, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const idx = Number(slotIdx);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= cat.CONSTANTS.DECOR_SLOTS) {
+            return { ok: false, reason: 'Invalid decor slot' };
+        }
+        if (farm.decor && Array.isArray(farm.decor.slots)) {
+            farm.decor.slots[idx] = null;
+            farm.updatedAt = new Date(nowMs).toISOString();
+        }
+        return { ok: true };
+    }
+
+    function buyBackdropTheme(farm, themeId, starBalance = 0, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const theme = cat.THEME_MAP[themeId];
+        if (!theme) return { ok: false, reason: 'Unknown theme' };
+        if (!farm.decor) farm.decor = { theme: 'valley', unlockedThemes: ['valley'], slots: Array(cat.CONSTANTS.DECOR_SLOTS).fill(null) };
+        if (!Array.isArray(farm.decor.unlockedThemes)) farm.decor.unlockedThemes = ['valley'];
+        if (farm.decor.unlockedThemes.includes(themeId)) {
+            farm.decor.theme = themeId;
+            farm.updatedAt = new Date(nowMs).toISOString();
+            return { ok: true, starCost: 0 };
+        }
+        if ((Number(starBalance) || 0) < theme.starCost) {
+            return { ok: false, reason: 'Not enough Stars', starCost: theme.starCost };
+        }
+        farm.decor.unlockedThemes.push(themeId);
+        farm.decor.theme = themeId;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, starCost: theme.starCost };
+    }
+
+    function equipBackdropTheme(farm, themeId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        if (!cat.THEME_MAP[themeId]) return { ok: false, reason: 'Unknown theme' };
+        const unlocked = (farm.decor && Array.isArray(farm.decor.unlockedThemes)) ? farm.decor.unlockedThemes : ['valley'];
+        if (!unlocked.includes(themeId)) return { ok: false, reason: 'Theme locked' };
+        farm.decor.theme = themeId;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true };
+    }
+
+    // ---- On-Demand Ready Summary (Read-Only, Zero Mutation) ----
+
+    function getFarmReadySummary(farm, nowMs = Date.now(), localDateKey = null, catalog = null) {
+        const cat = getCatalog(catalog);
+        const today = localDateKey || getLocalDateKey(nowMs);
+        if (!farm || typeof farm !== 'object') {
+            return { readyCrops: 0, readyAnimals: 0, readyWorkshops: 0, totalReady: 0, neighborChoresLeft: 3, starterOnly: true };
+        }
+
+        let readyCrops = 0;
+        let anyPlanted = false;
+        if (Array.isArray(farm.plots)) {
+            farm.plots.forEach((p) => {
+                if (!p || !p.unlocked || !p.cropId) return;
+                anyPlanted = true;
+                if (p.readyAt > 0 && p.readyAt <= nowMs) readyCrops += 1;
+            });
+        }
+
+        let readyAnimals = 0;
+        if (farm.animals && typeof farm.animals === 'object') {
+            Object.values(farm.animals).forEach((pen) => {
+                if (!pen || !pen.unlocked) return;
+                const alreadyReady = Number(pen.readyCount) || 0;
+                const finishedNow = (pen.readyAt > 0 && pen.readyAt <= nowMs) ? Math.max(1, Number(pen.count) || 1) : 0;
+                if (alreadyReady + finishedNow > 0) readyAnimals += 1;
+            });
+        }
+
+        let readyWorkshops = 0;
+        if (farm.workshops && typeof farm.workshops === 'object') {
+            Object.values(farm.workshops).forEach((ws) => {
+                if (!ws || !ws.unlocked) return;
+                let count = Array.isArray(ws.readyTray) ? ws.readyTray.length : 0;
+                if (Array.isArray(ws.queue)) {
+                    for (let i = 0; i < ws.queue.length; i++) {
+                        if (ws.queue[i] && ws.queue[i].readyAt > 0 && ws.queue[i].readyAt <= nowMs) {
+                            count += 1;
+                        }
+                    }
+                }
+                readyWorkshops += count;
+            });
+        }
+
+        let neighborChoresLeft = 0;
+        const lv = Math.max(1, Number(farm.level) || 1);
+        const sameDay = farm.neighbors && farm.neighbors.date === today;
+        cat.NEIGHBORS.forEach((n) => {
+            if (lv < n.unlockLv) return;
+            const doneArr = sameDay && farm.neighbors.done && Array.isArray(farm.neighbors.done[n.id])
+                ? farm.neighbors.done[n.id]
+                : [false, false, false];
+            neighborChoresLeft += doneArr.filter((d) => !d).length;
+        });
+
+        const totalReady = readyCrops + readyAnimals + readyWorkshops;
+        const starterOnly = (Number(farm.xp) || 0) === 0 && !anyPlanted && totalReady === 0;
+
+        return {
+            readyCrops,
+            readyAnimals,
+            readyWorkshops,
+            totalReady,
+            neighborChoresLeft,
+            starterOnly
+        };
+    }
+
+    global.FarmLogic = {
+        getLocalDateKey,
+        createEmptyPlot,
+        createEmptyAnimalPen,
+        createEmptyWorkshop,
+        createInitialFarm,
+        addBarnItem,
+        getLevelForXp,
+        addFarmXp,
+        tickFarm,
+        getStarInstantCost,
+        plantCrop,
+        waterPlot,
+        fertilizePlot,
+        instantFinishPlot,
+        harvestPlot,
+        unlockPlot,
+        upgradePlotSoil,
+        unlockExoticCrop,
+        buyAnimalPen,
+        buyExtraAnimal,
+        feedAnimalPen,
+        fertilizeAnimalPen,
+        instantFinishAnimalPen,
+        collectAnimalPen,
+        buyWorkshop,
+        upgradeWorkshopSlot,
+        queueCraft,
+        fertilizeWorkshop,
+        instantFinishWorkshop,
+        collectWorkshopTray,
+        sellFromBarn,
+        getOrderSlotCount,
+        getUnlockedOrderPool,
+        refreshOrders,
+        fulfillOrder,
+        discardOrder,
+        ensureNeighborDay,
+        doNeighborChore,
+        buyDecor,
+        placeDecor,
+        removeDecor,
+        buyBackdropTheme,
+        equipBackdropTheme,
+        getFarmReadySummary
+    };
+})(typeof window !== 'undefined' ? window : globalThis);
