@@ -725,7 +725,11 @@
     function startShift(options) {
         const opts = options && typeof options === 'object' ? options : {};
         const grade = shell.grade;
-        const wantG6 = window.ArcadeShell.hasGrade6Entitlement() && (grade === 6 || (grade === 5 && !opts.practiceOrders && STAR_MARKET_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, '5'))));
+        const wantG6 = window.ArcadeShell.shouldLoadGrade6Bank({
+            grade,
+            skillIds: STAR_MARKET_SKILL_IDS,
+            practiceMode: Boolean(opts.practiceOrders)
+        });
         if (wantG6 && !grade6MarketSpec) {
             shell.loadGrade6Bank('grade6_star_market', {
                 isValid: (bankData) => Boolean(bankData && bankData.generatorSpec),

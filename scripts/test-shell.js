@@ -723,6 +723,34 @@ test('ArcadeShell Grade 6+ helpers: hasGrade6Entitlement, mountGrade6Option, and
     assert.strictEqual(doneCount, 1);
 });
 
+test('ArcadeShell.shouldLoadGrade6Bank gates Grade 6 and Grade 5 Fast-Track by entitlement and practiceMode', () => {
+    const unentitled = createShellHarness({
+        ArcadeProfile: {
+            PAID_FEATURE_KEYS: { GRADE6_PLUS: 'grade6_plus' },
+            hasEntitlement: () => false,
+            isFastTrackActive: () => true
+        }
+    });
+    assert.strictEqual(unentitled.ArcadeShell.shouldLoadGrade6Bank({ grade: 6, skillIds: ['math_add_sub'] }), false);
+    assert.strictEqual(unentitled.ArcadeShell.shouldLoadGrade6Bank({ grade: 5, skillIds: ['math_add_sub'] }), false);
+
+    const entitled = createShellHarness({
+        ArcadeProfile: {
+            PAID_FEATURE_KEYS: { GRADE6_PLUS: 'grade6_plus' },
+            hasEntitlement: (k) => k === 'grade6_plus',
+            isFastTrackActive: (skillId, gradeStr) => skillId === 'math_division' && gradeStr === '5'
+        }
+    });
+    assert.strictEqual(entitled.ArcadeShell.shouldLoadGrade6Bank({ grade: 6, skillIds: [] }), true);
+    assert.strictEqual(entitled.ArcadeShell.shouldLoadGrade6Bank({ grade: '6', practiceMode: true }), true);
+    assert.strictEqual(entitled.ArcadeShell.shouldLoadGrade6Bank({ grade: 5, skillIds: ['math_add_sub', 'math_division'] }), true);
+    assert.strictEqual(entitled.ArcadeShell.shouldLoadGrade6Bank({ grade: '5', skillIds: ['math_division'], practiceMode: false }), true);
+    assert.strictEqual(entitled.ArcadeShell.shouldLoadGrade6Bank({ grade: 5, skillIds: ['math_division'], practiceMode: true }), false);
+    assert.strictEqual(entitled.ArcadeShell.shouldLoadGrade6Bank({ grade: 5, skillIds: ['math_add_sub'] }), false);
+    assert.strictEqual(entitled.ArcadeShell.shouldLoadGrade6Bank({ grade: 4, skillIds: ['math_division'] }), false);
+    assert.strictEqual(entitled.ArcadeShell.shouldLoadGrade6Bank({ grade: 3, skillIds: ['math_division'] }), false);
+});
+
 (async () => {
     let passed = 0;
     for (const t of tests) {

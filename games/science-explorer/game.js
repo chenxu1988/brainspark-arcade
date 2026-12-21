@@ -657,7 +657,11 @@ function scheduleNextQuestion(delayMs) {
 
 function startGame() {
     const startG = Number(gradeSelect ? gradeSelect.value : 3);
-    const wantsGrade6 = window.ArcadeShell.hasGrade6Entitlement() && (startG === 6 || (startG === 5 && !practiceMissedMode && SCI_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, 5))));
+    const wantsGrade6 = window.ArcadeShell.shouldLoadGrade6Bank({
+        grade: startG,
+        skillIds: SCI_SKILL_IDS,
+        practiceMode: practiceMissedMode
+    });
     if (wantsGrade6 && grade6ScienceItems.length === 0) {
         shell.loadGrade6Bank('grade6_science_explorer', {
             isValid: (bank) => Boolean(bank && Array.isArray(bank.items) && bank.items.length > 0),

@@ -85,121 +85,126 @@
         teacherPrintBtn.classList.toggle('hidden', !hasEnt(KEY_REPORT_EXPORTS));
     }
 
+    function renderRosterTable(students) {
+        teacherRosterWrap.innerHTML = '';
+        if (students.length === 0) {
+            teacherRosterWrap.textContent = 'No students match the current filters.';
+            return;
+        }
+        const table = document.createElement('table');
+        table.className = 'data-table';
+        table.innerHTML = '<thead><tr><th>Student (Nickname)</th><th>Profile ID</th><th>Class Code</th><th>Stars</th><th>Explorer XP</th><th>Mastery Ranks</th><th>Skills (Boost/Dev/Thrive)</th><th>Sessions</th></tr></thead>';
+        const tbody = document.createElement('tbody');
+        students.forEach((s) => {
+            const tr = document.createElement('tr');
+            const mr = s.masteryRanks || { gold: 0, silver: 0, bronze: 0 };
+            const ss = s.skillSummary || { needsBoost: 0, developing: 0, thriving: 0 };
+            [
+                s.nickname,
+                `${String(s.profileId).slice(0, 8)}…`,
+                s.classCode,
+                String(s.stars),
+                String(s.explorerXP),
+                `🥇${mr.gold} 🥈${mr.silver} 🥉${mr.bronze}`,
+                `${ss.needsBoost} / ${ss.developing} / ${ss.thriving}`,
+                String(s.totalSessions)
+            ].forEach((cell) => {
+                const td = document.createElement('td');
+                td.textContent = cell;
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        teacherRosterWrap.appendChild(table);
+    }
+
+    function renderSkillsTriageTable(skills) {
+        teacherSkillsWrap.innerHTML = '';
+        if (skills.length === 0) {
+            teacherSkillsWrap.textContent = 'No skill records match the selected status filter.';
+            return;
+        }
+        const table = document.createElement('table');
+        table.className = 'data-table';
+        table.innerHTML = '<thead><tr><th>Skill Area</th><th>Accuracy</th><th>Status</th><th>Needs Boost</th><th>Developing</th><th>Thriving</th></tr></thead>';
+        const tbody = document.createElement('tbody');
+        skills.forEach((sk) => {
+            const tr = document.createElement('tr');
+            const tdId = document.createElement('td');
+            tdId.textContent = sk.skillId;
+            const tdAcc = document.createElement('td');
+            tdAcc.textContent = sk.accuracy !== null ? `${sk.accuracy}% (${sk.correct}/${sk.attempted})` : '—';
+            const tdSt = document.createElement('td');
+            const badge = document.createElement('span');
+            badge.className = `status-tag ${sk.status}`;
+            badge.textContent = sk.status.replace('_', ' ');
+            tdSt.appendChild(badge);
+            tr.appendChild(tdId);
+            tr.appendChild(tdAcc);
+            tr.appendChild(tdSt);
+            [sk.needsBoostCount, sk.developingCount, sk.thrivingCount].forEach((n) => {
+                const td = document.createElement('td');
+                td.textContent = String(n);
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        teacherSkillsWrap.appendChild(table);
+    }
+
+    function renderTopMissedList(missed) {
+        teacherMissedList.innerHTML = '';
+        if (missed.length === 0) {
+            teacherMissedList.textContent = 'No missed items recorded yet.';
+            return;
+        }
+        missed.forEach((m) => {
+            const row = document.createElement('div');
+            row.className = 'list-item';
+            const info = document.createElement('span');
+            info.textContent = `[G${m.grade} · ${m.gameId} · ${m.skillId}] ${m.prompt} → ${m.expectedAnswer} (${m.count}×)`;
+            row.appendChild(info);
+            if (hasEnt(KEY_AI_EXPLANATIONS)) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'arcade-btn secondary no-print';
+                btn.textContent = '💡 Explain';
+                btn.addEventListener('click', () => {
+                    document.getElementById('explain-grade').value = String(m.grade || 3);
+                    document.getElementById('explain-skill').value = m.skillId || '';
+                    document.getElementById('explain-game').value = m.gameId || '';
+                    document.getElementById('explain-prompt').value = m.prompt || '';
+                    document.getElementById('explain-expected').value = m.expectedAnswer || '';
+                    document.getElementById('explain-student').value = '';
+                    aiExplainPanel.scrollIntoView({ behavior: 'smooth' });
+                    document.getElementById('explain-submit-btn').click();
+                });
+                row.appendChild(btn);
+            }
+            teacherMissedList.appendChild(row);
+        });
+    }
+
     function renderTeacherDashboardView() {
         if (!lastRosterData) return;
         const selectedStatus = teacherFilterStatus.value || 'all';
         const selectedGame = teacherFilterGame.value || 'all';
 
-        const students = (lastRosterData.students || []).filter((s) => {
-            if (selectedGame !== 'all' && !(s.games && s.games[selectedGame] && s.games[selectedGame].sessions > 0)) {
-                return false;
-            }
-            return true;
-        });
+        const students = (lastRosterData.students || []).filter((s) => (
+            selectedGame === 'all' || Boolean(s.games && s.games[selectedGame] && s.games[selectedGame].sessions > 0)
+        ));
+        const skills = (lastRosterData.skillSummary || []).filter((sk) => (
+            selectedStatus === 'all' || sk.status === selectedStatus
+        ));
+        const missed = (lastRosterData.topMissed || []).filter((m) => (
+            selectedGame === 'all' || m.gameId === selectedGame
+        ));
 
-        // Render roster table
-        teacherRosterWrap.innerHTML = '';
-        if (students.length === 0) {
-            teacherRosterWrap.textContent = 'No students match the current filters.';
-        } else {
-            const table = document.createElement('table');
-            table.className = 'data-table';
-            table.innerHTML = '<thead><tr><th>Student (Nickname)</th><th>Profile ID</th><th>Class Code</th><th>Stars</th><th>Explorer XP</th><th>Mastery Ranks</th><th>Skills (Boost/Dev/Thrive)</th><th>Sessions</th></tr></thead>';
-            const tbody = document.createElement('tbody');
-            students.forEach((s) => {
-                const tr = document.createElement('tr');
-                const mr = s.masteryRanks || { gold: 0, silver: 0, bronze: 0 };
-                const ss = s.skillSummary || { needsBoost: 0, developing: 0, thriving: 0 };
-                [
-                    s.nickname,
-                    `${String(s.profileId).slice(0, 8)}…`,
-                    s.classCode,
-                    String(s.stars),
-                    String(s.explorerXP),
-                    `🥇${mr.gold} 🥈${mr.silver} 🥉${mr.bronze}`,
-                    `${ss.needsBoost} / ${ss.developing} / ${ss.thriving}`,
-                    String(s.totalSessions)
-                ].forEach((cell) => {
-                    const td = document.createElement('td');
-                    td.textContent = cell;
-                    tr.appendChild(td);
-                });
-                tbody.appendChild(tr);
-            });
-            table.appendChild(tbody);
-            teacherRosterWrap.appendChild(table);
-        }
-
-        // Render skills triage table
-        teacherSkillsWrap.innerHTML = '';
-        const skills = (lastRosterData.skillSummary || []).filter((sk) => {
-            if (selectedStatus !== 'all' && sk.status !== selectedStatus) return false;
-            return true;
-        });
-        if (skills.length === 0) {
-            teacherSkillsWrap.textContent = 'No skill records match the selected status filter.';
-        } else {
-            const table = document.createElement('table');
-            table.className = 'data-table';
-            table.innerHTML = '<thead><tr><th>Skill Area</th><th>Accuracy</th><th>Status</th><th>Needs Boost</th><th>Developing</th><th>Thriving</th></tr></thead>';
-            const tbody = document.createElement('tbody');
-            skills.forEach((sk) => {
-                const tr = document.createElement('tr');
-                const tdId = document.createElement('td');
-                tdId.textContent = sk.skillId;
-                const tdAcc = document.createElement('td');
-                tdAcc.textContent = sk.accuracy !== null ? `${sk.accuracy}% (${sk.correct}/${sk.attempted})` : '—';
-                const tdSt = document.createElement('td');
-                const badge = document.createElement('span');
-                badge.className = `status-tag ${sk.status}`;
-                badge.textContent = sk.status.replace('_', ' ');
-                tdSt.appendChild(badge);
-                tr.appendChild(tdId);
-                tr.appendChild(tdAcc);
-                tr.appendChild(tdSt);
-                [sk.needsBoostCount, sk.developingCount, sk.thrivingCount].forEach((n) => {
-                    const td = document.createElement('td');
-                    td.textContent = String(n);
-                    tr.appendChild(td);
-                });
-                tbody.appendChild(tr);
-            });
-            table.appendChild(tbody);
-            teacherSkillsWrap.appendChild(table);
-        }
-
-        // Render top missed items with 1-click "Explain" button if ai_explanations entitled
-        teacherMissedList.innerHTML = '';
-        const missed = (lastRosterData.topMissed || []).filter((m) => selectedGame === 'all' || m.gameId === selectedGame);
-        if (missed.length === 0) {
-            teacherMissedList.textContent = 'No missed items recorded yet.';
-        } else {
-            missed.forEach((m) => {
-                const row = document.createElement('div');
-                row.className = 'list-item';
-                const info = document.createElement('span');
-                info.textContent = `[G${m.grade} · ${m.gameId} · ${m.skillId}] ${m.prompt} → ${m.expectedAnswer} (${m.count}×)`;
-                row.appendChild(info);
-                if (hasEnt(KEY_AI_EXPLANATIONS)) {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'arcade-btn secondary no-print';
-                    btn.textContent = '💡 Explain';
-                    btn.addEventListener('click', () => {
-                        document.getElementById('explain-grade').value = String(m.grade || 3);
-                        document.getElementById('explain-skill').value = m.skillId || '';
-                        document.getElementById('explain-game').value = m.gameId || '';
-                        document.getElementById('explain-prompt').value = m.prompt || '';
-                        document.getElementById('explain-expected').value = m.expectedAnswer || '';
-                        document.getElementById('explain-student').value = '';
-                        aiExplainPanel.scrollIntoView({ behavior: 'smooth' });
-                        document.getElementById('explain-submit-btn').click();
-                    });
-                    row.appendChild(btn);
-                }
-                teacherMissedList.appendChild(row);
-            });
-        }
+        renderRosterTable(students);
+        renderSkillsTriageTable(skills);
+        renderTopMissedList(missed);
     }
 
     async function loadTeacherRoster() {

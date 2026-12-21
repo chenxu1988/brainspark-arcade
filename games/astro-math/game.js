@@ -903,10 +903,11 @@ function submitAnswer() {
 }
 
 function startGame() {
-    const wantG6 = window.ArcadeShell.hasGrade6Entitlement() && (
-        (topicSelect && topicSelect.value === 'grade6') ||
-        (getAstroActiveGrade() === '5' && ASTRO_SKILL_IDS.some(id => window.ArcadeShell.isSkillFastTracked(id, '5')))
-    );
+    const effectiveGrade = (topicSelect && topicSelect.value === 'grade6') ? 6 : Number(getAstroActiveGrade());
+    const wantG6 = window.ArcadeShell.shouldLoadGrade6Bank({
+        grade: effectiveGrade,
+        skillIds: ASTRO_SKILL_IDS
+    });
     if (wantG6 && !grade6AstroSpec) {
         shell.loadGrade6Bank('grade6_astro_math', {
             isValid: (bank) => Boolean(bank && bank.generatorSpec),

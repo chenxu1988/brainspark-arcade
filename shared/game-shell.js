@@ -16,6 +16,16 @@
         return Boolean(key && typeof P.hasEntitlement === 'function' && P.hasEntitlement(key));
     }
 
+    function shouldLoadGrade6Bank(options = {}) {
+        if (!hasGrade6Entitlement()) return false;
+        const opts = (options && typeof options === 'object') ? options : {};
+        const gradeNum = Number(opts.grade);
+        if (gradeNum === 6) return true;
+        if (gradeNum !== 5 || opts.practiceMode) return false;
+        const skillIds = Array.isArray(opts.skillIds) ? opts.skillIds : [];
+        return skillIds.some((id) => isSkillFastTracked(id, 5));
+    }
+
     function mountGrade6Option(targetEl, options = {}) {
         if (!targetEl || !hasGrade6Entitlement()) return null;
         const opts = (options && typeof options === 'object') ? options : {};
@@ -804,6 +814,7 @@
         STATES,
         parseGrade,
         hasGrade6Entitlement,
+        shouldLoadGrade6Bank,
         mountGrade6Option,
         isMissionMode,
         applyMissionEndCta,
