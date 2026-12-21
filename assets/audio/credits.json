@@ -1,6 +1,6 @@
 {
   "licensePolicy": "Commercial-safe only (CC0 1.0, Public Domain, CC BY 4.0)",
-  "totalBytes": 4569331,
+  "totalBytes": 5082272,
   "tracks": [
     {
       "file": "bgm-hub.mp3",
@@ -118,6 +118,15 @@
       "sourceUrl": "https://opengameart.org/content/gone-fishin",
       "downloadUrl": "https://opengameart.org/sites/default/files/the_reel_winner_by_memoraphile_CC0.mp3",
       "bytes": 171520
+    },
+    {
+      "file": "bgm-farm.mp3",
+      "title": "A Small Fire Will Do (Calming Loop)",
+      "author": "Cal McEachern (Trex0n)",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/a-small-fire-will-do-calming-loop",
+      "downloadUrl": "https://opengameart.org/sites/default/files/mp3.mp3",
+      "bytes": 512941
     }
   ]
 }

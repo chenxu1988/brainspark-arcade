@@ -606,6 +606,7 @@
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (global.ArcadeFX && typeof global.ArcadeFX.resume === 'function') global.ArcadeFX.resume();
             state = STATES.PLAYING;
             syncModalVisibility();
             if (typeof cfg.onStart === 'function') {
@@ -622,6 +623,7 @@
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (global.ArcadeFX && typeof global.ArcadeFX.pause === 'function') global.ArcadeFX.pause();
             state = STATES.PAUSED;
             syncModalVisibility();
             if (typeof cfg.onPause === 'function') {
@@ -633,6 +635,7 @@
         function resume() {
             if (state !== STATES.PAUSED) return state;
             state = STATES.PLAYING;
+            if (global.ArcadeFX && typeof global.ArcadeFX.resume === 'function') global.ArcadeFX.resume();
             syncModalVisibility();
             if (typeof cfg.onResume === 'function') {
                 cfg.onResume();
@@ -650,6 +653,8 @@
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (global.ArcadeFX && typeof global.ArcadeFX.clear === 'function') global.ArcadeFX.clear();
+            if (global.ArcadeFX && typeof global.ArcadeFX.resume === 'function') global.ArcadeFX.resume();
             state = STATES.PLAYING;
             syncModalVisibility();
             if (typeof cfg.onRestart === 'function') {
@@ -680,6 +685,7 @@
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (global.ArcadeFX && typeof global.ArcadeFX.clear === 'function') global.ArcadeFX.clear();
             state = STATES.MENU;
             syncModalVisibility();
             if (typeof cfg.onReturnToMenu === 'function') {

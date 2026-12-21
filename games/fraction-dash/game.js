@@ -212,6 +212,7 @@ function renderPizzaSVG(denom, selectedSet, interactive = true) {
                 else selectedSet.add(i);
                 if (sounds.playAction) sounds.playAction('slice');
                 else sounds.playClick();
+                if (window.ArcadeFX) window.ArcadeFX.react(pizzaSvg, 'squish');
                 renderPizzaSVG(denom, selectedSet, true);
             });
         }
@@ -753,10 +754,33 @@ function handleOrderResult(isCorrect, hintText) {
         clearMissedMatch(currentOrder);
         sounds.playSuccess();
         streak++;
-        score += 100 + streak * 15;
+        const pts = 100 + streak * 15;
+        score += pts;
         feedbackBar.innerText = `✅ Delicious! Exact fraction!`;
+        if (window.ArcadeFX) {
+            const originEl = (pizzaSvg && pizzaSvg.style.display !== 'none') ? pizzaSvg : document.getElementById('workspace');
+            const customerEl = document.getElementById('customer-avatar');
+            const scoreEl = document.getElementById('score-val');
+            if (customerEl) window.ArcadeFX.react(customerEl, 'pop');
+            window.ArcadeFX.burstAtElement(originEl, streak >= 3 ? 'confetti' : 'sparkle');
+            window.ArcadeFX.floatAtElement(
+                originEl,
+                streak >= 3 ? `🔥 x${streak}! +${pts}` : `+${pts} pts`,
+                { color: '#fef08a' }
+            );
+            if (scoreEl) {
+                window.ArcadeFX.flyToTarget(originEl, scoreEl, {
+                    icon: '🍕',
+                    count: streak >= 3 ? 4 : 2
+                });
+            }
+        }
     } else {
         sounds.playError();
+        if (window.ArcadeFX) {
+            const wsEl = document.getElementById('workspace');
+            if (wsEl) window.ArcadeFX.react(wsEl, 'shake');
+        }
         wrongAttempts++;
         streak = 0;
         const ser = serializeMissedOrder(currentOrder);
@@ -1088,6 +1112,7 @@ document.getElementById('serve-btn').addEventListener('click', servePizzaOrder);
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
+if (window.ArcadeFX) window.ArcadeFX.bindToggle('graphics-toggle');
 
 renderPizzaSVG(totalSlices, selectedSlices, true);
 updatePizzaBanner();

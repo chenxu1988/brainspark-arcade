@@ -117,8 +117,8 @@ A permanent per-plot fertility upgrade in **Arcade Farm** (Normal, Red, Black, o
 _Avoid_: Plot level, dirt grade, fertile tile
 
 **Animal Pen**:
-A dedicated **Arcade Farm** habitat (such as a Chicken Coop, Cow Pasture, Bee Apiary, or Golden Duck Pond) housing livestock that produce goods when fed and nap happily without penalty when idle.
-_Avoid_: Barn slot, ranch cage, livestock building
+A dedicated **Arcade Farm** habitat (such as a Chicken Coop, Cow Barn, Bee Apiary, or Golden Duck Pond) housing livestock that produce goods when fed and nap happily without penalty when idle.
+_Avoid_: Animal Pasture, barn slot, ranch cage, livestock building
 
 **Workshop**:
 A processing station in **Arcade Farm** (such as a Feed Mill, Dairy, Bakery, or Juice & Jam Press) that transforms harvested crops and animal products into feed or higher-value goods through a queued crafting timer.
@@ -140,6 +140,30 @@ _Avoid_: Friend farm, social visit, raid
 An optional, non-blocking reference tab inside **Arcade Farm** that displays fun California plant and animal science facts alongside unlocked items without interrupting gameplay.
 _Avoid_: Encyclopedia popup, science quiz, wiki
 
+**Farm Yard**:
+The fixed, single-screen interactive 2.5D exterior of **Arcade Farm** where players tend crop plots and click homestead landmarks—**Animal Pens**, **Workshops**, the **Storage Barn**, the **Order Board**, and scenic decor—directly in the world.
+_Avoid_: Main screen, farm list, overworld map, ranch sidebar
+
+**Room View**:
+A full-stage illustrated interior scene opened by clicking a landmark in the **Farm Yard**, giving each **Animal Pen**, **Workshop**, **Storage Barn**, and **Order Board** its own background art and tactile layout with a return path to the **Farm Yard**.
+_Avoid_: Building modal, workbench drawer, popup tab
+
+**Storage Barn**:
+The **Arcade Farm** inventory landmark where harvested crops, animal products, feed, and crafted goods are stored and sold for **Farm Coins**, distinct from **Animal Pens**.
+_Avoid_: Inventory tab, animal barn, warehouse
+
+**Farm Tools**:
+Permanent **Stars**-unlocked automation upgrades in **Arcade Farm** (Irrigation Sprinkler for Water All, Harvest Helper for Harvest All, and Ranch Bell for exterior one-tap collection) that reward learning-game progression after a hands-on early game.
+_Avoid_: Fast harvest, auto-farm, free bulk buttons
+
 **Field-as-Answer**:
 An arcade interaction pattern where candidate answers appear as live, interactive entities in the playfield so performing the core game mechanic directly submits an answer, without pausing for modal multiple-choice popups.
 _Avoid_: In-arena quiz, live choices, action multiple-choice
+
+**Graphics Mode**:
+A player preference (`Rich` or `Performance`) that controls whether full visual effects and ambient motion play or degrade to lightweight feedback, defaulting to `Performance` when the device requests reduced motion.
+_Avoid_: Quality toggle, animation flag, potato mode, low-power mode
+
+**Visual Effects Layer**:
+The shared, non-gameplay presentation system that renders celebratory bursts, floating reward callouts, reward flights to counters, element reactions, and optional ambient motion across arcade games without altering rules or scoring.
+_Avoid_: Particle library, juice script, animation helper

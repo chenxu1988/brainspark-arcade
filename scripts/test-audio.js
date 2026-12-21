@@ -309,7 +309,8 @@ async function runTests() {
         const requiredFiles = [
             'bgm-hub.mp3', 'bgm-astro.mp3', 'bgm-castle.mp3', 'bgm-dino.mp3',
             'bgm-fraction.mp3', 'bgm-life.mp3', 'bgm-logic.mp3', 'bgm-plane.mp3',
-            'bgm-science.mp3', 'bgm-word.mp3', 'bgm-boss.mp3', 'bgm-us-states.mp3'
+            'bgm-science.mp3', 'bgm-word.mp3', 'bgm-boss.mp3', 'bgm-us-states.mp3',
+            'bgm-farm.mp3'
         ];
 
         assert(Array.isArray(credits.tracks), 'credits.json must contain tracks array');

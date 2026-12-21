@@ -786,6 +786,21 @@
                 sound.playSuccess();
             }
 
+            if (global.ArcadeFX) {
+                const mascotEl = document.querySelector('.stage-mascot');
+                if (mascotEl) global.ArcadeFX.react(mascotEl, 'wobble');
+                global.ArcadeFX.burstAtElement(letterSlotsEl, runState.streak >= 3 ? 'confetti' : 'sparkle');
+                global.ArcadeFX.floatAtElement(
+                    letterSlotsEl,
+                    runState.streak >= 3 ? `🔥 Streak x${runState.streak}! +${scored.totalPoints}` : `+${scored.totalPoints} pts`,
+                    { color: '#fef08a' }
+                );
+                global.ArcadeFX.flyToTarget(letterSlotsEl, scoreValEl, {
+                    icon: '⭐',
+                    count: runState.streak >= 3 ? 4 : 2
+                });
+            }
+
             feedbackPanelEl.classList.remove('hidden', 'is-wrong');
             feedbackPanelEl.classList.add('is-correct');
             feedbackStatusEl.textContent = scored.assisted
@@ -803,6 +818,12 @@
             });
 
             sound.playError();
+
+            if (global.ArcadeFX) {
+                const mascotEl = document.querySelector('.stage-mascot');
+                if (mascotEl) global.ArcadeFX.react(mascotEl, 'squish');
+                global.ArcadeFX.react(feedbackPanelEl, 'shake');
+            }
 
             feedbackPanelEl.classList.remove('hidden', 'is-correct');
             feedbackPanelEl.classList.add('is-wrong');
@@ -1083,6 +1104,14 @@
     });
 
     // Boot menu (or auto-launch Smart Review if ?practice=missed with missed items)
+    if (global.ArcadeFX) {
+        global.ArcadeFX.bindToggle('graphics-toggle');
+    }
+    if (spellingInput) {
+        spellingInput.addEventListener('input', () => {
+            if (global.ArcadeFX) global.ArcadeFX.react(letterSlotsEl, 'pop');
+        });
+    }
     refreshMenuState();
     updateHud();
     if (isPracticeUrlParam()) {

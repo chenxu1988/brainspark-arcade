@@ -23,6 +23,7 @@ Provide a zero-build, Chromebook-friendly educational arcade for LAUSD Grade 3�
   - Sprite rendering must not use artificial CSS or inline borders (`border: 2px solid ...`), circular/box crops, or rectangular neon drop-shadows to mask opaque edges.
   - Every Hub game card in `index.html` must display a dedicated transparent hero/icon sprite (not a recycled full-room background), and remaining in-game emoji placeholders (goals, customer avatars, Star Shop skins) should be replaced with matching illustrated sprites or overlays.
   - Asset bundle hygiene: opaque full-bleed backgrounds must use compressed `.jpg` (avoiding 1.5–2.2 MB opaque `.png` files), sprites should be right-sized (~128–384px) rather than unscaled 1024×1024 files, and unreferenced dead media (such as unused `.ogg` tracks) must be removed.
+- **PLAT-10 (Visual Effects Layer & Graphics Mode — ADR `0007`):** Shared celebratory particles, floating reward callouts, HUD reward flights, element reactions, and ambient motion must run through a zero-build `file://`-safe **Visual Effects Layer** (`shared/fx.js` + `shared/ui.css`) governed by a 2-state **Graphics Mode** (`Rich` / `Performance`) in `profile.settings`. Until explicitly toggled by the player, **Graphics Mode** must auto-follow OS `prefers-reduced-motion`. All FX loops and active particles must cap draw counts for Chromebook 60fps and tear down cleanly on pause, restart, and `returnToMenu()`.
 
 ## Non-Goals (Current Phase)
 

@@ -383,6 +383,11 @@ for (const dir of gameDirs) {
     }
 }
 
+const fxTest = spawnSync(process.execPath, [path.join(__dirname, 'test-fx.js')], { stdio: 'inherit' });
+if (fxTest.status !== 0) {
+    fail('scripts/test-fx.js failed');
+}
+
 if (failures > 0) {
     console.error(`\ncheck-all FAILED (${failures} issue${failures === 1 ? '' : 's'})`);
     process.exit(1);

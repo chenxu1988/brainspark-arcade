@@ -536,6 +536,7 @@
         <button id="open-stickers-btn" class="arcade-btn" type="button">🏆 Trophy Room (0/36)</button>
         <button id="open-shop-btn" class="arcade-btn secondary" type="button">🛍️ Star Shop</button>
         <button id="bgm-toggle" class="arcade-btn secondary active" type="button">🎵 Music: On</button>
+        <button id="graphics-toggle" class="arcade-btn secondary" type="button" title="Toggle Graphics Mode">✨ FX: Rich</button>
         <button id="open-voice-btn" class="arcade-btn secondary" type="button">🗣️ Voice</button>
         <button id="open-report-btn" class="arcade-btn" type="button">📊 Parent / Teacher Report</button>
     </div>
@@ -1177,6 +1178,7 @@
     <script src="db/standards-catalog.js"></script>
     <script src="db/sources.js"></script>
     <script src="shared/audio.js"></script>
+    <script src="shared/fx.js"></script>
     <script src="assets/voice/manifest.js"></script>
     <script>
         function renderRankProgress(rank, { labelEl, xpEl, barEl, fillEl, xpText }) {
@@ -1187,6 +1189,10 @@
         }
 
         function renderHub() {
+            if (window.ArcadeFX) {
+                window.ArcadeFX.bindToggle('graphics-toggle');
+                window.ArcadeFX.syncDocument();
+            }
             const activeUser = window.ArcadeProfile ? window.ArcadeProfile.getActiveUser() : 'Guest';
             const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { stars: 0, badges: [], stickers: [], equipped: { avatar: null }, streak: { count: 0 }, sessions: { count: 0 }, games: {}, missedLog: [] };
             const catalog = window.ArcadeProfile ? window.ArcadeProfile.BADGE_CATALOG : [];
