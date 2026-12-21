@@ -38,10 +38,15 @@
         activeTab: 'orders',
         activeWorkshop: 'feed_mill',
         barnFilter: 'all',
+        almanacFilter: 'all',
         quickSeedId: 'wheat',
         seedTargetPlotIdx: null,
         activePopover: null, // { type: 'plot'|'animal', id }
         upgradesTab: 'plots',
+        activeNeighbor: 'rosa',
+        decorTab: 'decor',
+        selectedDecorId: null,
+        activeFact: null,
         isPaused: false,
         toastTimer: null
     };
@@ -62,6 +67,9 @@
         fertPill: $('#hud-fert'),
         fertVal: $('#hud-fert-val'),
         btnUpgrades: $('#btn-upgrades'),
+        btnNeighbors: $('#btn-neighbors'),
+        badgeNeighbors: $('#badge-neighbors'),
+        btnDecor: $('#btn-decor'),
         btnQuickSeed: $('#btn-quick-seed'),
         quickSeedImg: $('#quick-seed-img'),
         quickSeedName: $('#quick-seed-name'),
@@ -70,6 +78,7 @@
         btnWaterAll: $('#btn-water-all'),
         waterAllCount: $('#water-all-count'),
         yardStatus: $('#yard-status-chip'),
+        scenicDecorLayer: $('#scenic-decor-layer'),
         plotsGrid: $('#plots-grid'),
         animalsRow: $('#animals-row'),
         workbenchTabs: $('#workbench-tabs'),
@@ -81,6 +90,8 @@
         workshopStage: $('#workshop-stage'),
         barnFilters: $('#barn-filters'),
         barnList: $('#barn-list'),
+        almanacFilters: $('#almanac-filters'),
+        almanacList: $('#almanac-list'),
         seedPopover: $('#seed-popover'),
         seedPopoverTitle: $('#seed-popover-title'),
         seedPopoverSubtitle: $('#seed-popover-subtitle'),
@@ -90,6 +101,18 @@
         actionPopoverBody: $('#action-popover-body'),
         upgradesModal: $('#upgrades-modal'),
         upgradesBody: $('#upgrades-body'),
+        neighborsModal: $('#neighbors-modal'),
+        neighborTabs: $('#neighbor-tabs'),
+        neighborsBody: $('#neighbors-body'),
+        decorModal: $('#decor-modal'),
+        decorBody: $('#decor-body'),
+        factTooltip: $('#fact-tooltip'),
+        factTooltipImg: $('#fact-tooltip-img'),
+        factTooltipTitle: $('#fact-tooltip-title'),
+        factTooltipCat: $('#fact-tooltip-cat'),
+        factTooltipText: $('#fact-tooltip-text'),
+        factTooltipSpeak: $('#fact-tooltip-speak'),
+        factTooltipClose: $('#fact-tooltip-close'),
         floatLayer: $('#float-layer'),
         toastBanner: $('#toast-banner')
     };
@@ -170,15 +193,39 @@
     function hasOpenModal() {
         return !els.seedPopover.classList.contains('hidden')
             || !els.actionPopover.classList.contains('hidden')
-            || !els.upgradesModal.classList.contains('hidden');
+            || !els.upgradesModal.classList.contains('hidden')
+            || !els.neighborsModal.classList.contains('hidden')
+            || !els.decorModal.classList.contains('hidden');
+    }
+
+    function hideFactTooltip() {
+        ui.activeFact = null;
+        if (els.factTooltip) els.factTooltip.classList.add('hidden');
+        sound.stopSpeech();
+    }
+
+    function showFactTooltip(itemId) {
+        const fact = LOGIC.getItemFact(itemId, CAT);
+        if (!fact || !els.factTooltip) return;
+        ui.activeFact = fact;
+        sound.stopSpeech();
+        els.factTooltipImg.src = assetUrl(fact.sprite);
+        els.factTooltipImg.alt = fact.title;
+        els.factTooltipTitle.textContent = fact.title;
+        els.factTooltipCat.textContent = fact.category;
+        els.factTooltipText.textContent = fact.text;
+        els.factTooltip.classList.remove('hidden');
     }
 
     function closeAllModals() {
         els.seedPopover.classList.add('hidden');
         els.actionPopover.classList.add('hidden');
         els.upgradesModal.classList.add('hidden');
+        els.neighborsModal.classList.add('hidden');
+        els.decorModal.classList.add('hidden');
         ui.seedTargetPlotIdx = null;
         ui.activePopover = null;
+        ui.selectedDecorId = null;
         sound.stopSpeech();
     }
 
@@ -221,6 +268,50 @@
         if (theme) {
             els.themeLabel.textContent = theme.name;
             els.backdrop.style.backgroundImage = `url('${assetUrl(theme.sprite)}')`;
+        }
+
+        const today = PROFILE.getLocalDateKey(new Date());
+        const nStatus = LOGIC.getNeighborStatus(farm, today, CAT);
+        if (els.badgeNeighbors) {
+            if (nStatus.totalRemaining > 0) {
+                els.badgeNeighbors.textContent = String(nStatus.totalRemaining);
+                els.badgeNeighbors.classList.remove('hidden');
+            } else {
+                els.badgeNeighbors.classList.add('hidden');
+            }
+        }
+    }
+
+    function renderYardDecor() {
+        if (!els.scenicDecorLayer) return;
+        const slots = (farm.decor && Array.isArray(farm.decor.slots))
+            ? farm.decor.slots
+            : Array(CAT.CONSTANTS.DECOR_SLOTS).fill(null);
+
+        const focusedSlot = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.yardDecorSlot;
+        els.scenicDecorLayer.innerHTML = slots.map((decorId, idx) => {
+            const item = decorId ? CAT.DECOR_MAP[decorId] : null;
+            if (item) {
+                return `
+                    <button type="button" class="yard-decor-slot filled" data-yard-decor-slot="${idx}"
+                            title="${escapeHtml(item.name)} (Slot ${idx + 1} — click to customize)"
+                            aria-label="Scenic Slot ${idx + 1}: ${escapeHtml(item.name)}. Activate to open Decor drawer.">
+                        <img src="${assetUrl(item.sprite)}" alt="${escapeHtml(item.name)}">
+                    </button>
+                `;
+            }
+            return `
+                <button type="button" class="yard-decor-slot" data-yard-decor-slot="${idx}"
+                        title="Scenic Decor Slot ${idx + 1} (empty)"
+                        aria-label="Scenic Slot ${idx + 1}, empty. Activate to place decor.">
+                    <span class="yard-decor-plus" aria-hidden="true">+</span>
+                </button>
+            `;
+        }).join('');
+
+        if (focusedSlot !== undefined && focusedSlot !== null && !hasOpenModal()) {
+            const nextBtn = els.scenicDecorLayer.querySelector(`[data-yard-decor-slot="${focusedSlot}"]`);
+            if (nextBtn) nextBtn.focus({ preventScroll: true });
         }
     }
 
@@ -333,6 +424,8 @@
         const frag = document.createDocumentFragment();
         CAT.ANIMALS.forEach((spec, idx) => {
             const pen = farm.animals[spec.id];
+            const wrap = document.createElement('div');
+            wrap.className = 'animal-card-wrap';
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.dataset.penId = spec.id;
@@ -378,7 +471,17 @@
                 <span class="animal-name">${escapeHtml(spec.name)}</span>
                 <span class="animal-status">${statusHtml}</span>
             `;
-            frag.appendChild(btn);
+            const infoBtn = document.createElement('button');
+            infoBtn.type = 'button';
+            infoBtn.className = 'info-fact-btn';
+            infoBtn.dataset.factId = spec.id;
+            infoBtn.setAttribute('aria-label', `Science fact about ${spec.name}`);
+            infoBtn.title = 'California Science Fact';
+            infoBtn.textContent = 'i';
+
+            wrap.appendChild(btn);
+            wrap.appendChild(infoBtn);
+            frag.appendChild(wrap);
         });
 
         const focusedPen = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.penId;
@@ -616,12 +719,207 @@
                     <div class="barn-row-name">${escapeHtml(item.meta.name)} ×${item.qty}</div>
                     <div class="barn-row-sub">Direct Sell: ${item.meta.baseSell} Coins each</div>
                 </div>
+                ${item.meta.fact ? `<button type="button" class="info-fact-btn" data-fact-id="${item.id}" aria-label="Science fact about ${escapeHtml(item.meta.name)}" title="Science Fact">i</button>` : ''}
                 <div class="barn-sell-btns">
                     <button type="button" class="btn-secondary-farm" data-sell-item="${item.id}" data-sell-qty="1">Sell 1</button>
                     <button type="button" class="btn-primary-farm" data-sell-item="${item.id}" data-sell-qty="${item.qty}">Sell All</button>
                 </div>
             </div>
         `).join('');
+    }
+
+    function renderAlmanac() {
+        if (!els.almanacList) return;
+        const entries = LOGIC.getAlmanacEntries(ui.almanacFilter, CAT);
+        els.almanacList.innerHTML = entries.map((entry) => `
+            <article class="almanac-card">
+                <img src="${assetUrl(entry.sprite)}" alt="${escapeHtml(entry.title)}">
+                <div class="almanac-card-body">
+                    <div class="almanac-card-head">
+                        <span class="almanac-card-title">${escapeHtml(entry.title)}</span>
+                        <span class="fact-cat-chip">${escapeHtml(entry.category)}</span>
+                    </div>
+                    <p class="almanac-card-text">${escapeHtml(entry.text)}</p>
+                </div>
+                <button type="button" class="btn-secondary-farm fact-speak-btn"
+                        data-speak-fact="${escapeHtml(`${entry.title}. ${entry.text}`)}"
+                        aria-label="Read ${escapeHtml(entry.title)} science fact aloud"
+                        title="Read aloud">🔊</button>
+            </article>
+        `).join('');
+    }
+
+    function renderNeighborsModal() {
+        if (!els.neighborTabs || !els.neighborsBody) return;
+        const today = PROFILE.getLocalDateKey(new Date());
+        const status = LOGIC.getNeighborStatus(farm, today, CAT);
+
+        els.neighborTabs.innerHTML = CAT.NEIGHBORS.map((n, idx) => {
+            const st = status.neighbors[idx];
+            const active = ui.activeNeighbor === n.id;
+            const label = st.unlocked
+                ? `${n.name} (${st.doneCount}/${st.totalChores})`
+                : `${n.name} (Lv ${n.unlockLv})`;
+            return `
+                <button type="button" class="upg-tab ${active ? 'active' : ''}"
+                        data-neighbor-tab="${n.id}" role="tab" aria-selected="${active ? 'true' : 'false'}">
+                    ${escapeHtml(label)}
+                </button>
+            `;
+        }).join('');
+
+        const neighbor = CAT.NEIGHBOR_MAP[ui.activeNeighbor] || CAT.NEIGHBORS[0];
+        const st = status.neighbors.find((x) => x.id === neighbor.id) || status.neighbors[0];
+
+        let choresHtml = '';
+        if (!st.unlocked) {
+            choresHtml = `
+                <div class="empty-state">
+                    <strong>${escapeHtml(neighbor.name)} unlocks at Farm Level ${neighbor.unlockLv}!</strong><br>
+                    Keep harvesting crops and delivering orders to visit ${escapeHtml(neighbor.title)}.
+                </div>
+            `;
+        } else {
+            choresHtml = `
+                <div class="neighbor-bonus-bar ${st.allDone ? 'complete' : ''}">
+                    <span>Daily Chores: ${st.doneCount} / ${st.totalChores} (+${CAT.CONSTANTS.NEIGHBOR_CHORE_COINS} Coins &amp; +${CAT.CONSTANTS.NEIGHBOR_CHORE_XP} XP each)</span>
+                    <span>${st.allDone ? '✓ Free Fertilizer Earned!' : '3/3 = +1 Free Fertilizer'}</span>
+                </div>
+                <div class="neighbor-chores-list">
+                    ${neighbor.chores.map((chore, idx) => {
+                        const isDone = st.done[idx];
+                        return `
+                            <div class="chore-row ${isDone ? 'done' : ''}">
+                                <img src="${assetUrl(chore.icon)}" alt="">
+                                <div class="chore-info">
+                                    <div class="chore-title">${escapeHtml(chore.label)}</div>
+                                    <div class="chore-sub">${isDone ? escapeHtml(chore.doneText) : `+${CAT.CONSTANTS.NEIGHBOR_CHORE_COINS} Farm Coins · +${CAT.CONSTANTS.NEIGHBOR_CHORE_XP} Farm XP · Zero stealing`}</div>
+                                </div>
+                                ${isDone
+                                    ? '<span class="order-tag">✓ Helped</span>'
+                                    : `<button type="button" class="btn-primary-farm" data-do-chore="${neighbor.id}:${idx}">Help!</button>`
+                                }
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+                <div class="wb-panel-intro">
+                    Friendly daily visits reset at local midnight (${escapeHtml(today)}).
+                </div>
+            `;
+        }
+
+        els.neighborsBody.innerHTML = `
+            <div class="neighbor-hero" style="background-image:url('${assetUrl(neighbor.backdrop)}')">
+                <img src="${assetUrl(neighbor.portrait)}" alt="${escapeHtml(neighbor.name)}" class="neighbor-portrait">
+                <div class="neighbor-hero-info">
+                    <span class="neighbor-hero-title">${escapeHtml(neighbor.name)}</span>
+                    <span class="neighbor-hero-sub">${escapeHtml(neighbor.title)} · Unlocks Lv ${neighbor.unlockLv}</span>
+                    <p class="neighbor-greeting">"${escapeHtml(neighbor.greeting)}"</p>
+                </div>
+            </div>
+            ${choresHtml}
+        `;
+    }
+
+    function renderDecorModal() {
+        if (!els.decorBody) return;
+        document.querySelectorAll('[data-decor-tab]').forEach((btn) => {
+            const active = btn.dataset.decorTab === ui.decorTab;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+
+        if (ui.decorTab === 'themes') {
+            const unlockedSet = new Set((farm.decor && farm.decor.unlockedThemes) || ['valley']);
+            const activeTheme = (farm.decor && farm.decor.theme) || 'valley';
+            els.decorBody.innerHTML = `
+                <div class="themes-grid">
+                    ${CAT.BACKDROP_THEMES.map((theme) => {
+                        const isActive = activeTheme === theme.id;
+                        const isOwned = unlockedSet.has(theme.id) || theme.starCost === 0;
+                        let actionHtml = '<span class="order-tag">Active</span>';
+                        if (!isActive && isOwned) {
+                            actionHtml = `<button type="button" class="btn-primary-farm" data-equip-theme="${theme.id}">Equip Backdrop</button>`;
+                        } else if (!isOwned) {
+                            actionHtml = `<button type="button" class="btn-star-farm" data-buy-theme="${theme.id}" ${currentStars >= theme.starCost ? '' : 'disabled'}>Unlock (${theme.starCost} ⭐)</button>`;
+                        }
+                        return `
+                            <article class="theme-card ${isActive ? 'active' : ''}">
+                                <div class="theme-preview" style="background-image:url('${assetUrl(theme.sprite)}')"></div>
+                                <div class="theme-card-body">
+                                    <div class="theme-card-head">
+                                        <span class="theme-card-name">${escapeHtml(theme.name)}</span>
+                                        ${theme.starCost > 0 ? `<span class="order-tag">${theme.starCost} ⭐</span>` : '<span class="order-tag">Default</span>'}
+                                    </div>
+                                    <div class="theme-card-desc">${escapeHtml(theme.desc)}</div>
+                                    ${actionHtml}
+                                </div>
+                            </article>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+            return;
+        }
+
+        const slots = (farm.decor && Array.isArray(farm.decor.slots))
+            ? farm.decor.slots
+            : Array(CAT.CONSTANTS.DECOR_SLOTS).fill(null);
+        const ownedSet = new Set((farm.unlocks && farm.unlocks.decor) || []);
+        const selectedItem = ui.selectedDecorId ? CAT.DECOR_MAP[ui.selectedDecorId] : null;
+
+        const hintText = selectedItem
+            ? `Placing ${selectedItem.name}: click or press Enter on any slot (1–8).`
+            : 'Select an owned decor below, then click or press Enter on any slot (1–8). Click a placed slot to remove it.';
+
+        const slotsHtml = slots.map((decorId, idx) => {
+            const item = decorId ? CAT.DECOR_MAP[decorId] : null;
+            const aria = item
+                ? (selectedItem ? `Slot ${idx + 1}: ${item.name}. Press Enter to replace with ${selectedItem.name}.` : `Slot ${idx + 1}: ${item.name}. Press Enter to remove.`)
+                : (selectedItem ? `Empty Slot ${idx + 1}. Press Enter to place ${selectedItem.name}.` : `Empty Slot ${idx + 1}. Select a decor item below first.`);
+            return `
+                <button type="button" class="decor-slot-btn ${item ? 'filled' : ''} ${selectedItem ? 'placing' : ''}"
+                        data-decor-slot="${idx}" aria-label="${escapeHtml(aria)}">
+                    ${item ? `<img src="${assetUrl(item.sprite)}" alt="${escapeHtml(item.name)}"><span>${escapeHtml(item.name)}</span>` : `<span>＋ Slot ${idx + 1}</span>`}
+                </button>
+            `;
+        }).join('');
+
+        const catalogHtml = CAT.DECOR_ITEMS.map((item) => {
+            const isOwned = ownedSet.has(item.id);
+            const placedIdx = slots.indexOf(item.id);
+            const isSelected = ui.selectedDecorId === item.id;
+            const lvOk = farm.level >= item.unlockLv;
+            const isStar = item.starCost > 0;
+            const affordable = isStar ? currentStars >= item.starCost : farm.coins >= item.coinCost;
+            const priceLabel = isStar ? `${item.starCost} ⭐` : `${item.coinCost} Coins`;
+
+            let btnHtml = '';
+            if (isOwned) {
+                btnHtml = `<button type="button" class="${isSelected ? 'btn-primary-farm' : 'btn-secondary-farm'}" data-select-decor="${item.id}" aria-pressed="${isSelected ? 'true' : 'false'}">${isSelected ? 'Selected' : (placedIdx >= 0 ? `Move (Slot ${placedIdx + 1})` : 'Select to Place')}</button>`;
+            } else {
+                btnHtml = `<button type="button" class="${isStar ? 'btn-star-farm' : 'btn-primary-farm'}" data-buy-decor="${item.id}" ${lvOk && affordable ? '' : 'disabled'}>Buy (${priceLabel})</button>`;
+            }
+
+            return `
+                <div class="decor-item-card ${isSelected ? 'selected' : ''}">
+                    <img src="${assetUrl(item.sprite)}" alt="${escapeHtml(item.name)}">
+                    <span class="decor-item-name">${escapeHtml(item.name)}</span>
+                    <span class="decor-item-meta">${isOwned ? (placedIdx >= 0 ? `Placed in Slot ${placedIdx + 1}` : 'Owned · In Storage') : `Lv ${item.unlockLv} · ${isStar ? 'Prestige' : 'Farm Decor'}`}</span>
+                    ${btnHtml}
+                </div>
+            `;
+        }).join('');
+
+        els.decorBody.innerHTML = `
+            <div class="decor-hint-row">
+                <span>${escapeHtml(hintText)}</span>
+                ${selectedItem ? '<button type="button" class="btn-secondary-farm" data-cancel-decor-select="1">Cancel</button>' : ''}
+            </div>
+            <div class="decor-slots-grid" role="grid" aria-label="8 Fixed Scenic Decor Slots">${slotsHtml}</div>
+            <div class="decor-catalog-grid">${catalogHtml}</div>
+        `;
     }
 
     function renderSeedModal() {
@@ -663,14 +961,17 @@
                 : (crop.harvests > 1 ? `<span class="seed-tag">${crop.harvests}× Regrow</span>` : '');
 
             return `
-                <button type="button" class="seed-card ${selected ? 'selected' : ''} ${disabled ? 'locked' : ''}" ${actionAttr} ${disabled ? 'disabled' : ''}>
-                    <img src="${assetUrl(crop.sprite)}" alt="${escapeHtml(crop.name)}">
-                    <span class="seed-name">${escapeHtml(crop.name)}</span>
-                    ${tagHtml}
-                    <span class="seed-meta">
-                        ${lockNote ? escapeHtml(lockNote) : `${formatDuration(adjMs)} · ${crop.seedCost} Coins<br>Sells ${crop.baseSell} · +${crop.baseXp} XP`}
-                    </span>
-                </button>
+                <div class="seed-card-wrap">
+                    <button type="button" class="seed-card ${selected ? 'selected' : ''} ${disabled ? 'locked' : ''}" ${actionAttr} ${disabled ? 'disabled' : ''}>
+                        <img src="${assetUrl(crop.sprite)}" alt="${escapeHtml(crop.name)}">
+                        <span class="seed-name">${escapeHtml(crop.name)}</span>
+                        ${tagHtml}
+                        <span class="seed-meta">
+                            ${lockNote ? escapeHtml(lockNote) : `${formatDuration(adjMs)} · ${crop.seedCost} Coins<br>Sells ${crop.baseSell} · +${crop.baseXp} XP`}
+                        </span>
+                    </button>
+                    <button type="button" class="info-fact-btn" data-fact-id="${crop.id}" aria-label="Science fact about ${escapeHtml(crop.name)}" title="California Science Fact">i</button>
+                </div>
             `;
         }).join('');
     }
@@ -717,6 +1018,12 @@
                         <span>${starCost} ⭐</span>
                     </button>
                 </div>
+                ${crop.fact ? `
+                    <div class="popover-fact-box">
+                        <p><strong>Science Note:</strong> ${escapeHtml(crop.fact)}</p>
+                        <button type="button" class="btn-secondary-farm fact-speak-btn" data-speak-fact="${escapeHtml(`${crop.name}. ${crop.fact}`)}" aria-label="Read ${escapeHtml(crop.name)} science note aloud" title="Read aloud">🔊</button>
+                    </div>
+                ` : ''}
             `;
         } else if (ui.activePopover.type === 'animal') {
             const penId = ui.activePopover.id;
@@ -768,6 +1075,12 @@
                         </button>
                     ` : ''}
                 </div>
+                ${spec.fact ? `
+                    <div class="popover-fact-box">
+                        <p><strong>Science Note:</strong> ${escapeHtml(spec.fact)}</p>
+                        <button type="button" class="btn-secondary-farm fact-speak-btn" data-speak-fact="${escapeHtml(`${spec.name}. ${spec.fact}`)}" aria-label="Read ${escapeHtml(spec.name)} science note aloud" title="Read aloud">🔊</button>
+                    </div>
+                ` : ''}
             `;
         }
     }
@@ -867,13 +1180,18 @@
         LOGIC.refreshOrders(farm, nowMs, PROFILE.getLocalDateKey(new Date(nowMs)), CAT);
         renderHud();
         renderToolbar(nowMs);
+        renderYardDecor();
         renderPlots(nowMs);
         renderAnimals(nowMs);
         renderOrders(nowMs);
         renderWorkshops(nowMs);
         renderBarn();
+        renderAlmanac();
         if (!els.actionPopover.classList.contains('hidden')) {
             renderActionPopover(nowMs);
+        }
+        if (!els.neighborsModal.classList.contains('hidden')) {
+            renderNeighborsModal();
         }
     }
 
@@ -1095,6 +1413,37 @@
         sound.playClick();
     });
 
+    if (els.btnNeighbors) {
+        els.btnNeighbors.addEventListener('click', () => {
+            renderNeighborsModal();
+            els.neighborsModal.classList.remove('hidden');
+            sound.playClick();
+        });
+    }
+
+    if (els.btnDecor) {
+        els.btnDecor.addEventListener('click', () => {
+            ui.selectedDecorId = null;
+            renderDecorModal();
+            els.decorModal.classList.remove('hidden');
+            sound.playClick();
+        });
+    }
+
+    if (els.scenicDecorLayer) {
+        els.scenicDecorLayer.addEventListener('click', (e) => {
+            const slotBtn = e.target.closest('[data-yard-decor-slot]');
+            if (!slotBtn) return;
+            ui.decorTab = 'decor';
+            ui.selectedDecorId = null;
+            renderDecorModal();
+            els.decorModal.classList.remove('hidden');
+            sound.playClick();
+            const target = els.decorBody.querySelector(`[data-decor-slot="${slotBtn.dataset.yardDecorSlot}"]`);
+            if (target) target.focus();
+        });
+    }
+
     els.plotsGrid.addEventListener('click', (e) => {
         const tile = e.target.closest('[data-plot-idx]');
         if (!tile) return;
@@ -1102,6 +1451,13 @@
     });
 
     els.animalsRow.addEventListener('click', (e) => {
+        const factBtn = e.target.closest('[data-fact-id]');
+        if (factBtn) {
+            e.stopPropagation();
+            showFactTooltip(factBtn.dataset.factId);
+            sound.playClick();
+            return;
+        }
         const card = e.target.closest('[data-pen-id]');
         if (!card) return;
         handleAnimalClick(card.dataset.penId, card);
@@ -1239,6 +1595,12 @@
     });
 
     els.barnList.addEventListener('click', (e) => {
+        const factBtn = e.target.closest('[data-fact-id]');
+        if (factBtn) {
+            showFactTooltip(factBtn.dataset.factId);
+            sound.playClick();
+            return;
+        }
         const btn = e.target.closest('[data-sell-item]');
         if (!btn) return;
         const itemId = btn.dataset.sellItem;
@@ -1252,7 +1614,168 @@
         }
     });
 
+    if (els.almanacFilters) {
+        els.almanacFilters.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-almanac-filter]');
+            if (!btn) return;
+            ui.almanacFilter = btn.dataset.almanacFilter;
+            els.almanacFilters.querySelectorAll('.barn-filter').forEach((b) => b.classList.toggle('active', b === btn));
+            sound.stopSpeech();
+            sound.playClick();
+            renderAlmanac();
+        });
+    }
+
+    if (els.factTooltipSpeak) {
+        els.factTooltipSpeak.addEventListener('click', () => {
+            if (!ui.activeFact) return;
+            sound.speak(`${ui.activeFact.title}. ${ui.activeFact.text}`, true);
+        });
+    }
+
+    if (els.factTooltipClose) {
+        els.factTooltipClose.addEventListener('click', () => {
+            hideFactTooltip();
+            sound.playClick();
+        });
+    }
+
+    if (els.neighborsModal) {
+        els.neighborsModal.addEventListener('click', (e) => {
+            const tabBtn = e.target.closest('[data-neighbor-tab]');
+            if (tabBtn) {
+                ui.activeNeighbor = tabBtn.dataset.neighborTab;
+                sound.playClick();
+                renderNeighborsModal();
+                return;
+            }
+            const choreBtn = e.target.closest('[data-do-chore]');
+            if (choreBtn) {
+                const [neighborId, idxStr] = choreBtn.dataset.doChore.split(':');
+                const nowMs = Date.now();
+                const today = PROFILE.getLocalDateKey(new Date(nowMs));
+                const res = LOGIC.doNeighborChore(farm, neighborId, Number(idxStr), today, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    if (res.freeFertilizer > 0) {
+                        sound.playAction('farm_fertilize');
+                        spawnFloat(choreBtn, '+1 Free Fertilizer!', 'xp');
+                        showToast('3/3 Neighbor Chores done! +1 Free Fertilizer earned!');
+                    } else {
+                        sound.playAction('farm_water');
+                        spawnFloat(choreBtn, `+${res.coinsEarned} Coins · +${res.xpEarned} XP`, 'coin');
+                    }
+                    announceLevelUp(res);
+                    renderNeighborsModal();
+                    renderAll();
+                } else {
+                    sound.playError();
+                    showToast(res.reason);
+                }
+            }
+        });
+    }
+
+    if (els.decorModal) {
+        els.decorModal.addEventListener('click', (e) => {
+            const nowMs = Date.now();
+            const tabBtn = e.target.closest('[data-decor-tab]');
+            if (tabBtn) {
+                ui.decorTab = tabBtn.dataset.decorTab;
+                ui.selectedDecorId = null;
+                sound.playClick();
+                renderDecorModal();
+                return;
+            }
+            const cancelBtn = e.target.closest('[data-cancel-decor-select]');
+            if (cancelBtn) {
+                ui.selectedDecorId = null;
+                sound.playClick();
+                renderDecorModal();
+                return;
+            }
+            const buyDecorBtn = e.target.closest('[data-buy-decor]');
+            if (buyDecorBtn) {
+                const decorId = buyDecorBtn.dataset.buyDecor;
+                const res = spendStarsAndCommit(() => LOGIC.buyDecor(farm, decorId, currentStars, nowMs, CAT));
+                if (res) {
+                    ui.selectedDecorId = decorId;
+                    sound.playAction('farm_levelup');
+                    showToast(`Bought ${CAT.DECOR_MAP[decorId].name}! Pick a slot (1–8) to place it.`);
+                    renderDecorModal();
+                    renderAll();
+                }
+                return;
+            }
+            const selectDecorBtn = e.target.closest('[data-select-decor]');
+            if (selectDecorBtn) {
+                const decorId = selectDecorBtn.dataset.selectDecor;
+                ui.selectedDecorId = ui.selectedDecorId === decorId ? null : decorId;
+                sound.playClick();
+                renderDecorModal();
+                return;
+            }
+            const slotBtn = e.target.closest('[data-decor-slot]');
+            if (slotBtn) {
+                const slotIdx = Number(slotBtn.dataset.decorSlot);
+                if (ui.selectedDecorId) {
+                    const res = LOGIC.placeDecor(farm, slotIdx, ui.selectedDecorId, nowMs, CAT);
+                    if (res.ok) {
+                        const name = CAT.DECOR_MAP[ui.selectedDecorId].name;
+                        ui.selectedDecorId = null;
+                        commitFarm();
+                        sound.playAction('farm_craft');
+                        showToast(`Placed ${name} in Slot ${slotIdx + 1}!`);
+                        renderDecorModal();
+                        renderAll();
+                    }
+                } else if (farm.decor && farm.decor.slots && farm.decor.slots[slotIdx]) {
+                    const res = LOGIC.removeDecor(farm, slotIdx, nowMs, CAT);
+                    if (res.ok) {
+                        commitFarm();
+                        sound.playClick();
+                        showToast(`Removed decor from Slot ${slotIdx + 1}.`);
+                        renderDecorModal();
+                        renderAll();
+                    }
+                }
+                return;
+            }
+            const equipThemeBtn = e.target.closest('[data-equip-theme]');
+            if (equipThemeBtn) {
+                const themeId = equipThemeBtn.dataset.equipTheme;
+                const res = LOGIC.equipBackdropTheme(farm, themeId, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_craft');
+                    showToast(`Backdrop switched to ${CAT.THEME_MAP[themeId].name}!`);
+                    renderDecorModal();
+                    renderAll();
+                }
+                return;
+            }
+            const buyThemeBtn = e.target.closest('[data-buy-theme]');
+            if (buyThemeBtn) {
+                const themeId = buyThemeBtn.dataset.buyTheme;
+                const res = spendStarsAndCommit(() => LOGIC.buyBackdropTheme(farm, themeId, currentStars, nowMs, CAT));
+                if (res) {
+                    sound.playAction('farm_levelup');
+                    showToast(`Unlocked ${CAT.THEME_MAP[themeId].name} backdrop!`);
+                    renderDecorModal();
+                    renderAll();
+                }
+            }
+        });
+    }
+
     els.seedGrid.addEventListener('click', (e) => {
+        const factBtn = e.target.closest('[data-fact-id]');
+        if (factBtn) {
+            e.stopPropagation();
+            showFactTooltip(factBtn.dataset.factId);
+            sound.playClick();
+            return;
+        }
         const unlockBtn = e.target.closest('[data-unlock-exotic]');
         if (unlockBtn) {
             const cropId = unlockBtn.dataset.unlockExotic;
@@ -1417,6 +1940,12 @@
     });
 
     document.addEventListener('click', (e) => {
+        const speakBtn = e.target.closest('[data-speak-fact]');
+        if (speakBtn) {
+            const text = speakBtn.dataset.speakFact;
+            if (text) sound.speak(text, true);
+            return;
+        }
         const closeBtn = e.target.closest('[data-close-modal]');
         if (closeBtn) {
             closeAllModals();
@@ -1432,17 +1961,76 @@
     // ---- Keyboard Navigation (Tab, Arrow keys, Enter/Space, Esc) ----
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            if (!els.decorModal.classList.contains('hidden') && ui.selectedDecorId) {
+                e.preventDefault();
+                e.stopPropagation();
+                ui.selectedDecorId = null;
+                renderDecorModal();
+                return;
+            }
             if (hasOpenModal()) {
                 e.preventDefault();
                 e.stopPropagation();
                 closeAllModals();
+                return;
+            }
+            if (els.factTooltip && !els.factTooltip.classList.contains('hidden')) {
+                e.preventDefault();
+                e.stopPropagation();
+                hideFactTooltip();
             }
             return;
         }
-        if (hasOpenModal()) return;
 
         const active = document.activeElement;
         if (!active) return;
+
+        // Keyboard activation for span[role="button"].info-fact-btn
+        if ((e.key === 'Enter' || e.key === ' ') && active.dataset && active.dataset.factId) {
+            e.preventDefault();
+            e.stopPropagation();
+            showFactTooltip(active.dataset.factId);
+            sound.playClick();
+            return;
+        }
+
+        // Arrow navigation inside Decor Modal 8-slot grid (4x2)
+        if (!els.decorModal.classList.contains('hidden') && active.dataset && active.dataset.decorSlot !== undefined) {
+            const sIdx = Number(active.dataset.decorSlot);
+            let nextSlot = null;
+            if (e.key === 'ArrowRight') nextSlot = (sIdx + 1) % 8;
+            else if (e.key === 'ArrowLeft') nextSlot = (sIdx + 7) % 8;
+            else if (e.key === 'ArrowDown') nextSlot = (sIdx + 4) % 8;
+            else if (e.key === 'ArrowUp') nextSlot = (sIdx + 4) % 8;
+            if (nextSlot !== null) {
+                e.preventDefault();
+                const target = els.decorBody.querySelector(`[data-decor-slot="${nextSlot}"]`);
+                if (target) target.focus();
+            }
+            return;
+        }
+
+        if (hasOpenModal()) return;
+
+        // Arrow navigation across 8 Farm Yard scenic decor slots
+        if (active.dataset && active.dataset.yardDecorSlot !== undefined) {
+            const sIdx = Number(active.dataset.yardDecorSlot);
+            if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                const target = els.scenicDecorLayer.querySelector(`[data-yard-decor-slot="${(sIdx + 1) % 8}"]`);
+                if (target) target.focus();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                const target = els.scenicDecorLayer.querySelector(`[data-yard-decor-slot="${(sIdx + 7) % 8}"]`);
+                if (target) target.focus();
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                const plotCol = Math.min(5, Math.floor(sIdx * 6 / 8));
+                const target = els.plotsGrid.querySelector(`[data-plot-idx="${plotCol}"]`);
+                if (target) target.focus();
+            }
+            return;
+        }
 
         // Arrow navigation inside 3x6 plot grid
         if (active.dataset && active.dataset.plotIdx !== undefined) {
@@ -1461,7 +2049,16 @@
                     return;
                 }
                 nextIdx = idx + 6;
-            } else if (e.key === 'ArrowUp' && idx >= 6) {
+            } else if (e.key === 'ArrowUp') {
+                if (idx < 6) {
+                    const slotCol = Math.min(7, Math.floor(idx * 8 / 6));
+                    const slotEl = els.scenicDecorLayer && els.scenicDecorLayer.querySelector(`[data-yard-decor-slot="${slotCol}"]`);
+                    if (slotEl) {
+                        e.preventDefault();
+                        slotEl.focus();
+                    }
+                    return;
+                }
                 nextIdx = idx - 6;
             }
             if (nextIdx !== null) {

@@ -951,6 +951,37 @@
         return farm.neighbors;
     }
 
+    function getNeighborStatus(farm, localDateKey = null, catalog = null) {
+        const cat = getCatalog(catalog);
+        const today = localDateKey || getLocalDateKey(Date.now());
+        const lv = Math.max(1, Number(farm && farm.level) || 1);
+        const sameDay = Boolean(farm && farm.neighbors && farm.neighbors.date === today);
+        const totalChores = cat.CONSTANTS.NEIGHBOR_CHORES_PER_DAY;
+        let totalRemaining = 0;
+
+        const neighbors = cat.NEIGHBORS.map((n) => {
+            const unlocked = lv >= n.unlockLv;
+            const rawDone = sameDay && farm.neighbors.done && Array.isArray(farm.neighbors.done[n.id])
+                ? farm.neighbors.done[n.id]
+                : [];
+            const done = Array.from({ length: totalChores }, (_, idx) => Boolean(rawDone[idx]));
+            const doneCount = done.filter(Boolean).length;
+            const remainingChores = unlocked ? Math.max(0, totalChores - doneCount) : 0;
+            totalRemaining += remainingChores;
+            return {
+                id: n.id,
+                unlocked,
+                done,
+                doneCount,
+                totalChores,
+                remainingChores,
+                allDone: unlocked && doneCount >= totalChores
+            };
+        });
+
+        return { date: today, neighbors, totalRemaining };
+    }
+
     function doNeighborChore(farm, neighborId, choreIdx, localDateKey = null, nowMs = Date.now(), catalog = null) {
         const cat = getCatalog(catalog);
         const neighbor = cat.NEIGHBOR_MAP[neighborId];
@@ -1085,6 +1116,37 @@
         return { ok: true };
     }
 
+    // ---- Farm Almanac & Non-Blocking Science Facts ----
+
+    function getAlmanacEntries(category = 'all', catalog = null) {
+        const cat = getCatalog(catalog);
+        const list = Array.isArray(cat.ALMANAC_FACTS) ? cat.ALMANAC_FACTS : [];
+        if (!category || category === 'all') return list.slice();
+        return list.filter((entry) => entry.category === category);
+    }
+
+    function getItemFact(itemId, catalog = null) {
+        const cat = getCatalog(catalog);
+        if (!itemId) return null;
+        const crop = cat.CROP_MAP && cat.CROP_MAP[itemId];
+        if (crop && crop.fact) {
+            return { id: `crop_${crop.id}`, category: 'Crops', title: crop.name, sprite: crop.sprite, text: crop.fact };
+        }
+        const animal = cat.ANIMAL_MAP && cat.ANIMAL_MAP[itemId];
+        if (animal && animal.fact) {
+            return { id: `animal_${animal.id}`, category: 'Animals', title: animal.name, sprite: animal.readySprite, text: animal.fact };
+        }
+        const item = cat.ITEM_MAP && cat.ITEM_MAP[itemId];
+        if (item && item.fact) {
+            const catLabel = item.kind === 'animal' ? 'Animals' : 'Crops';
+            return { id: `item_${item.id}`, category: catLabel, title: item.name, sprite: item.sprite, text: item.fact };
+        }
+        const almanac = Array.isArray(cat.ALMANAC_FACTS)
+            ? cat.ALMANAC_FACTS.find((e) => e.id === itemId)
+            : null;
+        return almanac ? { ...almanac } : null;
+    }
+
     // ---- On-Demand Ready Summary (Read-Only, Zero Mutation) ----
 
     function getFarmReadySummary(farm, nowMs = Date.now(), localDateKey = null, catalog = null) {
@@ -1192,12 +1254,15 @@
         fulfillOrder,
         discardOrder,
         ensureNeighborDay,
+        getNeighborStatus,
         doNeighborChore,
         buyDecor,
         placeDecor,
         removeDecor,
         buyBackdropTheme,
         equipBackdropTheme,
+        getAlmanacEntries,
+        getItemFact,
         getFarmReadySummary
     };
 })(typeof window !== 'undefined' ? window : globalThis);
