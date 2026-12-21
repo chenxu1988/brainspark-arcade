@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="daylight">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arcade Farm — BrainSpark Arcade</title>
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body class="farm-page">
+    <!-- Top Shared HUD -->
+    <header class="farm-hud" role="banner">
+        <div class="hud-left">
+            <a id="hub-btn" href="../../index.html" class="arcade-btn secondary hud-hub-btn">🏠 Hub</a>
+            <div class="farm-brand">
+                <img src="../../assets/farm/farm-hero.png" alt="Arcade Farm emblem" class="farm-brand-emblem">
+                <div class="farm-brand-text">
+                    <span class="farm-title">Arcade Farm</span>
+                    <span id="farm-theme-label" class="farm-subtitle">California Valley</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="hud-center" aria-label="Farm Level Progress">
+            <div class="level-badge" id="hud-level-badge">Lv 1</div>
+            <div class="xp-bar-wrap">
+                <div class="xp-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="hud-xp-track">
+                    <div class="xp-bar-fill" id="hud-xp-fill"></div>
+                </div>
+                <span class="xp-bar-label" id="hud-xp-label">0 / 75 XP</span>
+            </div>
+        </div>
+
+        <div class="hud-right">
+            <span id="hud-stars" class="arcade-pill arcade-star-pill" title="Academic Stars (earned in learning games)">⭐ 0</span>
+            <span id="hud-coins" class="arcade-pill farm-coin-pill" title="Farm Coins">
+                <img src="../../assets/farm/icon-coin.png" alt="" class="pill-sprite">
+                <span id="hud-coins-val">100</span>
+            </span>
+            <span id="hud-fert" class="arcade-pill farm-fert-pill hidden" title="Free Fertilizer from Neighbor Chores">
+                <img src="../../assets/farm/icon-fertilizer.png" alt="" class="pill-sprite">
+                <span id="hud-fert-val">0</span>
+            </span>
+            <button type="button" id="btn-upgrades" class="farm-hud-btn" title="Unlock Plots, Upgrade Soil Tiers & Exotic Crops">
+                Upgrades
+            </button>
+            <div id="hud-extra-actions" class="hud-extra-actions"></div>
+            <button type="button" id="bgm-toggle" class="arcade-btn secondary hud-icon-btn" aria-label="Toggle Background Music" title="Toggle Music">🎵</button>
+            <button type="button" id="sound-toggle" class="arcade-btn secondary hud-icon-btn" aria-label="Toggle Sound Effects" title="Toggle Sound">🔊</button>
+        </div>
+    </header>
+
+    <!-- Main Split Ranch Workbench (Variant B, Zero-Scroll 1280x720) -->
+    <main class="ranch-workbench" id="ranch-workbench">
+        <div class="ranch-backdrop" id="ranch-backdrop" aria-hidden="true"></div>
+
+        <!-- Left ~65%: Open Farm Yard -->
+        <section class="farm-yard" aria-label="Farm Yard">
+            <div class="yard-toolbar" role="toolbar" aria-label="Quick Farm Actions">
+                <button type="button" id="btn-quick-seed" class="toolbar-btn quick-seed-btn" aria-haspopup="dialog">
+                    <img id="quick-seed-img" src="../../assets/farm/crop-wheat.png" alt="" class="toolbar-sprite">
+                    <span class="quick-seed-meta">
+                        <span class="quick-seed-kicker">Quick-Plant</span>
+                        <strong id="quick-seed-name">Wheat (4)</strong>
+                    </span>
+                    <span class="quick-seed-caret" aria-hidden="true">▾</span>
+                </button>
+
+                <button type="button" id="btn-harvest-all" class="toolbar-btn harvest-btn" disabled>
+                    <img src="../../assets/farm/icon-coin.png" alt="" class="toolbar-sprite">
+                    <span>Harvest All</span>
+                    <span id="harvest-all-count" class="count-chip">0</span>
+                </button>
+
+                <button type="button" id="btn-water-all" class="toolbar-btn water-btn" disabled>
+                    <img src="../../assets/farm/icon-water-can.png" alt="" class="toolbar-sprite">
+                    <span>Water All</span>
+                    <span id="water-all-count" class="count-chip">0</span>
+                </button>
+
+                <div class="toolbar-spacer"></div>
+
+                <div id="yard-status-chip" class="yard-status-chip" aria-live="polite">
+                    Click an empty plot to plant!
+                </div>
+            </div>
+
+            <!-- 3x6 Soil Tier Plot Grid -->
+            <div class="plots-stage">
+                <div id="plots-grid" class="plots-grid" role="grid" aria-label="Farm Plots 3 by 6"></div>
+            </div>
+
+            <!-- 4-Pen Animal Pasture Row -->
+            <section class="pasture-section" aria-label="Animal Pasture">
+                <div class="section-mini-header">
+                    <h2>Animal Pasture</h2>
+                    <span class="section-mini-hint">Feed from Feed Mill · Zero hunger penalties</span>
+                </div>
+                <div id="animals-row" class="animals-row"></div>
+            </section>
+        </section>
+
+        <!-- Right ~35%: Persistent Tabbed Workbench -->
+        <aside class="workbench-panel" aria-label="Farm Workbench">
+            <div id="workbench-tabs" class="workbench-tabs" role="tablist" aria-label="Workbench Sections">
+                <button type="button" class="wb-tab active" role="tab" id="tab-orders" data-tab="orders" aria-selected="true" aria-controls="panel-orders">
+                    Orders <span id="badge-orders" class="tab-badge hidden">0</span>
+                </button>
+                <button type="button" class="wb-tab" role="tab" id="tab-craft" data-tab="craft" aria-selected="false" aria-controls="panel-craft">
+                    Craft <span id="badge-craft" class="tab-badge hidden">0</span>
+                </button>
+                <button type="button" class="wb-tab" role="tab" id="tab-barn" data-tab="barn" aria-selected="false" aria-controls="panel-barn">
+                    Barn <span id="badge-barn" class="tab-badge">0</span>
+                </button>
+            </div>
+
+            <div class="workbench-body">
+                <!-- Orders Panel -->
+                <div id="panel-orders" class="wb-panel active" role="tabpanel" aria-labelledby="tab-orders">
+                    <div class="wb-panel-intro">
+                        <span>Deliver unlocked crops &amp; goods for <strong>1.3× Coins</strong> &amp; <strong>2× XP</strong>!</span>
+                    </div>
+                    <div id="orders-list" class="orders-list"></div>
+                </div>
+
+                <!-- Craft Panel -->
+                <div id="panel-craft" class="wb-panel" role="tabpanel" aria-labelledby="tab-craft" hidden>
+                    <div id="workshop-pills" class="workshop-pills" role="tablist" aria-label="Workshops"></div>
+                    <div id="workshop-stage" class="workshop-stage"></div>
+                </div>
+
+                <!-- Barn Panel -->
+                <div id="panel-barn" class="wb-panel" role="tabpanel" aria-labelledby="tab-barn" hidden>
+                    <div class="barn-toolbar">
+                        <div id="barn-filters" class="barn-filters" role="group" aria-label="Barn Filter">
+                            <button type="button" class="barn-filter active" data-filter="all">All</button>
+                            <button type="button" class="barn-filter" data-filter="crop">Crops</button>
+                            <button type="button" class="barn-filter" data-filter="animal">Animals</button>
+                            <button type="button" class="barn-filter" data-filter="crafted">Crafted</button>
+                            <button type="button" class="barn-filter" data-filter="feed">Feed</button>
+                        </div>
+                    </div>
+                    <div id="barn-list" class="barn-list"></div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Seed Picker Modal / Popover -->
+    <div id="seed-popover" class="farm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="seed-popover-title">
+        <div class="farm-modal seed-modal">
+            <div class="farm-modal-header">
+                <h2 id="seed-popover-title">Choose a Seed</h2>
+                <button type="button" class="modal-close-btn" data-close-modal="seed-popover" aria-label="Close Seed Picker">✕</button>
+            </div>
+            <p id="seed-popover-subtitle" class="farm-modal-sub">Select a seed for Quick-Plant or plant directly into this plot.</p>
+            <div id="seed-grid" class="seed-grid"></div>
+        </div>
+    </div>
+
+    <!-- Growing Plot / Animal Action Popover -->
+    <div id="action-popover" class="farm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="action-popover-title">
+        <div class="farm-modal action-modal">
+            <div class="farm-modal-header">
+                <h2 id="action-popover-title">Plot Details</h2>
+                <button type="button" class="modal-close-btn" data-close-modal="action-popover" aria-label="Close Details">✕</button>
+            </div>
+            <div id="action-popover-body" class="action-popover-body"></div>
+        </div>
+    </div>
+
+    <!-- Land & Soil Tier Upgrades Modal -->
+    <div id="upgrades-modal" class="farm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="upgrades-modal-title">
+        <div class="farm-modal upgrades-modal">
+            <div class="farm-modal-header">
+                <h2 id="upgrades-modal-title">Land, Soil Tiers &amp; Exotic Crops</h2>
+                <button type="button" class="modal-close-btn" data-close-modal="upgrades-modal" aria-label="Close Upgrades">✕</button>
+            </div>
+            <div class="upgrades-tabs" role="tablist" aria-label="Upgrade Categories">
+                <button type="button" class="upg-tab active" data-upg-tab="plots" role="tab" aria-selected="true">Expand Plots (4–18)</button>
+                <button type="button" class="upg-tab" data-upg-tab="soil" role="tab" aria-selected="false">Soil Tiers</button>
+                <button type="button" class="upg-tab" data-upg-tab="exotic" role="tab" aria-selected="false">Exotic Crops</button>
+            </div>
+            <div id="upgrades-body" class="upgrades-body"></div>
+        </div>
+    </div>
+
+    <!-- Floating Feedback & Toast Layer -->
+    <div id="float-layer" class="float-layer" aria-hidden="true"></div>
+    <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+    <script src="../../shared/profile.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/game-shell.js"></script>
+    <script src="../../db/farm-catalog.js"></script>
+    <script src="./logic.js"></script>
+    <script src="./game.js"></script>
+</body>
+</html>

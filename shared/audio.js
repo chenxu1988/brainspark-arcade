@@ -1275,6 +1275,51 @@
                     this._playNote({ freq: 980, endFreq: 1480, duration: 0.07, type: 'sine', volume: 0.065 });
                     this._playNote({ freq: 1320, endFreq: 1760, duration: 0.06, type: 'sine', volume: 0.05, delay: 0.05 });
                     break;
+                case 'farm_plant':
+                    // Soft earthy soil pat + seed drop
+                    this._playNoiseBurst({ duration: 0.075, filterType: 'lowpass', startFreq: 520, endFreq: 180, q: 1.1, volume: 0.065 });
+                    this._playNote({ freq: this._jitter(240, 0.06), endFreq: 130, duration: 0.085, type: 'triangle', volume: 0.07, filterFreq: 900 });
+                    this._playNote({ freq: 392.0, endFreq: 493.88, duration: 0.06, type: 'sine', volume: 0.035, delay: 0.045 });
+                    break;
+                case 'farm_water':
+                    // Gentle watering-can splash + bubbly droplets
+                    this._playNoiseBurst({ duration: 0.16, filterType: 'bandpass', startFreq: 1600, endFreq: 2600, q: 1.8, volume: 0.055 });
+                    this._playNote({ freq: this._jitter(680, 0.05), endFreq: 1040, duration: 0.07, type: 'sine', volume: 0.05, delay: 0.02 });
+                    this._playNote({ freq: this._jitter(880, 0.05), endFreq: 1320, duration: 0.08, type: 'sine', volume: 0.045, delay: 0.075 });
+                    break;
+                case 'farm_harvest':
+                    // Crisp pop + bright harvest coin sparkle
+                    this._playNote({ freq: this._jitter(523.25, 0.03), endFreq: 783.99, duration: 0.08, type: 'triangle', volume: 0.075, filterFreq: 3200 });
+                    this._playNote({ freq: 1046.5, duration: 0.11, type: 'sine', volume: 0.065, delay: 0.055 });
+                    this._playNote({ freq: 1318.51, duration: 0.14, type: 'sine', volume: 0.055, delay: 0.105 });
+                    break;
+                case 'farm_fertilize':
+                    // Warm golden sparkle arpeggio
+                    this._playNote({ freq: 587.33, duration: 0.10, type: 'triangle', volume: 0.065, filterFreq: 3400 });
+                    this._playNote({ freq: 880.0, duration: 0.12, type: 'sine', volume: 0.06, delay: 0.055 });
+                    this._playNote({ freq: 1174.66, duration: 0.16, type: 'sine', volume: 0.055, delay: 0.11 });
+                    this._playNoiseBurst({ duration: 0.09, filterType: 'highpass', startFreq: 3200, endFreq: 4800, q: 1.0, volume: 0.025, delay: 0.06 });
+                    break;
+                case 'farm_animal':
+                    // Friendly cozy pasture chime + gentle chirp
+                    this._playNote({ freq: this._jitter(520, 0.05), endFreq: 680, duration: 0.09, type: 'triangle', volume: 0.07, filterFreq: 2600 });
+                    this._playNote({ freq: this._jitter(660, 0.05), endFreq: 880, duration: 0.12, type: 'sine', volume: 0.06, delay: 0.075 });
+                    break;
+                case 'farm_craft':
+                    // Cozy wooden workbench tap + warm bell
+                    this._playNoiseBurst({ duration: 0.045, filterType: 'bandpass', startFreq: 950, endFreq: 520, q: 1.6, volume: 0.05 });
+                    this._playNote({ freq: 330.0, endFreq: 240.0, duration: 0.07, type: 'triangle', volume: 0.065, filterFreq: 1200 });
+                    this._playNote({ freq: 783.99, duration: 0.15, type: 'triangle', volume: 0.07, delay: 0.065, filterFreq: 3400 });
+                    this._playNote({ freq: 1046.5, duration: 0.18, type: 'sine', volume: 0.05, delay: 0.11 });
+                    break;
+                case 'farm_levelup':
+                    // Celebratory pastoral major fanfare
+                    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+                        const d = idx * 0.075;
+                        this._playNote({ freq: f, duration: 0.22, type: 'triangle', volume: 0.08, delay: d, filterFreq: 3800 });
+                        this._playNote({ freq: f * 2, duration: 0.16, type: 'sine', volume: 0.032, delay: d + 0.015 });
+                    });
+                    break;
                 default:
                     this.playClick();
             }

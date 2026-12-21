@@ -240,6 +240,37 @@ async function runTests() {
         assert(s.noiseCalls >= 5, `Expected noise burst calls, got ${s.noiseCalls}`);
     }
 
+    // 3b. Arcade Farm procedural SFX cues (FEN-106)
+    {
+        const { MockAudioContext, stats } = createMockAudioContext();
+        const { ArcadeAudio } = loadAudioModule({ AudioContext: MockAudioContext });
+        const mgr = new ArcadeAudio.BaseSoundManager({}, null);
+        let fallbackClicks = 0;
+        const origClick = mgr.playClick.bind(mgr);
+        mgr.playClick = () => {
+            fallbackClicks++;
+            origClick();
+        };
+
+        const farmCues = [
+            'farm_plant',
+            'farm_water',
+            'farm_harvest',
+            'farm_fertilize',
+            'farm_animal',
+            'farm_craft',
+            'farm_levelup'
+        ];
+        farmCues.forEach((cue) => {
+            const before = stats();
+            mgr.playAction(cue);
+            const after = stats();
+            const delta = (after.oscCalls - before.oscCalls) + (after.noiseCalls - before.noiseCalls);
+            assert(delta >= 2, `Expected layered Web Audio synthesis for ${cue}, got ${delta} nodes`);
+        });
+        assert.strictEqual(fallbackClicks, 0, `Farm SFX cues must not fall through to playClick(), got ${fallbackClicks}`);
+    }
+
     // 4. Audio asset & provenance audit (REQ-1, REQ-2)
     {
         assert(fs.existsSync(creditsPath), 'assets/audio/credits.json must exist');

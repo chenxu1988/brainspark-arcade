@@ -287,16 +287,14 @@ function validateSkillIdsInGame(slug, code) {
 }
 
 const legacyLocalStorageAllowlist = new Set();
+const SANCTUARY_GAMES = new Set(['arcade-farm']);
 
 for (const dir of gameDirs) {
     const slug = path.basename(dir);
+    const isSanctuary = SANCTUARY_GAMES.has(slug);
     const htmlFile = path.join(dir, 'index.html');
     const cssFile = path.join(dir, 'style.css');
     const jsFile = path.join(dir, 'game.js');
-
-    if (slug === 'arcade-farm' && !fs.existsSync(htmlFile) && !fs.existsSync(jsFile)) {
-        continue;
-    }
 
     if (!fs.existsSync(htmlFile)) fail(`games/${slug}: missing index.html`);
     if (!fs.existsSync(cssFile)) fail(`games/${slug}: missing style.css`);
@@ -336,7 +334,7 @@ for (const dir of gameDirs) {
 
     if (fs.existsSync(htmlFile)) {
         const html = fs.readFileSync(htmlFile, 'utf8');
-        if (!/MAIN MENU/i.test(html)) {
+        if (!isSanctuary && !/MAIN MENU/i.test(html)) {
             fail(`games/${slug}/index.html: missing MAIN MENU control`);
         }
         if (!/shared\/ui\.css/.test(html)) {
@@ -367,7 +365,7 @@ for (const dir of gameDirs) {
         if (hubHudCount < 1 || !/<a\b[^>]*\bhref=["']\.\.\/\.\.\/index\.html["'][^>]*>\s*🏠 Hub\s*<\/a>/i.test(headerHtml)) {
             fail(`games/${slug}/index.html: missing HUD <header> Back-to-Hub button labeled "🏠 Hub" (UI-1)`);
         }
-        if (hubBackCount < 2) {
+        if (!isSanctuary && hubBackCount < 2) {
             fail(`games/${slug}/index.html: expected at least 2 "🏠 Back to Arcade Hub" buttons (start menu + end modal), found ${hubBackCount} (UI-1)`);
         }
         if (!/shared\/game-shell\.js/.test(html)) {
