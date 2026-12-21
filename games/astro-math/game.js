@@ -906,7 +906,8 @@ function startGame() {
     const effectiveGrade = (topicSelect && topicSelect.value === 'grade6') ? 6 : Number(getAstroActiveGrade());
     const wantG6 = window.ArcadeShell.shouldLoadGrade6Bank({
         grade: effectiveGrade,
-        skillIds: ASTRO_SKILL_IDS
+        skillIds: ASTRO_SKILL_IDS,
+        practiceMode: practiceMissedMode
     });
     if (wantG6 && !grade6AstroSpec) {
         shell.loadGrade6Bank('grade6_astro_math', {
