@@ -1051,6 +1051,7 @@ function finishDash(completed = true) {
     const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
     let stars = window.ArcadeProfile ? window.ArcadeProfile.computeMasteryStars(acc, completed, totalAttempts) : (completed && totalAttempts > 0 ? 3 : 0);
     let isNewBest = false;
+    let sessionRes = null;
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.life_math;
         isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
@@ -1073,6 +1074,7 @@ function finishDash(completed = true) {
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
         }
+        sessionRes = res;
     }
     skillBreakdown = {};
     standardBreakdown = {};
@@ -1112,6 +1114,7 @@ function finishDash(completed = true) {
         });
     }
     shell.end({ completed });
+    shell.renderFarmRewardBar(sessionRes || {});
 }
 
 function handlePause() {

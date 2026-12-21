@@ -577,6 +577,7 @@
         }
 
         let starsEarned = 0;
+        let sessionRes = null;
         if (window.ArcadeProfile) {
             const hasBreakdown = !state.practiceMissedMode && Object.keys(state.skillBreakdown).length > 0;
             const hasStdBreakdown = state.standardBreakdown && Object.keys(state.standardBreakdown).length > 0;
@@ -599,6 +600,7 @@
                 scheduleUpdates: (state.scheduleUpdates && state.scheduleUpdates.length > 0) ? state.scheduleUpdates : null
             });
             starsEarned = res.starsEarned || 0;
+            sessionRes = res;
         }
         state.skillBreakdown = {};
         state.standardBreakdown = {};
@@ -633,6 +635,7 @@
         }
 
         shell.end({ victory });
+        shell.renderFarmRewardBar(sessionRes || {});
     }
 
     function tick() {

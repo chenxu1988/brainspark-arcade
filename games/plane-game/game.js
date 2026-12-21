@@ -1907,13 +1907,14 @@ function endGame(isVictory = false) {
     lastMissedWords = Array.from(wordMistakes.keys());
     practiceMissedBtn.style.display = lastMissedWords.length > 0 ? 'inline-block' : 'none';
 
+    let sessionRes = null;
     if (window.ArcadeProfile && !practiceDrillMode) {
         const sectorGrade = getPlaneSectorGrade(activeSector);
         const typingCorrect = Math.max(0, totalTyped - errors);
         const skillBreakdown = totalTyped > 0
             ? { ela_typing_spelling: { correct: typingCorrect, total: totalTyped } }
             : null;
-        window.ArcadeProfile.recordSession({
+        sessionRes = window.ArcadeProfile.recordSession({
             gameId: 'plane',
             grade: sectorGrade,
             accuracy: runAcc,
@@ -1940,5 +1941,6 @@ function endGame(isVictory = false) {
 
     renderPracticeWords();
     shell.end({ victory: isVictory });
+    shell.renderFarmRewardBar(practiceDrillMode ? { isPracticeDrill: true } : (sessionRes || {}));
 }
 })();

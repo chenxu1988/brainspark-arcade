@@ -315,6 +315,11 @@ for (const dir of gameDirs) {
         fail(`games/${slug}/game.js: missing ArcadeShell.create() adoption`);
     }
 
+    // Post-game Arcade Farm reward bridge check (enforced on all learning games)
+    if (!isSanctuary && !/\brenderFarmRewardBar\s*\(/.test(code)) {
+        fail(`games/${slug}/game.js: missing renderFarmRewardBar() post-game Farm reward wiring`);
+    }
+
     // TTS cleanup parity check
     if (!code.includes('stopSpeech')) {
         fail(`games/${slug}/game.js: missing stopSpeech() cleanup`);

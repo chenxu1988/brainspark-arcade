@@ -2357,3 +2357,165 @@ html[data-theme="daylight"] .report-skills-table td {
         color: #111827 !important;
     }
 }
+
+/* ============================================================
+   ARCADE FARM BRIDGE: Coin Pill, Hub Farm Strip & Post-Game Bar
+   ============================================================ */
+.arcade-coin-pill {
+    border-color: rgba(217, 119, 6, 0.55);
+    background: rgba(254, 243, 199, 0.16);
+    color: #fbbf24;
+}
+
+:root[data-theme="daylight"] .arcade-coin-pill {
+    border-color: #d97706;
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    color: #92400e;
+}
+
+.farm-spotlight-strip {
+    max-width: var(--hub-max-width, 1160px);
+    margin: 0 auto 14px;
+    padding: 12px 18px;
+    border-radius: 16px;
+    border: 2px solid #65a30d;
+    background: linear-gradient(135deg, #f7fee7 0%, #ecfccb 52%, #fef9c3 100%);
+    box-shadow: 0 6px 18px rgba(63, 98, 18, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.farm-spotlight-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    flex: 1 1 320px;
+}
+
+.farm-spotlight-emblem {
+    width: 58px;
+    height: 58px;
+    object-fit: contain;
+    flex-shrink: 0;
+    filter: drop-shadow(0 3px 6px rgba(63, 98, 18, 0.22));
+}
+
+.farm-spotlight-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.farm-spotlight-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.farm-spotlight-title {
+    margin: 0;
+    font-family: var(--font-display, 'Fredoka', sans-serif);
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #365314;
+}
+
+.farm-spotlight-desc {
+    margin: 0;
+    font-size: 0.88rem;
+    color: #4d7c0f;
+    font-weight: 600;
+}
+
+.farm-spotlight-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.farm-ready-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    background: #fef08a;
+    color: #713f12;
+    border: 1.5px solid #ca8a04;
+    white-space: nowrap;
+}
+
+.farm-spotlight-cta {
+    background: #4d7c0f !important;
+    border-color: #3f6212 !important;
+    color: #ffffff !important;
+    box-shadow: 0 3px 10px rgba(63, 98, 18, 0.25);
+}
+
+.farm-spotlight-cta:hover {
+    background: #3f6212 !important;
+    color: #ffffff !important;
+}
+
+.farm-reward-bar {
+    margin: 14px 0 10px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: 2px solid #65a30d;
+    background: linear-gradient(135deg, #f7fee7 0%, #fef9c3 100%);
+    color: #365314;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    text-align: left;
+}
+
+.farm-reward-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.farm-reward-coins {
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: #713f12;
+}
+
+.farm-reward-sub {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #4d7c0f;
+}
+
+.farm-cta-btn {
+    padding: 7px 14px !important;
+    font-size: 0.85rem !important;
+    border-color: #4d7c0f !important;
+    background: #ffffff !important;
+    color: #365314 !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.farm-cta-btn:hover {
+    background: #4d7c0f !important;
+    color: #ffffff !important;
+}
+
+.farm-cta-btn:hover .farm-ready-badge {
+    background: #fef08a;
+    color: #713f12;
+}

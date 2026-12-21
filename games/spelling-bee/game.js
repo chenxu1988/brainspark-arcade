@@ -927,6 +927,7 @@
         }
 
         shell.end();
+        shell.renderFarmRewardBar(sessionResult || {});
         if (global.ArcadeShell && typeof global.ArcadeShell.applyMissionEndCta === 'function') {
             global.ArcadeShell.applyMissionEndCta(endModal);
         }

@@ -872,6 +872,7 @@
             : 0;
 
         let starsEarned = 0;
+        let sessionRes = null;
         if (!state.isPracticeDrill && window.ArcadeProfile && typeof window.ArcadeProfile.recordSession === 'function') {
             const hasBreakdown = Object.keys(state.skillBreakdown).length > 0;
             const result = window.ArcadeProfile.recordSession({
@@ -887,6 +888,7 @@
                 skillBreakdown: hasBreakdown ? state.skillBreakdown : null
             });
             starsEarned = result && typeof result.starsEarned === 'number' ? result.starsEarned : 0;
+            sessionRes = result;
         }
         state.skillBreakdown = {};
         state.fastTrackG5Tier = false;
@@ -931,6 +933,7 @@
         }
 
         shell.end();
+        shell.renderFarmRewardBar(state.isPracticeDrill ? { isPracticeDrill: true } : (sessionRes || {}));
     }
 
     // Event wiring

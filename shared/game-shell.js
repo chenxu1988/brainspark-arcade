@@ -798,6 +798,9 @@
                     ...opts
                 });
             },
+            renderFarmRewardBar(result = {}) {
+                return renderFarmRewardBar(els.endModal, result);
+            },
             destroy() {
                 invalidatePendingBankLoads();
                 clearAllTimers();
@@ -810,6 +813,108 @@
         return api;
     }
 
+    function renderFarmRewardBar(container, result = {}) {
+        if (!container) return null;
+        const doc = container.ownerDocument || global.document;
+        if (!doc || typeof doc.createElement !== 'function') return null;
+
+        const opts = (result && typeof result === 'object') ? result : {};
+        const isPracticeDrill = Boolean(opts.isPracticeDrill);
+        const runCoins = Math.max(0, Math.floor(Number(opts.farmCoinsEarned ?? opts.coinsEarned ?? 0) || 0));
+        const questCoins = Math.max(0, Math.floor(Number(opts.questCoinsEarned ?? 0) || 0));
+        const chestCoins = Math.max(0, Math.floor(Number(opts.dailyChestCoins ?? 0) || 0));
+        const totalCoins = isPracticeDrill ? 0 : (runCoins + questCoins + chestCoins);
+        const diminished = Boolean(opts.farmCoinsDiminished);
+        const farmHref = (typeof opts.farmHref === 'string' && opts.farmHref.trim())
+            ? opts.farmHref.trim()
+            : '../arcade-farm/index.html';
+        const nowMs = typeof opts.nowMs === 'number' ? opts.nowMs : Date.now();
+
+        let readySummary = null;
+        if (global.ArcadeProfile && typeof global.ArcadeProfile.getFarmReadySummary === 'function') {
+            try {
+                readySummary = global.ArcadeProfile.getFarmReadySummary(nowMs);
+            } catch {
+                readySummary = null;
+            }
+        }
+
+        const host = container.querySelector('.arcade-modal-card, .modal-card, .modal-content, .modal-box, .end-card') || container;
+        let bar = host.querySelector('.farm-reward-bar') || container.querySelector('.farm-reward-bar');
+        if (!bar) {
+            bar = doc.createElement('div');
+            bar.className = 'farm-reward-bar';
+            bar.setAttribute('aria-label', 'Arcade Farm Reward');
+            const anchorRef = host.querySelector('.modal-actions, .end-actions, .btn-row, .button-row, .actions');
+            if (anchorRef && anchorRef.parentNode === host && typeof host.insertBefore === 'function') {
+                host.insertBefore(bar, anchorRef);
+            } else {
+                host.appendChild(bar);
+            }
+        }
+
+        // Rebuild children cleanly (works in both real DOM and lightweight mock DOM)
+        if (Array.isArray(bar.children)) {
+            bar.children.length = 0;
+        }
+        bar.innerHTML = '';
+
+        const info = doc.createElement('div');
+        info.className = 'farm-reward-info';
+
+        const coinLine = doc.createElement('span');
+        coinLine.className = 'farm-reward-coins';
+        if (isPracticeDrill) {
+            coinLine.textContent = '🪙 Practice Drill · 0 Farm Coins';
+        } else {
+            coinLine.textContent = `🪙 +${totalCoins} Farm Coins`;
+        }
+        info.appendChild(coinLine);
+
+        const notes = [];
+        if (!isPracticeDrill) {
+            if (questCoins > 0) notes.push(`+${questCoins} Quest`);
+            if (chestCoins > 0) notes.push(`+${chestCoins} Daily Chest`);
+            if (diminished) notes.push('50% rate after 8 daily runs');
+        }
+        if (notes.length > 0) {
+            const subLine = doc.createElement('span');
+            subLine.className = 'farm-reward-sub';
+            subLine.textContent = notes.join(' · ');
+            info.appendChild(subLine);
+        }
+        bar.appendChild(info);
+
+        const cta = doc.createElement('a');
+        cta.className = 'arcade-btn secondary farm-cta-btn';
+        cta.setAttribute('href', farmHref);
+
+        let badgeText = '';
+        if (readySummary) {
+            if (readySummary.totalReady > 0) {
+                badgeText = `🌾 ${readySummary.totalReady} ready!`;
+            } else if (readySummary.starterOnly) {
+                badgeText = '🌱 Start Your Farm!';
+            } else if (readySummary.neighborChoresLeft > 0) {
+                badgeText = '👋 Neighbors';
+            }
+        }
+
+        const ctaLabel = doc.createElement('span');
+        ctaLabel.textContent = '🌾 Visit Arcade Farm';
+        cta.appendChild(ctaLabel);
+
+        if (badgeText) {
+            const badge = doc.createElement('span');
+            badge.className = 'farm-ready-badge';
+            badge.textContent = badgeText;
+            cta.appendChild(badge);
+        }
+
+        bar.appendChild(cta);
+        return bar;
+    }
+
     global.ArcadeShell = {
         STATES,
         parseGrade,
@@ -819,6 +924,7 @@
         isMissionMode,
         applyMissionEndCta,
         renderPracticeBanner,
+        renderFarmRewardBar,
         isSkillFastTracked,
         updateFastTrackHud,
         buildPacedQueue,
