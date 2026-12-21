@@ -537,19 +537,48 @@
         return { dx: 0, dy: -1 };
     }
 
-    function stepBullets(game, dt) {
+    function advanceProjectile(proj, dt) {
         const t = ARENA_CONSTANTS.tilePx;
         const maxW = ARENA_CONSTANTS.cols * t;
         const maxH = ARENA_CONSTANTS.rows * t;
+        const v = dirVector(proj.dir);
+        proj.x += v.dx * proj.speed * dt;
+        proj.y += v.dy * proj.speed * dt;
+        return proj.x >= 0 && proj.x < maxW && proj.y >= 0 && proj.y < maxH;
+    }
+
+    function resolveProjectileTile(game, proj, emitEvents) {
+        const t = ARENA_CONSTANTS.tilePx;
+        const col = Math.floor(proj.x / t);
+        const row = Math.floor(proj.y / t);
+        const tile = game.grid[row] && game.grid[row][col];
+
+        if (tile === TILE.BRICK) {
+            game.grid[row][col] = TILE.BRICK_DAMAGED;
+            if (emitEvents) game.events.push({ type: 'tank_brick', col, row, destroyed: false });
+            return TILE.BRICK;
+        }
+        if (tile === TILE.BRICK_DAMAGED) {
+            game.grid[row][col] = TILE.EMPTY;
+            if (emitEvents) game.events.push({ type: 'tank_brick', col, row, destroyed: true });
+            return TILE.BRICK_DAMAGED;
+        }
+        if (tile === TILE.STEEL) {
+            if (emitEvents) game.events.push({ type: 'tank_steel', col, row });
+            return TILE.STEEL;
+        }
+        if (tile === TILE.BASE) {
+            return TILE.BASE;
+        }
+        return TILE.EMPTY;
+    }
+
+    function stepBullets(game, dt) {
         const remainingBullets = [];
 
         for (let i = 0; i < game.bullets.length; i++) {
             const b = game.bullets[i];
-            const v = dirVector(b.dir);
-            b.x += v.dx * b.speed * dt;
-            b.y += v.dy * b.speed * dt;
-
-            if (b.x < 0 || b.x >= maxW || b.y < 0 || b.y >= maxH) {
+            if (!advanceProjectile(b, dt)) {
                 continue;
             }
 
@@ -567,25 +596,7 @@
             if (cancelled) continue;
 
             // Bullet vs Tile (WATER and BUSH pass through)
-            const col = Math.floor(b.x / t);
-            const row = Math.floor(b.y / t);
-            const tile = game.grid[row] && game.grid[row][col];
-
-            if (tile === TILE.BRICK) {
-                game.grid[row][col] = TILE.BRICK_DAMAGED;
-                game.events.push({ type: 'tank_brick', col, row, destroyed: false });
-                continue;
-            }
-            if (tile === TILE.BRICK_DAMAGED) {
-                game.grid[row][col] = TILE.EMPTY;
-                game.events.push({ type: 'tank_brick', col, row, destroyed: true });
-                continue;
-            }
-            if (tile === TILE.STEEL) {
-                game.events.push({ type: 'tank_steel', col, row });
-                continue;
-            }
-            if (tile === TILE.BASE) {
+            if (resolveProjectileTile(game, b, true) !== TILE.EMPTY) {
                 continue;
             }
 
@@ -655,18 +666,11 @@
         if (game.timers.freeze > 0 || game.status !== 'playing') {
             return;
         }
-        const t = ARENA_CONSTANTS.tilePx;
-        const maxW = ARENA_CONSTANTS.cols * t;
-        const maxH = ARENA_CONSTANTS.rows * t;
         const remaining = [];
 
         for (let i = 0; i < game.pellets.length; i++) {
             const p = game.pellets[i];
-            const v = dirVector(p.dir);
-            p.x += v.dx * p.speed * dt;
-            p.y += v.dy * p.speed * dt;
-
-            if (p.x < 0 || p.x >= maxW || p.y < 0 || p.y >= maxH) {
+            if (!advanceProjectile(p, dt)) {
                 continue;
             }
 
@@ -686,28 +690,17 @@
             }
 
             // Pellet vs Tile
-            const col = Math.floor(p.x / t);
-            const row = Math.floor(p.y / t);
-            const tile = game.grid[row] && game.grid[row][col];
-
-            if (tile === TILE.BRICK) {
-                game.grid[row][col] = TILE.BRICK_DAMAGED;
-                continue;
-            }
-            if (tile === TILE.BRICK_DAMAGED) {
-                game.grid[row][col] = TILE.EMPTY;
-                continue;
-            }
-            if (tile === TILE.STEEL) {
-                continue;
-            }
-            if (tile === TILE.BASE) {
+            const hitTile = resolveProjectileTile(game, p, false);
+            if (hitTile === TILE.BASE) {
                 game.baseShields = Math.max(0, game.baseShields - 1);
                 game.events.push({ type: 'base_hit', baseShields: game.baseShields });
                 if (game.baseShields <= 0) {
                     game.status = 'defeat';
                     game.events.push({ type: 'defeat', reason: 'base_shields' });
                 }
+                continue;
+            }
+            if (hitTile !== TILE.EMPTY) {
                 continue;
             }
 

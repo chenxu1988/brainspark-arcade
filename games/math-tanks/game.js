@@ -559,6 +559,13 @@
         }
     }
 
+    function clearWaveIfClean() {
+        const clearedWave = state.waves[state.game.waveIndex];
+        if (practiceMissedMode && state.game.stats.wrongInWave === 0 && clearedWave && window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
+            window.ArcadeProfile.clearMissedItem('math_tanks', clearedWave._missedKey || clearedWave.key);
+        }
+    }
+
     function handleEvents(events) {
         for (let i = 0; i < events.length; i++) {
             const ev = events[i];
@@ -573,10 +580,7 @@
             }
             if (ev.type === 'ready_next_wave') {
                 sound.stopSpeech();
-                const clearedWave = state.waves[state.game.waveIndex];
-                if (practiceMissedMode && state.game.stats.wrongInWave === 0 && clearedWave && window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
-                    window.ArcadeProfile.clearMissedItem('math_tanks', clearedWave._missedKey || clearedWave.key);
-                }
+                clearWaveIfClean();
                 if (state.isPracticeDrill && state.game.waveIndex + 1 >= state.waves.length) {
                     state.game.status = 'victory';
                     finishGame(true);
@@ -585,10 +589,7 @@
                 state.game.waveIndex += 1;
                 loadCurrentWave();
             } else if (ev.type === 'victory') {
-                const clearedWave = state.waves[state.game.waveIndex];
-                if (practiceMissedMode && state.game.stats.wrongInWave === 0 && clearedWave && window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
-                    window.ArcadeProfile.clearMissedItem('math_tanks', clearedWave._missedKey || clearedWave.key);
-                }
+                clearWaveIfClean();
                 finishGame(true);
                 return;
             } else if (ev.type === 'defeat') {
@@ -719,9 +720,20 @@
             const e = g.enemies[i];
             if (!e.alive) continue;
             if (g.timers.spawnTelegraph > 0) {
-                ctx.strokeStyle = '#fde047';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(e.x - 18, e.y - 18, 36, 36);
+                const blink = Math.floor(g.timers.spawnTelegraph * 14) % 2 === 0;
+                ctx.save();
+                ctx.globalAlpha = blink ? 0.95 : 0.4;
+                ctx.strokeStyle = blink ? '#fde047' : '#38bdf8';
+                ctx.lineWidth = blink ? 2.5 : 1.5;
+                const inset = blink ? 18 : 13;
+                ctx.strokeRect(e.x - inset, e.y - inset, inset * 2, inset * 2);
+                ctx.beginPath();
+                ctx.moveTo(e.x - 8, e.y);
+                ctx.lineTo(e.x + 8, e.y);
+                ctx.moveTo(e.x, e.y - 8);
+                ctx.lineTo(e.x, e.y + 8);
+                ctx.stroke();
+                ctx.restore();
             } else {
                 const spr = e.isBoss ? sprites.boss : sprites.enemy;
                 const sz = e.isBoss ? 48 : 40;
@@ -862,7 +874,7 @@
         const prof = window.ArcadeProfile.getProfile();
         const gStats = prof && prof.games && prof.games.math_tanks;
         const best = gStats ? (gStats.bestScore || 0) : 0;
-        const acc = gStats ? (gStats.bestAccuracy || 0) : 0;
+        const acc = gStats ? (gStats.bestAcc || gStats.bestAccuracy || 0) : 0;
         els.bestBanner.textContent = `BEST: ${best} PTS | ${acc}% ACC`;
     }
 
