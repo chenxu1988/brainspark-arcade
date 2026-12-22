@@ -640,6 +640,16 @@
         });
     }
 
+    function selectBarnItem(nextId, nowMs) {
+        if (!nextId) return;
+        if (ui.barnSelectedId !== nextId) {
+            ui.barnSelectedId = nextId;
+            ui.barnSellQty = 1;
+            sound.stopSpeech();
+        }
+        VIEWS.renderRoomView(getCtx(), nowMs || Date.now());
+    }
+
     // Room View Header & Body Delegated Events (all 4 archetypes)
     if (els.roomHeaderExtra) {
         els.roomHeaderExtra.addEventListener('click', (e) => {
@@ -784,22 +794,14 @@
             // Storage Barn Room actions
             const barnSelectBtn = e.target.closest('[data-barn-select]');
             if (barnSelectBtn) {
-                const nextId = barnSelectBtn.dataset.barnSelect;
-                if (ui.barnSelectedId !== nextId) {
-                    ui.barnSelectedId = nextId;
-                    ui.barnSellQty = 1;
-                    sound.stopSpeech();
-                }
                 sound.playClick();
-                VIEWS.renderRoomView(getCtx(), nowMs);
+                selectBarnItem(barnSelectBtn.dataset.barnSelect, nowMs);
                 return;
             }
             const stepBtn = e.target.closest('[data-sell-step]');
             if (stepBtn) {
                 const delta = Number(stepBtn.dataset.sellStep) || 0;
-                const selId = ui.barnSelectedId;
-                const maxQty = selId && farm.barn ? Math.max(1, Number(farm.barn[selId]) || 1) : 1;
-                ui.barnSellQty = Math.min(maxQty, Math.max(1, (Number(ui.barnSellQty) || 1) + delta));
+                ui.barnSellQty = (Number(ui.barnSellQty) || 1) + delta;
                 sound.playClick();
                 VIEWS.renderRoomView(getCtx(), nowMs);
                 return;
@@ -812,11 +814,15 @@
             }
             const sellBtn = e.target.closest('[data-sell-item]');
             if (sellBtn) {
-                const res = LOGIC.sellFromBarn(farm, sellBtn.dataset.sellItem, Number(sellBtn.dataset.sellQty) || 1, nowMs, CAT);
+                const itemId = sellBtn.dataset.sellItem;
+                const res = LOGIC.sellFromBarn(farm, itemId, Number(sellBtn.dataset.sellQty) || 1, nowMs, CAT);
                 if (res.ok) {
                     commitFarm();
                     sound.playAction('coin');
                     ui.barnSellQty = 1;
+                    if (!farm.barn || !farm.barn[itemId]) {
+                        sound.stopSpeech();
+                    }
                     if (FX) {
                         FX.burstAtElement(sellBtn, 'sparkle', { count: 10 });
                         FX.floatAtElement(sellBtn, `+${res.coinsEarned} 🪙`, { color: '#fef08a' });
@@ -988,10 +994,7 @@
                 if (nextIdx !== null && nextIdx !== curIdx) {
                     e.preventDefault();
                     const nextCrate = crates[nextIdx];
-                    ui.barnSelectedId = nextCrate.dataset.barnSelect;
-                    ui.barnSellQty = 1;
-                    sound.stopSpeech();
-                    VIEWS.renderRoomView(getCtx(), Date.now());
+                    selectBarnItem(nextCrate.dataset.barnSelect, Date.now());
                     const restored = els.roomBody.querySelector(`[data-barn-select="${ui.barnSelectedId}"]`);
                     if (restored) restored.focus({ preventScroll: true });
                 }

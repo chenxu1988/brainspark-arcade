@@ -290,7 +290,7 @@
             const affordable = isStar ? currentStars >= spec.starCost : farm.coins >= spec.coinCost;
             const priceText = isStar ? `${spec.starCost} ⭐` : `${spec.coinCost} Farm Coins`;
             els.roomBody.innerHTML = `
-                <div class="room-stage-frame room-stage-animal room-stage-centered">
+                <div class="room-stage-frame room-stage-centered">
                     <div class="room-locked-card">
                         <img src="${assetUrl(spec.idleSprite)}" alt="${escapeHtml(spec.name)}" class="room-locked-sprite">
                         <h2>Build ${escapeHtml(spec.name)}</h2>
@@ -362,7 +362,7 @@
         }
 
         els.roomBody.innerHTML = `
-            <div class="room-stage-frame room-stage-animal">
+            <div class="room-stage-frame">
                 <div class="room-two-col">
                     <div class="room-card room-pen-main">
                         <div class="room-pen-hero">
@@ -412,7 +412,7 @@
             const canLevel = farm.level >= spec.unlockLv;
             const canAfford = farm.coins >= spec.coinCost;
             els.roomBody.innerHTML = `
-                <div class="room-stage-frame room-stage-workshop room-stage-centered">
+                <div class="room-stage-frame room-stage-centered">
                     <div class="room-locked-card">
                         <img src="${assetUrl(spec.sprite)}" alt="${escapeHtml(spec.name)}" class="room-locked-sprite">
                         <h2>Build ${escapeHtml(spec.name)}</h2>
@@ -517,7 +517,7 @@
         }).join('');
 
         els.roomBody.innerHTML = `
-            <div class="room-stage-frame room-stage-workshop">
+            <div class="room-stage-frame">
                 <div class="room-two-col">
                     <div class="room-card">${leftHtml}</div>
                     <div class="room-card">
@@ -544,7 +544,6 @@
         const activeFilter = BARN_CATEGORY_META.some((c) => c.key === safeUi.barnFilter) ? safeUi.barnFilter : 'all';
 
         const orderNeeds = {};
-        const orderSlotCounts = {};
         let readyOrderCount = 0;
         const slots = (safeFarm.orders && Array.isArray(safeFarm.orders.slots)) ? safeFarm.orders.slots : [];
         slots.forEach((slot) => {
@@ -555,7 +554,6 @@
                 const needQty = Math.max(0, Number(req.qty) || 0);
                 if (needQty <= 0) return;
                 orderNeeds[req.id] = (orderNeeds[req.id] || 0) + needQty;
-                orderSlotCounts[req.id] = (orderSlotCounts[req.id] || 0) + 1;
             });
         });
 
@@ -572,7 +570,6 @@
                     qty: count,
                     meta,
                     orderNeed,
-                    orderSlots: orderSlotCounts[id] || 0,
                     spareQty,
                     isOrderProtected: orderNeed > 0
                 };
@@ -647,7 +644,7 @@
 
         if (vm.items.length === 0) {
             els.roomBody.innerHTML = `
-                <div class="room-stage-frame room-stage-barn room-stage-centered">
+                <div class="room-stage-frame room-stage-centered">
                     <div class="room-card barn-empty-card">
                         <h2>No ${escapeHtml(vm.tabs.find((t) => t.key === vm.filter)?.label || 'Items')} Stored Yet</h2>
                         <p class="barn-empty-hint">${escapeHtml(vm.emptyHint)}</p>
@@ -722,7 +719,7 @@
             : '';
 
         els.roomBody.innerHTML = `
-            <div class="room-stage-frame room-stage-barn">
+            <div class="room-stage-frame">
                 <div class="barn-master-detail">
                     <div class="barn-crate-panel">
                         <div class="barn-crate-grid" role="listbox" aria-label="Storage Barn Crates">
@@ -847,7 +844,8 @@
             for (let i = 0; i < attrs.length; i++) {
                 const val = activeEl.getAttribute(attrs[i]);
                 if (val !== null) {
-                    focusSelector = `[${attrs[i]}="${val}"]`;
+                    const escaped = String(val).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                    focusSelector = `[${attrs[i]}="${escaped}"]`;
                     break;
                 }
             }
