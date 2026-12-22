@@ -14,7 +14,7 @@ const MAX_TOTAL_BYTES = Math.floor(4.8 * 1024 * 1024);
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 // Canonical manifest locked in FEN-100 & specs/arcade-farm/design.md:
-// 79 RGBA PNG sprites + 6 JPG backdrops = 85 files total
+// 86 RGBA PNG sprites + 17 JPG backdrops/rooms = 103 files total
 const MANIFEST = [
     // 6 Soil Tier & State Tiles (192x128 PNG)
     { file: 'soil-normal.png', type: 'png', width: 192, height: 128, category: 'soil' },

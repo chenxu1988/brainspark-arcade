@@ -196,6 +196,15 @@
             return { x: rect.left + lm.cx, y: rect.top + lm.cy };
         }
 
+        function traceIsoDiamond(cx, cy, hw, hh) {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - hh);
+            ctx.lineTo(cx + hw, cy);
+            ctx.lineTo(cx, cy + hh);
+            ctx.lineTo(cx - hw, cy);
+            ctx.closePath();
+        }
+
         function drawCornerStake(x, y, highlighted) {
             ctx.fillStyle = 'rgba(42, 34, 18, 0.26)';
             ctx.beginPath();
@@ -251,12 +260,7 @@
 
             ctx.save();
             // Subtle meadow footprint (no solid brick)
-            ctx.beginPath();
-            ctx.moveTo(cx, cy - hh);
-            ctx.lineTo(cx + hw, cy);
-            ctx.lineTo(cx, cy + hh);
-            ctx.lineTo(cx - hw, cy);
-            ctx.closePath();
+            traceIsoDiamond(cx, cy, hw, hh);
             ctx.fillStyle = isHovered
                 ? 'rgba(254, 249, 195, 0.22)'
                 : (canBuyNow ? 'rgba(255, 250, 224, 0.11)' : 'rgba(66, 98, 42, 0.06)');
@@ -294,12 +298,7 @@
 
         function drawPlotFocusRing(cx, cy, hw, hh, isHovered, isFocused) {
             ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(cx, cy - hh);
-            ctx.lineTo(cx + hw, cy);
-            ctx.lineTo(cx, cy + hh);
-            ctx.lineTo(cx - hw, cy);
-            ctx.closePath();
+            traceIsoDiamond(cx, cy, hw, hh);
 
             ctx.fillStyle = isHovered ? 'rgba(255, 250, 210, 0.16)' : 'rgba(254, 243, 199, 0.10)';
             ctx.fill();
@@ -335,12 +334,7 @@
 
             // Soft ground contact shadow directly beneath the raised wooden bed
             ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(cx, cy - hh * 0.92 + 4);
-            ctx.lineTo(cx + hw * 0.96, cy + 4);
-            ctx.lineTo(cx, cy + hh * 0.96 + 5);
-            ctx.lineTo(cx - hw * 0.96, cy + 4);
-            ctx.closePath();
+            traceIsoDiamond(cx, cy + 4, hw * 0.96, hh * 0.94);
             ctx.fillStyle = 'rgba(38, 48, 22, 0.24)';
             ctx.fill();
             ctx.restore();
@@ -356,12 +350,7 @@
                 // Subtle tier tint if player upgraded Soil Tier before tilling
                 if (effectiveState === 'untilled' && style && style.tint) {
                     ctx.save();
-                    ctx.beginPath();
-                    ctx.moveTo(cx, cy - hh * 0.72);
-                    ctx.lineTo(cx + hw * 0.72, cy - 1);
-                    ctx.lineTo(cx, cy + hh * 0.70);
-                    ctx.lineTo(cx - hw * 0.72, cy - 1);
-                    ctx.closePath();
+                    traceIsoDiamond(cx, cy - 1, hw * 0.72, hh * 0.71);
                     ctx.fillStyle = style.tint;
                     ctx.fill();
                     ctx.restore();
@@ -369,12 +358,7 @@
             } else {
                 // Lightweight fallback while sprite loads
                 ctx.save();
-                ctx.beginPath();
-                ctx.moveTo(cx, cy - hh);
-                ctx.lineTo(cx + hw, cy);
-                ctx.lineTo(cx, cy + hh);
-                ctx.lineTo(cx - hw, cy);
-                ctx.closePath();
+                traceIsoDiamond(cx, cy, hw, hh);
                 ctx.fillStyle = (effectiveState === 'untilled' && style.untilledTop) ? style.untilledTop : style.top;
                 ctx.fill();
                 ctx.strokeStyle = '#6b3e19';
@@ -383,28 +367,25 @@
                 ctx.restore();
             }
 
-            // Watered damp-darken glaze + moisture sheen inside wooden bed walls
+            // Watered damp-darken multiply glaze + moisture sheen inside wooden bed walls
             if (watered && effectiveState !== 'untilled') {
-                const ihw = hw * 0.74;
-                const ihh = hh * 0.74;
-                const icy = cy - bedH * 0.03;
+                const innerHalfW = hw * 0.74;
+                const innerHalfH = hh * 0.74;
+                const innerCenterY = cy - bedH * 0.03;
                 ctx.save();
-                ctx.beginPath();
-                ctx.moveTo(cx, icy - ihh);
-                ctx.lineTo(cx + ihw, icy);
-                ctx.lineTo(cx, icy + ihh);
-                ctx.lineTo(cx - ihw, icy);
-                ctx.closePath();
-                ctx.fillStyle = 'rgba(38, 18, 6, 0.34)';
+                ctx.globalCompositeOperation = 'multiply';
+                traceIsoDiamond(cx, innerCenterY, innerHalfW, innerHalfH);
+                ctx.fillStyle = 'rgba(130, 96, 68, 0.72)';
                 ctx.fill();
 
-                ctx.strokeStyle = 'rgba(255, 250, 232, 0.22)';
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.strokeStyle = 'rgba(255, 250, 232, 0.24)';
                 ctx.lineWidth = 1.4;
                 for (let f = -1; f <= 1; f++) {
                     const off = f * 0.28;
                     ctx.beginPath();
-                    ctx.moveTo(cx - ihw * 0.42 + off * ihw * 0.35, icy - ihh * 0.08 + off * ihh * 0.55);
-                    ctx.lineTo(cx + ihw * 0.16 + off * ihw * 0.35, icy - ihh * 0.38 + off * ihh * 0.55);
+                    ctx.moveTo(cx - innerHalfW * 0.42 + off * innerHalfW * 0.35, innerCenterY - innerHalfH * 0.08 + off * innerHalfH * 0.55);
+                    ctx.lineTo(cx + innerHalfW * 0.16 + off * innerHalfW * 0.35, innerCenterY - innerHalfH * 0.38 + off * innerHalfH * 0.55);
                     ctx.stroke();
                 }
                 ctx.restore();
