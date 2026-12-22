@@ -357,6 +357,49 @@ test('Seam 1: 2-slot Farm Mailbox (Friend Letters + 6 Holidays) and exit goodbye
     assert.ok(bye && bye.text.length <= 55);
 });
 
+test('Regression: absence drift does not block return-day +5 visit, non-consecutive gift resets fatigue, per-slot mailbox merge', () => {
+    const { env, engine, profile, setNow } = loadEngine('2026-06-10T10:00:00Z');
+    const farm = profile.farm;
+    farm.barn = { sunflower: 5 };
+    farm.npcs.metHosts.push('rosa');
+    farm.npcs.friendship.rosa.points = 60;
+    farm.npcs.friendship.rosa.floorHeart = 1;
+    farm.npcs.friendship.rosa.lastVisitDate = '2026-06-10';
+    farm.npcs.lastVisitAt = '2026-06-10T10:00:00Z';
+
+    // 5 days later -> 2 drift days (-8 -> 52 pts), and visiting Rosa still awards +5 -> 57 pts!
+    setNow('2026-06-15T10:00:00Z');
+    engine.onFarmEnter(farm);
+    assert.strictEqual(farm.npcs.friendship.rosa.points, 52);
+    engine.enterRoom(farm, 'farm_shop', { playerName: 'Mia' });
+    assert.strictEqual(farm.npcs.friendship.rosa.points, 57, 'Return-day visit must still grant +5 pts after drift');
+
+    // Non-consecutive gift (skip 1 day) must NOT trigger repeat fatigue
+    const g1 = engine.giveGift(farm, 'rosa', 'sunflower');
+    assert.strictEqual(g1.pointsDelta, 20);
+    setNow('2026-06-17T10:00:00Z'); // 2 days later (non-consecutive)
+    const g2 = engine.giveGift(farm, 'rosa', 'sunflower');
+    assert.strictEqual(g2.fatigued, false);
+    assert.strictEqual(g2.pointsDelta, 20);
+
+    // Per-slot mailbox cloud merge preserves local friendLetter + remote holidayCard independently
+    const local = env.ArcadeProfile.loadProfile();
+    local.updatedAt = '2026-12-22T10:00:00Z';
+    local.farm.updatedAt = '2026-12-22T10:00:00Z';
+    local.farm.npcs.mailbox.friendLetter = { id: 'l1', hostId: 'rosa', templateId: 'rosa_let_1', createdDate: '2026-12-22', gift: { type: 'seeds', amount: 2 } };
+    local.farm.npcs.mailbox.holidayCard = null;
+
+    const remote = env.ArcadeProfile.loadProfile();
+    remote.updatedAt = '2026-12-22T12:00:00Z';
+    remote.farm.updatedAt = '2026-12-22T12:00:00Z';
+    remote.farm.npcs.mailbox.friendLetter = null;
+    remote.farm.npcs.mailbox.holidayCard = { year: 2026, holidayId: 'christmas', createdDate: '2026-12-22', gift: { coins: 30, fertilizer: 1 } };
+
+    const merged = env.ArcadeProfile.mergeProfiles(local, remote);
+    assert.ok(merged.farm.npcs.mailbox.friendLetter, 'Per-slot merge must keep local friendLetter');
+    assert.ok(merged.farm.npcs.mailbox.holidayCard, 'Per-slot merge must keep remote holidayCard');
+});
+
 if (!process.exitCode) {
     console.log(`test-farm-npcs OK: ${passed} tests passed.`);
 }

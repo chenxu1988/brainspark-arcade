@@ -105,9 +105,13 @@
             return farm.npcs;
         }
 
+        function getHost(hostId) {
+            return (npcs && npcs.HOSTS && npcs.HOSTS[hostId]) || null;
+        }
+
         function getHostForRoom(roomId) {
             const hostId = npcs && npcs.ROOM_TO_HOST ? npcs.ROOM_TO_HOST[roomId] : null;
-            return hostId && npcs.HOSTS ? npcs.HOSTS[hostId] : null;
+            return getHost(hostId);
         }
 
         function isRoomUnlocked(farm, roomId) {
@@ -306,28 +310,31 @@
             const todayKey = getLocalDateKey(now);
 
             // 1. Capture session absence days once from lastVisitAt
-            if (n.lastVisitAt) {
-                const prevKey = getLocalDateKey(new Date(n.lastVisitAt));
-                const daysAway = calendarDaysBetween(prevKey, todayKey);
+            const prevFarmVisitKey = n.lastVisitAt ? getLocalDateKey(new Date(n.lastVisitAt)) : null;
+            if (prevFarmVisitKey) {
+                const daysAway = calendarDaysBetween(prevFarmVisitKey, todayKey);
                 if (daysAway >= 3) {
                     sessionAbsenceDays = daysAway;
                 }
             }
             n.lastVisitAt = now.toISOString();
 
-            // 2. Apply per-host absence drift (3-day grace, -4/day Day 4+, clamped at Heart Floor, unlocked hosts only)
+            // 2. Apply incremental per-host absence drift (3-day grace, -4/day Day 4+, clamped at Heart Floor)
+            // Does NOT mutate f.lastVisitDate so returning today still awards +5 first-visit pts.
             Object.keys(npcs.HOSTS).forEach((hostId) => {
                 if (!isHostUnlocked(farm, hostId)) return;
                 const f = n.friendship[hostId];
                 if (!f || !f.lastVisitDate) return;
                 if ((f.floorHeart || 0) >= 5) return;
-                const days = calendarDaysBetween(f.lastVisitDate, todayKey);
-                if (days >= 4) {
-                    const penalty = (days - 3) * 4;
+                const totalDriftDays = Math.max(0, calendarDaysBetween(f.lastVisitDate, todayKey) - 3);
+                const prevDriftDays = prevFarmVisitKey
+                    ? Math.max(0, calendarDaysBetween(f.lastVisitDate, prevFarmVisitKey) - 3)
+                    : 0;
+                const incrementalDays = Math.max(0, totalDriftDays - prevDriftDays);
+                if (incrementalDays > 0) {
+                    const penalty = incrementalDays * 4;
                     const floorMin = THRESHOLDS[f.floorHeart || 0] || 0;
                     f.points = Math.max(floorMin, (Number(f.points) || 0) - penalty);
-                    // Advance baseline so drift doesn't double-apply on repeated loads same day
-                    f.lastVisitDate = todayKey;
                 }
             });
 
@@ -553,7 +560,12 @@
             // Tier 7: Time-of-day / weighted heart-tier ambient greeting
             const bucket = getTimeBucket(now);
             const todPool = (dlg.timeOfDay && dlg.timeOfDay[bucket]) || dlg.timeOfDay.morning;
-            const picked = pickNoRepeat(hostId, todPool);
+            const heartInfo = getHostHeartInfo(farm, hostId);
+            const heartChatPool = heartInfo.heart >= 1
+                ? (dlg.chat || []).filter((l) => (l.minHeart || 0) > 0 && (l.minHeart || 0) <= heartInfo.heart)
+                : [];
+            const combinedPool = heartChatPool.length > 0 ? [...todPool, ...heartChatPool] : todPool;
+            const picked = pickNoRepeat(hostId, combinedPool);
             return {
                 hostId, host, locked: false, tier: 'time_of_day',
                 id: picked.id, expr: picked.expr, text: interpolate(picked.text, tCtx),
@@ -676,9 +688,13 @@
             const isFavorite = host.preferences.favorites.includes(itemId);
             const isNotMyThing = host.preferences.notMyThing.includes(itemId);
 
-            // Repeat-gift fatigue check (consecutive gifting of exact same item)
-            const isRepeat = f.lastGiftItemId === itemId;
-            const nextStreak = isRepeat ? (Number(f.giftRepeatStreak) || 1) + 1 : 1;
+            // Repeat-gift fatigue check (strictly consecutive calendar days of exact same item)
+            const isConsecutiveRepeat = Boolean(
+                f.lastGiftItemId === itemId
+                && f.lastGiftDate
+                && calendarDaysBetween(f.lastGiftDate, todayKey) === 1
+            );
+            const nextStreak = isConsecutiveRepeat ? (Number(f.giftRepeatStreak) || 1) + 1 : 1;
             f.lastGiftDate = todayKey;
             f.lastGiftItemId = itemId;
             f.giftRepeatStreak = nextStreak;
@@ -824,15 +840,18 @@
                         name: getItemDisplayName(id),
                         known: discovered.has(id)
                     })),
-                    weeklyCraving: heartInfo.heart >= 1
-                        ? { id: cravingId, name: getItemDisplayName(cravingId), done: f.weeklyCravingWeek === weekKey && f.weeklyCravingDone }
-                        : null,
+                    weeklyCraving: {
+                        id: cravingId,
+                        name: getItemDisplayName(cravingId),
+                        done: f.weeklyCravingWeek === weekKey && f.weeklyCravingDone
+                    },
                     almanacFact: heartInfo.heart >= 2 && host.milestones[2] ? host.milestones[2].almanacFact : null
                 };
             });
         }
 
         return {
+            getHost,
             getHostForRoom,
             isRoomUnlocked,
             isHostUnlocked,

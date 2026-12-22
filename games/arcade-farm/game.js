@@ -821,10 +821,6 @@
         if (route.action !== 'execute_bulk') return;
         const res = LOGIC.harvestAllPlots(farm, Date.now(), CAT);
         if (res.ok) {
-            if (npcEngine && (ui.visitingNeighborId === 'rosa' || ui.visitingNeighborId === 'leo')) {
-                const domRes = npcEngine.recordDomainAction(farm, ui.visitingNeighborId);
-                announceHeartUp(domRes);
-            }
             commitFarm();
             sound.playAction('farm_harvest');
             showToast(res.soilBonusCoins > 0
@@ -849,10 +845,6 @@
         if (route.action !== 'execute_bulk') return;
         const res = LOGIC.waterAllPlots(farm, Date.now(), CAT);
         if (res.ok) {
-            if (npcEngine && (ui.visitingNeighborId === 'rosa' || ui.visitingNeighborId === 'leo')) {
-                const domRes = npcEngine.recordDomainAction(farm, ui.visitingNeighborId);
-                announceHeartUp(domRes);
-            }
             commitFarm();
             sound.playAction('farm_water');
             showToast(`Watered ${res.wateredCount} plot${res.wateredCount === 1 ? '' : 's'} (-10% growth time)!`);
@@ -1040,6 +1032,7 @@
                 } else {
                     sound.playError();
                     if (res.reason) showToast(res.reason);
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }
@@ -1051,6 +1044,9 @@
                     showToast(`Unlocked ${CAT.CROP_MAP[cropId].name} Seeds!`);
                     if (FX) FX.burstAtElement(shopUnlockExotic, 'confetti', { count: 22 });
                     renderAll();
+                    triggerHostRoomAction('unlock', CAT.CROP_MAP[cropId].name);
+                } else {
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }
@@ -1062,9 +1058,11 @@
                     sound.playAction('farm_levelup');
                     showToast(`Sunny Rosa gifted +${res.qty} Wheat Seeds!`);
                     renderAll();
+                    triggerHostRoomAction('buy', 'Wheat Seeds');
                 } else {
                     sound.playError();
                     if (res.reason) showToast(res.reason);
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }
@@ -1082,9 +1080,11 @@
                     }
                     showToast(`Bought a ${spec.animalName} for ${spec.name}!`);
                     renderAll();
+                    triggerHostRoomAction('buy', spec.animalName);
                 } else {
                     sound.playError();
                     if (res.reason) showToast(res.reason);
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }
@@ -1153,6 +1153,9 @@
                 if (spendStarsAndCommit(() => LOGIC.instantFinishAnimalPen(farm, penInst.dataset.penInstant, nowMs, currentStars, CAT))) {
                     sound.playAction('farm_animal');
                     renderAll();
+                    triggerHostRoomAction('fertilize');
+                } else {
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }
@@ -1209,6 +1212,9 @@
                 if (spendStarsAndCommit(() => LOGIC.instantFinishWorkshop(farm, instWsBtn.dataset.instantWs, nowMs, currentStars, CAT))) {
                     sound.playAction('farm_craft');
                     renderAll();
+                    triggerHostRoomAction('fertilize');
+                } else {
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }

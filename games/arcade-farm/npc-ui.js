@@ -73,6 +73,14 @@
 
         function speakCurrentLine() {
             if (!currentSpeechText) return;
+            try {
+                if (global.speechSynthesis && global.speechSynthesis.speaking) {
+                    stopSpeechSafe();
+                    return;
+                }
+            } catch (_err) {
+                // ignore
+            }
             if (sound && typeof sound.speak === 'function') {
                 sound.speak(currentSpeechText);
             } else if (global.ArcadeAudio && typeof global.ArcadeAudio.speak === 'function') {
@@ -115,11 +123,10 @@
         function renderGiftPickerHtml(farm, hostId, engine) {
             if (!giftPickerOpen || currentLocked) return '';
             const inv = engine.getGiftableInventory(farm);
-            const host = engine.getHostForRoom(engine.getHostForRoom ? null : null) || (global.ArcadeDB && global.ArcadeDB.FARM_NPCS && global.ArcadeDB.FARM_NPCS.HOSTS[hostId]);
+            const host = engine.getHost(hostId);
             const f = farm && farm.npcs && farm.npcs.friendship && farm.npcs.friendship[hostId];
             const discovered = new Set((f && f.discoveredPrefs) || []);
-            const heartInfo = engine.getHostHeartInfo(farm, hostId);
-            const cravingId = heartInfo.heart >= 1 ? engine.getWeeklyCraving(farm, hostId) : null;
+            const cravingId = engine.getWeeklyCraving(farm, hostId);
 
             const itemsHtml = inv.length > 0
                 ? inv.map((it) => {
@@ -226,7 +233,7 @@
 
         function refreshHostHeartsAndPicker(container, farm, engine) {
             if (!container || !currentHostId) return;
-            const host = global.ArcadeDB && global.ArcadeDB.FARM_NPCS && global.ArcadeDB.FARM_NPCS.HOSTS[currentHostId];
+            const host = engine.getHost(currentHostId);
             if (!host) return;
             renderHostColumn(container, farm, engine, {
                 hostId: currentHostId,

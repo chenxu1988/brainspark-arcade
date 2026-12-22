@@ -22,6 +22,19 @@
         });
     }
 
+    function makeMilestones(almanacFact) {
+        return Object.freeze({
+            1: Object.freeze({ coins: 0, fertilizer: 1, hintCount: 1, flair: null }),
+            2: Object.freeze({
+                coins: 40, fertilizer: 0, hintCount: 1, flair: null,
+                almanacFact: Object.freeze(almanacFact)
+            }),
+            3: Object.freeze({ coins: 0, fertilizer: 2, hintCount: 1, flair: 'gold_ribbon' }),
+            4: Object.freeze({ coins: 80, fertilizer: 2, hintCount: 4, flair: 'gold_ribbon' }),
+            5: Object.freeze({ coins: 150, fertilizer: 3, hintCount: 4, flair: 'best_friend_crest' })
+        });
+    }
+
     const HOSTS = Object.freeze({
         rosa: Object.freeze({
             id: 'rosa',
@@ -34,19 +47,10 @@
                 favorites: Object.freeze(['sunflower', 'strawberry', 'tomato', 'golden_apple']),
                 notMyThing: Object.freeze(['potato', 'egg'])
             }),
-            milestones: Object.freeze({
-                1: Object.freeze({ coins: 0, fertilizer: 1, hintCount: 1, flair: null }),
-                2: Object.freeze({
-                    coins: 40, fertilizer: 0, hintCount: 1, flair: null,
-                    almanacFact: Object.freeze({
-                        id: 'npc_rosa_citrus',
-                        title: 'Sunny Rosa\'s Seed Secret',
-                        text: 'California citrus trees bloom with fragrant white blossoms while still holding ripe oranges from the year before.'
-                    })
-                }),
-                3: Object.freeze({ coins: 0, fertilizer: 2, hintCount: 1, flair: 'gold_ribbon' }),
-                4: Object.freeze({ coins: 80, fertilizer: 2, hintCount: 4, flair: 'gold_ribbon' }),
-                5: Object.freeze({ coins: 150, fertilizer: 3, hintCount: 4, flair: 'best_friend_crest' })
+            milestones: makeMilestones({
+                id: 'npc_rosa_citrus',
+                title: 'Sunny Rosa\'s Seed Secret',
+                text: 'California citrus trees bloom with fragrant white blossoms while still holding ripe oranges from the year before.'
             }),
             letterGift: Object.freeze({ type: 'seeds', amount: 2 })
         }),
@@ -62,19 +66,10 @@
                 favorites: Object.freeze(['honey', 'blueberry', 'corn', 'milk']),
                 notMyThing: Object.freeze(['tomato_sauce', 'lettuce'])
             }),
-            milestones: Object.freeze({
-                1: Object.freeze({ coins: 0, fertilizer: 1, hintCount: 1, flair: null }),
-                2: Object.freeze({
-                    coins: 40, fertilizer: 0, hintCount: 1, flair: null,
-                    almanacFact: Object.freeze({
-                        id: 'npc_leo_pollinators',
-                        title: 'Ranger Leo\'s Meadow Note',
-                        text: 'A single honeybee colony can visit millions of California almond and berry blossoms in one sunny spring day.'
-                    })
-                }),
-                3: Object.freeze({ coins: 0, fertilizer: 2, hintCount: 1, flair: 'gold_ribbon' }),
-                4: Object.freeze({ coins: 80, fertilizer: 2, hintCount: 4, flair: 'gold_ribbon' }),
-                5: Object.freeze({ coins: 150, fertilizer: 3, hintCount: 4, flair: 'best_friend_crest' })
+            milestones: makeMilestones({
+                id: 'npc_leo_pollinators',
+                title: 'Ranger Leo\'s Meadow Note',
+                text: 'A single honeybee colony can visit millions of California almond and berry blossoms in one sunny spring day.'
             }),
             letterGift: Object.freeze({ type: 'seeds', amount: 2 })
         }),
@@ -90,19 +85,10 @@
                 favorites: Object.freeze(['cheese', 'butter', 'wheat', 'potato']),
                 notMyThing: Object.freeze(['honey_lemonade', 'watermelon'])
             }),
-            milestones: Object.freeze({
-                1: Object.freeze({ coins: 0, fertilizer: 1, hintCount: 1, flair: null }),
-                2: Object.freeze({
-                    coins: 40, fertilizer: 0, hintCount: 1, flair: null,
-                    almanacFact: Object.freeze({
-                        id: 'npc_gus_gears',
-                        title: 'Miller Gus\'s Gear Fact',
-                        text: 'Old California grain mills used wooden waterwheels and stone rollers to grind golden wheat into fine baking flour.'
-                    })
-                }),
-                3: Object.freeze({ coins: 0, fertilizer: 2, hintCount: 1, flair: 'gold_ribbon' }),
-                4: Object.freeze({ coins: 80, fertilizer: 2, hintCount: 4, flair: 'gold_ribbon' }),
-                5: Object.freeze({ coins: 150, fertilizer: 3, hintCount: 4, flair: 'best_friend_crest' })
+            milestones: makeMilestones({
+                id: 'npc_gus_gears',
+                title: 'Miller Gus\'s Gear Fact',
+                text: 'Old California grain mills used wooden waterwheels and stone rollers to grind golden wheat into fine baking flour.'
             }),
             letterGift: Object.freeze({ type: 'fertilizer', amount: 1 })
         }),
@@ -118,19 +104,10 @@
                 favorites: Object.freeze(['strawberry_cake', 'berry_jam', 'honey_muffin', 'carrot_juice']),
                 notMyThing: Object.freeze(['wheat', 'egg'])
             }),
-            milestones: Object.freeze({
-                1: Object.freeze({ coins: 0, fertilizer: 1, hintCount: 1, flair: null }),
-                2: Object.freeze({
-                    coins: 40, fertilizer: 0, hintCount: 1, flair: null,
-                    almanacFact: Object.freeze({
-                        id: 'npc_mei_baking',
-                        title: 'Chef Mei\'s Kitchen Tip',
-                        text: 'Fruit jam thickens naturally because ripe berries and apples contain pectin, a plant fiber that turns juicy fruit into jelly.'
-                    })
-                }),
-                3: Object.freeze({ coins: 0, fertilizer: 2, hintCount: 1, flair: 'gold_ribbon' }),
-                4: Object.freeze({ coins: 80, fertilizer: 2, hintCount: 4, flair: 'gold_ribbon' }),
-                5: Object.freeze({ coins: 150, fertilizer: 3, hintCount: 4, flair: 'best_friend_crest' })
+            milestones: makeMilestones({
+                id: 'npc_mei_baking',
+                title: 'Chef Mei\'s Kitchen Tip',
+                text: 'Fruit jam thickens naturally because ripe berries and apples contain pectin, a plant fiber that turns juicy fruit into jelly.'
             }),
             letterGift: Object.freeze({ type: 'fertilizer', amount: 1 })
         }),
@@ -146,19 +123,10 @@
                 favorites: Object.freeze(['country_bread', 'berry_yogurt', 'pumpkin', 'watermelon']),
                 notMyThing: Object.freeze(['carrot', 'milk'])
             }),
-            milestones: Object.freeze({
-                1: Object.freeze({ coins: 0, fertilizer: 1, hintCount: 1, flair: null }),
-                2: Object.freeze({
-                    coins: 40, fertilizer: 0, hintCount: 1, flair: null,
-                    almanacFact: Object.freeze({
-                        id: 'npc_nia_harvest',
-                        title: 'Keeper Nia\'s Barn Fact',
-                        text: 'Farmers store root crops like potatoes and pumpkins in cool, dry barns so families can enjoy them all winter long.'
-                    })
-                }),
-                3: Object.freeze({ coins: 0, fertilizer: 2, hintCount: 1, flair: 'gold_ribbon' }),
-                4: Object.freeze({ coins: 80, fertilizer: 2, hintCount: 4, flair: 'gold_ribbon' }),
-                5: Object.freeze({ coins: 150, fertilizer: 3, hintCount: 4, flair: 'best_friend_crest' })
+            milestones: makeMilestones({
+                id: 'npc_nia_harvest',
+                title: 'Keeper Nia\'s Barn Fact',
+                text: 'Farmers store root crops like potatoes and pumpkins in cool, dry barns so families can enjoy them all winter long.'
             }),
             letterGift: Object.freeze({ type: 'coins', amount: 15 })
         })
@@ -1008,7 +976,7 @@
                 5: line('nia_hu_5', 'excited', 'Five full hearts! Chief partners and best friends forever, {player}!')
             }),
             chat: Object.freeze([
-                line('nia_cht_0a', 'neutral', 'Orders pay extra coins and XP compared to selling one crate at a time.', 0),
+                line('nia_cht_0a', 'neutral', 'Orders pay extra Farm Coins and XP compared to selling one crate at a time.', 0),
                 line('nia_cht_0b', 'happy', 'Seeds stay safe in their own shelf so you never sell them by mistake.', 0),
                 line('nia_cht_1a', 'happy', 'Psst, {player}: I have been craving {craving} this week!', 1),
                 line('nia_cht_1b', 'happy', 'Your farm shipments are famous across the whole county now.', 1),
