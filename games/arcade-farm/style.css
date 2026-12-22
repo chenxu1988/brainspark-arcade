@@ -299,15 +299,25 @@ html, body.farm-page {
 }
 
 .yard-toolbar {
-    flex: 0 0 auto;
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    right: 14px;
+    z-index: 6;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 10px;
-    border-radius: var(--farm-radius);
-    background: var(--farm-parchment-soft);
-    border: 2px solid var(--farm-border);
-    box-shadow: var(--farm-shadow);
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    pointer-events: none;
+}
+
+.yard-toolbar > .toolbar-btn,
+.yard-toolbar > .yard-status-chip {
+    pointer-events: auto;
+    box-shadow: 0 3px 12px rgba(45, 32, 16, 0.18);
 }
 
 .toolbar-btn {
@@ -403,14 +413,14 @@ html, body.farm-page {
 }
 
 .yard-status-chip {
-    font-size: 0.76rem;
+    font-size: 0.78rem;
     font-weight: 600;
     color: var(--farm-wood-dark);
-    background: #fef3c7;
-    border: 1px solid #f6d58e;
-    padding: 4px 10px;
+    background: rgba(255, 250, 232, 0.94);
+    border: 1.5px solid #e5c27b;
+    padding: 5px 12px;
     border-radius: 999px;
-    max-width: 230px;
+    max-width: min(560px, 55vw);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -478,14 +488,19 @@ html, body.farm-page {
 
 /* ---- Neighbor Farm Visit Bar ---- */
 .neighbor-visit-bar {
-    flex: 0 0 auto;
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    right: 14px;
+    z-index: 7;
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 6px 12px;
     border-radius: var(--farm-radius);
-    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    background: linear-gradient(135deg, rgba(255, 251, 235, 0.96) 0%, rgba(254, 243, 199, 0.96) 100%);
     border: 2px solid #f59e0b;
+    box-shadow: 0 4px 14px rgba(45, 32, 16, 0.18);
     box-shadow: 0 4px 12px rgba(180, 83, 9, 0.14);
 }
 
@@ -2356,8 +2371,8 @@ html[data-graphics="performance"] .workshop-queue-item.active {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 8px 14px 10px;
-    gap: 6px;
+    padding: 0;
+    gap: 0;
 }
 
 .yard-canvas-wrap {
@@ -2365,7 +2380,7 @@ html[data-graphics="performance"] .workshop-queue-item.active {
     flex: 1;
     min-height: 0;
     width: 100%;
-    border-radius: var(--farm-radius);
+    border-radius: 0;
     overflow: hidden;
 }
 

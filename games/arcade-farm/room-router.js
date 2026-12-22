@@ -48,18 +48,61 @@
         return 0;
     }
 
-    function computeYardLayout(width, height, catalog) {
+    function projectValleyBarnRect(w, h) {
+        const imgW = 1280;
+        const imgH = 720;
+        const cssScale = 1.22;
+        const baseScale = Math.max(w / imgW, h / imgH);
+        const drawW = imgW * baseScale;
+        const drawH = imgH * baseScale;
+        const x0 = (w - drawW) / 2;
+        const y0 = h - drawH;
+        const projX = (u) => (w / 2) + (x0 + u * drawW - w / 2) * cssScale;
+        const projY = (v) => h + (y0 + v * drawH - h) * cssScale;
+
+        const x1 = Math.max(0, Math.round(projX(0.532)));
+        const x2 = Math.min(w, Math.round(projX(0.696)));
+        const y1 = Math.max(0, Math.round(projY(0.405)));
+        const y2 = Math.min(h, Math.round(projY(0.565)));
+        return {
+            x: x1,
+            y: y1,
+            w: Math.max(80, x2 - x1),
+            h: Math.max(70, y2 - y1)
+        };
+    }
+
+    function computeYardLayout(width, height, catalog, opts) {
         const w = Math.max(320, Number(width) || 1280);
         const h = Math.max(240, Number(height) || 610);
         const cat = catalog || (global.ArcadeDB && global.ArcadeDB.FARM_CATALOG) || {};
         const animalMap = cat.ANIMAL_MAP || {};
         const workshopMap = cat.WORKSHOP_MAP || {};
+        const themeId = (opts && opts.themeId) || 'valley';
+        const useValleyBackdropBarn = themeId === 'valley';
 
         function makeLandmark(def) {
-            const x = Math.round(def.nx * w);
-            const y = Math.round(def.ny * h);
-            const lw = Math.round(def.nw * w);
-            const lh = Math.round(def.nh * h);
+            let x;
+            let y;
+            let lw;
+            let lh;
+            let depthScale;
+            const useBackdropArt = Boolean(def.useBackdropArt);
+
+            if (def.rect) {
+                x = def.rect.x;
+                y = def.rect.y;
+                lw = def.rect.w;
+                lh = def.rect.h;
+                depthScale = 1;
+            } else {
+                x = Math.round(def.nx * w);
+                y = Math.round(def.ny * h);
+                lw = Math.round(def.nw * w);
+                lh = Math.round(def.nh * h);
+                const t = Math.max(0, Math.min(1, (def.ny - 0.37) / 0.43));
+                depthScale = Number((0.88 + t * 0.16).toFixed(3));
+            }
             const hasBubble = def.kind === 'animal' || def.kind === 'workshop' || def.kind === 'orders';
             return {
                 id: def.id,
@@ -68,6 +111,8 @@
                 sceneId: getSceneId(def.kind, def.targetId),
                 label: def.label,
                 zone: def.zone,
+                useBackdropArt,
+                depthScale,
                 x,
                 y,
                 w: lw,
@@ -80,81 +125,91 @@
             };
         }
 
-        const landmarks = [
-            // Top-left roadside (raised horizon ~28% opens taller meadow)
-            makeLandmark({
+        const storageBarnDef = useValleyBackdropBarn
+            ? {
+                id: 'storage_barn', kind: 'barn', targetId: 'storage_barn',
+                label: 'Storage Barn', zone: 'center-barn',
+                useBackdropArt: true,
+                rect: projectValleyBarnRect(w, h)
+            }
+            : {
                 id: 'storage_barn', kind: 'barn', targetId: 'storage_barn',
                 label: 'Storage Barn', zone: 'top-left',
-                nx: 0.022, ny: 0.285, nw: 0.104, nh: 0.185
-            }),
+                useBackdropArt: false,
+                nx: 0.022, ny: 0.375, nw: 0.100, nh: 0.168
+            };
+
+        const landmarks = [
+            // Storage Barn (theme-aware: painted center barn on valley; top-left meadow sprite on coast/sierra/starlight)
+            makeLandmark(storageBarnDef),
             makeLandmark({
                 id: 'order_board', kind: 'orders', targetId: 'order_board',
                 label: 'Order Board', zone: 'top-left',
-                nx: 0.134, ny: 0.29, nw: 0.086, nh: 0.165
+                nx: 0.130, ny: 0.382, nw: 0.084, nh: 0.155
             }),
 
-            // Left / bottom-left meadow: 4 Animal Pens
+            // Left / bottom-left meadow: 4 Animal Pens (grounded below horizon)
             makeLandmark({
                 id: 'pen_chicken', kind: 'animal', targetId: 'chicken',
                 label: (animalMap.chicken && animalMap.chicken.name) || 'Chicken Coop', zone: 'left-meadow',
-                nx: 0.018, ny: 0.485, nw: 0.120, nh: 0.158
+                nx: 0.018, ny: 0.556, nw: 0.114, nh: 0.148
             }),
             makeLandmark({
                 id: 'pen_cow', kind: 'animal', targetId: 'cow',
                 label: (animalMap.cow && animalMap.cow.name) || 'Cow Barn', zone: 'left-meadow',
-                nx: 0.018, ny: 0.646, nw: 0.118, nh: 0.158
+                nx: 0.018, ny: 0.716, nw: 0.114, nh: 0.150
             }),
             makeLandmark({
                 id: 'pen_bee', kind: 'animal', targetId: 'bee',
                 label: (animalMap.bee && animalMap.bee.name) || 'Bee Apiary', zone: 'bottom-left',
-                nx: 0.140, ny: 0.768, nw: 0.110, nh: 0.162
+                nx: 0.142, ny: 0.790, nw: 0.108, nh: 0.155
             }),
             makeLandmark({
                 id: 'pen_golden_duck', kind: 'animal', targetId: 'golden_duck',
                 label: (animalMap.golden_duck && animalMap.golden_duck.name) || 'Golden Duck Pond', zone: 'bottom-left',
-                nx: 0.254, ny: 0.768, nw: 0.112, nh: 0.162
+                nx: 0.258, ny: 0.792, nw: 0.110, nh: 0.155
             }),
 
             // Bottom-right perimeter gap: 11th Landmark — Farm Shop (between Golden Duck Pond & Juice & Jam Press)
             makeLandmark({
                 id: 'farm_shop', kind: 'shop', targetId: 'farm_shop',
                 label: 'Farm Shop', zone: 'bottom-right',
-                nx: 0.680, ny: 0.758, nw: 0.114, nh: 0.172
+                nx: 0.680, ny: 0.782, nw: 0.112, nh: 0.166
             }),
 
-            // Top-right / right meadow: 4 Workshops
+            // Right meadow: 4 Workshops (all grounded below horizon/fence line)
             makeLandmark({
                 id: 'ws_feed_mill', kind: 'workshop', targetId: 'feed_mill',
                 label: (workshopMap.feed_mill && workshopMap.feed_mill.name) || 'Feed Mill', zone: 'top-right',
-                nx: 0.768, ny: 0.285, nw: 0.100, nh: 0.180
+                nx: 0.770, ny: 0.378, nw: 0.098, nh: 0.164
             }),
             makeLandmark({
                 id: 'ws_dairy', kind: 'workshop', targetId: 'dairy',
                 label: (workshopMap.dairy && workshopMap.dairy.name) || 'Dairy', zone: 'right-ridge',
-                nx: 0.876, ny: 0.285, nw: 0.100, nh: 0.178
+                nx: 0.876, ny: 0.388, nw: 0.098, nh: 0.164
             }),
             makeLandmark({
                 id: 'ws_bakery', kind: 'workshop', targetId: 'bakery',
                 label: (workshopMap.bakery && workshopMap.bakery.name) || 'Bakery', zone: 'right-ridge',
-                nx: 0.872, ny: 0.495, nw: 0.104, nh: 0.174
+                nx: 0.866, ny: 0.568, nw: 0.104, nh: 0.164
             }),
             makeLandmark({
                 id: 'ws_juice_press', kind: 'workshop', targetId: 'juice_press',
                 label: (workshopMap.juice_press && workshopMap.juice_press.name) || 'Juice & Jam Press', zone: 'right-ridge',
-                nx: 0.842, ny: 0.746, nw: 0.112, nh: 0.176
+                nx: 0.836, ny: 0.772, nw: 0.112, nh: 0.168
             })
         ];
 
         // 8 Perimeter Scenic Decor spots (all grounded in meadow, outside enlarged crop diamond & nameplates)
         const decorCoords = [
-            { nx: 0.265, ny: 0.34 },
-            { nx: 0.720, ny: 0.34 },
-            { nx: 0.165, ny: 0.52 },
-            { nx: 0.835, ny: 0.52 },
-            { nx: 0.175, ny: 0.69 },
-            { nx: 0.805, ny: 0.69 },
-            { nx: 0.295, ny: 0.70 },
-            { nx: 0.715, ny: 0.70 }
+            { nx: 0.265, ny: 0.40 },
+            { nx: 0.720, ny: 0.40 },
+            { nx: 0.165, ny: 0.55 },
+            { nx: 0.820, ny: 0.56 },
+            { nx: 0.175, ny: 0.71 },
+            { nx: 0.795, ny: 0.71 },
+            { nx: 0.295, ny: 0.72 },
+            { nx: 0.715, ny: 0.72 }
         ];
         const decorRadius = Math.max(20, Math.min(28, Math.round(w * 0.022)));
         const decorSpots = decorCoords.map((pt, idx) => ({

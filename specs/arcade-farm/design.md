@@ -247,3 +247,27 @@ Agreed visual redesign for the 3×6 isometric crop field (`games/arcade-farm/iso
 - **Neighbor Farm Parity & Verification (`games/arcade-farm/iso-yard.js`, `scripts/validate-farm-assets.js`):**
   - Share the exact same sprite-based raised-bed renderer (without `drawMeadowBase()`) for **Neighbor Farm** visits (Sunny Rosa & Ranger Leo).
   - Register `soil-untilled.png` and `soil-stubble.png` (`<= 150 KB` each) in `scripts/validate-farm-assets.js` and preserve `Rich` / `Performance` **Graphics Mode** parity.
+
+---
+
+## Follow-Up Design — Grounded Landmarks, Center Barn & Floating Sky HUD (`FARM-8` — Grill-with-Docs Decisions)
+
+Agreed visual and layout polish for the **Farm Yard** (`games/arcade-farm/room-router.js`, `iso-yard.js`, `index.html`, `style.css`, `game.js`) so buildings sit naturally in the meadow, the `California Valley` barn acts as the real **Storage Barn**, and top-right tool tips never clip:
+
+- **Grounded Landmark Framing & 2.5D Depth Scaling (`games/arcade-farm/room-router.js`, `iso-yard.js`):**
+  - Shift upper-row landmarks (`Order Board`, `Feed Mill`, `Dairy`) downward below the painted horizon/fence seam (`ny ~0.37–0.40`) and stagger the right-side **Workshops** column (`Feed Mill`, `Dairy`, `Bakery`, `Juice & Jam Press`) and freed left-side column cleanly down the meadow.
+  - Update `drawBuildingLandmark()` in `iso-yard.js` to draw a soft dirt/grass footprint pad and a darker elliptical contact shadow centered directly under the sprite base (`y + h * 0.79` instead of `0.73` at `0.15` alpha).
+  - Apply subtle vertical depth scaling (`~0.88×` in upper meadow to `~1.04×` in foreground) based on normalized `ny` so distant landmarks feel naturally receded.
+- **Unified Construction Lots (`games/arcade-farm/iso-yard.js`):**
+  - Route locked **Workshops** through `drawConstructionLot()` (or a shared timber/stone foundation lot variant) with a grounded pad, subtle building preview, `🔨` badge, and locked nameplate, removing the floating `0.56`-alpha + `🔒` treatment.
+- **Theme-Aware Storage Barn (`games/arcade-farm/room-router.js`, `iso-yard.js`):**
+  - Pass the active backdrop theme id (`valley` / `coast` / `sierra` / `starlight`) into `computeYardLayout()`.
+  - For `valley`, map the `storage_barn` landmark rect to the painted center-right red barn using aspect-safe `background-size: cover` + `scale(1.22)` (`transform-origin: center bottom`) projection math, rendering only its hover highlight and nameplate (no duplicate `building-storage-barn.png` sprite).
+  - For `coast`, `sierra`, and `starlight`, place `storage_barn` in the grounded top-left meadow spot and render `building-storage-barn.png` with its ground pad and shadow.
+- **Floating Sky Overlay HUD (`games/arcade-farm/index.html`, `style.css`, `game.js`):**
+  - Remove the full-width `.yard-toolbar` bar container from normal flow and overlay `Water All` / `Harvest All` pills at top-left and `#yard-status-chip` at top-right directly over the `.yard-canvas-wrap` sky.
+  - Raise `#yard-status-chip` `max-width` from `230px` to `min(560px, 55vw)` so full **Hand Tools** and action tips read cleanly without ellipsis.
+  - Float `#neighbor-visit-bar` in the same top overlay zone during **Neighbor Farm** visits (hiding the sky pills while active) so the canvas height never shifts.
+- **Uncluttered Meadow Decor & Locked Plots (`games/arcade-farm/iso-yard.js`):**
+  - Suppress idle empty `Scenic Decor` `+` circles; draw a grounded pad + `+` indicator only when the pointer hovers near an empty slot (preserving click-to-open `Decor` modal for that slot and keeping all placed decor sprites visible).
+  - In `drawLockedMeadowPlot()`, render future level-locked plots (`farmLevel < plotSpec.unlockLv`) with faint corner stakes only; show the dashed perimeter and wooden sign only when `farmLevel >= plotSpec.unlockLv` or on pointer/keyboard hover/focus.

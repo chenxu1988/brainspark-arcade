@@ -1678,6 +1678,51 @@ test('FARM-6 renderRoomView DOM seam: Farm Shop (Seeds x1/x5, emergency gift, An
     assert.strictEqual(els.roomBody.innerHTML.includes('data-sell-item'), false, 'Seeds in Storage Barn must not have sell buttons');
 });
 
+test('FARM-8 layout seam: theme-aware Storage Barn, grounded landmarks below horizon, 2.5D depthScale & zero overlap', () => {
+    const { FARM_CATALOG, ArcadeFarmRoomRouter } = loadFarmEnv({ loadRouter: true });
+
+    // 1. California Valley (default): Storage Barn binds to painted center-right red barn (useBackdropArt=true)
+    const valleyLayout = ArcadeFarmRoomRouter.computeYardLayout(1280, 666, FARM_CATALOG, { themeId: 'valley' });
+    const valleyBarn = valleyLayout.landmarks.find((l) => l.id === 'storage_barn');
+    assert.ok(valleyBarn, 'Storage Barn landmark present on valley');
+    assert.strictEqual(valleyBarn.useBackdropArt, true, 'valley Storage Barn uses painted backdrop barn');
+    assert.ok(valleyBarn.cx > 1280 * 0.55 && valleyBarn.cx < 1280 * 0.72, `valley Storage Barn centered on painted barn (got cx=${valleyBarn.cx})`);
+    assert.ok(valleyBarn.y >= 120 && valleyBarn.y < 260, `valley Storage Barn aligns vertically with painted barn (got y=${valleyBarn.y})`);
+
+    // 2. Non-valley themes (coast/sierra/starlight): Storage Barn uses sprite in grounded top-left meadow
+    for (const themeId of ['coast', 'sierra', 'starlight']) {
+        const lay = ArcadeFarmRoomRouter.computeYardLayout(1280, 666, FARM_CATALOG, { themeId });
+        const barn = lay.landmarks.find((l) => l.id === 'storage_barn');
+        assert.strictEqual(barn.useBackdropArt, false, `${themeId} Storage Barn renders sprite`);
+        assert.ok(barn.cx < 1280 * 0.25, `${themeId} Storage Barn positioned in left meadow`);
+        assert.ok(barn.y >= 666 * 0.36, `${themeId} Storage Barn sits below horizon`);
+        for (let i = 0; i < lay.landmarks.length; i++) {
+            for (let j = i + 1; j < lay.landmarks.length; j++) {
+                const a = lay.landmarks[i];
+                const b = lay.landmarks[j];
+                const overlaps = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+                assert.strictEqual(overlaps, false, `${themeId}: ${a.id} and ${b.id} must not overlap`);
+            }
+        }
+    }
+
+    // 3. All non-backdrop landmarks grounded below horizon/fence (y >= 0.36 * h) and have increasing depthScale back->front
+    const nonBackdrop = valleyLayout.landmarks.filter((l) => !l.useBackdropArt);
+    for (const lm of nonBackdrop) {
+        assert.ok(lm.y >= 666 * 0.36, `landmark ${lm.id} grounded below horizon (y=${lm.y})`);
+        assert.ok(typeof lm.depthScale === 'number' && lm.depthScale >= 0.84 && lm.depthScale <= 1.08, `landmark ${lm.id} has valid depthScale`);
+    }
+    const orderBoard = valleyLayout.landmarks.find((l) => l.id === 'order_board');
+    const farmShop = valleyLayout.landmarks.find((l) => l.id === 'farm_shop');
+    assert.ok(orderBoard.depthScale < farmShop.depthScale, 'upper-meadow landmarks scale smaller than foreground landmarks');
+
+    // 4. CSS parity: floating sky pills, unclipped status chip (>230px), and zero-shift floating neighbor visit bar
+    const farmCss = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'style.css'), 'utf8');
+    assert.ok(/\.yard-toolbar\s*\{[^}]*position:\s*absolute/.test(farmCss), '.yard-toolbar floats over canvas sky');
+    assert.ok(/\.neighbor-visit-bar\s*\{[^}]*position:\s*absolute/.test(farmCss), '.neighbor-visit-bar floats over canvas sky');
+    assert.ok(/\.yard-status-chip\s*\{[^}]*max-width:\s*min\(560px,\s*55vw\)/.test(farmCss), '.yard-status-chip widens past 230px so tips do not truncate');
+});
+
 (async () => {
     let passed = 0;
     for (const t of tests) {

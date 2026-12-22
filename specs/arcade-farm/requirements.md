@@ -121,3 +121,22 @@ Deliver **Arcade Farm**, a persistent, 100% quiz-free QQ Farm / Happy Farm-inspi
 - **REQ-18 (Enlarged Fixed Single-Screen Main Field):**
   - Keep the **Farm Yard** fixed and single-screen (`1280×720` zero-scroll, no pan/zoom camera) with all 11 perimeter landmarks visible.
   - Reclaim vertical and horizontal meadow space by raising the backdrop hill horizon (`~43%` → `~28%`), tightening outer landmark footprints (`~10–15%` trimmer), and uncapping isometric plot `tileW` (`~115–160px`, responsive to viewport) so plots and illustrated plant sprites scale `~45–60%` larger.
+
+---
+
+## Follow-Up Requirements — Grounded Landmarks, Center Barn & Floating Sky HUD (`FARM-8`)
+
+- **REQ-19 (Grounded Farm Yard Landmarks & Unified Locked Lots):**
+  - Position all **Farm Yard** landmarks below the backdrop horizon and fence line so no building straddles distant hills or appears to float.
+  - Anchor contact shadows directly beneath each building's sprite base alongside subtle dirt/grass footprint pads and gentle 2.5D depth scaling from upper meadow (`~0.88×`) to lower foreground (`~1.04×`).
+  - Render locked **Workshops** with the same grounded construction-lot visual language as locked **Animal Pens** (foundation pad, muted preview, `🔨` badge, and nameplate) rather than floating semi-transparent sprites with OS `🔒` emojis.
+- **REQ-20 (Theme-Aware Storage Barn Placement):**
+  - On the default `California Valley` (`valley`) backdrop, bind the clickable **Storage Barn** hotspot, hover highlight, and nameplate directly to the painted center-right red barn (using aspect-safe `cover` alignment) and remove the duplicate left-edge red barn sprite.
+  - On `Pacific Coast Ranch` (`coast`), `Sierra Pine Meadow` (`sierra`), and `Starlight Harvest` (`starlight`) — which lack a matching center barn — render the illustrated `building-storage-barn.png` sprite with a grounded footprint pad in the freed top-left meadow spot.
+- **REQ-21 (Floating Sky Pills & Unclipped Status Tips):**
+  - Remove the full-width `.yard-toolbar` bar to reclaim vertical stage height for the **Farm Yard** canvas.
+  - Float `Water All` / `Harvest All` (**Farm Tools**) pills in the top-left sky and the `#yard-status-chip` tip pill in the top-right sky with ample width (`max-width: min(560px, 55vw)`) so active tool tips are never prematurely truncated.
+  - Float `#neighbor-visit-bar` in the same top sky overlay slot during **Neighbor Farm** visits so toggling visit mode causes zero vertical layout shift.
+- **REQ-22 (Quiet Empty Decor Slots & Subtle Future Locked Plots):**
+  - Hide empty **Scenic Decor** `+` circles during normal play so the meadow remains uncluttered; reveal a slot's grounded pad and `+` cue on pointer hover (clicking opens the `Decor` modal targeted to that slot), while keeping placed decor visible and keeping the HUD `Decor` modal functional for all 8 slots.
+  - Keep future level-locked crop plots (`level < unlockLv`) visually quiet (faint corner stakes only), reserving full dashed borders and wooden unlock signs for plots currently buyable or hovered.

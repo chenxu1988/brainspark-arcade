@@ -133,7 +133,8 @@
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
             if (ROUTER) {
-                yardLayout = ROUTER.computeYardLayout(w, h, CAT);
+                const themeId = (latestFarm && latestFarm.decor && latestFarm.decor.theme) || 'valley';
+                yardLayout = ROUTER.computeYardLayout(w, h, CAT, { themeId });
             }
 
             if (visitState && visitState.neighbor) {
@@ -145,14 +146,14 @@
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
                 originY = Math.max(tileH * 1.3, (h - gridHeight) * 0.52 + tileH * 0.65);
             } else {
-                // Living Ranch (FARM-6): enlarged 3x6 central crop field framed by 11 perimeter landmarks
-                const maxTileWByWidth = (w * 0.58) / 4.5;
-                const maxTileWByHeight = (h * 0.54) / 2.25;
-                tileW = Math.max(96, Math.min(212, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+                // Living Ranch (FARM-6/FARM-8): enlarged 3x6 central crop field framed by 11 grounded landmarks
+                const maxTileWByWidth = (w * 0.56) / 4.5;
+                const maxTileWByHeight = (h * 0.52) / 2.25;
+                tileW = Math.max(96, Math.min(208, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
                 tileH = Math.round(tileW * 0.5);
-                originX = w * 0.50 - ((COLS - ROWS) * tileW) / 4;
+                originX = w * 0.495 - ((COLS - ROWS) * tileW) / 4;
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
-                originY = Math.max(tileH * 1.15, (h - gridHeight) * 0.48 + tileH * 0.50);
+                originY = Math.max(tileH * 1.25, (h - gridHeight) * 0.53 + tileH * 0.55);
             }
         }
 
@@ -257,40 +258,46 @@
             const hw = tileW * 0.43;
             const hh = tileH * 0.43;
             const canBuyNow = Boolean(plotSpec && farmLevel >= plotSpec.unlockLv);
+            const isActive = isHovered || isFocused;
 
             ctx.save();
-            // Subtle meadow footprint (no solid brick)
-            traceIsoDiamond(cx, cy, hw, hh);
-            ctx.fillStyle = isHovered
-                ? 'rgba(254, 249, 195, 0.22)'
-                : (canBuyNow ? 'rgba(255, 250, 224, 0.11)' : 'rgba(66, 98, 42, 0.06)');
-            ctx.fill();
+            // Future level-locked plots stay quiet (faint corner stakes only) until buyable or hovered
+            if (canBuyNow || isActive) {
+                traceIsoDiamond(cx, cy, hw, hh);
+                ctx.fillStyle = isHovered
+                    ? 'rgba(254, 249, 195, 0.22)'
+                    : 'rgba(255, 250, 224, 0.11)';
+                ctx.fill();
 
-            ctx.strokeStyle = (isHovered || isFocused)
-                ? 'rgba(146, 84, 32, 0.72)'
-                : (canBuyNow ? 'rgba(133, 77, 14, 0.42)' : 'rgba(110, 78, 38, 0.22)');
-            ctx.lineWidth = (isHovered || isFocused) ? 1.8 : 1.2;
-            ctx.setLineDash([4, 5]);
-            ctx.stroke();
-            ctx.setLineDash([]);
+                ctx.strokeStyle = isActive
+                    ? 'rgba(146, 84, 32, 0.72)'
+                    : 'rgba(133, 77, 14, 0.42)';
+                ctx.lineWidth = isActive ? 1.8 : 1.2;
+                ctx.setLineDash([4, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            } else {
+                ctx.globalAlpha = 0.42;
+            }
 
             // 4 tiny wooden corner stakes
-            const stakeHi = isHovered || isFocused || canBuyNow;
+            const stakeHi = isActive || canBuyNow;
             drawCornerStake(cx, cy - hh, stakeHi);
             drawCornerStake(cx + hw, cy, stakeHi);
             drawCornerStake(cx, cy + hh, stakeHi);
             drawCornerStake(cx - hw, cy, stakeHi);
+            ctx.globalAlpha = 1;
 
             if (canBuyNow && plotSpec) {
                 const costText = plotSpec.starCost > 0
                     ? `+ ${plotSpec.starCost} ⭐`
                     : `+ ${plotSpec.coinCost} 🪙`;
                 drawUnlockSign(cx, cy + 2, costText, isHovered, isFocused);
-            } else if ((isHovered || isFocused) && plotSpec) {
+            } else if (isActive && plotSpec) {
                 drawUnlockSign(cx, cy + 2, `Lv ${plotSpec.unlockLv}`, isHovered, isFocused);
             }
 
-            if (isHovered || isFocused) {
+            if (isActive) {
                 drawPlotFocusRing(cx, cy, hw, hh, isHovered, isFocused);
             }
             ctx.restore();
@@ -513,49 +520,61 @@
             ctx.restore();
         }
 
-        function drawConstructionLot(lm, label, costText, isHovered, previewSpriteFile) {
+        function drawConstructionLot(lm, label, costText, isHovered, previewSpriteFile, lotKind) {
             ctx.save();
-            // Soft grassy/dirt oval paddock ground
-            const rx = lm.w * 0.44;
-            const ry = lm.h * 0.24;
-            const cy = lm.y + lm.h * 0.62;
+            const scale = lm.depthScale || 1;
+            const isWorkshop = lotKind === 'workshop';
+            // Grounded dirt/stone foundation pad
+            const rx = lm.w * 0.44 * Math.min(1.04, scale);
+            const ry = lm.h * 0.22 * Math.min(1.04, scale);
+            const cy = lm.y + lm.h * 0.67;
 
-            ctx.fillStyle = isHovered ? 'rgba(196, 178, 110, 0.42)' : 'rgba(165, 185, 110, 0.24)';
-            ctx.strokeStyle = isHovered ? '#fef08a' : 'rgba(133, 77, 14, 0.55)';
+            // Soft contact shadow under foundation lot
+            ctx.fillStyle = 'rgba(36, 46, 20, 0.22)';
+            ctx.beginPath();
+            ctx.ellipse(lm.cx, cy + 4, rx * 1.04, ry * 1.06, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = isHovered
+                ? 'rgba(206, 186, 120, 0.48)'
+                : (isWorkshop ? 'rgba(154, 134, 102, 0.34)' : 'rgba(165, 185, 110, 0.28)');
+            ctx.strokeStyle = isHovered
+                ? '#fef08a'
+                : (isWorkshop ? 'rgba(116, 82, 46, 0.64)' : 'rgba(133, 77, 14, 0.58)');
             ctx.lineWidth = isHovered ? 2.2 : 1.5;
             ctx.beginPath();
             ctx.ellipse(lm.cx, cy, rx, ry, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
 
-            // Wooden fence rail posts around the oval perimeter
-            ctx.strokeStyle = 'rgba(146, 84, 32, 0.55)';
+            // Wooden perimeter rail / foundation border
+            ctx.strokeStyle = isWorkshop ? 'rgba(116, 82, 46, 0.58)' : 'rgba(146, 84, 32, 0.55)';
             ctx.lineWidth = 1.6;
             ctx.setLineDash([7, 5]);
             ctx.beginPath();
-            ctx.ellipse(lm.cx, cy - 4, rx * 0.94, ry * 0.88, 0, 0, Math.PI * 2);
+            ctx.ellipse(lm.cx, cy - 3, rx * 0.92, ry * 0.86, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // Subtle ghost preview of the animal habitat sprite so students see what unlocks here
+            // Subtle ghost preview seated on the foundation pad
             const img = previewSpriteFile ? getSprite(previewSpriteFile) : null;
             if (img && img.complete && img.naturalWidth > 0) {
-                ctx.globalAlpha = isHovered ? 0.78 : 0.58;
+                ctx.globalAlpha = isHovered ? 0.80 : 0.62;
                 const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-                let drawH = lm.h * 0.74;
+                let drawH = lm.h * 0.72 * scale;
                 let drawW = drawH * aspect;
-                if (drawW > lm.w * 0.9) {
-                    drawW = lm.w * 0.9;
+                if (drawW > lm.w * 0.90) {
+                    drawW = lm.w * 0.90;
                     drawH = drawW / aspect;
                 }
-                ctx.drawImage(img, lm.cx - drawW / 2, cy - drawH * 0.72, drawW, drawH);
+                ctx.drawImage(img, lm.cx - drawW / 2, cy - drawH * 0.78, drawW, drawH);
                 ctx.globalAlpha = 1;
             }
 
-            // Small badge icon offset to side so it doesn't obscure animal sprite
+            // Small build badge offset to side so it does not obscure preview sprite
             const bx = lm.cx + rx * 0.48;
             const by = cy - 6;
-            ctx.fillStyle = 'rgba(69, 43, 21, 0.88)';
+            ctx.fillStyle = 'rgba(69, 43, 21, 0.90)';
             ctx.strokeStyle = '#fbbf24';
             ctx.lineWidth = 1.6;
             ctx.beginPath();
@@ -608,19 +627,25 @@
                         ctx.arc(sp.x, sp.y, sp.r + 3, 0, Math.PI * 2);
                         ctx.stroke();
                     }
-                } else {
-                    ctx.fillStyle = isHov ? 'rgba(254, 249, 195, 0.76)' : 'rgba(255, 252, 240, 0.24)';
-                    ctx.strokeStyle = isHov ? '#d97706' : 'rgba(255, 255, 255, 0.48)';
-                    ctx.lineWidth = isHov ? 2.2 : 1.3;
+                } else if (isHov) {
+                    // Empty Scenic Decor slots stay hidden until hovered so meadow stays uncluttered
+                    ctx.fillStyle = 'rgba(138, 114, 72, 0.28)';
+                    ctx.beginPath();
+                    ctx.ellipse(sp.x, sp.y + 3, sp.r * 0.78, sp.r * 0.34, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = 'rgba(254, 249, 195, 0.82)';
+                    ctx.strokeStyle = '#d97706';
+                    ctx.lineWidth = 2.2;
                     ctx.setLineDash([4, 4]);
                     ctx.beginPath();
-                    ctx.arc(sp.x, sp.y, sp.r * 0.56, 0, Math.PI * 2);
+                    ctx.arc(sp.x, sp.y, sp.r * 0.58, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.stroke();
                     ctx.setLineDash([]);
 
                     ctx.font = '700 14px Fredoka, sans-serif';
-                    ctx.fillStyle = isHov ? '#92400e' : 'rgba(88, 50, 20, 0.55)';
+                    ctx.fillStyle = '#92400e';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillText('+', sp.x, sp.y + 0.5);
@@ -680,7 +705,7 @@
                     const img = getSprite(spec.sprite);
                     if (!ws || !ws.unlocked) {
                         const costText = `Lv ${spec.unlockLv} · ${spec.coinCost} 🪙`;
-                        drawBuildingLandmark(lm, img, spec.name, costText, isHov, true);
+                        drawConstructionLot(lm, spec.name, costText, isHov, spec.sprite, 'workshop');
                     } else {
                         let sub = 'Open';
                         if (readyCount > 0) sub = `Ready ×${readyCount}`;
@@ -698,40 +723,66 @@
 
         function drawBuildingLandmark(lm, img, title, subtext, isHovered, isLocked) {
             ctx.save();
-            // Ground contact shadow tucked directly under building footprint
-            ctx.fillStyle = isHovered ? 'rgba(254, 240, 138, 0.34)' : 'rgba(45, 58, 28, 0.15)';
+            // Theme-aware painted backdrop landmark (California Valley center red barn)
+            if (lm.useBackdropArt) {
+                if (isHovered) {
+                    ctx.fillStyle = 'rgba(254, 249, 195, 0.18)';
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.lineWidth = 2.6;
+                    ctx.beginPath();
+                    ctx.roundRect(lm.x + 6, lm.y + 4, lm.w - 12, lm.h - 24, 16);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                drawNameplate(lm.cx, lm.y + lm.h - 2, title, subtext, isHovered, isLocked);
+                ctx.restore();
+                return;
+            }
+
+            const scale = lm.depthScale || 1;
+            const baseY = lm.y + lm.h * 0.79;
+
+            // Compute sprite footprint first so pad and contact shadow fit snugly beneath building base
+            let drawW = lm.w * 0.80 * scale;
+            let drawH = lm.h * 0.78 * scale;
+            if (img && img.complete && img.naturalWidth > 0) {
+                const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+                drawH = lm.h * 0.82 * scale;
+                drawW = drawH * aspect;
+                const maxW = lm.w * 0.98;
+                if (drawW > maxW) {
+                    drawW = maxW;
+                    drawH = drawW / aspect;
+                }
+            }
+
+            // Soft dirt/grass ground footprint pad
+            const padRx = Math.max(lm.w * 0.34, drawW * 0.48);
+            const padRy = Math.max(7, lm.h * 0.11);
+            ctx.fillStyle = isHovered ? 'rgba(254, 240, 138, 0.28)' : 'rgba(116, 94, 54, 0.22)';
             ctx.beginPath();
-            ctx.ellipse(lm.cx, lm.y + lm.h * 0.73, lm.w * 0.30, lm.h * 0.07, 0, 0, Math.PI * 2);
+            ctx.ellipse(lm.cx, baseY - 1, padRx, padRy, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Darker contact shadow anchored directly beneath sprite base
+            ctx.fillStyle = isHovered ? 'rgba(42, 52, 20, 0.28)' : 'rgba(34, 44, 18, 0.36)';
+            ctx.beginPath();
+            ctx.ellipse(lm.cx, baseY - 2, Math.max(lm.w * 0.28, drawW * 0.38), Math.max(5, padRy * 0.68), 0, 0, Math.PI * 2);
             ctx.fill();
 
             if (isHovered) {
                 ctx.strokeStyle = '#fef08a';
                 ctx.lineWidth = 2.6;
                 ctx.beginPath();
-                ctx.ellipse(lm.cx, lm.y + lm.h * 0.73, lm.w * 0.34, lm.h * 0.09, 0, 0, Math.PI * 2);
+                ctx.ellipse(lm.cx, baseY - 1, padRx * 1.06, padRy * 1.12, 0, 0, Math.PI * 2);
                 ctx.stroke();
             }
 
             if (img && img.complete && img.naturalWidth > 0) {
                 if (isLocked) ctx.globalAlpha = 0.56;
-                const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-                let drawH = lm.h * 0.84;
-                let drawW = drawH * aspect;
-                if (drawW > lm.w * 0.96) {
-                    drawW = lm.w * 0.96;
-                    drawH = drawW / aspect;
-                }
                 const lift = isHovered ? 3 : 0;
-                ctx.drawImage(img, lm.cx - drawW / 2, lm.y + lm.h * 0.79 - drawH - lift, drawW, drawH);
+                ctx.drawImage(img, lm.cx - drawW / 2, baseY - drawH - lift, drawW, drawH);
                 ctx.globalAlpha = 1;
-            }
-
-            if (isLocked) {
-                ctx.font = '700 18px Fredoka, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#fffbeb';
-                ctx.fillText('🔒', lm.cx, lm.y + lm.h * 0.42);
             }
 
             drawNameplate(lm.cx, lm.y + lm.h - 2, title, subtext, isHovered, isLocked);
