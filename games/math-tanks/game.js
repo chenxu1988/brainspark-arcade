@@ -355,12 +355,13 @@
     }
 
     function formatArmorySpeech(text) {
-        return String(text || '').replace(/^Shoot all\b/i, 'Drive into all');
+        return String(text || '')
+            .replace(/^Shoot all\b/i, 'Drive into all')
+            .replace(/^SHOOT:\s*/i, 'Enter ');
     }
 
     window.MathTanksFormatPrompt = formatArmoryPrompt;
     window.MathTanksFormatSpeech = formatArmorySpeech;
-    window.MathTanksDebugState = () => state;
 
     const POWERUP_LABELS = {
         dual_shot: '🔫 Dual Shot',
@@ -512,8 +513,7 @@
                     els.targetsLeft.textContent = `Targets Left: ${ws.targetsLeft}/${ws.targetsNeeded}`;
                     els.targetsLeft.classList.remove('hidden');
                 } else {
-                    els.targetsLeft.textContent = `Targets Left: ${ws.targetsLeft}/${ws.targetsNeeded}`;
-                    els.targetsLeft.classList.remove('hidden');
+                    els.targetsLeft.classList.add('hidden');
                 }
             } else if (g.phase === 'boss_phase_1' || g.phase === 'boss_phase_2') {
                 if (els.missionBanner) els.missionBanner.classList.add('phase-boss');
@@ -563,8 +563,10 @@
         }
 
         updateHud();
-        if (sound.voiceEnabled && g.phase === 'armory_doors' && g.waveState && (g.waveState.speechText || g.waveState.prompt)) {
-            sound.speak(formatArmorySpeech(g.waveState.speechText || g.waveState.prompt), false);
+        if (Array.isArray(g.events) && g.events.length > 0) {
+            const initEvents = g.events.slice();
+            g.events = [];
+            handleEvents(initEvents);
         }
     }
 
@@ -620,7 +622,7 @@
             els.endMissedList.innerHTML = '';
             summary.missedItems.slice(0, 6).forEach((m) => {
                 const row = document.createElement('div');
-                row.textContent = `• ${m.prompt} — ${m.answer}`;
+                row.textContent = `• ${formatArmoryPrompt(m.prompt)} — ${m.answer}`;
                 els.endMissedList.appendChild(row);
             });
             els.practiceDrillBtn.classList.remove('hidden');
@@ -677,7 +679,6 @@
                 updateHud();
             }
             if (ev.type === 'boss_defeated') {
-                sound.playAction('tank_pop');
                 state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.35, color: '#fde047' });
             }
             if (ev.type === 'ready_next_wave') {

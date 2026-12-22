@@ -543,9 +543,17 @@ test('Stage 4 Wave 8 2-Phase Commander Tank Boss, Mid-Boss Armory Gate, Overchar
     game.bullets = [];
     game.player.fireCooldown = 0;
     // With Overcharge dual bullets, 1 volley of 2 parallel bullets deals 2 hits!
+    let bossDefeatedEv = null;
     MathTanksLogic.step(game, 0.016, { fire: true });
-    for (let i = 0; i < 15; i++) MathTanksLogic.step(game, 0.02, {});
+    for (let i = 0; i < 15; i++) {
+        const evs = MathTanksLogic.step(game, 0.02, {});
+        const found = evs.find((e) => e.type === 'boss_defeated');
+        if (found) bossDefeatedEv = found;
+    }
     assert.strictEqual(boss2.alive, false, 'Enraged Commander Tank destroyed');
+    assert.ok(bossDefeatedEv && Number.isFinite(bossDefeatedEv.x) && Number.isFinite(bossDefeatedEv.y), 'boss_defeated event must include numeric x/y coordinates');
+    assert.strictEqual(bossDefeatedEv.x, boss2.x);
+    assert.strictEqual(bossDefeatedEv.y, boss2.y);
     assert.strictEqual(game.stats.bossDefeated, true);
     assert.strictEqual(game.phase, 'wave_transition');
     assert.strictEqual(game.status, 'wave_clear');
@@ -1069,10 +1077,11 @@ test('FEN-140: Direct door-only Practice Drill, Relaxed Patrol wiring, and full 
                     value: id === 'grade-select' ? '4' : (id === 'topic-select' ? 'mixed' : (id === 'mode-select' ? (cfg.mode || 'arcade') : '')),
                     textContent: '',
                     innerHTML: '',
+                    children: [],
                     listeners: {},
                     classList: makeClassList(),
                     setAttribute() {},
-                    appendChild() {},
+                    appendChild(child) { this.children.push(child); },
                     addEventListener(ev, fn) { this.listeners[ev] = fn; },
                     getContext() {
                         return {
@@ -1096,6 +1105,7 @@ test('FEN-140: Direct door-only Practice Drill, Relaxed Patrol wiring, and full 
             clearMissedCalls: [],
             fastTrackUpdates: [],
             playGameStartCount: 0,
+            sfxLog: [],
             rafCallbacks: [],
             rafCancelled: 0,
             clearedTimers: [],
@@ -1148,7 +1158,7 @@ test('FEN-140: Direct door-only Practice Drill, Relaxed Patrol wiring, and full 
                     init() {}
                     armAutoStart() {}
                     playClick() {}
-                    playAction() {}
+                    playAction(k) { spy.sfxLog.push(k); }
                     playGameStart() { spy.playGameStartCount++; }
                     playBossAlert() {}
                     playVictory() {}
@@ -1254,13 +1264,18 @@ test('FEN-140: Direct door-only Practice Drill, Relaxed Patrol wiring, and full 
         spy.rafCallbacks[spy.rafCallbacks.length - 1](16);
         assert.strictEqual(spy.recordSessionCalls.length, 1, 'Normal run completion records 1 session');
         assert.strictEqual(elStore['practice-drill-btn'].classList.contains('hidden'), false, 'Practice Drill button visible when missedItems > 0');
+        assert.ok(elStore['end-missed-list'].children.length === 1, 'End screen must render missed item row');
+        assert.ok(elStore['end-missed-list'].children[0].textContent.includes('ENTER: FACTORS OF 24'), 'End screen missed item must map SHOOT: -> ENTER:');
+        assert.ok(!/SHOOT:/i.test(elStore['end-missed-list'].children[0].textContent), 'End screen missed item must not show raw SHOOT:');
 
         // Click Practice Drill button
         const startsBefore = spy.playGameStartCount;
         const loadCountBefore = spy.loadWaveCalls.length;
+        spy.sfxLog.length = 0;
         elStore['practice-drill-btn'].listeners.click();
         assert.strictEqual(spy.playGameStartCount, startsBefore + 1, 'Practice Drill must start mission exactly once (no double start)');
         assert.strictEqual(spy.loadWaveCalls.length, loadCountBefore + 1, 'Practice Drill must load first drill wave once');
+        assert.ok(spy.sfxLog.includes('tank_door_open'), 'Practice Drill wave load must immediately flush tank_door_open SFX');
         const drillLoad = spy.loadWaveCalls[spy.loadWaveCalls.length - 1];
         assert.strictEqual(drillLoad.opts.practiceDrill, true, 'Practice Drill must pass { practiceDrill: true } to MathTanksLogic.loadWave');
         assert.strictEqual(spy.activeGame.phase, 'armory_doors', 'Practice Drill must skip combat directly into armory_doors');
@@ -1400,11 +1415,11 @@ test('Loop B Renderer, HUD Phase Swap, Prompt Mapping & Event Wiring (FEN-139)',
         };
     };
 
-    const drawLog = { texts: [], arcs: 0, rects: 0 };
+    const drawLog = { texts: [], arcs: 0, arcCoords: [], rects: 0 };
     const mockCtx = {
         clearRect() {}, fillRect() { drawLog.rects++; }, strokeRect() { drawLog.rects++; },
         beginPath() {}, closePath() {}, moveTo() {}, lineTo() {},
-        arc() { drawLog.arcs++; }, quadraticCurveTo() {}, bezierCurveTo() {},
+        arc(x, y) { drawLog.arcs++; drawLog.arcCoords.push([x, y]); }, quadraticCurveTo() {}, bezierCurveTo() {},
         fill() {}, stroke() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
         drawImage() {},
         fillText(txt) { drawLog.texts.push(String(txt)); },
@@ -1436,9 +1451,17 @@ test('Loop B Renderer, HUD Phase Swap, Prompt Mapping & Event Wiring (FEN-139)',
 
     let shellConfig = null;
     let rafCb = null;
+    let activeGame = null;
     const sfxLog = [];
     const speechLog = [];
     let bossAlerts = 0;
+
+    const wrappedLogic = Object.assign({}, MathTanksLogic, {
+        createGame(options) {
+            activeGame = MathTanksLogic.createGame(options);
+            return activeGame;
+        }
+    });
 
     const sandbox = {
         console, Math, Date, Number, String, Boolean, Array, Object, Set, Map, JSON,
@@ -1451,7 +1474,7 @@ test('Loop B Renderer, HUD Phase Swap, Prompt Mapping & Event Wiring (FEN-139)',
             createElement: (tag) => makeEl('dyn_' + tag),
             addEventListener() {}
         },
-        MathTanksLogic,
+        MathTanksLogic: wrappedLogic,
         ArcadeDB: {},
         ArcadeAudio: {
             BaseSoundManager: class {
@@ -1504,12 +1527,14 @@ test('Loop B Renderer, HUD Phase Swap, Prompt Mapping & Event Wiring (FEN-139)',
     vm.runInNewContext(bankCode, sandbox, { filename: 'db/math-tanks-bank.js' });
     vm.runInNewContext(jsCode, sandbox, { filename: 'games/math-tanks/game.js' });
 
-    // 1. Prompt & Speech runtime mapping helpers
+    // 1. Prompt & Speech runtime mapping helpers & encapsulation check
+    assert.strictEqual(sandbox.MathTanksDebugState, undefined, 'Must not leak MathTanksDebugState onto window');
     assert.strictEqual(typeof sandbox.MathTanksFormatPrompt, 'function', 'Expose MathTanksFormatPrompt');
     assert.strictEqual(typeof sandbox.MathTanksFormatSpeech, 'function', 'Expose MathTanksFormatSpeech');
     assert.strictEqual(sandbox.MathTanksFormatPrompt('SHOOT: EVEN NUMBERS'), 'ENTER: EVEN NUMBERS');
     assert.strictEqual(sandbox.MathTanksFormatPrompt('SOLVE: ? × 6 = 42'), 'SOLVE: ? × 6 = 42');
     assert.strictEqual(sandbox.MathTanksFormatSpeech('Shoot all prime numbers!'), 'Drive into all prime numbers!');
+    assert.strictEqual(sandbox.MathTanksFormatSpeech('SHOOT: PRIME NUMBERS'), 'Enter PRIME NUMBERS');
     assert.strictEqual(sandbox.MathTanksFormatSpeech('Solve 6 times 4.'), 'Solve 6 times 4.');
 
     // 2. Start mission -> Combat phase HUD & text-free enemies
@@ -1521,11 +1546,9 @@ test('Loop B Renderer, HUD Phase Swap, Prompt Mapping & Event Wiring (FEN-139)',
     assert.ok(/^COMBAT:\s*\d+\s+TANKS LEFT$/i.test(promptEl.textContent), `Expected COMBAT: N TANKS LEFT, got "${promptEl.textContent}"`);
     assert.strictEqual(drawLog.texts.length, 0, `Combat phase must render 100% text-free enemy tanks, drew: ${drawLog.texts.join(', ')}`);
 
-    // 3. Test Armory Doors rendering + HUD phase swap + SFX via Practice Drill or exposed debug/step hook
-    // Trigger armory_doors phase by advancing through a frame where all combat enemies are cleared
-    assert.strictEqual(typeof sandbox.MathTanksDebugState, 'function', 'Expose MathTanksDebugState for renderer verification');
-    const st = sandbox.MathTanksDebugState();
-    const g = st.game;
+    // 3. Test Armory Doors rendering + HUD phase swap + SFX without MathTanksDebugState
+    const g = activeGame;
+    assert.ok(g, 'Wrapped createGame must capture active game instance');
     // Open Armory Doors with a sweep wave
     const sweepWave = {
         key: 'mt:4:g4_primes:77',
@@ -1569,6 +1592,7 @@ test('Loop B Renderer, HUD Phase Swap, Prompt Mapping & Event Wiring (FEN-139)',
     assert.ok(banner.classList.contains('phase-armory'), 'Mission banner must swap to .phase-armory');
     assert.strictEqual(promptEl.textContent, 'ARMORY DOORS: ENTER: PRIME NUMBERS');
     assert.strictEqual(getEl('targets-left').textContent, 'Targets Left: 2/2');
+    assert.strictEqual(getEl('targets-left').classList.contains('hidden'), false, 'Targets Left must be visible on sweep waves');
     assert.ok(speechLog.some((s) => s.includes('Drive into all prime numbers!')), 'Auto-Read must map Shoot all -> Drive into all');
     assert.ok(drawLog.texts.includes('7') && drawLog.texts.includes('11') && drawLog.texts.includes('9') && drawLog.texts.includes('15'), 'All 4 Armory Blast Door pills must render');
 
@@ -1591,6 +1615,45 @@ test('Loop B Renderer, HUD Phase Swap, Prompt Mapping & Event Wiring (FEN-139)',
     assert.ok(drawLog.arcs >= 1, 'Lock-in progress ring must draw arc when lockProgress > 0');
     assert.ok(getEl('hud-powerup').textContent.includes('Overcharge'), 'HUD must display Overcharge power-up badge');
     assert.ok(getEl('hud-powerup').textContent.includes('Steel'), 'HUD must display Base Steel indicator');
+
+    // 4. Verify hunt wave hides #targets-left during armory_doors
+    const huntWave = {
+        key: 'mt:4:hunt:99',
+        grade: 4,
+        topic: 'number',
+        standard: '4.OA.4',
+        skillId: 'math_multiplication',
+        waveType: 'hunt',
+        prompt: 'SHOOT: 6 × 4',
+        targetsNeeded: 1,
+        tanks: [
+            { label: '24', glyph: null, correct: true, explain: '6 × 4 = 24.' },
+            { label: '20', glyph: null, correct: false, explain: 'No.' },
+            { label: '28', glyph: null, correct: false, explain: 'No.' },
+            { label: '18', glyph: null, correct: false, explain: 'No.' }
+        ]
+    };
+    MathTanksLogic.loadWave(g, huntWave, { skipCombat: true });
+    rafCb(1032);
+    assert.strictEqual(getEl('targets-left').classList.contains('hidden'), true, 'Targets Left must be hidden on single-target hunt waves');
+
+    // 5. Verify boss_defeated plays single tank_pop SFX and draws valid finite spark coordinates
+    g.phase = 'boss_phase_2';
+    g.status = 'playing';
+    g.timers.spawnTelegraph = 0;
+    g.waveState.isBossWave = true;
+    g.waveState.bossPhase = 2;
+    g.enemies = [{
+        id: 0, type: 'boss', x: g.player.x, y: g.player.y - 40, dir: 'down',
+        size: 38, speed: 60, hp: 1, maxHp: 2, alive: true, isBoss: true, enraged: true,
+        moveTimer: 5, fireTimer: 5
+    }];
+    g.bullets = [{ x: g.player.x, y: g.player.y - 40, dir: 'up', speed: 420 }];
+    sfxLog.length = 0;
+    drawLog.arcCoords.length = 0;
+    rafCb(1048);
+    assert.strictEqual(sfxLog.filter((s) => s === 'tank_pop').length, 1, 'Defeating Boss Phase 2 must fire tank_pop exactly once (no duplicate)');
+    assert.ok(drawLog.arcCoords.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)), 'boss_defeated spark must render with finite x/y coordinates');
 });
 
 let passed = 0;
