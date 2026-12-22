@@ -1,0 +1,96 @@
+name: Batch Deploy to Cloudflare Pages
+
+on:
+  schedule:
+    # Nightly at 10:00 UTC (2:00 AM PST / 3:00 AM PDT)
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+    inputs:
+      apply_migrations:
+        description: 'Apply pending remote D1 migrations before deploying'
+        type: boolean
+        default: false
+      seed_paid_banks:
+        description: 'Seed private Grade 6+ banks into remote D1'
+        type: boolean
+        default: false
+
+concurrency:
+  group: cloudflare-pages-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Check for new commits since last successful deploy
+        id: changes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          CURRENT_SHA=$(git rev-parse HEAD)
+          LAST_SHA=$(gh api "repos/${{ github.repository }}/actions/workflows/deploy.yml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
+          echo "current_sha=$CURRENT_SHA" >> "$GITHUB_OUTPUT"
+          echo "last_sha=$LAST_SHA" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$LAST_SHA" ] && [ "$CURRENT_SHA" = "$LAST_SHA" ]; then
+            echo "No new commits on master since $LAST_SHA. Skipping scheduled deploy."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          MIGRATIONS_CHANGED=false
+          if [ -n "$LAST_SHA" ] && git cat-file -e "$LAST_SHA^{commit}" 2>/dev/null; then
+            if git diff --name-only "$LAST_SHA" "$CURRENT_SHA" -- migrations/ | grep -q .; then
+              MIGRATIONS_CHANGED=true
+            fi
+          fi
+          echo "migrations_changed=$MIGRATIONS_CHANGED" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        if: steps.changes.outputs.should_deploy == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run repository verification
+        if: steps.changes.outputs.should_deploy == 'true'
+        run: node scripts/check-all.js
+
+      - name: Apply D1 remote migrations
+        if: >-
+          steps.changes.outputs.should_deploy == 'true' &&
+          (inputs.apply_migrations == true || steps.changes.outputs.migrations_changed == 'true')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler d1 migrations apply brainspark-arcade-db --remote
+
+      - name: Seed private Grade 6+ banks into D1
+        if: steps.changes.outputs.should_deploy == 'true' && inputs.seed_paid_banks == true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node scripts/seed-paid-banks.js --out /tmp/seed-g6.sql
+          npx --yes wrangler d1 execute brainspark-arcade-db --remote --file /tmp/seed-g6.sql
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.changes.outputs.should_deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler pages deploy . --project-name brainspark-arcade --branch master
