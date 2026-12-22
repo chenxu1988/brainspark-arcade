@@ -1,13 +1,20 @@
-# Tasks — Math Tanks (Battle City Math Pilot)
+# Tasks — Math Tanks (Loop B Redesign)
 
-- **Spec:** `./requirements.md` | `./design.md`
-- **Status:** `Done`
+- **Spec:** `./requirements.md` | `./design.md` | ADR `0010`
+- **Tracking:** `TASKS.md` (`MATH-2`) | Linear `FEN-137`
+- **Status:** `Approved`
 
-## Implementation Checklist
+## Loop B Implementation Checklist (`FEN-137`)
 
-- [x] **Task 1 — Standards Catalog, `math_geometry` Skill Area & Procedural Math Tanks Bank:** Add `3.OA.4`, `3.OA.5`, `4.OA.4`, `4.MD.5`, `4.G.2`, `4.G.3`, `5.G.3`, `5.G.4` to `db/standards-catalog.json`; add `math_geometry` (20th canonical Skill Area) and `math_tanks` registrations in `shared/skills.js`; build `db/math-tanks-bank.js` (`MATH_TANKS_BANK`) with strict Grade 3/4/5 isolation, `<= 4` char label budget, Geometry glyph specs, and `reconstruct(meta)`; extend `scripts/validate-db.js` and `scripts/check-all.js` skill count (`20`). (`REQ-3`, `REQ-9`)
-- [x] **Task 2 — Retro Cartoon Tank Sprite Pack & Tile Atlas (`PLAT-9`):** Create 7 transparent RGBA `.png` sprites (`assets/math-tanks-{hero,player,enemy,boss,base,crate,tiles}.png`, `<= 120 KB` each, `<= 450 KB` total) with zero emoji placeholders. (`REQ-6`)
-- [x] **Task 3 — Pure Arena Physics, Field-as-Answer Combat Engine & Stage Maps:** Build zero-DOM `games/math-tanks/logic.js` (`MathTanksLogic`) with `15×11` stage maps, `14px` corner-snap physics, tile collision (`BRICK`/`STEEL`/`WATER`/`BUSH`/`BASE`), Hunt/Sweep wave resolution, 1st-wrong ricochet vs 2nd-wrong Heart rules, 4 Power-Up timers, and 2-hit Commander Tank boss wave; add `scripts/test-math-tanks.js`. (`REQ-1`, `REQ-2`, `REQ-4`, `REQ-5`, `REQ-9`)
-- [x] **Task 4 — Playable Math Tanks Canvas Game, Vector Geometry Glyphs & Unified Audio:** Add 6 procedural tank SFX cues to `shared/audio.js`; build `games/math-tanks/{index.html,style.css,game.js}` with `ArcadeShell.create()`, Variant B `1280×720` zero-scroll layout, procedural `28×28px` vector geometry glyphs, overhead badges, inline Coach Strip, `bgm-castle.mp3`/`bgm-boss.mp3` + `ChiptuneSequencer`, `🔊` + opt-in `Auto-Read`, and clean `rAF`/timer/`stopSpeech()` teardown. (`REQ-1`, `REQ-2`, `REQ-4`, `REQ-5`, `REQ-6`, `REQ-7`, `REQ-8`)
-- [x] **Task 5 — Hub Registration, Smart Review, Weakness Focus, Fast Track & Practice Drill:** Register `math_tanks` in `shared/profile.js` (`ALL_GAME_IDS`, `SMART_REVIEW_GAMES`, Daily Quests, `math_tanks` badge, `all_rounder` count `14 -> 15`, Parent Report label); add Math Hub card and `?grade=3|4|5` / Smart Review wiring in `index.html`; wire **Smart Review**, **Weakness Focus**, **Fast Track**, and end-screen **Practice Drill** in `games/math-tanks/game.js`. (`REQ-3`, `REQ-5`, `REQ-8`)
-- [x] **Task 6 — End-to-End Chromebook Verification (`1280×720`), `file://` Smoke Audit & Spec Sign-Off:** Run `node scripts/test-math-tanks.js`, `node scripts/validate-db.js`, and `node scripts/check-all.js`; verify `file://` and HTTP smoke flows at `1280×720`; mark spec headers `Done` and update `TASKS.md`. (`REQ-1`–`REQ-9`)
+- [ ] **Task 1 — Loop B Pure Combat Engine, Enemy Roster, Armory Blast Doors & 2-Phase Boss:** Refactor zero-DOM `games/math-tanks/logic.js` to `4` stages × `2` waves (`8` waves), Standard/Scout/Heavy enemies, `combat` → `armory_doors` (`0.25s` lock-in, `hunt` 1-door / `sweep` 2-door) → `wave_transition`, Stage 4 2-phase Commander Tank + mid-boss Armory Gate (**Armor-Piercing Overcharge**), Armory Base Steel + 1-wave Power-Ups + 3-streak Crates, Relaxed Patrol, and updated `scripts/test-math-tanks.js`. (`REQ-1`, `REQ-2`, `REQ-5`, `REQ-9`)
+- [ ] **Task 2 — Procedural Armory Blast Doors Renderer, HUD Phase Swap, Prompt Mapping & `tank_door_open` SFX:** Update `games/math-tanks/{index.html,style.css,game.js}` for text-free enemy tanks, procedural top-wall Armory Blast Doors (`28×28px` vector geometry glyphs, `0.25s` lock-in ring, `✓`/`✗`), `COMBAT` / `ARMORY DOORS` Mission Banner swap, runtime `SHOOT:` → `ENTER:` / `Shoot all` → `Drive into all` mapping, and add `tank_door_open` SFX to `shared/audio.js` + `scripts/test-audio.js`. (`REQ-3`, `REQ-4`, `REQ-6`, `REQ-7`)
+- [ ] **Task 3 — Smart Review, Relaxed Patrol & Direct Door-Only Practice Drill Wiring:** Wire full 8-wave **Smart Review** (`ArcadeShell.buildPacedQueue()`), **Weakness Focus**, **Fast Track**, and direct door-only end-screen **Practice Drill** (skip combat) with clean `rAF`/timer/`stopSpeech()` teardown. (`REQ-5`, `REQ-8`)
+- [ ] **Task 4 — End-to-End Chromebook (`1280×720`) Verification, `file://` Smoke Audit & Spec Sign-Off:** Run `node scripts/test-math-tanks.js`, `node scripts/validate-db.js`, and `node scripts/check-all.js`; verify `file://` and HTTP smoke flows at `1280×720`; mark spec headers `Done` and update `TASKS.md`. (`REQ-1`–`REQ-9`)
+
+---
+
+## Completed History — v1 Pilot (`FEN-113`, Shipped)
+
+- [x] Standards catalog (`3.OA.4`, `3.OA.5`, `4.OA.4`, `4.MD.5`, `4.G.2–3`, `5.G.3–4`), `math_geometry` 20th Skill Area, and `db/math-tanks-bank.js` (`FEN-114`)
+- [x] 7 transparent RGBA `.png` sprites (`assets/math-tanks-*.png`, `FEN-115`)
+- [x] Initial v1 Field-as-Answer engine, renderer, Hub registration, and verification (`FEN-116`–`FEN-119`)
