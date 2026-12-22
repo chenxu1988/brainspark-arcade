@@ -1374,6 +1374,225 @@ test('FEN-140: Direct door-only Practice Drill, Relaxed Patrol wiring, and full 
     }
 });
 
+test('Loop B Renderer, HUD Phase Swap, Prompt Mapping & Event Wiring (FEN-139)', () => {
+    const fs = require('fs');
+    const vm = require('vm');
+    const rootDir = path.join(__dirname, '..');
+    const html = fs.readFileSync(path.join(rootDir, 'games', 'math-tanks', 'index.html'), 'utf8');
+    const cssCode = fs.readFileSync(path.join(rootDir, 'games', 'math-tanks', 'style.css'), 'utf8');
+    const jsCode = fs.readFileSync(path.join(rootDir, 'games', 'math-tanks', 'game.js'), 'utf8');
+    const bankCode = fs.readFileSync(path.join(rootDir, 'db', 'math-tanks-bank.js'), 'utf8');
+
+    // HTML & CSS contract for Loop B
+    assert.ok(/id=["']hud-wave["'][^>]*>1\/8</.test(html), 'Initial HUD wave counter should show 1/8');
+    assert.ok(/id=["']end-waves["'][^>]*>0\/8</.test(html), 'Initial End screen waves should show 0/8');
+    assert.ok(/Armory Blast Doors/i.test(html), 'Start menu copy must describe Armory Blast Doors');
+    assert.ok(/\.phase-combat/.test(cssCode) && /\.phase-armory/.test(cssCode), 'style.css must define .phase-combat and .phase-armory banner states');
+
+    const elStore = new Map();
+    const makeClassList = () => {
+        const set = new Set();
+        return {
+            add: (...c) => c.forEach((x) => set.add(x)),
+            remove: (...c) => c.forEach((x) => set.delete(x)),
+            toggle: (c, force) => (force === undefined ? (set.has(c) ? set.delete(c) : set.add(c)) : (force ? set.add(c) : set.delete(c))),
+            contains: (c) => set.has(c)
+        };
+    };
+
+    const drawLog = { texts: [], arcs: 0, rects: 0 };
+    const mockCtx = {
+        clearRect() {}, fillRect() { drawLog.rects++; }, strokeRect() { drawLog.rects++; },
+        beginPath() {}, closePath() {}, moveTo() {}, lineTo() {},
+        arc() { drawLog.arcs++; }, quadraticCurveTo() {}, bezierCurveTo() {},
+        fill() {}, stroke() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+        drawImage() {},
+        fillText(txt) { drawLog.texts.push(String(txt)); },
+        strokeText(txt) { drawLog.texts.push(String(txt)); },
+        roundRect() {}, setLineDash() {},
+        measureText: () => ({ width: 20 })
+    };
+
+    const makeEl = (id) => ({
+        id,
+        value: id === 'grade-select' ? '4' : (id === 'topic-select' ? 'mixed' : 'arcade'),
+        textContent: '',
+        innerHTML: '',
+        style: {},
+        width: 720,
+        height: 528,
+        classList: makeClassList(),
+        listeners: {},
+        setAttribute() {},
+        appendChild() {},
+        addEventListener(ev, fn) { this.listeners[ev] = fn; },
+        getContext: () => mockCtx
+    });
+
+    const getEl = (id) => {
+        if (!elStore.has(id)) elStore.set(id, makeEl(id));
+        return elStore.get(id);
+    };
+
+    let shellConfig = null;
+    let rafCb = null;
+    const sfxLog = [];
+    const speechLog = [];
+    let bossAlerts = 0;
+
+    const sandbox = {
+        console, Math, Date, Number, String, Boolean, Array, Object, Set, Map, JSON,
+        Image: class { set src(v) {} },
+        requestAnimationFrame: (cb) => { rafCb = cb; return 99; },
+        cancelAnimationFrame: () => {},
+        setTimeout, clearTimeout,
+        document: {
+            getElementById: getEl,
+            createElement: (tag) => makeEl('dyn_' + tag),
+            addEventListener() {}
+        },
+        MathTanksLogic,
+        ArcadeDB: {},
+        ArcadeAudio: {
+            BaseSoundManager: class {
+                constructor(tracks) {
+                    this.tracks = tracks;
+                    this.bgmController = { setTrack() {}, start() {}, stop() {}, setDucking() {} };
+                    this.soundEnabled = true;
+                    this.bgmEnabled = true;
+                    this.voiceEnabled = true;
+                }
+                init() {}
+                armAutoStart() {}
+                playClick() {}
+                playAction(k) { sfxLog.push(k); }
+                playGameStart() {}
+                playBossAlert() { bossAlerts++; }
+                playVictory() {}
+                playDefeat() {}
+                playStreak() {}
+                speak(text) { speechLog.push(text); }
+                stopSpeech() {}
+            },
+            stopSpeech() {}
+        },
+        ArcadeProfile: {
+            getGradeParam: () => '4',
+            getPracticeParam: () => false,
+            getProfile: () => ({ settings: { soundEnabled: true, bgmEnabled: true }, games: {} }),
+            getSkillWeights: () => null,
+            isFastTrackActive: () => false,
+            recordSession: () => ({ starsEarned: 2 })
+        },
+        ArcadeShell: {
+            create(cfg) {
+                shellConfig = cfg;
+                return {
+                    getInitialGrade: () => '4',
+                    getState: () => 'PLAYING',
+                    start() {}, pause() {}, resume() {}, end() {}, returnToMenu() {},
+                    setTimeout, clearTimer: clearTimeout,
+                    requestAnimationFrame: (cb) => { rafCb = cb; return 99; },
+                    renderFarmRewardBar() {},
+                    updatePracticeBanner() {}
+                };
+            },
+            updateFastTrackHud() {}
+        }
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(bankCode, sandbox, { filename: 'db/math-tanks-bank.js' });
+    vm.runInNewContext(jsCode, sandbox, { filename: 'games/math-tanks/game.js' });
+
+    // 1. Prompt & Speech runtime mapping helpers
+    assert.strictEqual(typeof sandbox.MathTanksFormatPrompt, 'function', 'Expose MathTanksFormatPrompt');
+    assert.strictEqual(typeof sandbox.MathTanksFormatSpeech, 'function', 'Expose MathTanksFormatSpeech');
+    assert.strictEqual(sandbox.MathTanksFormatPrompt('SHOOT: EVEN NUMBERS'), 'ENTER: EVEN NUMBERS');
+    assert.strictEqual(sandbox.MathTanksFormatPrompt('SOLVE: ? × 6 = 42'), 'SOLVE: ? × 6 = 42');
+    assert.strictEqual(sandbox.MathTanksFormatSpeech('Shoot all prime numbers!'), 'Drive into all prime numbers!');
+    assert.strictEqual(sandbox.MathTanksFormatSpeech('Solve 6 times 4.'), 'Solve 6 times 4.');
+
+    // 2. Start mission -> Combat phase HUD & text-free enemies
+    drawLog.texts.length = 0;
+    shellConfig.onStart('4');
+    const banner = getEl('mission-banner');
+    const promptEl = getEl('mission-prompt');
+    assert.ok(banner.classList.contains('phase-combat'), 'Mission banner must have .phase-combat during combat');
+    assert.ok(/^COMBAT:\s*\d+\s+TANKS LEFT$/i.test(promptEl.textContent), `Expected COMBAT: N TANKS LEFT, got "${promptEl.textContent}"`);
+    assert.strictEqual(drawLog.texts.length, 0, `Combat phase must render 100% text-free enemy tanks, drew: ${drawLog.texts.join(', ')}`);
+
+    // 3. Test Armory Doors rendering + HUD phase swap + SFX via Practice Drill or exposed debug/step hook
+    // Trigger armory_doors phase by advancing through a frame where all combat enemies are cleared
+    assert.strictEqual(typeof sandbox.MathTanksDebugState, 'function', 'Expose MathTanksDebugState for renderer verification');
+    const st = sandbox.MathTanksDebugState();
+    const g = st.game;
+    // Open Armory Doors with a sweep wave
+    const sweepWave = {
+        key: 'mt:4:g4_primes:77',
+        grade: 4,
+        topic: 'number',
+        standard: '4.OA.4',
+        skillId: 'math_multiplication',
+        waveType: 'sweep',
+        prompt: 'SHOOT: PRIME NUMBERS',
+        speechText: 'Shoot all prime numbers!',
+        targetsNeeded: 2,
+        tanks: [
+            { label: '7', glyph: null, correct: true, explain: '7 is prime.' },
+            { label: '11', glyph: null, correct: true, explain: '11 is prime.' },
+            { label: '9', glyph: null, correct: false, explain: '9 = 3 × 3.' },
+            { label: '15', glyph: null, correct: false, explain: '15 = 3 × 5.' }
+        ]
+    };
+    MathTanksLogic.loadWave(g, sweepWave, { stageIndex: 0 });
+    // Kill all enemies except one, then shoot that one to emit tank_door_open + armory_doors_open
+    g.timers.spawnTelegraph = 0;
+    for (let i = 1; i < g.enemies.length; i++) g.enemies[i].alive = false;
+    g.enemies[0].x = g.player.x;
+    g.enemies[0].y = g.player.y - 40;
+    g.enemies[0].dir = 'down';
+    g.enemies[0].moveTimer = 5;
+    g.player.dir = 'up';
+    g.bullets.push({ x: g.enemies[0].x, y: g.enemies[0].y, dir: 'up', speed: 420 });
+
+    drawLog.texts.length = 0;
+    drawLog.arcs = 0;
+    sfxLog.length = 0;
+    speechLog.length = 0;
+    // Toggle Auto-Read ON (default is OFF per REQ-7)
+    getEl('auto-read-toggle').listeners.click();
+    assert.strictEqual(typeof rafCb, 'function');
+    rafCb(1000);
+
+    assert.strictEqual(g.phase, 'armory_doors');
+    assert.ok(sfxLog.includes('tank_door_open'), 'Opening Armory Doors must trigger tank_door_open SFX');
+    assert.ok(banner.classList.contains('phase-armory'), 'Mission banner must swap to .phase-armory');
+    assert.strictEqual(promptEl.textContent, 'ARMORY DOORS: ENTER: PRIME NUMBERS');
+    assert.strictEqual(getEl('targets-left').textContent, 'Targets Left: 2/2');
+    assert.ok(speechLog.some((s) => s.includes('Drive into all prime numbers!')), 'Auto-Read must map Shoot all -> Drive into all');
+    assert.ok(drawLog.texts.includes('7') && drawLog.texts.includes('11') && drawLog.texts.includes('9') && drawLog.texts.includes('15'), 'All 4 Armory Blast Door pills must render');
+
+    // Verify on-demand speak button also maps Shoot all -> Drive into all
+    speechLog.length = 0;
+    getEl('speak-btn').listeners.click();
+    assert.ok(speechLog.some((s) => s.includes('Drive into all prime numbers!')), 'Speak button must map Shoot all -> Drive into all');
+
+    // Verify lock-in progress ring, claimed ✓, shuttered ✗, and HUD Power-Up + Base Steel badges
+    g.armoryDoors[0].state = 'claimed';
+    g.armoryDoors[1].lockProgress = 0.6;
+    g.armoryDoors[2].state = 'shuttered';
+    g.activePowerUp = 'overcharge';
+    g.baseSteelActive = true;
+    drawLog.texts.length = 0;
+    drawLog.arcs = 0;
+    rafCb(1016);
+    assert.ok(drawLog.texts.includes('✓'), 'Claimed Armory Blast Door must render ✓');
+    assert.ok(drawLog.texts.includes('✗'), 'Shuttered Armory Blast Door must render ✗');
+    assert.ok(drawLog.arcs >= 1, 'Lock-in progress ring must draw arc when lockProgress > 0');
+    assert.ok(getEl('hud-powerup').textContent.includes('Overcharge'), 'HUD must display Overcharge power-up badge');
+    assert.ok(getEl('hud-powerup').textContent.includes('Steel'), 'HUD must display Base Steel indicator');
+});
+
 let passed = 0;
 for (const t of tests) {
     try {
