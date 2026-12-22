@@ -1036,8 +1036,342 @@ test('Adaptive flows: Smart Review buildPacedQueue, Weakness Focus, Fast Track, 
     shellConfig.onStart('4');
     assert.ok(skillWeightsCalled >= 1, 'Weakness Focus must call ArcadeProfile.getSkillWeights()');
     assert.ok(pacedQueueCall && pacedQueueCall.practiceMode === true, 'Smart Review must invoke ArcadeShell.buildPacedQueue with practiceMode: true');
+    assert.strictEqual(pacedQueueCall.count, MathTanksLogic.ARENA_CONSTANTS.totalWaves, 'Smart Review must build full 8-wave Loop B queue');
     assert.ok(Array.isArray(pacedQueueCall.missedItems) && pacedQueueCall.missedItems.length === 1 && pacedQueueCall.missedItems[0].key === 'mt:4:g4_factors:1042', 'Smart Review must reconstruct missed wave via MATH_TANKS_BANK.reconstruct(meta)');
     assert.strictEqual(fastTrackHudArg, true, 'Fast Track active skill on current wave must show #fast-track-hud-badge');
+});
+
+test('FEN-140: Direct door-only Practice Drill, Relaxed Patrol wiring, and full teardown invariants', () => {
+    const fs = require('fs');
+    const vm = require('vm');
+    const rootDir = path.join(__dirname, '..');
+    const jsCode = fs.readFileSync(path.join(rootDir, 'games', 'math-tanks', 'game.js'), 'utf8');
+    const bankCode = fs.readFileSync(path.join(rootDir, 'db', 'math-tanks-bank.js'), 'utf8');
+    const realLogic = require(logicPath);
+
+    function createGameHarness(opts) {
+        const cfg = opts || {};
+        const elStore = {};
+        const docListeners = {};
+        const makeClassList = () => {
+            const set = new Set();
+            return {
+                add: (...c) => c.forEach((x) => set.add(x)),
+                remove: (...c) => c.forEach((x) => set.delete(x)),
+                toggle: (c, force) => (force === undefined ? (set.has(c) ? set.delete(c) : set.add(c)) : (force ? set.add(c) : set.delete(c))),
+                contains: (c) => set.has(c)
+            };
+        };
+        const makeEl = (id) => {
+            if (!elStore[id]) {
+                elStore[id] = {
+                    id,
+                    value: id === 'grade-select' ? '4' : (id === 'topic-select' ? 'mixed' : (id === 'mode-select' ? (cfg.mode || 'arcade') : '')),
+                    textContent: '',
+                    innerHTML: '',
+                    listeners: {},
+                    classList: makeClassList(),
+                    setAttribute() {},
+                    appendChild() {},
+                    addEventListener(ev, fn) { this.listeners[ev] = fn; },
+                    getContext() {
+                        return {
+                            save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, closePath() {},
+                            moveTo() {}, lineTo() {}, arc() {}, bezierCurveTo() {}, rect() {}, roundRect() {},
+                            fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, fillText() {}, drawImage() {},
+                            setLineDash() {}
+                        };
+                    },
+                    width: 720,
+                    height: 528
+                };
+            }
+            return elStore[id];
+        };
+
+        const spy = {
+            createGameCalls: [],
+            loadWaveCalls: [],
+            recordSessionCalls: [],
+            clearMissedCalls: [],
+            fastTrackUpdates: [],
+            playGameStartCount: 0,
+            rafCallbacks: [],
+            rafCancelled: 0,
+            clearedTimers: [],
+            bgmStopped: 0,
+            speechStopped: 0,
+            togglePauseCalls: 0,
+            shellState: 'MENU',
+            shellConfig: null,
+            activeGame: null
+        };
+
+        let nextTimerId = 100;
+        const wrappedLogic = Object.assign({}, realLogic, {
+            createGame(options) {
+                spy.createGameCalls.push(options);
+                const g = realLogic.createGame(options);
+                spy.activeGame = g;
+                return g;
+            },
+            loadWave(game, waveData, loadOpts) {
+                spy.loadWaveCalls.push({ waveData, opts: loadOpts });
+                return realLogic.loadWave(game, waveData, loadOpts);
+            }
+        });
+
+        const sandbox = {
+            console, Math, Date, Number, String, Boolean, Array, Object, Set, Map, JSON,
+            Image: function () { return { _ready: false }; },
+            requestAnimationFrame: (cb) => {
+                spy.rafCallbacks.push(cb);
+                return spy.rafCallbacks.length;
+            },
+            cancelAnimationFrame: () => { spy.rafCancelled++; },
+            setTimeout, clearTimeout,
+            document: {
+                getElementById: (id) => makeEl(id),
+                createElement: () => makeEl('dyn_' + Math.random()),
+                addEventListener(ev, fn) { docListeners[ev] = fn; }
+            },
+            MathTanksLogic: wrappedLogic,
+            ArcadeAudio: {
+                BaseSoundManager: class {
+                    constructor(tracks) {
+                        this.tracks = tracks;
+                        this.bgmController = { setTrack() {}, start() {}, stop() { spy.bgmStopped++; }, setDucking() {} };
+                        this.soundEnabled = true;
+                        this.bgmEnabled = true;
+                        this.voiceEnabled = false;
+                    }
+                    init() {}
+                    armAutoStart() {}
+                    playClick() {}
+                    playAction() {}
+                    playGameStart() { spy.playGameStartCount++; }
+                    playBossAlert() {}
+                    playVictory() {}
+                    playDefeat() {}
+                    playStreak() {}
+                    speak() {}
+                    stopSpeech() { spy.speechStopped++; }
+                },
+                stopSpeech() { spy.speechStopped++; }
+            },
+            ArcadeProfile: {
+                getGradeParam: () => '4',
+                getPracticeParam: () => Boolean(cfg.practiceMode),
+                getProfile: () => ({ settings: { soundEnabled: true, bgmEnabled: true, weaknessFocus: false }, games: {} }),
+                getMissedItems: () => cfg.missedItems || [],
+                clearMissedItem: (gameId, key) => { spy.clearMissedCalls.push([gameId, key]); },
+                getSkillWeights: () => ({}),
+                isFastTrackActive: () => Boolean(cfg.fastTrack),
+                recordSession: (payload) => {
+                    spy.recordSessionCalls.push(payload);
+                    return { starsEarned: payload.completed && payload.attempts >= 4 ? 3 : 0 };
+                }
+            },
+            ArcadeShell: {
+                create(shellCfg) {
+                    spy.shellConfig = shellCfg;
+                    return {
+                        getInitialGrade: () => '4',
+                        getState: () => spy.shellState,
+                        start() {
+                            spy.shellState = 'PLAYING';
+                            if (shellCfg.onStart) shellCfg.onStart('4');
+                        },
+                        restart() {
+                            spy.shellState = 'PLAYING';
+                            if (shellCfg.onRestart) shellCfg.onRestart('4');
+                        },
+                        pause() {
+                            spy.shellState = 'PAUSED';
+                            if (shellCfg.onPause) shellCfg.onPause();
+                        },
+                        resume() {
+                            spy.shellState = 'PLAYING';
+                            if (shellCfg.onResume) shellCfg.onResume();
+                        },
+                        togglePause() {
+                            spy.togglePauseCalls++;
+                            if (spy.shellState === 'PLAYING') {
+                                spy.shellState = 'PAUSED';
+                                if (shellCfg.onPause) shellCfg.onPause();
+                            } else if (spy.shellState === 'PAUSED') {
+                                spy.shellState = 'PLAYING';
+                                if (shellCfg.onResume) shellCfg.onResume();
+                            }
+                        },
+                        end() { spy.shellState = 'ENDED'; },
+                        returnToMenu() {
+                            spy.shellState = 'MENU';
+                            if (shellCfg.onReturnToMenu) shellCfg.onReturnToMenu();
+                        },
+                        setTimeout() { return ++nextTimerId; },
+                        clearTimer(id) { spy.clearedTimers.push(id); },
+                        requestAnimationFrame: () => 1,
+                        renderFarmRewardBar() {},
+                        updatePracticeBanner() {}
+                    };
+                },
+                buildPacedQueue(qOpts) {
+                    return (qOpts.missedItems || []).concat(qOpts.freshItems || []).slice(0, qOpts.count);
+                },
+                updateFastTrackHud(show) {
+                    spy.fastTrackUpdates.push(show);
+                }
+            }
+        };
+        sandbox.window = sandbox;
+        vm.runInNewContext(bankCode, sandbox, { filename: 'db/math-tanks-bank.js' });
+        vm.runInNewContext(jsCode, sandbox, { filename: 'games/math-tanks/game.js' });
+
+        return { elStore, docListeners, spy };
+    }
+
+    // 1. Direct Door-Only Practice Drill: skips combat, single start, zero duplicate rewards/profile mutations
+    {
+        const { elStore, spy } = createGameHarness({ practiceMode: true, fastTrack: true });
+        spy.shellState = 'PLAYING';
+        spy.shellConfig.onStart('4');
+        const g = spy.activeGame;
+        // Simulate a run that ends with 1 missed item
+        g.stats.attempts = 4;
+        g.stats.correctShots = 3;
+        g.stats.missedItems.push({
+            item: 'SHOOT: FACTORS OF 24 — 6 / 8',
+            key: 'mt:4:g4_factors:1042',
+            answer: '6 / 8',
+            prompt: 'SHOOT: FACTORS OF 24',
+            meta: { grade: 4, generator: 'g4_factors', seed: 1042 }
+        });
+        g.status = 'wave_clear';
+        g.waveIndex = 7;
+        g.timers.waveAdvanceMs = 10;
+        // Step one frame to trigger victory -> end screen with Practice Drill button
+        spy.rafCallbacks[spy.rafCallbacks.length - 1](16);
+        assert.strictEqual(spy.recordSessionCalls.length, 1, 'Normal run completion records 1 session');
+        assert.strictEqual(elStore['practice-drill-btn'].classList.contains('hidden'), false, 'Practice Drill button visible when missedItems > 0');
+
+        // Click Practice Drill button
+        const startsBefore = spy.playGameStartCount;
+        const loadCountBefore = spy.loadWaveCalls.length;
+        elStore['practice-drill-btn'].listeners.click();
+        assert.strictEqual(spy.playGameStartCount, startsBefore + 1, 'Practice Drill must start mission exactly once (no double start)');
+        assert.strictEqual(spy.loadWaveCalls.length, loadCountBefore + 1, 'Practice Drill must load first drill wave once');
+        const drillLoad = spy.loadWaveCalls[spy.loadWaveCalls.length - 1];
+        assert.strictEqual(drillLoad.opts.practiceDrill, true, 'Practice Drill must pass { practiceDrill: true } to MathTanksLogic.loadWave');
+        assert.strictEqual(spy.activeGame.phase, 'armory_doors', 'Practice Drill must skip combat directly into armory_doors');
+        assert.strictEqual(spy.activeGame.enemies.length, 0, 'Practice Drill must spawn 0 combat enemies');
+        assert.strictEqual(spy.activeGame.armoryDoors.length, 4, 'Practice Drill must open 4 Armory Blast Doors immediately');
+        assert.strictEqual(spy.fastTrackUpdates[spy.fastTrackUpdates.length - 1], false, 'Practice Drill must hide Fast Track HUD badge');
+
+        // Complete the single drill wave -> Practice Drill summary with ZERO duplicate rewards or clearMissedItem calls
+        const drillGame = spy.activeGame;
+        drillGame.status = 'wave_clear';
+        drillGame.timers.waveAdvanceMs = 10;
+        const clearCallsBefore = spy.clearMissedCalls.length;
+        spy.rafCallbacks[spy.rafCallbacks.length - 1](32);
+        assert.strictEqual(spy.recordSessionCalls.length, 1, 'Practice Drill completion must NOT call recordSession (zero duplicate Stars/Coins/XP)');
+        assert.strictEqual(spy.clearMissedCalls.length, clearCallsBefore, 'Uncredited Practice Drill must NOT mutate missedLog');
+        assert.strictEqual(elStore['end-stars'].textContent, '+0 ⭐ (Drill)');
+    }
+
+    // 2. Relaxed Patrol mode wiring & victory credit
+    {
+        const { elStore, spy } = createGameHarness({ mode: 'relaxed' });
+        spy.shellState = 'PLAYING';
+        spy.shellConfig.onStart('4');
+        assert.strictEqual(spy.createGameCalls[0].mode, 'relaxed', 'Relaxed Patrol must pass mode: relaxed to createGame');
+        const g = spy.activeGame;
+        // Advance to Wave 8 (waveIndex 7) via ready_next_wave: must NOT be boss wave in relaxed mode
+        g.waveIndex = 6;
+        g.status = 'wave_clear';
+        g.timers.waveAdvanceMs = 10;
+        spy.rafCallbacks[spy.rafCallbacks.length - 1](16);
+        const w8Load = spy.loadWaveCalls[spy.loadWaveCalls.length - 1];
+        assert.strictEqual(w8Load.opts.isBossWave, false, 'Relaxed Patrol Wave 8 must not activate Commander Tank boss');
+        assert.strictEqual(w8Load.opts.stageIndex, 3, 'Wave 8 must map to Stage 4 (stageIndex 3)');
+
+        // Complete Wave 8 with valid attempts -> full credit & Relaxed Patrol subtitle
+        g.stats.attempts = 8;
+        g.stats.correctShots = 8;
+        g.status = 'wave_clear';
+        g.timers.waveAdvanceMs = 10;
+        spy.rafCallbacks[spy.rafCallbacks.length - 1](32);
+        assert.strictEqual(spy.recordSessionCalls.length, 1);
+        assert.strictEqual(spy.recordSessionCalls[0].completed, true);
+        assert.strictEqual(spy.recordSessionCalls[0].badgeId, 'math_tanks');
+        assert.ok(/Relaxed Patrol/i.test(elStore['end-subtitle'].textContent), 'Relaxed Patrol victory subtitle should reflect Relaxed Patrol');
+    }
+
+    // 3. Lifecycle & Teardown Invariants (onPause, onRestart, onReturnToMenu, P key)
+    {
+        const { docListeners, spy } = createGameHarness({ mode: 'arcade' });
+        spy.shellState = 'PLAYING';
+        spy.shellConfig.onStart('4');
+
+        // Trigger a Coach Strip timer via a real wrong-door lock-in event
+        const triggerCoach = (tsBase) => {
+            const g = spy.activeGame;
+            realLogic.loadWave(g, {
+                key: 'mt:4:coach_test:1',
+                grade: 4,
+                topic: 'number',
+                standard: '4.OA.4',
+                skillId: 'math_multiplication',
+                waveType: 'hunt',
+                prompt: 'SOLVE: 3 x 4',
+                targetsNeeded: 1,
+                tanks: [
+                    { label: '12', correct: true, explain: '3 x 4 = 12.' },
+                    { label: '9', correct: false, explain: 'Not 9.' },
+                    { label: '15', correct: false, explain: 'Not 15.' },
+                    { label: '8', correct: false, explain: 'Not 8.' }
+                ]
+            }, { skipCombat: true });
+            const wrongDoor = g.armoryDoors.find((d) => !d.correct);
+            g.player.x = wrongDoor.x;
+            g.player.y = wrongDoor.y;
+            for (let i = 1; i <= 8; i++) {
+                spy.rafCallbacks[spy.rafCallbacks.length - 1](tsBase + i * 45);
+            }
+        };
+
+        triggerCoach(100);
+
+        const clearedBeforePause = spy.clearedTimers.length;
+        const rafCancelledBeforePause = spy.rafCancelled;
+        const bgmStoppedBeforePause = spy.bgmStopped;
+        const speechStoppedBeforePause = spy.speechStopped;
+
+        // Press 'P' while PLAYING -> triggers pause + teardown
+        docListeners.keydown({ key: 'p', preventDefault() {} });
+        assert.strictEqual(spy.togglePauseCalls, 1, 'P key must toggle pause during PLAYING');
+        assert.ok(spy.rafCancelled > rafCancelledBeforePause, 'onPause must cancel rAF');
+        assert.ok(spy.clearedTimers.length > clearedBeforePause, 'onPause must clear Coach Strip timer');
+        assert.ok(spy.bgmStopped > bgmStoppedBeforePause, 'onPause must stop BGM');
+        assert.ok(spy.speechStopped > speechStoppedBeforePause, 'onPause must call stopSpeech()');
+
+        // Resume, trigger Coach Strip again, then onRestart -> clears timers & stops speech
+        spy.shellConfig.onResume();
+        triggerCoach(1000);
+        const clearedBeforeRestart = spy.clearedTimers.length;
+        const speechBeforeRestart = spy.speechStopped;
+        spy.shellConfig.onRestart();
+        assert.ok(spy.clearedTimers.length > clearedBeforeRestart, 'onRestart must clear Coach Strip timer');
+        assert.ok(spy.speechStopped > speechBeforeRestart, 'onRestart must call stopSpeech()');
+
+        // onReturnToMenu -> clears rAF, timers, BGM, speech
+        triggerCoach(2000);
+        const clearedBeforeMenu = spy.clearedTimers.length;
+        const rafBeforeMenu = spy.rafCancelled;
+        spy.shellConfig.onReturnToMenu();
+        assert.ok(spy.clearedTimers.length > clearedBeforeMenu, 'onReturnToMenu must clear Coach Strip timer');
+        assert.ok(spy.rafCancelled > rafBeforeMenu, 'onReturnToMenu must cancel rAF');
+    }
 });
 
 let passed = 0;

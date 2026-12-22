@@ -107,6 +107,7 @@
         sparks: [],
         coachTimerId: null,
         isPracticeDrill: false,
+        pendingPracticeDrill: false,
         drillWaves: [],
         lastMissedItems: []
     };
@@ -351,7 +352,7 @@
     const MATH_TANKS_SKILL_IDS = ['math_multiplication', 'math_logic_patterns', 'math_geometry', 'math_order_of_ops', 'math_place_value', 'math_area_perimeter'];
     const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 
-    function buildWaveList(grade, topic, isBossMode) {
+    function buildWaveList(grade, topic) {
         if (!Bank) return [];
         if (state.isPracticeDrill && state.lastMissedItems.length > 0) {
             const seenDrill = new Set();
@@ -412,17 +413,26 @@
             if (!list.includes(freshPool[i])) list.push(freshPool[i]);
         }
 
-        if (isBossMode) {
-            list.bossPhase2 = Bank.generateWave(grade, topic, baseSeed + 999, { waveIndex: C.totalWaves + 1, skillWeights: weights });
-        }
         return list;
     }
 
-    function updateCoachStrip(msg, kind) {
+    function clearCoachTimer() {
         if (state.coachTimerId) {
             shell.clearTimer(state.coachTimerId);
             state.coachTimerId = null;
         }
+    }
+
+    function resetKeys() {
+        state.keys.up = false;
+        state.keys.down = false;
+        state.keys.left = false;
+        state.keys.right = false;
+        state.keys.fire = false;
+    }
+
+    function updateCoachStrip(msg, kind) {
+        clearCoachTimer();
         els.coachStrip.classList.remove('good', 'warn');
         if (kind === 'good' || kind === 'warn') {
             els.coachStrip.classList.add(kind);
@@ -474,7 +484,7 @@
         Logic.loadWave(g, waveData, {
             stageIndex: stageIdx,
             isBossWave: isBoss,
-            bossPhase2Wave: isBoss ? state.waves.bossPhase2 : null
+            practiceDrill: state.isPracticeDrill
         });
 
         if (isBoss) {
@@ -485,8 +495,12 @@
         }
         if (sound.bgmEnabled) sound.bgmController.start();
 
-        if (window.ArcadeProfile && window.ArcadeProfile.isFastTrackActive && window.ArcadeShell.updateFastTrackHud) {
-            const ft = window.ArcadeProfile.isFastTrackActive(waveData.skillId, String(g.grade));
+        if (window.ArcadeShell.updateFastTrackHud) {
+            const ft = !state.isPracticeDrill
+                && window.ArcadeProfile
+                && window.ArcadeProfile.isFastTrackActive
+                ? window.ArcadeProfile.isFastTrackActive(waveData.skillId, String(g.grade))
+                : false;
             window.ArcadeShell.updateFastTrackHud(ft);
         }
 
@@ -498,6 +512,8 @@
 
     function finishGame(victory) {
         stopLoop();
+        clearCoachTimer();
+        resetKeys();
         sound.bgmController.stop();
         sound.stopSpeech();
         if (window.ArcadeShell.updateFastTrackHud) {
@@ -529,9 +545,11 @@
         const totalWavesForRun = state.isPracticeDrill && state.waves.length > 0 ? state.waves.length : C.totalWaves;
         els.endTitle.textContent = victory ? '🏆 MISSION COMPLETE!' : '🛡️ BASE BREACHED!';
         els.endSubtitle.textContent = state.isPracticeDrill
-            ? `Practice Drill complete (${totalWavesForRun} missed target waves)!`
+            ? `Practice Drill complete (${totalWavesForRun} missed Armory waves)!`
             : (victory
-                ? `Commander Tank defeated across all ${totalWavesForRun} waves!`
+                ? (g.mode === 'relaxed'
+                    ? `Relaxed Patrol complete across all ${totalWavesForRun} waves!`
+                    : `Commander Tank defeated across all ${totalWavesForRun} waves!`)
                 : `Defended ${g.waveIndex + 1} waves. Review missed targets and deploy again!`);
         els.endWaves.textContent = `${Math.min(totalWavesForRun, g.waveIndex + (victory ? 1 : 0))}/${totalWavesForRun}`;
         els.endAcc.textContent = `${summary.accuracy}%`;
@@ -560,6 +578,7 @@
     }
 
     function clearWaveIfClean() {
+        if (state.isPracticeDrill) return;
         const clearedWave = state.waves[state.game.waveIndex];
         if (practiceMissedMode && state.game.stats.wrongInWave === 0 && clearedWave && window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
             window.ArcadeProfile.clearMissedItem('math_tanks', clearedWave._missedKey || clearedWave.key);
@@ -880,13 +899,17 @@
     }
 
     function startMission(isDrill) {
+        stopLoop();
+        clearCoachTimer();
+        resetKeys();
+        sound.stopSpeech();
         state.isPracticeDrill = Boolean(isDrill);
         const grade = Number(els.gradeSelect.value) || 4;
         const topic = els.topicSelect.value || 'mixed';
         const mode = els.modeSelect.value === 'relaxed' ? 'relaxed' : 'arcade';
 
         state.game = Logic.createGame({ grade, mode });
-        state.waves = buildWaveList(grade, topic, mode === 'arcade');
+        state.waves = buildWaveList(grade, topic);
         state.sparks = [];
         sound.playGameStart('horn');
         loadCurrentWave();
@@ -896,15 +919,15 @@
 
     function returnToMenu() {
         stopLoop();
-        if (state.coachTimerId) {
-            shell.clearTimer(state.coachTimerId);
-            state.coachTimerId = null;
-        }
+        clearCoachTimer();
+        resetKeys();
         sound.bgmController.stop();
         sound.stopSpeech();
         if (window.ArcadeShell.updateFastTrackHud) {
             window.ArcadeShell.updateFastTrackHud(false);
         }
+        state.isPracticeDrill = false;
+        state.pendingPracticeDrill = false;
         state.game = null;
         updateBestBanner();
     }
@@ -939,10 +962,19 @@
             const s = shell.getState();
             return s === 'PLAYING' || s === 'PAUSED';
         },
-        onStart() { startMission(false); },
-        onRestart() { startMission(state.isPracticeDrill); },
+        onStart() {
+            const isDrill = state.pendingPracticeDrill;
+            state.pendingPracticeDrill = false;
+            startMission(isDrill);
+        },
+        onRestart() {
+            state.pendingPracticeDrill = false;
+            startMission(false);
+        },
         onPause() {
             stopLoop();
+            clearCoachTimer();
+            resetKeys();
             sound.bgmController.stop();
             sound.stopSpeech();
         },
@@ -1006,8 +1038,8 @@
     });
 
     els.practiceDrillBtn.addEventListener('click', () => {
+        state.pendingPracticeDrill = true;
         shell.start();
-        startMission(true);
     });
 
     if (practiceMissedMode && shell.updatePracticeBanner) {
