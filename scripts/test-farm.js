@@ -9,6 +9,7 @@ const rootDir = path.join(__dirname, '..');
 const catalogPath = path.join(rootDir, 'db', 'farm-catalog.js');
 const logicPath = path.join(rootDir, 'games', 'arcade-farm', 'logic.js');
 const routerPath = path.join(rootDir, 'games', 'arcade-farm', 'room-router.js');
+const viewsPath = path.join(rootDir, 'games', 'arcade-farm', 'views.js');
 const profilePath = path.join(rootDir, 'shared', 'profile.js');
 const shellPath = path.join(rootDir, 'shared', 'game-shell.js');
 
@@ -152,9 +153,14 @@ function loadFarmEnv(options = {}) {
         vm.runInContext(fs.readFileSync(routerPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/room-router.js' });
     }
     let mockDom = null;
-    if (options.loadShell) {
+    if (options.loadShell || options.loadViews) {
         mockDom = createMockDom();
         sandbox.document = mockDom.document;
+    }
+    if (options.loadViews) {
+        vm.runInContext(fs.readFileSync(viewsPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/views.js' });
+    }
+    if (options.loadShell) {
         vm.runInContext(fs.readFileSync(shellPath, 'utf8'), sandbox, { filename: 'shared/game-shell.js' });
     }
 
@@ -164,6 +170,7 @@ function loadFarmEnv(options = {}) {
         FARM_CATALOG: sandbox.ArcadeDB && sandbox.ArcadeDB.FARM_CATALOG,
         FarmLogic: sandbox.FarmLogic,
         ArcadeFarmRoomRouter: sandbox.ArcadeFarmRoomRouter,
+        ArcadeFarmViews: sandbox.ArcadeFarmViews,
         ArcadeShell: sandbox.ArcadeShell,
         mockDom,
         localStorage
@@ -1259,6 +1266,144 @@ test('Arcade Farm index.html static parity: Living Ranch single-screen stage, Ro
     assert.ok(/data-upg-tab=["']tools["']/.test(farmHtml), 'Farm Tools tab present in Upgrades modal');
     assert.ok(/id=["']yard-landmarks-a11y["']/.test(farmHtml), 'Accessible landmark controls container present');
     assert.ok(/src=["']\.\/room-router\.js["']/.test(farmHtml), 'room-router.js script included');
+});
+
+test('FARM-4 Storage Barn view-model seam: order-need aggregation, spare qty, Sell All guard, live tab counts, empty hints, auto-selection & stepper clamping', () => {
+    const { FARM_CATALOG, FarmLogic, ArcadeFarmViews } = loadFarmEnv({ loadLogic: true, loadViews: true });
+    assert.strictEqual(typeof ArcadeFarmViews.buildBarnViewModel, 'function', 'buildBarnViewModel must be exported on ArcadeFarmViews');
+
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.barn = { wheat: 7, carrot: 2, egg: 0 };
+    farm.orders = {
+        slots: [
+            { id: 'o1', isDailySpecial: false, items: [{ id: 'wheat', qty: 3 }], rewardCoins: 20, rewardXp: 10 },
+            { id: 'o2', isDailySpecial: true, items: [{ id: 'wheat', qty: 2 }, { id: 'carrot', qty: 4 }], rewardCoins: 50, rewardXp: 30 },
+            { id: 'o3', refreshReadyAt: T0 + 60000 }
+        ],
+        dailySpecialDate: '2026-12-21',
+        dailySpecialDone: false
+    };
+
+    // 1. Default filter='all', no prior selection -> auto-selects first item (wheat), aggregates wheat need across 2 orders (3+2=5)
+    const vm1 = ArcadeFarmViews.buildBarnViewModel(farm, { barnFilter: 'all', barnSelectedId: null, barnSellQty: 99 }, FARM_CATALOG);
+    assert.strictEqual(vm1.totalQty, 9);
+    assert.strictEqual(vm1.readyOrderCount, 1, 'o1 is fulfillable with 7 wheat');
+    assert.strictEqual(vm1.tabs.find((t) => t.key === 'all').count, 2);
+    assert.strictEqual(vm1.tabs.find((t) => t.key === 'crop').count, 2);
+    assert.strictEqual(vm1.tabs.find((t) => t.key === 'animal').count, 0);
+    assert.strictEqual(vm1.tabs.find((t) => t.key === 'crafted').count, 0);
+    assert.strictEqual(vm1.tabs.find((t) => t.key === 'feed').count, 0);
+    assert.strictEqual(vm1.selected.id, 'wheat');
+    assert.strictEqual(vm1.selected.orderNeed, 5, 'aggregates 3 + 2 wheat needed across active orders');
+    assert.strictEqual(vm1.selected.spareQty, 2, '7 owned - 5 needed = 2 spare');
+    assert.strictEqual(vm1.selected.isOrderProtected, true);
+    assert.strictEqual(vm1.sellQty, 7, 'stepper quantity clamped to max owned qty');
+    assert.strictEqual(vm1.sellPayout, 7 * FARM_CATALOG.ITEM_MAP.wheat.baseSell);
+
+    // 2. Preserves valid selection (carrot) and computes zero spare when owned < needed (2 < 4)
+    const vm2 = ArcadeFarmViews.buildBarnViewModel(farm, { barnFilter: 'crop', barnSelectedId: 'carrot', barnSellQty: 0 }, FARM_CATALOG);
+    assert.strictEqual(vm2.selected.id, 'carrot');
+    assert.strictEqual(vm2.selected.orderNeed, 4);
+    assert.strictEqual(vm2.selected.spareQty, 0);
+    assert.strictEqual(vm2.selected.isOrderProtected, true);
+    assert.strictEqual(vm2.sellQty, 1, 'stepper quantity clamped to min 1');
+
+    // 3. Empty category ('animal') returns null selected + progression unlock hint
+    const vm3 = ArcadeFarmViews.buildBarnViewModel(farm, { barnFilter: 'animal', barnSelectedId: 'wheat', barnSellQty: 1 }, FARM_CATALOG);
+    assert.strictEqual(vm3.items.length, 0);
+    assert.strictEqual(vm3.selected, null);
+    assert.ok(/Chicken Coop/i.test(vm3.emptyHint) && /Lv 2/i.test(vm3.emptyHint), 'empty animal category shows Chicken Coop Lv 2 unlock hint');
+
+    const vm4 = ArcadeFarmViews.buildBarnViewModel(farm, { barnFilter: 'feed', barnSelectedId: null, barnSellQty: 1 }, FARM_CATALOG);
+    assert.ok(/Feed Mill/i.test(vm4.emptyHint) && /Lv 2/i.test(vm4.emptyHint), 'empty feed category shows Feed Mill Lv 2 unlock hint');
+
+    const vm5 = ArcadeFarmViews.buildBarnViewModel(farm, { barnFilter: 'crafted', barnSelectedId: null, barnSellQty: 1 }, FARM_CATALOG);
+    assert.ok(/Dairy|Bakery|Workshop/i.test(vm5.emptyHint) && /Lv 4/i.test(vm5.emptyHint), 'empty crafted category shows Lv 4 workshop unlock hint');
+});
+
+test('FARM-4 renderRoomView DOM seam: Storage Barn Master-Detail, order-safe sell ledger, live tabs, and unified 4-archetype stage frame', () => {
+    const { FARM_CATALOG, FarmLogic, ArcadeFarmViews, mockDom } = loadFarmEnv({ loadLogic: true, loadViews: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.barn = { wheat: 7, carrot: 2 };
+    farm.orders = {
+        slots: [
+            { id: 'o1', isDailySpecial: false, items: [{ id: 'wheat', qty: 3 }], rewardCoins: 20, rewardXp: 10 },
+            { id: 'o2', isDailySpecial: true, items: [{ id: 'wheat', qty: 2 }, { id: 'carrot', qty: 4 }], rewardCoins: 50, rewardXp: 30 }
+        ],
+        dailySpecialDate: '2026-12-21',
+        dailySpecialDone: false
+    };
+
+    const makeEl = mockDom.makeEl;
+    const els = {
+        farmYardView: makeEl('section'),
+        roomView: makeEl('section'),
+        roomBg: makeEl('div'),
+        roomTitle: makeEl('h1'),
+        roomSubtitle: makeEl('span'),
+        roomHeaderExtra: makeEl('div'),
+        roomBody: makeEl('div')
+    };
+    els.roomView.contains = () => false;
+
+    const ui = {
+        activeRoom: FARM_CATALOG.ROOM_SCENES.storage_barn,
+        barnFilter: 'all',
+        barnSelectedId: 'wheat',
+        barnSellQty: 2
+    };
+    const ctx = {
+        farm,
+        currentStars: 20,
+        ui,
+        els,
+        CAT: FARM_CATALOG,
+        LOGIC: FarmLogic,
+        hasOpenModal: () => false
+    };
+
+    // 1. Storage Barn Master-Detail + order-safe sell controls + Order Ready shortcut + 12-slot minimum crate grid
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.strictEqual(els.roomView.getAttribute('data-room-archetype'), 'barn');
+    const headerHtml = els.roomHeaderExtra.innerHTML;
+    assert.ok(headerHtml.includes('All (2)'), 'header tabs show All (2)');
+    assert.ok(headerHtml.includes('Crops (2)'), 'header tabs show Crops (2)');
+    assert.ok(headerHtml.includes('Animals (0)') && headerHtml.includes('is-empty'), '0-count category tab is dimmed with is-empty');
+    assert.ok(headerHtml.includes('data-go-orders="1"') && /Order Ready/i.test(headerHtml), 'Order Ready -> Order Board shortcut surfaced when orders are fulfillable');
+
+    const bodyHtml = els.roomBody.innerHTML;
+    assert.ok(bodyHtml.includes('room-stage-frame'), 'Storage Barn wrapped in unified .room-stage-frame');
+    assert.ok(bodyHtml.includes('barn-master-detail'), 'Master-Detail layout container rendered');
+    const crateMatches = bodyHtml.match(/class="barn-crate(?:\s|")/g) || [];
+    assert.strictEqual(crateMatches.length, 12, 'minimum 4x3 = 12 crate slots rendered');
+    assert.ok(bodyHtml.includes('data-barn-select="wheat"'), 'filled crate button selectable');
+    assert.ok(bodyHtml.includes('×7'), 'chunky ×N quantity badge shown');
+    assert.ok(bodyHtml.includes('📋'), 'order-need pip 📋 shown on needed item');
+    assert.ok(bodyHtml.includes('Harvest crops to fill!'), 'dimmed empty slots include helpful prompt');
+    assert.ok(bodyHtml.includes('data-sell-step="-1"') && bodyHtml.includes('data-sell-step="1"'), 'stepper -/+ controls rendered');
+    assert.ok(bodyHtml.includes('Sell 2 (+10 🪙)'), 'primary sell button shows exact Farm Coins payout');
+    assert.ok(bodyHtml.includes('data-sell-item="wheat" data-sell-qty="2"') && /Sell Spare \(2\)/i.test(bodyHtml), 'Sell Spare (qty - K) quick button rendered');
+    assert.ok(bodyHtml.includes('is-order-guarded') && /Needed for Order/i.test(bodyHtml), 'Sell All styled as muted/amber guard with Needed for Order warning');
+    assert.ok(bodyHtml.includes('data-speak-fact=') && bodyHtml.includes('🔊'), 'inline Farm Almanac science fact with 🔊 read-aloud button');
+
+    // 2. Empty category renders unlock hint inside stage frame
+    ui.barnFilter = 'animal';
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.ok(/Chicken Coop/i.test(els.roomBody.innerHTML) && /Lv 2/i.test(els.roomBody.innerHTML), 'empty category displays Chicken Coop Lv 2 unlock hint');
+
+    // 3. Other 3 Room View archetypes also use unified .room-stage-frame and data-room-archetype
+    for (const [sceneId, expectedArchetype] of [
+        ['order_board', 'orders'],
+        ['pen_chicken', 'animal'],
+        ['ws_feed_mill', 'workshop']
+    ]) {
+        ui.activeRoom = FARM_CATALOG.ROOM_SCENES[sceneId];
+        ArcadeFarmViews.renderRoomView(ctx, T0);
+        assert.strictEqual(els.roomView.getAttribute('data-room-archetype'), expectedArchetype, `${sceneId} sets data-room-archetype`);
+        assert.ok(els.roomBody.innerHTML.includes('room-stage-frame'), `${sceneId} wraps content in .room-stage-frame`);
+    }
 });
 
 (async () => {

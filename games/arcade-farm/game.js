@@ -40,6 +40,8 @@
     const ui = {
         activeRoom: null,
         barnFilter: 'all',
+        barnSelectedId: null,
+        barnSellQty: 1,
         almanacFilter: 'all',
         quickSeedId: 'wheat',
         seedTargetPlotIdx: null,
@@ -641,9 +643,15 @@
     // Room View Header & Body Delegated Events (all 4 archetypes)
     if (els.roomHeaderExtra) {
         els.roomHeaderExtra.addEventListener('click', (e) => {
+            if (e.target.closest('[data-go-orders]')) {
+                roomRouter.openRoom('order_board');
+                return;
+            }
             const filterBtn = e.target.closest('[data-filter]');
             if (!filterBtn) return;
             ui.barnFilter = filterBtn.dataset.filter;
+            ui.barnSellQty = 1;
+            sound.stopSpeech();
             sound.playClick();
             VIEWS.renderRoomView(getCtx(), Date.now());
         });
@@ -774,6 +782,28 @@
             }
 
             // Storage Barn Room actions
+            const barnSelectBtn = e.target.closest('[data-barn-select]');
+            if (barnSelectBtn) {
+                const nextId = barnSelectBtn.dataset.barnSelect;
+                if (ui.barnSelectedId !== nextId) {
+                    ui.barnSelectedId = nextId;
+                    ui.barnSellQty = 1;
+                    sound.stopSpeech();
+                }
+                sound.playClick();
+                VIEWS.renderRoomView(getCtx(), nowMs);
+                return;
+            }
+            const stepBtn = e.target.closest('[data-sell-step]');
+            if (stepBtn) {
+                const delta = Number(stepBtn.dataset.sellStep) || 0;
+                const selId = ui.barnSelectedId;
+                const maxQty = selId && farm.barn ? Math.max(1, Number(farm.barn[selId]) || 1) : 1;
+                ui.barnSellQty = Math.min(maxQty, Math.max(1, (Number(ui.barnSellQty) || 1) + delta));
+                sound.playClick();
+                VIEWS.renderRoomView(getCtx(), nowMs);
+                return;
+            }
             const factBtn = e.target.closest('[data-fact-id]');
             if (factBtn) {
                 MODALS.showFactTooltip(getCtx(), factBtn.dataset.factId);
@@ -786,12 +816,15 @@
                 if (res.ok) {
                     commitFarm();
                     sound.playAction('coin');
+                    ui.barnSellQty = 1;
                     if (FX) {
                         FX.burstAtElement(sellBtn, 'sparkle', { count: 10 });
                         FX.floatAtElement(sellBtn, `+${res.coinsEarned} 🪙`, { color: '#fef08a' });
                         if (els.coinsPill) {
                             FX.flyToTarget(sellBtn, els.coinsPill, { iconSrc: VIEWS.assetUrl('icon-coin.png'), count: 2 });
                         }
+                    } else {
+                        spawnFloat(sellBtn, `+${res.coinsEarned} 🪙`, 'coin');
                     }
                     renderAll();
                 }
@@ -939,6 +972,29 @@
                 e.preventDefault();
                 const target = els.decorBody.querySelector(`[data-decor-slot="${nextSlot}"]`);
                 if (target) target.focus();
+            }
+            return;
+        }
+
+        if (!hasOpenModal() && ui.activeRoom && ui.activeRoom.archetype === 'barn' && active.dataset && active.dataset.barnSelect) {
+            const crates = Array.from(els.roomBody.querySelectorAll('[data-barn-select]'));
+            const curIdx = crates.indexOf(active);
+            if (curIdx !== -1) {
+                let nextIdx = null;
+                if (e.key === 'ArrowRight') nextIdx = (curIdx + 1) % crates.length;
+                else if (e.key === 'ArrowLeft') nextIdx = (curIdx - 1 + crates.length) % crates.length;
+                else if (e.key === 'ArrowDown') nextIdx = Math.min(crates.length - 1, curIdx + 4);
+                else if (e.key === 'ArrowUp') nextIdx = Math.max(0, curIdx - 4);
+                if (nextIdx !== null && nextIdx !== curIdx) {
+                    e.preventDefault();
+                    const nextCrate = crates[nextIdx];
+                    ui.barnSelectedId = nextCrate.dataset.barnSelect;
+                    ui.barnSellQty = 1;
+                    sound.stopSpeech();
+                    VIEWS.renderRoomView(getCtx(), Date.now());
+                    const restored = els.roomBody.querySelector(`[data-barn-select="${ui.barnSelectedId}"]`);
+                    if (restored) restored.focus({ preventScroll: true });
+                }
             }
             return;
         }

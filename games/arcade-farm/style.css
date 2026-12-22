@@ -275,7 +275,7 @@ html, body.farm-page {
     inset: 0;
     background-image: url('../../assets/farm/bg-valley.jpg');
     background-size: cover;
-    background-position: center;
+    background-position: center 82%;
     z-index: 0;
 }
 
@@ -2426,20 +2426,30 @@ html[data-graphics="performance"] .workshop-queue-item.active {
     z-index: 2;
     display: flex;
     align-items: center;
-    gap: 14px;
+    flex-wrap: wrap;
+    gap: 10px 14px;
     padding: 8px 14px;
-    border-radius: var(--farm-radius);
-    background: rgba(255, 250, 240, 0.92);
-    border: 2px solid var(--farm-border);
-    box-shadow: var(--farm-shadow);
+    border-radius: 14px;
+    background: linear-gradient(180deg, #8b5427 0%, #6d3e1a 55%, #5a3113 100%);
+    border: 3px solid #3f210b;
+    box-shadow: inset 0 2px 0 rgba(255, 228, 181, 0.28), inset 0 -2px 0 rgba(32, 16, 4, 0.45), 0 6px 18px rgba(32, 18, 6, 0.34);
 }
 
 .back-to-yard-btn {
     flex-shrink: 0;
-    background: linear-gradient(180deg, #fff8eb 0%, #f3dfc1 100%);
-    border: 2px solid var(--farm-wood);
-    color: var(--farm-wood-dark);
+    background: linear-gradient(180deg, #fff8e8 0%, #f1d9ad 100%);
+    border: 2px solid #4a280d;
+    color: #4a280d;
     font-weight: 700;
+    padding: 7px 13px;
+    border-radius: 10px;
+    box-shadow: 0 2px 0 rgba(36, 18, 5, 0.35);
+}
+
+.back-to-yard-btn:hover,
+.back-to-yard-btn:focus-visible {
+    background: #fef3c7;
+    border-color: #f59e0b;
 }
 
 .room-title-wrap {
@@ -2450,22 +2460,86 @@ html[data-graphics="performance"] .workshop-queue-item.active {
 
 .room-title {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
     line-height: 1.15;
-    color: var(--farm-wood-dark);
+    color: #fff8e8;
+    text-shadow: 0 1px 2px rgba(32, 16, 4, 0.55);
 }
 
 .room-subtitle {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 600;
-    color: var(--farm-muted);
+    color: #f6dfb8;
 }
 
 .room-header-extra {
     margin-left: auto;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+}
+
+.room-header .barn-filters {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+
+.room-header .barn-filter {
+    padding: 5px 10px;
+    border-radius: 9px;
+    border: 1.5px solid rgba(255, 232, 194, 0.38);
+    background: rgba(54, 28, 10, 0.52);
+    color: #fdf2dc;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s ease, transform 0.14s ease, border-color 0.14s ease;
+}
+
+.room-header .barn-filter:hover,
+.room-header .barn-filter:focus-visible {
+    background: rgba(96, 54, 22, 0.85);
+    border-color: #fbbf24;
+    outline: 2px solid #fbbf24;
+    outline-offset: 1px;
+}
+
+.room-header .barn-filter.active {
+    background: linear-gradient(180deg, #fff8e8 0%, #f5dfb4 100%);
+    color: #4a280d;
+    border-color: #f59e0b;
+    box-shadow: 0 2px 6px rgba(24, 12, 4, 0.28);
+}
+
+.room-header .barn-filter.is-empty:not(.active) {
+    opacity: 0.54;
+}
+
+.room-shortcut-btn {
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 2px solid #f59e0b;
+    background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+    color: #451a03;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(32, 18, 6, 0.32);
+    transition: transform 0.14s ease, filter 0.14s ease;
+    white-space: nowrap;
+}
+
+.room-shortcut-btn:hover,
+.room-shortcut-btn:focus-visible {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+    outline: 2px solid #fff8e8;
+    outline-offset: 1px;
 }
 
 .room-body {
@@ -2473,29 +2547,64 @@ html[data-graphics="performance"] .workshop-queue-item.active {
     z-index: 2;
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Shared 3-Part Anatomy: Centered Wood-and-Parchment Stage Frame */
+.room-stage-frame {
+    width: min(94%, 1120px);
+    max-height: 100%;
+    height: min(100%, 520px);
+    padding: 14px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(133, 81, 38, 0.94) 0%, rgba(102, 59, 25, 0.95) 100%);
+    border: 3px solid #4a280d;
+    box-shadow: inset 0 2px 0 rgba(255, 228, 181, 0.24), 0 14px 32px rgba(28, 16, 6, 0.42);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.room-stage-frame.room-stage-centered {
+    width: min(90%, 600px);
+    height: auto;
+    padding: 16px;
+}
+
+.room-stage-frame.room-stage-orders {
+    width: min(74%, 820px);
+    height: 100%;
+    padding: 12px 16px;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    overflow-y: auto;
 }
 
 .room-two-col {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-    gap: 16px;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 14px;
     height: 100%;
     min-height: 0;
 }
 
 .room-card {
-    background: rgba(255, 251, 242, 0.93);
-    border: 2px solid var(--farm-border);
-    border-radius: var(--farm-radius);
+    background: linear-gradient(180deg, #fffaf0 0%, #fff4dc 100%);
+    border: 2px solid #c9a673;
+    border-radius: 14px;
     padding: 16px;
-    box-shadow: var(--farm-shadow);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 4px 12px rgba(45, 32, 16, 0.16);
     display: flex;
     flex-direction: column;
     gap: 12px;
     overflow-y: auto;
+    min-height: 0;
 }
 
 .room-card h2,
@@ -2506,13 +2615,13 @@ html[data-graphics="performance"] .workshop-queue-item.active {
 
 .room-locked-card {
     margin: auto;
-    max-width: 520px;
+    max-width: 540px;
     width: 100%;
-    background: rgba(255, 251, 242, 0.95);
-    border: 2px solid var(--farm-border);
-    border-radius: 18px;
-    padding: 22px 24px;
-    box-shadow: var(--farm-shadow);
+    background: linear-gradient(180deg, #fffaf0 0%, #fff3d9 100%);
+    border: 2px solid #c9a673;
+    border-radius: 14px;
+    padding: 20px 24px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2627,31 +2736,458 @@ html[data-graphics="performance"] .workshop-queue-item.active {
     flex-shrink: 0;
 }
 
-.room-barn-grid {
+/* ---- Storage Barn Icon-First Master-Detail Layout (FARM-4) ---- */
+.barn-empty-card {
+    align-items: center;
+    text-align: center;
+    padding: 26px 24px;
+}
+
+.barn-empty-hint {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--farm-wood-dark);
+    line-height: 1.45;
+}
+
+.barn-master-detail {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 14px;
+    height: 100%;
+    min-height: 0;
+}
+
+.barn-crate-panel {
+    background: linear-gradient(180deg, #fff8e8 0%, #f6e7c8 100%);
+    border: 2px solid #c9a673;
+    border-radius: 14px;
+    padding: 12px;
+    overflow-y: auto;
+    min-height: 0;
+    box-shadow: inset 0 2px 6px rgba(88, 50, 20, 0.1);
+}
+
+.barn-crate-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
     align-content: start;
 }
 
-.room-barn-card {
-    background: rgba(255, 251, 242, 0.94);
-    border: 2px solid var(--farm-border);
+.barn-crate {
+    position: relative;
+    min-height: 112px;
+    padding: 10px 8px 8px;
     border-radius: 12px;
-    padding: 10px 12px;
-    box-shadow: 0 3px 10px rgba(45, 32, 16, 0.1);
+    border: 2px solid #b98b54;
+    background: linear-gradient(180deg, #fffdf6 0%, #f7e6c4 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 0 #9f703d;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--farm-wood-dark);
+    transition: transform 0.13s ease, border-color 0.13s ease, box-shadow 0.13s ease;
+}
+
+.barn-crate:hover:not(.barn-crate-empty),
+.barn-crate:focus-visible:not(.barn-crate-empty) {
+    transform: translateY(-2px);
+    border-color: #d97706;
+    outline: 2px solid #f59e0b;
+    outline-offset: 1px;
+}
+
+.barn-crate.is-selected {
+    border-color: #d97706;
+    background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45), 0 4px 10px rgba(88, 50, 20, 0.22);
+}
+
+.barn-crate-img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 4px rgba(45, 28, 10, 0.2));
+}
+
+.barn-crate-name {
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.barn-qty-badge {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #583214;
+    color: #fff8e8;
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.15;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.barn-order-pip {
+    position: absolute;
+    top: 5px;
+    left: 6px;
+    padding: 1px 5px;
+    border-radius: 8px;
+    background: #fef3c7;
+    border: 1.5px solid #d97706;
+    font-size: 0.74rem;
+    line-height: 1.1;
+    box-shadow: 0 1px 3px rgba(64, 34, 8, 0.2);
+}
+
+.barn-crate-empty {
+    border-style: dashed;
+    border-color: rgba(154, 110, 62, 0.42);
+    background: rgba(240, 224, 192, 0.48);
+    box-shadow: none;
+    cursor: default;
+    opacity: 0.65;
+}
+
+.barn-crate-empty-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #8a6439;
+    text-align: center;
+    padding: 0 4px;
+}
+
+.barn-detail-ledger {
+    background: linear-gradient(180deg, #fffaf0 0%, #fff3d8 100%);
+    border: 2px solid #c9a673;
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    overflow-y: auto;
+    min-height: 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 12px rgba(45, 32, 16, 0.16);
+}
+
+.barn-ledger-hero {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1.5px dashed #d8be92;
+}
+
+.barn-ledger-img {
+    width: 68px;
+    height: 68px;
+    object-fit: contain;
+    flex-shrink: 0;
+    padding: 6px;
+    border-radius: 12px;
+    background: #fffdf7;
+    border: 2px solid #e2c89c;
+    filter: drop-shadow(0 3px 4px rgba(45, 28, 10, 0.16));
+}
+
+.barn-ledger-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.barn-ledger-meta h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--farm-wood-dark);
+}
+
+.barn-ledger-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.barn-stat-pill {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #fef3c7;
+    border: 1px solid #e2c282;
+    font-size: 0.76rem;
+    color: #6b3e17;
+}
+
+.barn-order-status {
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.barn-order-status.is-needed {
+    background: #fef3c7;
+    border: 1.5px solid #d97706;
+    color: #92400e;
+}
+
+.barn-order-status.is-clear {
+    background: #ecfdf5;
+    border: 1.5px solid #6ee7b7;
+    color: #065f46;
+}
+
+.barn-order-sub {
+    font-size: 0.74rem;
+    font-weight: 600;
+    opacity: 0.92;
+}
+
+.barn-sell-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.barn-stepper-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.barn-step-btn {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    border: 2px solid var(--farm-wood);
+    background: linear-gradient(180deg, #fffdf6 0%, #f3dfc1 100%);
+    color: var(--farm-wood-dark);
+    font-family: inherit;
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.barn-step-btn:hover:not(:disabled),
+.barn-step-btn:focus-visible:not(:disabled) {
+    background: #fde68a;
+    border-color: #d97706;
+    outline: 2px solid #f59e0b;
+    outline-offset: 1px;
+}
+
+.barn-step-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.barn-step-qty {
+    min-width: 34px;
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--farm-wood-dark);
+}
+
+.barn-sell-primary {
+    flex: 1;
+    min-height: 38px;
+    font-size: 0.88rem;
+}
+
+.barn-quick-sell-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.barn-spare-btn,
+.barn-sell-all-btn {
+    width: 100%;
+    min-height: 36px;
+    font-size: 0.82rem;
+}
+
+.barn-sell-all-guard.is-order-guarded {
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1.5px dashed #d97706;
+    background: #fffbeb;
+    color: #92400e;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.barn-sell-all-guard.is-order-guarded:hover,
+.barn-sell-all-guard.is-order-guarded:focus-visible {
+    background: #fef3c7;
+    border-style: solid;
+    outline: 2px solid #d97706;
+    outline-offset: 1px;
+}
+
+.barn-ledger-fact {
+    margin-top: auto;
+    padding: 10px 11px;
+    border-radius: 12px;
+    background: #f0fdf4;
+    border: 1.5px solid #86efac;
+    color: #14532d;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.barn-ledger-fact-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: #166534;
+}
+
+.barn-ledger-fact p {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.4;
 }
 
 .room-orders-grid {
+    width: 100%;
+    min-height: 100%;
+    margin: 0 auto;
+    padding: 20px 14px 16px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-    gap: 14px;
-    align-content: start;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 310px));
+    justify-content: center;
+    align-content: center;
+    gap: 24px 26px;
 }
 
 .room-order-card {
-    background: rgba(255, 251, 242, 0.95);
-    box-shadow: var(--farm-shadow);
+    position: relative;
+    min-height: 200px;
+    padding: 26px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    border-radius: 4px 4px 12px 4px;
+    border: 1.5px solid #e4d39b;
+    background: linear-gradient(180deg, #fffef2 0%, #fef6cc 100%);
+    box-shadow: 0 10px 22px rgba(42, 24, 8, 0.34), 0 2px 5px rgba(42, 24, 8, 0.22);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.room-order-card:nth-child(odd) {
+    transform: rotate(-1.5deg);
+}
+
+.room-order-card:nth-child(even) {
+    transform: rotate(1.3deg);
+}
+
+.room-order-card:nth-child(3n) {
+    transform: rotate(-0.7deg);
+}
+
+.room-order-card:hover,
+.room-order-card:focus-within {
+    transform: rotate(0deg) translateY(-3px);
+    box-shadow: 0 14px 28px rgba(42, 24, 8, 0.4), 0 4px 8px rgba(42, 24, 8, 0.24);
+    z-index: 2;
+}
+
+.room-order-card::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fca5a5 0%, #dc2626 52%, #7f1d1d 100%);
+    box-shadow: 0 3px 5px rgba(24, 12, 4, 0.45);
+}
+
+.room-order-card.special {
+    border-color: #d97706;
+    background: linear-gradient(180deg, #fff9cc 0%, #fde68a 100%);
+}
+
+.room-order-card.special::before {
+    background: radial-gradient(circle at 35% 30%, #fef9c3 0%, #f59e0b 55%, #92400e 100%);
+}
+
+.room-order-card.cooling {
+    border-color: #cbd5e1;
+    background: linear-gradient(180deg, #f8f5ec 0%, #ebe3d0 100%);
+    justify-content: center;
+    text-align: center;
+}
+
+.room-order-card.cooling::before {
+    background: radial-gradient(circle at 35% 30%, #cbd5e1 0%, #64748b 55%, #334155 100%);
+}
+
+.room-order-card .order-items {
+    flex: 1;
+    align-content: flex-start;
+    gap: 8px;
+}
+
+@media (max-width: 960px) {
+    .barn-master-detail {
+        grid-template-columns: 1fr;
+    }
+    .barn-crate-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .barn-crate,
+    .room-shortcut-btn,
+    .room-order-card,
+    .room-order-card:nth-child(odd),
+    .room-order-card:nth-child(even),
+    .room-order-card:nth-child(3n),
+    .room-order-card:hover,
+    .room-order-card:focus-within {
+        transform: none;
+        transition: none;
+    }
 }
 
 .almanac-modal {

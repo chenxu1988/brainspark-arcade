@@ -157,3 +157,21 @@ Resolved using recommended options for remaining post-review cleanup and merge-g
 4. **Live `1280×720` Chromebook Smoke Verification (Manual Pre-Merge Gate):** Keep `PLAT-1` zero-build discipline (no Playwright/Puppeteer npm dependencies). Gate the `feat/FEN-103-arcade-farm` → `master` merge on a short manual `1280×720` `file://` smoke check (Hub Coin pill + Farm Strip, zero scrollbars in Split Ranch Workbench, transparent sprites, 1-click plant/water/harvest, Neighbor chore, and clean `🏠 Hub` / `Esc` teardown).
 5. **Glossary & ADR Coverage (`GLOSSARY.md`, ADR `0006`):** All 11 canonical **Arcade Farm** terms are already present in `GLOSSARY.md` (internal constant deduplication is an implementation detail and stays out of `GLOSSARY.md`); recorded [ADR 0006](../../docs/adr/0006-arcade-farm-profile-boundary-and-hybrid-sync.md) for the storage boundary and hybrid sync trade-off.
 6. **Branch Integration Boundary:** Keep `FARM-2` scoped as a standalone `P2` cleanup commit on `feat/FEN-103-arcade-farm`, and merge `feat/FEN-103-arcade-farm` into `master` only after `FARM-2` (optional) and the manual `1280×720` smoke check, preserving uncommitted `MATH-1` spec files on `master`.
+
+## Room View UI & Storage Barn UX Overhaul (`FARM-4` — Grill-with-Docs Decisions)
+
+Agreed design for upgrading **Room Views** (`games/arcade-farm/views.js`, `games/arcade-farm/game.js`, `games/arcade-farm/style.css`) after reviewing the initial **Storage Barn** layout:
+
+1. **Shared Room View Visual System:** Apply one cohesive warm wood-and-parchment ranch theme (parchment `#fff8e8` panels, wood-grain borders, recessed wooden header plaque, chunky Grade 3–5 hit targets) across all 4 **Room View** archetypes (**Storage Barn**, **Order Board**, **Animal Pens**, **Workshops**), while keeping the outer Hub HUD on **Daylight Theme**.
+2. **Consistent 3-Part Room View Anatomy:**
+   - **Header Plaque:** Compact wooden bar (`← Back to Farm Yard`, Room Title, summary stat, and category tabs where applicable).
+   - **Centered Stage Frame:** Anchored wood-and-parchment board aligned to the room's focal wall so the illustrated room art breathes around the frame rather than clashing with floating top-left cards.
+   - **Contextual Cross-Room Shortcut:** In **Storage Barn**, surface an `Order Ready → Visit Order Board` button whenever stored items can fulfill an active **Order Board** slot.
+3. **Storage Barn Icon-First Master-Detail Layout (`1280×720`):**
+   - **Left — Visual Crate Grid:** 4-column illustrated crate grid with a minimum of 12 slots (`4×3`, showing dimmed empty wooden slots with `"Harvest crops to fill!"` at low item counts and internal scrolling past 12 distinct items). Each filled tile displays a large item icon, chunky `×N` badge, and a `📋` pip when needed by an active **Order Board** slot.
+   - **Right — Selected Item Sell & Info Ledger (`~360px`):** Always visible (auto-selecting the first item in the active filter, preserved across 1-second ticker refreshes with keyboard focus restoration). Shows large item art, unit sell value, active **Order Board** need status, inline **Farm Almanac** science fact with an optional `🔊` read-aloud button (using **Audio Ducking** and `stopSpeech()` teardown), and sell controls.
+4. **Order-Safe Sell Controls & Feedback:**
+   - Provide a `- [ qty ] +` stepper paired with `Sell N (+X 🪙)` showing exact **Farm Coins** payout.
+   - When an active **Order Board** slot needs `K` of the selected item and the player holds `qty > K`, offer a safe `Sell Spare (qty - K)` quick button; style `Sell All` as muted/amber with a `Needed for Order` warning instead of a bright green primary CTA.
+   - Trigger instant non-blocking `+N 🪙` floating feedback and coin SFX on sell (no blocking confirmation modals).
+5. **Filter Tabs with Live Counts & Progression Hints:** Display live item counts on **Storage Barn** category tabs (`All (N)`, `Crops (N)`, `Animals (N)`, `Crafted (N)`, `Feed (N)`), visually dim `0`-count tabs, and display a concise unlock hint when clicking an empty category (e.g., `"Unlock Chicken Coop at Farm Lv 2 to store animal goods"`).

@@ -290,21 +290,23 @@
             const affordable = isStar ? currentStars >= spec.starCost : farm.coins >= spec.coinCost;
             const priceText = isStar ? `${spec.starCost} ⭐` : `${spec.coinCost} Farm Coins`;
             els.roomBody.innerHTML = `
-                <div class="room-locked-card">
-                    <img src="${assetUrl(spec.idleSprite)}" alt="${escapeHtml(spec.name)}" class="room-locked-sprite">
-                    <h2>Build ${escapeHtml(spec.name)}</h2>
-                    <p class="room-locked-desc">Unlocks at <strong>Farm Level ${spec.unlockLv}</strong> · Cost: <strong>${escapeHtml(priceText)}</strong></p>
-                    <p class="room-locked-note">Raises ${escapeHtml(spec.animalName)}s that produce <strong>${escapeHtml(spec.productName)}</strong> every ${formatDuration(spec.cycleMs)}.</p>
-                    <button type="button" class="${isStar ? 'btn-star-farm' : 'btn-primary-farm'} room-big-btn"
-                            data-buy-pen="${spec.id}" ${lvOk && affordable ? '' : 'disabled'}>
-                        Build ${escapeHtml(spec.name)} (${escapeHtml(priceText)})
-                    </button>
-                    ${spec.fact ? `
-                        <div class="room-fact-card compact">
-                            <p><strong>California Science Note:</strong> ${escapeHtml(spec.fact)}</p>
-                            <button type="button" class="btn-secondary-farm fact-speak-btn" data-speak-fact="${escapeHtml(`${spec.name}. ${spec.fact}`)}" aria-label="Read ${escapeHtml(spec.name)} science note aloud">🔊</button>
-                        </div>
-                    ` : ''}
+                <div class="room-stage-frame room-stage-animal room-stage-centered">
+                    <div class="room-locked-card">
+                        <img src="${assetUrl(spec.idleSprite)}" alt="${escapeHtml(spec.name)}" class="room-locked-sprite">
+                        <h2>Build ${escapeHtml(spec.name)}</h2>
+                        <p class="room-locked-desc">Unlocks at <strong>Farm Level ${spec.unlockLv}</strong> · Cost: <strong>${escapeHtml(priceText)}</strong></p>
+                        <p class="room-locked-note">Raises ${escapeHtml(spec.animalName)}s that produce <strong>${escapeHtml(spec.productName)}</strong> every ${formatDuration(spec.cycleMs)}.</p>
+                        <button type="button" class="${isStar ? 'btn-star-farm' : 'btn-primary-farm'} room-big-btn"
+                                data-buy-pen="${spec.id}" ${lvOk && affordable ? '' : 'disabled'}>
+                            Build ${escapeHtml(spec.name)} (${escapeHtml(priceText)})
+                        </button>
+                        ${spec.fact ? `
+                            <div class="room-fact-card compact">
+                                <p><strong>California Science Note:</strong> ${escapeHtml(spec.fact)}</p>
+                                <button type="button" class="btn-secondary-farm fact-speak-btn" data-speak-fact="${escapeHtml(`${spec.name}. ${spec.fact}`)}" aria-label="Read ${escapeHtml(spec.name)} science note aloud">🔊</button>
+                            </div>
+                        ` : ''}
+                    </div>
                 </div>
             `;
             return;
@@ -360,36 +362,38 @@
         }
 
         els.roomBody.innerHTML = `
-            <div class="room-two-col">
-                <div class="room-card room-pen-main">
-                    <div class="room-pen-hero">
-                        <img src="${assetUrl(isReady ? spec.readySprite : spec.idleSprite)}" alt="${escapeHtml(spec.name)}" class="room-pen-sprite">
-                        <div>
-                            <h2>${escapeHtml(spec.name)}</h2>
-                            <p class="room-meta-line">Capacity: <strong>${pen.count} / ${spec.maxCount} ${escapeHtml(spec.animalName)}s</strong></p>
-                            <p class="room-meta-line">Cycle: ${formatDuration(spec.cycleMs)} · Sells ${spec.productSell} Farm Coins each</p>
+            <div class="room-stage-frame room-stage-animal">
+                <div class="room-two-col">
+                    <div class="room-card room-pen-main">
+                        <div class="room-pen-hero">
+                            <img src="${assetUrl(isReady ? spec.readySprite : spec.idleSprite)}" alt="${escapeHtml(spec.name)}" class="room-pen-sprite">
+                            <div>
+                                <h2>${escapeHtml(spec.name)}</h2>
+                                <p class="room-meta-line">Capacity: <strong>${pen.count} / ${spec.maxCount} ${escapeHtml(spec.animalName)}s</strong></p>
+                                <p class="room-meta-line">Cycle: ${formatDuration(spec.cycleMs)} · Sells ${spec.productSell} Farm Coins each</p>
+                            </div>
                         </div>
+                        <div class="room-primary-actions">${primaryActionHtml}</div>
+                        ${pen.count < spec.maxCount ? `
+                            <div class="room-upgrade-strip">
+                                <span>Expand herd for more ${escapeHtml(spec.productName)} per feeding:</span>
+                                <button type="button" class="btn-primary-farm" data-pen-add="${spec.id}" ${canAddAnimal ? '' : 'disabled'}>
+                                    + Add ${escapeHtml(spec.animalName)} (${spec.extraAnimalCoinCost} Farm Coins)
+                                </button>
+                            </div>
+                        ` : '<div class="room-upgrade-strip"><span>Maximum herd capacity reached!</span></div>'}
                     </div>
-                    <div class="room-primary-actions">${primaryActionHtml}</div>
-                    ${pen.count < spec.maxCount ? `
-                        <div class="room-upgrade-strip">
-                            <span>Expand herd for more ${escapeHtml(spec.productName)} per feeding:</span>
-                            <button type="button" class="btn-primary-farm" data-pen-add="${spec.id}" ${canAddAnimal ? '' : 'disabled'}>
-                                + Add ${escapeHtml(spec.animalName)} (${spec.extraAnimalCoinCost} Farm Coins)
-                            </button>
-                        </div>
-                    ` : '<div class="room-upgrade-strip"><span>Maximum herd capacity reached!</span></div>'}
-                </div>
 
-                <div class="room-card room-side-card">
-                    <h3>California Science Note</h3>
-                    <div class="room-fact-card">
-                        <img src="${assetUrl(spec.productSprite)}" alt="${escapeHtml(spec.productName)}" class="room-fact-img">
-                        <p>${escapeHtml(spec.fact)}</p>
+                    <div class="room-card room-side-card">
+                        <h3>California Science Note</h3>
+                        <div class="room-fact-card">
+                            <img src="${assetUrl(spec.productSprite)}" alt="${escapeHtml(spec.productName)}" class="room-fact-img">
+                            <p>${escapeHtml(spec.fact)}</p>
+                        </div>
+                        <button type="button" class="btn-secondary-farm" data-speak-fact="${escapeHtml(`${spec.name}. ${spec.fact}`)}">
+                            🔊 Listen to Science Fact
+                        </button>
                     </div>
-                    <button type="button" class="btn-secondary-farm" data-speak-fact="${escapeHtml(`${spec.name}. ${spec.fact}`)}">
-                        🔊 Listen to Science Fact
-                    </button>
                 </div>
             </div>
         `;
@@ -408,13 +412,15 @@
             const canLevel = farm.level >= spec.unlockLv;
             const canAfford = farm.coins >= spec.coinCost;
             els.roomBody.innerHTML = `
-                <div class="room-locked-card">
-                    <img src="${assetUrl(spec.sprite)}" alt="${escapeHtml(spec.name)}" class="room-locked-sprite">
-                    <h2>Build ${escapeHtml(spec.name)}</h2>
-                    <p class="room-locked-desc">Unlocks at <strong>Farm Level ${spec.unlockLv}</strong> · Cost: <strong>${spec.coinCost} Farm Coins</strong></p>
-                    <button type="button" class="btn-primary-farm room-big-btn" data-buy-ws="${spec.id}" ${canLevel && canAfford ? '' : 'disabled'}>
-                        Build ${escapeHtml(spec.name)} (${spec.coinCost} Farm Coins)
-                    </button>
+                <div class="room-stage-frame room-stage-workshop room-stage-centered">
+                    <div class="room-locked-card">
+                        <img src="${assetUrl(spec.sprite)}" alt="${escapeHtml(spec.name)}" class="room-locked-sprite">
+                        <h2>Build ${escapeHtml(spec.name)}</h2>
+                        <p class="room-locked-desc">Unlocks at <strong>Farm Level ${spec.unlockLv}</strong> · Cost: <strong>${spec.coinCost} Farm Coins</strong></p>
+                        <button type="button" class="btn-primary-farm room-big-btn" data-buy-ws="${spec.id}" ${canLevel && canAfford ? '' : 'disabled'}>
+                            Build ${escapeHtml(spec.name)} (${spec.coinCost} Farm Coins)
+                        </button>
+                    </div>
                 </div>
             `;
             return;
@@ -511,67 +517,245 @@
         }).join('');
 
         els.roomBody.innerHTML = `
-            <div class="room-two-col">
-                <div class="room-card">${leftHtml}</div>
-                <div class="room-card">
-                    <h3>Recipes</h3>
-                    <div class="recipe-list">${recipesHtml}</div>
+            <div class="room-stage-frame room-stage-workshop">
+                <div class="room-two-col">
+                    <div class="room-card">${leftHtml}</div>
+                    <div class="room-card">
+                        <h3>Recipes</h3>
+                        <div class="recipe-list">${recipesHtml}</div>
+                    </div>
                 </div>
             </div>
         `;
     }
 
-    function renderBarnRoom(ctx) {
-        const { farm, ui, els, CAT } = ctx;
-        const entries = Object.entries(farm.barn || {})
+    const BARN_CATEGORY_META = [
+        { key: 'all', label: 'All', emptyHint: 'Harvest crops or collect animal & workshop goods to fill your Storage Barn!' },
+        { key: 'crop', label: 'Crops', emptyHint: 'Plant and harvest crops in your Farm Yard to store them here.' },
+        { key: 'animal', label: 'Animals', emptyHint: 'Unlock Chicken Coop at Farm Lv 2 to store animal goods.' },
+        { key: 'crafted', label: 'Crafted', emptyHint: 'Unlock Dairy at Farm Lv 4 or Bakery at Farm Lv 6 to craft goods.' },
+        { key: 'feed', label: 'Feed', emptyHint: 'Unlock Feed Mill at Farm Lv 2 to craft animal feed.' }
+    ];
+
+    function buildBarnViewModel(farm, ui, CAT) {
+        const safeFarm = farm || {};
+        const safeUi = ui || {};
+        const itemMap = (CAT && CAT.ITEM_MAP) || {};
+        const activeFilter = BARN_CATEGORY_META.some((c) => c.key === safeUi.barnFilter) ? safeUi.barnFilter : 'all';
+
+        const orderNeeds = {};
+        const orderSlotCounts = {};
+        let readyOrderCount = 0;
+        const slots = (safeFarm.orders && Array.isArray(safeFarm.orders.slots)) ? safeFarm.orders.slots : [];
+        slots.forEach((slot) => {
+            if (!slot || !Array.isArray(slot.items) || slot.items.length === 0) return;
+            if (canFulfillOrder(safeFarm, slot)) readyOrderCount++;
+            slot.items.forEach((req) => {
+                if (!req || !req.id) return;
+                const needQty = Math.max(0, Number(req.qty) || 0);
+                if (needQty <= 0) return;
+                orderNeeds[req.id] = (orderNeeds[req.id] || 0) + needQty;
+                orderSlotCounts[req.id] = (orderSlotCounts[req.id] || 0) + 1;
+            });
+        });
+
+        const entries = Object.entries(safeFarm.barn || {})
             .filter(([, qty]) => Number(qty) > 0)
-            .map(([id, qty]) => ({ id, qty: Number(qty), meta: CAT.ITEM_MAP[id] }))
-            .filter((item) => item.meta);
+            .map(([id, qty]) => {
+                const meta = itemMap[id];
+                if (!meta) return null;
+                const count = Number(qty);
+                const orderNeed = orderNeeds[id] || 0;
+                const spareQty = Math.max(0, count - orderNeed);
+                return {
+                    id,
+                    qty: count,
+                    meta,
+                    orderNeed,
+                    orderSlots: orderSlotCounts[id] || 0,
+                    spareQty,
+                    isOrderProtected: orderNeed > 0
+                };
+            })
+            .filter(Boolean);
 
         const totalQty = entries.reduce((sum, e) => sum + e.qty, 0);
-        els.roomTitle.textContent = 'Storage Barn';
-        els.roomSubtitle.textContent = `${totalQty} total item${totalQty === 1 ? '' : 's'} stored`;
+        const tabs = BARN_CATEGORY_META.map((cat) => {
+            const count = cat.key === 'all'
+                ? entries.length
+                : entries.filter((e) => e.meta.kind === cat.key).length;
+            return {
+                key: cat.key,
+                label: cat.label,
+                count,
+                dimmed: count === 0,
+                active: activeFilter === cat.key
+            };
+        });
 
-        const filters = [
-            ['all', 'All'],
-            ['crop', 'Crops'],
-            ['animal', 'Animals'],
-            ['crafted', 'Crafted'],
-            ['feed', 'Feed']
-        ];
+        const items = activeFilter === 'all'
+            ? entries
+            : entries.filter((e) => e.meta.kind === activeFilter);
+
+        let selected = null;
+        if (items.length > 0) {
+            selected = items.find((e) => e.id === safeUi.barnSelectedId) || items[0];
+        }
+
+        const rawSellQty = Math.floor(Number(safeUi.barnSellQty));
+        const sellQty = selected
+            ? Math.min(selected.qty, Math.max(1, Number.isFinite(rawSellQty) && rawSellQty > 0 ? rawSellQty : 1))
+            : 0;
+        const sellPayout = selected ? sellQty * (Number(selected.meta.baseSell) || 0) : 0;
+
+        const catMeta = BARN_CATEGORY_META.find((c) => c.key === activeFilter) || BARN_CATEGORY_META[0];
+        return {
+            filter: activeFilter,
+            totalQty,
+            distinctCount: entries.length,
+            readyOrderCount,
+            tabs,
+            items,
+            selected,
+            sellQty,
+            sellPayout,
+            emptyHint: catMeta.emptyHint
+        };
+    }
+
+    function renderBarnRoom(ctx) {
+        const { farm, ui, els, CAT } = ctx;
+        const vm = buildBarnViewModel(farm, ui, CAT);
+        ui.barnSelectedId = vm.selected ? vm.selected.id : null;
+        ui.barnSellQty = vm.sellQty;
+
+        els.roomTitle.textContent = 'Storage Barn';
+        els.roomSubtitle.textContent = `${vm.totalQty} total item${vm.totalQty === 1 ? '' : 's'} · ${vm.distinctCount} type${vm.distinctCount === 1 ? '' : 's'} stored`;
+
+        const orderShortcutHtml = vm.readyOrderCount > 0
+            ? `<button type="button" class="room-shortcut-btn" data-go-orders="1" title="Open Order Board to deliver ready orders">📋 Order Ready (${vm.readyOrderCount}) → Order Board</button>`
+            : '';
+
         els.roomHeaderExtra.innerHTML = `
             <div class="barn-filters" role="group" aria-label="Storage Barn Filter">
-                ${filters.map(([key, label]) => `
-                    <button type="button" class="barn-filter ${ui.barnFilter === key ? 'active' : ''}" data-filter="${key}">${label}</button>
+                ${vm.tabs.map((tab) => `
+                    <button type="button" class="barn-filter ${tab.active ? 'active' : ''} ${tab.dimmed ? 'is-empty' : ''}" data-filter="${tab.key}" aria-pressed="${tab.active ? 'true' : 'false'}">${escapeHtml(tab.label)} (${tab.count})</button>
                 `).join('')}
             </div>
+            ${orderShortcutHtml}
         `;
 
-        const filtered = ui.barnFilter === 'all'
-            ? entries
-            : entries.filter((e) => e.meta.kind === ui.barnFilter);
-
-        if (filtered.length === 0) {
-            els.roomBody.innerHTML = '<div class="room-card"><div class="empty-state">No items in this Storage Barn category yet. Harvest crops or collect animal &amp; workshop goods!</div></div>';
+        if (vm.items.length === 0) {
+            els.roomBody.innerHTML = `
+                <div class="room-stage-frame room-stage-barn room-stage-centered">
+                    <div class="room-card barn-empty-card">
+                        <h2>No ${escapeHtml(vm.tabs.find((t) => t.key === vm.filter)?.label || 'Items')} Stored Yet</h2>
+                        <p class="barn-empty-hint">${escapeHtml(vm.emptyHint)}</p>
+                    </div>
+                </div>
+            `;
             return;
         }
 
+        const minSlots = 12;
+        const emptyCount = Math.max(0, minSlots - vm.items.length);
+        const filledCratesHtml = vm.items.map((item) => {
+            const isSelected = vm.selected && vm.selected.id === item.id;
+            return `
+                <button type="button" class="barn-crate${isSelected ? ' is-selected' : ''}" data-barn-select="${item.id}" role="option" aria-selected="${isSelected ? 'true' : 'false'}">
+                    ${item.orderNeed > 0 ? `<span class="barn-order-pip" title="Needed for Order Board (${item.orderNeed})">📋</span>` : ''}
+                    <img src="${assetUrl(item.meta.sprite)}" alt="${escapeHtml(item.meta.name)}" class="barn-crate-img">
+                    <span class="barn-crate-name">${escapeHtml(item.meta.name)}</span>
+                    <span class="barn-qty-badge">×${item.qty}</span>
+                </button>
+            `;
+        }).join('');
+
+        let emptyCratesHtml = '';
+        for (let i = 0; i < emptyCount; i++) {
+            emptyCratesHtml += `
+                <div class="barn-crate barn-crate-empty" aria-hidden="true">
+                    <span class="barn-crate-empty-label">${i === 0 ? 'Harvest crops to fill!' : 'Empty Crate'}</span>
+                </div>
+            `;
+        }
+
+        const sel = vm.selected;
+        const allPayout = sel.qty * (Number(sel.meta.baseSell) || 0);
+        const sparePayout = sel.spareQty * (Number(sel.meta.baseSell) || 0);
+        const orderStatusHtml = sel.isOrderProtected
+            ? `
+                <div class="barn-order-status is-needed">
+                    <span>📋 Needed for Order Board: <strong>${sel.orderNeed}</strong></span>
+                    <span class="barn-order-sub">${sel.spareQty > 0 ? `Spare above orders: ${sel.spareQty}` : 'Keep for active orders!'}</span>
+                </div>
+            `
+            : `
+                <div class="barn-order-status is-clear">
+                    <span>Not needed by active orders — safe to sell!</span>
+                </div>
+            `;
+
+        const quickActionsHtml = `
+            <div class="barn-quick-sell-row">
+                ${sel.isOrderProtected && sel.spareQty > 0 ? `
+                    <button type="button" class="btn-secondary-farm barn-spare-btn" data-sell-item="${sel.id}" data-sell-qty="${sel.spareQty}" data-sell-role="spare">
+                        Sell Spare (${sel.spareQty}) · +${sparePayout} 🪙
+                    </button>
+                ` : ''}
+                <button type="button" class="${sel.isOrderProtected ? 'barn-sell-all-guard is-order-guarded' : 'btn-secondary-farm barn-sell-all-btn'}" data-sell-item="${sel.id}" data-sell-qty="${sel.qty}" data-sell-role="all">
+                    ${sel.isOrderProtected ? `Sell All (${sel.qty}) · Needed for Order` : `Sell All (${sel.qty}) · +${allPayout} 🪙`}
+                </button>
+            </div>
+        `;
+
+        const factHtml = sel.meta.fact
+            ? `
+                <div class="barn-ledger-fact">
+                    <div class="barn-ledger-fact-head">
+                        <span>California Farm Almanac</span>
+                        <button type="button" class="btn-secondary-farm fact-speak-btn" data-speak-fact="${escapeHtml(`${sel.meta.name}. ${sel.meta.fact}`)}" aria-label="Read ${escapeHtml(sel.meta.name)} science fact aloud" title="Read aloud">🔊</button>
+                    </div>
+                    <p>${escapeHtml(sel.meta.fact)}</p>
+                </div>
+            `
+            : '';
+
         els.roomBody.innerHTML = `
-            <div class="room-barn-grid">
-                ${filtered.map((item) => `
-                    <div class="barn-row room-barn-card">
-                        <img src="${assetUrl(item.meta.sprite)}" alt="${escapeHtml(item.meta.name)}">
-                        <div class="barn-row-info">
-                            <div class="barn-row-name">${escapeHtml(item.meta.name)} ×${item.qty}</div>
-                            <div class="barn-row-sub">Direct Sell: ${item.meta.baseSell} Farm Coins each</div>
-                        </div>
-                        ${item.meta.fact ? `<button type="button" class="info-fact-btn" data-fact-id="${item.id}" aria-label="Science fact about ${escapeHtml(item.meta.name)}" title="Science Fact">i</button>` : ''}
-                        <div class="barn-sell-btns">
-                            <button type="button" class="btn-secondary-farm" data-sell-item="${item.id}" data-sell-qty="1">Sell 1</button>
-                            <button type="button" class="btn-primary-farm" data-sell-item="${item.id}" data-sell-qty="${item.qty}">Sell All</button>
+            <div class="room-stage-frame room-stage-barn">
+                <div class="barn-master-detail">
+                    <div class="barn-crate-panel">
+                        <div class="barn-crate-grid" role="listbox" aria-label="Storage Barn Crates">
+                            ${filledCratesHtml}
+                            ${emptyCratesHtml}
                         </div>
                     </div>
-                `).join('')}
+                    <aside class="barn-detail-ledger" aria-label="Selected Item Sell and Info Ledger">
+                        <div class="barn-ledger-hero">
+                            <img src="${assetUrl(sel.meta.sprite)}" alt="${escapeHtml(sel.meta.name)}" class="barn-ledger-img">
+                            <div class="barn-ledger-meta">
+                                <h2>${escapeHtml(sel.meta.name)}</h2>
+                                <div class="barn-ledger-stats">
+                                    <span class="barn-stat-pill">In Barn: <strong>×${sel.qty}</strong></span>
+                                    <span class="barn-stat-pill">Value: <strong>${sel.meta.baseSell} 🪙</strong> each</span>
+                                </div>
+                            </div>
+                        </div>
+                        ${orderStatusHtml}
+                        <div class="barn-sell-controls">
+                            <div class="barn-stepper-row">
+                                <button type="button" class="barn-step-btn" data-sell-step="-1" aria-label="Decrease sell quantity" ${vm.sellQty <= 1 ? 'disabled' : ''}>−</button>
+                                <span class="barn-step-qty" aria-live="polite">${vm.sellQty}</span>
+                                <button type="button" class="barn-step-btn" data-sell-step="1" aria-label="Increase sell quantity" ${vm.sellQty >= sel.qty ? 'disabled' : ''}>+</button>
+                                <button type="button" class="btn-primary-farm barn-sell-primary" data-sell-item="${sel.id}" data-sell-qty="${vm.sellQty}" data-sell-role="stepper">
+                                    Sell ${vm.sellQty} (+${vm.sellPayout} 🪙)
+                                </button>
+                            </div>
+                            ${quickActionsHtml}
+                        </div>
+                        ${factHtml}
+                    </aside>
+                </div>
             </div>
         `;
     }
@@ -629,7 +813,7 @@
             `;
         }).join('');
 
-        els.roomBody.innerHTML = `<div class="room-orders-grid">${cardsHtml || '<div class="room-card"><div class="empty-state">Plant and harvest crops to unlock orders!</div></div>'}</div>`;
+        els.roomBody.innerHTML = `<div class="room-stage-frame room-stage-orders"><div class="room-orders-grid">${cardsHtml || '<div class="room-card"><div class="empty-state">Plant and harvest crops to unlock orders!</div></div>'}</div></div>`;
     }
 
     function renderRoomView(ctx, nowMs) {
@@ -644,6 +828,7 @@
 
         els.farmYardView.classList.add('hidden');
         els.roomView.classList.remove('hidden');
+        els.roomView.setAttribute('data-room-archetype', scene.archetype || '');
         if (els.roomBg && scene.bg) {
             els.roomBg.style.backgroundImage = `url('${assetUrl(scene.bg)}')`;
         }
@@ -652,7 +837,13 @@
         let focusSelector = null;
         const activeEl = document.activeElement;
         if (activeEl && els.roomView.contains(activeEl) && !ctx.hasOpenModal()) {
-            const attrs = ['data-filter', 'data-deliver-order', 'data-discard-order', 'data-craft-recipe', 'data-sell-item', 'data-room-collect-pen', 'data-room-feed-pen', 'data-buy-pen', 'data-buy-ws', 'data-collect-ws', 'data-slot-ws', 'data-fert-ws', 'data-instant-ws', 'data-pen-fert', 'data-pen-instant', 'data-pen-add'];
+            const attrs = [
+                'data-filter', 'data-go-orders', 'data-barn-select', 'data-sell-step', 'data-sell-role',
+                'data-deliver-order', 'data-discard-order', 'data-craft-recipe', 'data-sell-item',
+                'data-room-collect-pen', 'data-room-feed-pen', 'data-buy-pen', 'data-buy-ws',
+                'data-collect-ws', 'data-slot-ws', 'data-fert-ws', 'data-instant-ws',
+                'data-pen-fert', 'data-pen-instant', 'data-pen-add', 'data-speak-fact'
+            ];
             for (let i = 0; i < attrs.length; i++) {
                 const val = activeEl.getAttribute(attrs[i]);
                 if (val !== null) {
@@ -709,6 +900,7 @@
         formatDuration,
         getCropStageSprite,
         canFulfillOrder,
+        buildBarnViewModel,
         renderHud,
         renderToolbar,
         renderPlots,
