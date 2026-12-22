@@ -453,6 +453,7 @@ html, body.farm-page {
     height: 100%;
     display: block;
     outline: none;
+    touch-action: none;
 }
 
 .farm-iso-canvas:focus-visible {

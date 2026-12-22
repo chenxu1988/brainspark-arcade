@@ -1040,10 +1040,14 @@
             }
         }
 
-        function onPointerUp() {
+        function onPointerUp(e) {
             if (!isDragging) return;
             isDragging = false;
             dragVisitedPlots.clear();
+            // Browser only fires a synthetic click on canvas when pointerup lands on canvas
+            if (!e || e.target !== canvas) {
+                suppressNextClick = false;
+            }
         }
 
         function onClick(e) {

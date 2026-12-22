@@ -482,7 +482,7 @@
             getCtx, commitFarm, spendStarsAndCommit, applyActionResult,
             showToast, spawnFloat, spawnWaterSplash, announceLevelUp,
             renderAll, openRoom, closeAllModals,
-            enterNeighborVisit, bouncePlot
+            enterNeighborVisit, setActiveHandTool, bouncePlot
         } = hooks;
         const { els } = getCtx();
         const FX = window.ArcadeFX || null;
@@ -651,7 +651,11 @@
             if (!pickBtn) return;
             const cropId = pickBtn.dataset.pickSeed;
             ui.quickSeedId = cropId;
-            ui.activeHandTool = 'seeds';
+            if (typeof setActiveHandTool === 'function') {
+                setActiveHandTool('seeds');
+            } else {
+                ui.activeHandTool = 'seeds';
+            }
             if (ui.seedTargetPlotIdx !== null) {
                 const res = LOGIC.plantCrop(farm, ui.seedTargetPlotIdx, cropId, Date.now(), CAT);
                 if (res.ok) {

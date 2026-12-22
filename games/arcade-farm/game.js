@@ -163,10 +163,6 @@
             shell.clearTimer(ui.toastTimer);
             ui.toastTimer = null;
         }
-        if (ui.toolPulseTimer) {
-            shell.clearTimer(ui.toolPulseTimer);
-            ui.toolPulseTimer = null;
-        }
         ui.toastTimer = shell.setTimeout(() => {
             ui.toastTimer = null;
             els.toastBanner.classList.add('hidden');
@@ -324,6 +320,9 @@
         VIEWS.renderLandmarksA11y(ctx, nowMs);
         syncNeighborVisitView(nowMs);
         VIEWS.renderRoomView(ctx, nowMs);
+        if (isoYard && typeof isoYard.setActiveTool === 'function') {
+            isoYard.setActiveTool(ui.activeHandTool);
+        }
         if (isoYard && !ui.activeRoom) isoYard.update(farm, nowMs);
         if (els.almanacModal && !els.almanacModal.classList.contains('hidden')) {
             VIEWS.renderAlmanac(ctx);
@@ -456,18 +455,24 @@
         return false;
     }
 
+    function clearToolPulse() {
+        if (ui.toolPulseTimer) {
+            shell.clearTimer(ui.toolPulseTimer);
+            ui.toolPulseTimer = null;
+        }
+        if (els.handToolDock) {
+            els.handToolDock.querySelectorAll('.hand-tool-btn.tool-pulse').forEach((b) => b.classList.remove('tool-pulse'));
+        }
+    }
+
     function pulseHandTool(toolId) {
         if (!els.handToolDock || !toolId) return;
-        els.handToolDock.querySelectorAll('.hand-tool-btn.tool-pulse').forEach((b) => b.classList.remove('tool-pulse'));
+        clearToolPulse();
         const btn = els.handToolDock.querySelector(`[data-hand-tool="${toolId}"]`);
         if (!btn) return;
         // Force reflow so rapid clicks re-trigger the pulse animation
         void btn.offsetWidth;
         btn.classList.add('tool-pulse');
-        if (ui.toolPulseTimer) {
-            shell.clearTimer(ui.toolPulseTimer);
-            ui.toolPulseTimer = null;
-        }
         ui.toolPulseTimer = shell.setTimeout(() => {
             ui.toolPulseTimer = null;
             btn.classList.remove('tool-pulse');
@@ -1073,6 +1078,7 @@
         openRoom: (sceneId) => roomRouter.openRoom(sceneId),
         closeAllModals,
         enterNeighborVisit,
+        setActiveHandTool,
         bouncePlot: (idx) => { if (isoYard) isoYard.bouncePlot(idx); }
     });
 
@@ -1244,10 +1250,7 @@
             shell.clearTimer(ui.toastTimer);
             ui.toastTimer = null;
         }
-        if (ui.toolPulseTimer) {
-            shell.clearTimer(ui.toolPulseTimer);
-            ui.toolPulseTimer = null;
-        }
+        clearToolPulse();
         if (sound.bgmController) sound.bgmController.stop();
         sound.stopSpeech();
         if (isoYard) isoYard.pause();
