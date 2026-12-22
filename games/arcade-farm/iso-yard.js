@@ -7,12 +7,21 @@
 
     const SOIL_TIER_KEYS = ['normal', 'red', 'black', 'gold'];
 
+    const SOIL_SPRITES = {
+        normal: 'soil-normal.png',
+        red: 'soil-red.png',
+        black: 'soil-black.png',
+        gold: 'soil-gold.png'
+    };
+    const SOIL_UNTILLED_SPRITE = 'soil-untilled.png';
+    const SOIL_STUBBLE_SPRITE = 'soil-stubble.png';
+
     const SOIL_STYLES = {
-        normal: { top: '#c9935b', left: '#9c6a3b', right: '#80542c', furrow: '#aa7542', untilledTop: '#bfa074', grass: '#7ca352' },
-        red:    { top: '#d47958', left: '#a6553b', right: '#89422c', furrow: '#b86043', untilledTop: '#c2896e', grass: '#7ca352' },
-        black:  { top: '#74665f', left: '#554a45', right: '#433a36', furrow: '#5e524c', untilledTop: '#766f62', grass: '#6e9449' },
-        gold:   { top: '#ecc35b', left: '#c49830', right: '#a37b20', furrow: '#d4a83d', untilledTop: '#d7c076', grass: '#84ab55' },
-        locked: { top: '#a9c67a', left: '#829e58', right: '#6c8746', furrow: '#95b268' }
+        normal: { top: '#c9935b', left: '#9c6a3b', right: '#80542c', furrow: '#aa7542', untilledTop: '#bfa074', grass: '#7ca352', tint: null },
+        red:    { top: '#d47958', left: '#a6553b', right: '#89422c', furrow: '#b86043', untilledTop: '#c2896e', grass: '#7ca352', tint: 'rgba(186, 72, 42, 0.16)' },
+        black:  { top: '#74665f', left: '#554a45', right: '#433a36', furrow: '#5e524c', untilledTop: '#766f62', grass: '#6e9449', tint: 'rgba(34, 26, 22, 0.22)' },
+        gold:   { top: '#ecc35b', left: '#c49830', right: '#a37b20', furrow: '#d4a83d', untilledTop: '#d7c076', grass: '#84ab55', tint: 'rgba(245, 196, 56, 0.18)' },
+        locked: { top: '#a9c67a', left: '#829e58', right: '#6c8746', furrow: '#95b268', tint: null }
     };
 
     const SOIL_STYLES_WET = {
@@ -187,113 +196,240 @@
             return { x: rect.left + lm.cx, y: rect.top + lm.cy };
         }
 
-        function drawIsoTile(cx, cy, style, isHovered, isFocused, now, tier, unlocked, soilState, watered) {
-            const hw = tileW / 2 - 2;
-            const hh = tileH / 2 - 1;
-            const depth = Math.max(7, Math.round(tileH * 0.2));
-            const effectiveState = soilState || 'tilled';
-
+        function drawCornerStake(x, y, highlighted) {
+            ctx.fillStyle = 'rgba(42, 34, 18, 0.26)';
             ctx.beginPath();
-            ctx.moveTo(cx - hw, cy);
-            ctx.lineTo(cx, cy + hh);
-            ctx.lineTo(cx, cy + hh + depth);
-            ctx.lineTo(cx - hw, cy + depth);
-            ctx.closePath();
-            ctx.fillStyle = style.left;
+            ctx.ellipse(x + 1, y + 1.5, 3.2, 1.4, 0, 0, Math.PI * 2);
             ctx.fill();
 
+            ctx.fillStyle = highlighted ? '#b45309' : '#854d0e';
+            ctx.fillRect(x - 1.5, y - 6.5, 3, 7.5);
+            ctx.fillStyle = highlighted ? '#fde68a' : '#d6a461';
+            ctx.fillRect(x - 1.5, y - 7.5, 3, 2);
+        }
+
+        function drawUnlockSign(cx, cy, label, isHovered, isFocused) {
+            ctx.save();
+            const lift = isHovered ? 2 : 0;
+            const sy = cy - lift;
+
+            // Ground shadow & wooden sign post
+            ctx.fillStyle = 'rgba(38, 48, 22, 0.24)';
             ctx.beginPath();
-            ctx.moveTo(cx + hw, cy);
-            ctx.lineTo(cx, cy + hh);
-            ctx.lineTo(cx, cy + hh + depth);
-            ctx.lineTo(cx + hw, cy + depth);
-            ctx.closePath();
-            ctx.fillStyle = style.right;
+            ctx.ellipse(cx, cy + 7, 10, 3.6, 0, 0, Math.PI * 2);
             ctx.fill();
 
+            ctx.fillStyle = '#6b3e19';
+            ctx.fillRect(cx - 2, sy - 4, 4, 11);
+
+            ctx.font = '700 11px Fredoka, system-ui, sans-serif';
+            const textW = ctx.measureText(label).width;
+            const pw = Math.max(48, textW + 16);
+            const ph = 20;
+            const px = cx - pw / 2;
+            const py = sy - ph - 1;
+
+            ctx.fillStyle = (isHovered || isFocused) ? '#fef3c7' : '#fff8e8';
+            ctx.strokeStyle = (isHovered || isFocused) ? '#b45309' : '#854d0e';
+            ctx.lineWidth = (isHovered || isFocused) ? 2 : 1.5;
+            ctx.beginPath();
+            ctx.roundRect(px, py, pw, ph, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#583214';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, cx, py + ph / 2 + 0.5);
+            ctx.restore();
+        }
+
+        function drawLockedMeadowPlot(cx, cy, isHovered, isFocused, plotSpec, farmLevel) {
+            const hw = tileW * 0.43;
+            const hh = tileH * 0.43;
+            const canBuyNow = Boolean(plotSpec && farmLevel >= plotSpec.unlockLv);
+
+            ctx.save();
+            // Subtle meadow footprint (no solid brick)
             ctx.beginPath();
             ctx.moveTo(cx, cy - hh);
             ctx.lineTo(cx + hw, cy);
             ctx.lineTo(cx, cy + hh);
             ctx.lineTo(cx - hw, cy);
             ctx.closePath();
-            ctx.fillStyle = (unlocked && effectiveState === 'untilled' && style.untilledTop) ? style.untilledTop : style.top;
+            ctx.fillStyle = isHovered
+                ? 'rgba(254, 249, 195, 0.22)'
+                : (canBuyNow ? 'rgba(255, 250, 224, 0.11)' : 'rgba(66, 98, 42, 0.06)');
             ctx.fill();
 
-            if (unlocked) {
-                if (effectiveState === 'untilled') {
-                    // Packed earth with small grass tufts around perimeter (no plowed furrows)
-                    ctx.fillStyle = style.grass || '#7ca352';
-                    const tufts = [
-                        [-0.36, -0.10], [0.28, -0.18], [-0.12, 0.24], [0.34, 0.14], [-0.04, -0.34]
-                    ];
-                    for (let t = 0; t < tufts.length; t++) {
-                        const tx = cx + tufts[t][0] * hw;
-                        const ty = cy + tufts[t][1] * hh;
-                        ctx.beginPath();
-                        ctx.ellipse(tx, ty, 3.2, 1.7, 0, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                } else {
-                    // Crisp plowed furrows (tilled or stubble)
-                    ctx.strokeStyle = style.furrow;
-                    ctx.lineWidth = watered ? 1.65 : 1.35;
-                    for (let f = -1; f <= 1; f++) {
-                        const offset = f * 0.3;
-                        ctx.beginPath();
-                        ctx.moveTo(cx - hw * 0.52 + offset * hw * 0.38, cy - hh * 0.14 + offset * hh * 0.62);
-                        ctx.lineTo(cx + hw * 0.14 + offset * hw * 0.38, cy - hh * 0.48 + offset * hh * 0.62);
-                        ctx.stroke();
-                    }
+            ctx.strokeStyle = (isHovered || isFocused)
+                ? 'rgba(146, 84, 32, 0.72)'
+                : (canBuyNow ? 'rgba(133, 77, 14, 0.42)' : 'rgba(110, 78, 38, 0.22)');
+            ctx.lineWidth = (isHovered || isFocused) ? 1.8 : 1.2;
+            ctx.setLineDash([4, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
 
-                    if (effectiveState === 'stubble') {
-                        // Procedural dried golden-tan harvest stems & roots
-                        const stems = [
-                            [-0.28, -0.05, -0.25], [-0.08, -0.18, 0.12], [0.16, -0.04, 0.28],
-                            [-0.14, 0.16, -0.18], [0.06, 0.10, 0.15], [0.24, 0.12, -0.1]
-                        ];
-                        ctx.lineCap = 'round';
-                        for (let s = 0; s < stems.length; s++) {
-                            const sx = cx + stems[s][0] * hw;
-                            const sy = cy + stems[s][1] * hh;
-                            const tilt = stems[s][2] * 9;
-                            ctx.strokeStyle = '#8b6f3d';
-                            ctx.lineWidth = 2.1;
-                            ctx.beginPath();
-                            ctx.moveTo(sx, sy + 2);
-                            ctx.lineTo(sx + tilt, sy - 6.5);
-                            ctx.stroke();
-                            ctx.strokeStyle = '#d4b46a';
-                            ctx.lineWidth = 1.3;
-                            ctx.beginPath();
-                            ctx.moveTo(sx - 1.5, sy + 1.5);
-                            ctx.lineTo(sx + tilt * 0.7 - 2, sy - 5);
-                            ctx.stroke();
-                        }
-                    }
-                }
-            }
+            // 4 tiny wooden corner stakes
+            const stakeHi = isHovered || isFocused || canBuyNow;
+            drawCornerStake(cx, cy - hh, stakeHi);
+            drawCornerStake(cx + hw, cy, stakeHi);
+            drawCornerStake(cx, cy + hh, stakeHi);
+            drawCornerStake(cx - hw, cy, stakeHi);
 
-            if (unlocked && tier === 'gold' && isRich()) {
-                const alpha = 0.28 + 0.26 * Math.sin(now * 0.005 + cx * 0.05);
-                ctx.fillStyle = `rgba(254, 249, 195, ${alpha.toFixed(2)})`;
-                ctx.beginPath();
-                ctx.arc(cx + Math.sin(now * 0.002 + cy) * 12, cy - 2, 3, 0, Math.PI * 2);
-                ctx.fill();
+            if (canBuyNow && plotSpec) {
+                const costText = plotSpec.starCost > 0
+                    ? `+ ${plotSpec.starCost} ⭐`
+                    : `+ ${plotSpec.coinCost} 🪙`;
+                drawUnlockSign(cx, cy + 2, costText, isHovered, isFocused);
+            } else if ((isHovered || isFocused) && plotSpec) {
+                drawUnlockSign(cx, cy + 2, `Lv ${plotSpec.unlockLv}`, isHovered, isFocused);
             }
 
             if (isHovered || isFocused) {
+                drawPlotFocusRing(cx, cy, hw, hh, isHovered, isFocused);
+            }
+            ctx.restore();
+        }
+
+        function drawPlotFocusRing(cx, cy, hw, hh, isHovered, isFocused) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - hh);
+            ctx.lineTo(cx + hw, cy);
+            ctx.lineTo(cx, cy + hh);
+            ctx.lineTo(cx - hw, cy);
+            ctx.closePath();
+
+            ctx.fillStyle = isHovered ? 'rgba(255, 250, 210, 0.16)' : 'rgba(254, 243, 199, 0.10)';
+            ctx.fill();
+
+            // Dark-brown outer contrast ring for WCAG visibility on bright meadow/soil
+            ctx.strokeStyle = 'rgba(74, 38, 12, 0.85)';
+            ctx.lineWidth = isFocused ? 4.4 : 3.8;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+
+            // Warm sunlit gold/cream inner highlight
+            ctx.strokeStyle = isFocused ? '#fde047' : '#fef9c3';
+            ctx.lineWidth = isFocused ? 2.4 : 2.0;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawIsoTile(cx, cy, style, isHovered, isFocused, now, tier, unlocked, soilState, watered, plotSpec, farmLevel) {
+            if (!unlocked) {
+                drawLockedMeadowPlot(cx, cy, isHovered, isFocused, plotSpec, farmLevel || 1);
+                return;
+            }
+
+            const effectiveState = soilState || 'tilled';
+            // soil-*.png has 160x120 opaque wooden bed inside 192x128 (16px side padding);
+            // scaling by 1.14 yields ~95% visible tileW (~5% meadow breathing gap between beds).
+            const bedW = tileW * 1.14;
+            const bedH = bedW * (128 / 192);
+            const drawX = cx - bedW / 2;
+            const drawY = cy - bedH * 0.48;
+            const hw = tileW * 0.47;
+            const hh = tileH * 0.47;
+
+            // Soft ground contact shadow directly beneath the raised wooden bed
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - hh * 0.92 + 4);
+            ctx.lineTo(cx + hw * 0.96, cy + 4);
+            ctx.lineTo(cx, cy + hh * 0.96 + 5);
+            ctx.lineTo(cx - hw * 0.96, cy + 4);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(38, 48, 22, 0.24)';
+            ctx.fill();
+            ctx.restore();
+
+            const spriteFile = effectiveState === 'untilled'
+                ? SOIL_UNTILLED_SPRITE
+                : (SOIL_SPRITES[tier] || SOIL_SPRITES.normal);
+            const bedImg = getSprite(spriteFile);
+
+            if (bedImg && bedImg.complete && bedImg.naturalWidth > 0) {
+                ctx.drawImage(bedImg, drawX, drawY, bedW, bedH);
+
+                // Subtle tier tint if player upgraded Soil Tier before tilling
+                if (effectiveState === 'untilled' && style && style.tint) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy - hh * 0.72);
+                    ctx.lineTo(cx + hw * 0.72, cy - 1);
+                    ctx.lineTo(cx, cy + hh * 0.70);
+                    ctx.lineTo(cx - hw * 0.72, cy - 1);
+                    ctx.closePath();
+                    ctx.fillStyle = style.tint;
+                    ctx.fill();
+                    ctx.restore();
+                }
+            } else {
+                // Lightweight fallback while sprite loads
+                ctx.save();
                 ctx.beginPath();
                 ctx.moveTo(cx, cy - hh);
                 ctx.lineTo(cx + hw, cy);
                 ctx.lineTo(cx, cy + hh);
                 ctx.lineTo(cx - hw, cy);
                 ctx.closePath();
-                ctx.fillStyle = isHovered ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.14)';
+                ctx.fillStyle = (effectiveState === 'untilled' && style.untilledTop) ? style.untilledTop : style.top;
                 ctx.fill();
-                ctx.strokeStyle = isFocused ? '#0284c7' : '#fef08a';
-                ctx.lineWidth = 2.4;
+                ctx.strokeStyle = '#6b3e19';
+                ctx.lineWidth = 2;
                 ctx.stroke();
+                ctx.restore();
+            }
+
+            // Watered damp-darken glaze + moisture sheen inside wooden bed walls
+            if (watered && effectiveState !== 'untilled') {
+                const ihw = hw * 0.74;
+                const ihh = hh * 0.74;
+                const icy = cy - bedH * 0.03;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(cx, icy - ihh);
+                ctx.lineTo(cx + ihw, icy);
+                ctx.lineTo(cx, icy + ihh);
+                ctx.lineTo(cx - ihw, icy);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(38, 18, 6, 0.34)';
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(255, 250, 232, 0.22)';
+                ctx.lineWidth = 1.4;
+                for (let f = -1; f <= 1; f++) {
+                    const off = f * 0.28;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - ihw * 0.42 + off * ihw * 0.35, icy - ihh * 0.08 + off * ihh * 0.55);
+                    ctx.lineTo(cx + ihw * 0.16 + off * ihw * 0.35, icy - ihh * 0.38 + off * ihh * 0.55);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // Harvest stubble overlay on top of the Soil Tier bed (sized inside wooden walls)
+            if (effectiveState === 'stubble') {
+                const stubImg = getSprite(SOIL_STUBBLE_SPRITE);
+                if (stubImg && stubImg.complete && stubImg.naturalWidth > 0) {
+                    const sw = bedW * 0.78;
+                    const sh = bedH * 0.78;
+                    ctx.drawImage(stubImg, cx - sw / 2, cy - sh * 0.54, sw, sh);
+                }
+            }
+
+            if (tier === 'gold' && isRich()) {
+                const alpha = 0.28 + 0.26 * Math.sin(now * 0.005 + cx * 0.05);
+                ctx.fillStyle = `rgba(254, 249, 195, ${alpha.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc(cx + Math.sin(now * 0.002 + cy) * 12, cy - 3, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (isHovered || isFocused) {
+                drawPlotFocusRing(cx, cy, hw, hh, isHovered, isFocused);
             }
         }
 
@@ -307,36 +443,6 @@
             ctx.arc(22, -5, 24, 0, Math.PI * 2);
             ctx.arc(46, 0, 18, 0, Math.PI * 2);
             ctx.fill();
-            ctx.restore();
-        }
-
-        function drawMeadowBase() {
-            const padX = tileW * 0.56;
-            const padY = tileH * 0.56;
-            const top = gridToLocal(0, 0);
-            const right = gridToLocal(0, COLS - 1);
-            const bottom = gridToLocal(ROWS - 1, COLS - 1);
-            const left = gridToLocal(ROWS - 1, 0);
-            const hw = tileW / 2;
-            const hh = tileH / 2;
-
-            const pTop = { x: top.x, y: top.y - hh - padY * 0.42 };
-            const pRight = { x: right.x + hw + padX * 0.52, y: right.y + 4 };
-            const pBottom = { x: bottom.x, y: bottom.y + hh + padY * 0.62 };
-            const pLeft = { x: left.x - hw - padX * 0.52, y: left.y + 4 };
-
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(pTop.x, pTop.y);
-            ctx.lineTo(pRight.x, pRight.y);
-            ctx.lineTo(pBottom.x, pBottom.y);
-            ctx.lineTo(pLeft.x, pLeft.y);
-            ctx.closePath();
-            ctx.fillStyle = 'rgba(134, 184, 108, 0.46)';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(92, 145, 70, 0.50)';
-            ctx.lineWidth = 1.6;
-            ctx.stroke();
             ctx.restore();
         }
 
@@ -668,8 +774,6 @@
                 }
             }
 
-            drawMeadowBase();
-
             // Neighbor Farm Visit Mode (hides homestead buildings, spotlights neighbor's 3x6 plots & 3 chores)
             if (visitState && visitState.neighbor) {
                 const layout = NEIGHBOR_LAYOUTS[visitState.neighbor.id] || NEIGHBOR_LAYOUTS.rosa;
@@ -787,6 +891,7 @@
             order.sort((a, b) => (a.r + a.c) - (b.r + b.c));
 
             const nowMs = Date.now();
+            const farmLevel = Number(latestFarm.level) || 1;
             for (const cell of order) {
                 const plot = latestFarm.plots[cell.idx];
                 if (!plot) continue;
@@ -798,6 +903,7 @@
                     ? (SOIL_STYLES_WET[tier] || SOIL_STYLES_WET.normal)
                     : (SOIL_STYLES[tier] || SOIL_STYLES.normal);
                 const soilState = plot.cropId ? 'tilled' : (plot.soilState || 'untilled');
+                const plotSpec = (CAT.PLOTS && CAT.PLOTS[cell.idx]) || null;
 
                 drawIsoTile(
                     pt.x,
@@ -809,7 +915,9 @@
                     tier,
                     unlocked,
                     soilState,
-                    isWatered
+                    isWatered,
+                    plotSpec,
+                    farmLevel
                 );
 
                 if (bounces[cell.idx] > 0) {
@@ -817,11 +925,6 @@
                 }
 
                 if (!unlocked) {
-                    ctx.font = '700 14px Fredoka, system-ui, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
-                    ctx.fillText('🔒', pt.x, pt.y - 2);
                     continue;
                 }
 

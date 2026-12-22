@@ -224,3 +224,26 @@ Agreed design for upgrading **Room Views** (`games/arcade-farm/views.js`, `games
 - **Assets & Verification (`assets/farm/`, `scripts/validate-farm-assets.js`, `scripts/test-farm.js`):**
   - Add illustrated **Farm Shop** exterior sprite (`assets/farm/building-farm-shop.png`, `<= 150 KB`) and interior **Room View** backdrop (`assets/farm/room-farm-shop.jpg`, `<= 400 KB`), registered in `scripts/validate-farm-assets.js`.
   - Add unit tests in `scripts/test-farm.js` covering `buySeeds`, `plantCrop` seed consumption & out-of-stock rejection, softlock emergency gift, empty `unlockAnimalPen` + `buyAnimal` gating, legacy save preservation, and 11-landmark `computeYardLayout` / `hitTestYard` parity.
+
+---
+
+## Follow-Up Design — Painterly Field & Plot Visual Overhaul (`FARM-7` — Grill-with-Docs Decisions)
+
+Agreed visual redesign for the 3×6 isometric crop field (`games/arcade-farm/iso-yard.js`, `assets/farm/`, `scripts/validate-farm-assets.js`) so plots match the painterly **Farm Yard** backdrop and illustrated buildings instead of rendering as flat Canvas polygons:
+
+- **Painterly Raised-Bed Plot Sprites (`games/arcade-farm/iso-yard.js`):**
+  - Replace flat procedural Canvas polygons and tall extruded block sides in `drawIsoTile()` with the existing illustrated isometric wooden raised-bed sprites (`assets/farm/soil-normal.png`, `soil-red.png`, `soil-black.png`, `soil-gold.png`) for all unlocked tilled plots.
+  - Remove `drawMeadowBase()` (the translucent green diamond overlay) so raised wooden beds sit directly on the illustrated meadow grass.
+  - Leave a ~5% breathing gap inside each grid cell and render a soft ground contact shadow under each wooden bed so adjacent plank frames read cleanly without visual crowding.
+- **Secondary Soil States (`assets/farm/`, `games/arcade-farm/iso-yard.js`):**
+  - **Untilled (`soil-untilled.png`):** Add a matching painterly wooden raised-bed sprite filled with flat packed earth, small pebbles, and grass tufts (no plowed furrows). Apply a subtle tier tint/sparkle if a player upgrades a plot's **Soil Tier** before tilling.
+  - **Stubble (`soil-stubble.png`):** Add a matching painterly transparent golden-hay harvest stubble overlay drawn on top of the plot's **Soil Tier** sprite (`soil-*.png`).
+  - **Watered:** Render a Canvas damp-darken multiply glaze and subtle moisture sheen over the active **Soil Tier** sprite when `plot.watered` is true.
+- **Locked Plot Meadow Integration (`games/arcade-farm/iso-yard.js`):**
+  - Replace the 15 solid green locked bricks and OS `🔒` emojis with natural meadow grass footprints marked by subtle wooden corner stakes and a faint dashed perimeter.
+  - For locked plots unlockable at the player's current **Farm Level**, display a small, warm wooden unlock sign (with coin/star cost on hover); keep higher-level locked plots quiet until hovered (showing the `Lv X` requirement tooltip).
+- **Warm Accessible Focus & Hover Highlight (`games/arcade-farm/iso-yard.js`):**
+  - Replace the electric-blue `#0284c7` keyboard focus border with a warm sunlit gold-and-cream highlight paired with a dark-brown outer contrast ring so keyboard focus stays accessible while fitting the pastoral palette.
+- **Neighbor Farm Parity & Verification (`games/arcade-farm/iso-yard.js`, `scripts/validate-farm-assets.js`):**
+  - Share the exact same sprite-based raised-bed renderer (without `drawMeadowBase()`) for **Neighbor Farm** visits (Sunny Rosa & Ranger Leo).
+  - Register `soil-untilled.png` and `soil-stubble.png` (`<= 150 KB` each) in `scripts/validate-farm-assets.js` and preserve `Rich` / `Performance` **Graphics Mode** parity.

@@ -16,11 +16,13 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 // Canonical manifest locked in FEN-100 & specs/arcade-farm/design.md:
 // 79 RGBA PNG sprites + 6 JPG backdrops = 85 files total
 const MANIFEST = [
-    // 4 Soil Tier Tiles (192x128 PNG)
+    // 6 Soil Tier & State Tiles (192x128 PNG)
     { file: 'soil-normal.png', type: 'png', width: 192, height: 128, category: 'soil' },
     { file: 'soil-red.png', type: 'png', width: 192, height: 128, category: 'soil' },
     { file: 'soil-black.png', type: 'png', width: 192, height: 128, category: 'soil' },
     { file: 'soil-gold.png', type: 'png', width: 192, height: 128, category: 'soil' },
+    { file: 'soil-untilled.png', type: 'png', width: 192, height: 128, category: 'soil' },
+    { file: 'soil-stubble.png', type: 'png', width: 192, height: 128, category: 'soil' },
 
     // 21 Crop Sprites (2 shared 128x128 + 4 leafy 160x160 + 15 mature 160x160)
     { file: 'crop-stage-seed.png', type: 'png', width: 128, height: 128, category: 'crop' },
