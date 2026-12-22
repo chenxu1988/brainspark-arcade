@@ -1727,6 +1727,20 @@ test('FARM-8 layout seam: theme-aware Storage Barn, grounded landmarks below hor
     assert.ok(/\.yard-status-chip\s*\{[^}]*max-width:\s*min\(560px,\s*55vw\)/.test(farmCss), '.yard-status-chip widens past 230px so tips do not truncate');
 });
 
+test('FARM-9 Hand Tool cursor parity: DOM overlay, reduced-motion swing guard, right-click unequip & seed badge wiring', () => {
+    const farmHtml = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'index.html'), 'utf8');
+    const farmCss = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'style.css'), 'utf8');
+    const isoJs = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'iso-yard.js'), 'utf8');
+    const gameJs = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'game.js'), 'utf8');
+
+    assert.ok(/id=["']hand-tool-cursor["']/.test(farmHtml), '#hand-tool-cursor overlay present in index.html');
+    assert.ok(/id=["']hand-tool-cursor-badge["']/.test(farmHtml), '#hand-tool-cursor-badge present for Seeds count');
+    assert.ok(/\.hand-tool-cursor\s*\{[^}]*pointer-events:\s*none/.test(farmCss), '.hand-tool-cursor is pointer-events: none');
+    assert.ok(/prefers-reduced-motion:\s*reduce[\s\S]*hand-tool-cursor\.is-swinging/.test(farmCss), 'cursor swing respects prefers-reduced-motion');
+    assert.ok(isoJs.includes("canvas.style.cursor = 'none'") && isoJs.includes("addEventListener('contextmenu'"), 'iso-yard hides OS cursor when tool active and binds right-click unequip');
+    assert.ok(gameJs.includes('buildActiveToolMeta') && gameJs.includes("cursorEl: $('#hand-tool-cursor')"), 'game.js wires seed badge meta and cursorEl');
+});
+
 (async () => {
     let passed = 0;
     for (const t of tests) {

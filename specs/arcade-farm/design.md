@@ -271,3 +271,18 @@ Agreed visual and layout polish for the **Farm Yard** (`games/arcade-farm/room-r
 - **Uncluttered Meadow Decor & Locked Plots (`games/arcade-farm/iso-yard.js`):**
   - Suppress idle empty `Scenic Decor` `+` circles; draw a grounded pad + `+` indicator only when the pointer hovers near an empty slot (preserving click-to-open `Decor` modal for that slot and keeping all placed decor sprites visible).
   - In `drawLockedMeadowPlot()`, render future level-locked plots (`farmLevel < plotSpec.unlockLv`) with faint corner stakes only; show the dashed perimeter and wooden sign only when `farmLevel >= plotSpec.unlockLv` or on pointer/keyboard hover/focus.
+
+---
+
+## Follow-Up Design — Active Hand Tool Cursor (`FARM-9` — Grill-with-Docs Decisions)
+
+Lightweight DOM cursor overlay inside `.yard-canvas-wrap` (`games/arcade-farm/index.html`, `style.css`, `iso-yard.js`, `game.js`) so students can immediately see which **Hand Tool** is active without generating 18 new `32×32` PNG cursor files or triggering Canvas redraws in `Performance` mode:
+
+- **DOM Overlay (`games/arcade-farm/index.html`, `style.css`):**
+  - Add `<div id="hand-tool-cursor" class="hand-tool-cursor hidden" aria-hidden="true">` inside `.yard-canvas-wrap` containing `<img id="hand-tool-cursor-img">` (`40×40`) and `<span id="hand-tool-cursor-badge" class="hand-tool-cursor-badge hidden">`.
+  - Position via `transform: translate3d(x, y, 0)` (`pointer-events: none; z-index: 9;`), with per-tool working-tip offsets (`data-tool="hoe" | "seeds" | "water" | "sickle"`).
+  - Add `@keyframes tool-cursor-swing` (`.is-swinging`) guarded by `@media (prefers-reduced-motion: reduce)` and `ArcadeFX.getMode() !== 'performance'`.
+- **Context-Aware Cursor Tracking (`games/arcade-farm/iso-yard.js`, `game.js`):**
+  - Extend `isoYard.setActiveTool(toolId, meta)` (where `meta` carries `{ sprite, badgeText, isEmpty }` for `Seeds`) and add `onCursorSwing` / `onRightClickUnequip` callbacks (or handle cursor element directly inside `iso-yard.js` via `opts.cursorEl`).
+  - On `pointermove` over the canvas: ignore `pointerType === 'touch'`; when `activeTool && !visitState && !lmHit`, set `canvas.style.cursor = 'none'` and reveal/move `#hand-tool-cursor`; when hovering a landmark (`lmHit`) or leaving the canvas, hide `#hand-tool-cursor` and restore `canvas.style.cursor = lmHit ? 'pointer' : 'default'`.
+  - On `contextmenu` on canvas while `activeTool` is set, call `e.preventDefault()` and invoke `onUnequipTool()` so right-click cleanly returns to Inspect mode.

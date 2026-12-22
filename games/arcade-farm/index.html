@@ -100,6 +100,14 @@
             <div class="yard-canvas-wrap">
                 <canvas id="farm-iso-canvas" class="farm-iso-canvas" tabindex="0" role="application" aria-label="Interactive Living Ranch Farm Yard. Click or use Tab and arrow keys to tend 18 plots, visit 4 Animal Pens, 4 Workshops, Storage Barn, Order Board, Farm Shop, or 8 Scenic Decor spots."></canvas>
 
+                <!-- Active Hand Tool Cursor Overlay (FARM-9, Mouse/Pen Only) -->
+                <div id="hand-tool-cursor" class="hand-tool-cursor hidden" aria-hidden="true">
+                    <div class="hand-tool-cursor-inner">
+                        <img id="hand-tool-cursor-img" src="../../assets/farm/icon-hoe.png" alt="" class="hand-tool-cursor-img">
+                        <span id="hand-tool-cursor-badge" class="hand-tool-cursor-badge hidden">×0</span>
+                    </div>
+                </div>
+
                 <!-- Hand Tool Dock (4 Free Manual Tools, Keys 1-4, Click + Drag Sweep) -->
                 <div id="hand-tool-dock" class="hand-tool-dock" role="toolbar" aria-label="Hand Tools">
                     <button type="button" class="hand-tool-btn" data-hand-tool="hoe" aria-pressed="false" title="Hoe (1) — Till soil or clear stubble">
@@ -264,6 +272,7 @@
     <script src="../../shared/profile.js"></script>
     <script src="../../shared/audio.js"></script>
     <script src="../../shared/fx.js"></script>
+    <script src="../../shared/diagnostics.js"></script>
     <script src="../../shared/game-shell.js"></script>
     <script src="../../db/farm-catalog.js"></script>
     <script src="./logic.js"></script>

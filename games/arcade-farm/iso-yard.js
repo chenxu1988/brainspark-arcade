@@ -61,6 +61,18 @@
         const onLandmarkActivate = opts && opts.onLandmarkActivate;
         const onLandmarkHover = opts && opts.onLandmarkHover;
         const onNeighborChoreActivate = opts && opts.onNeighborChoreActivate;
+        const cursorEl = opts && opts.cursorEl;
+        const cursorImgEl = cursorEl ? cursorEl.querySelector('img') : null;
+        const cursorBadgeEl = cursorEl ? cursorEl.querySelector('.hand-tool-cursor-badge') : null;
+        const hasOpenModal = opts && opts.hasOpenModal;
+        const onUnequipTool = opts && opts.onUnequipTool;
+
+        const HAND_TOOL_SPRITES = {
+            hoe: 'icon-hoe.png',
+            water: 'icon-water-can.png',
+            sickle: 'icon-sickle.png',
+            seeds: 'crop-wheat.png'
+        };
 
         if (!canvas || !CAT || !VIEWS) return null;
         const ctx = canvas.getContext('2d');
@@ -88,6 +100,13 @@
         let visitState = null;
         let yardLayout = null;
         let activeTool = null;
+        let activeToolMeta = null;
+        let lastPointerX = -1;
+        let lastPointerY = -1;
+        let pointerInside = false;
+        let pointerIsTouch = false;
+        let lastCursorSprite = '';
+        let swingTimer = null;
         let isDragging = false;
         let suppressNextClick = false;
         const dragVisitedPlots = new Set();
@@ -1100,10 +1119,57 @@
             }
         }
 
+        function syncToolCursor() {
+            const modalOpen = typeof hasOpenModal === 'function' && hasOpenModal();
+            const showCustom = Boolean(
+                cursorEl && activeTool && !visitState && !modalOpen && !pointerIsTouch && pointerInside && !hoveredHit
+            );
+            if (!showCustom) {
+                if (cursorEl) cursorEl.classList.add('hidden');
+                canvas.style.cursor = (hoveredHit || hoveredIdx >= 0) ? 'pointer' : 'default';
+                return;
+            }
+            canvas.style.cursor = 'none';
+            cursorEl.dataset.tool = activeTool;
+            const spriteFile = (activeToolMeta && activeToolMeta.sprite) || HAND_TOOL_SPRITES[activeTool] || 'icon-hoe.png';
+            if (cursorImgEl && lastCursorSprite !== spriteFile) {
+                cursorImgEl.src = ASSET_BASE + spriteFile;
+                lastCursorSprite = spriteFile;
+            }
+            if (cursorBadgeEl) {
+                if (activeTool === 'seeds' && activeToolMeta && activeToolMeta.badgeText) {
+                    cursorBadgeEl.textContent = activeToolMeta.badgeText;
+                    cursorBadgeEl.classList.toggle('is-empty', Boolean(activeToolMeta.isEmpty));
+                    cursorBadgeEl.classList.remove('hidden');
+                } else {
+                    cursorBadgeEl.classList.add('hidden');
+                }
+            }
+            if (lastPointerX >= 0 && lastPointerY >= 0) {
+                cursorEl.style.transform = `translate3d(${Math.round(lastPointerX)}px, ${Math.round(lastPointerY)}px, 0)`;
+            }
+            cursorEl.classList.remove('hidden');
+        }
+
+        function triggerCursorSwing() {
+            if (!cursorEl || cursorEl.classList.contains('hidden') || !isRich()) return;
+            cursorEl.classList.remove('is-swinging');
+            void cursorEl.offsetWidth;
+            cursorEl.classList.add('is-swinging');
+            if (swingTimer) clearTimeout(swingTimer);
+            swingTimer = setTimeout(() => {
+                if (cursorEl) cursorEl.classList.remove('is-swinging');
+                swingTimer = null;
+            }, 200);
+        }
+
         function onMouseMove(e) {
             const rect = canvas.getBoundingClientRect();
             const sx = e.clientX - rect.left;
             const sy = e.clientY - rect.top;
+            pointerInside = true;
+            lastPointerX = sx;
+            lastPointerY = sy;
 
             const lmHit = (!visitState && ROUTER && yardLayout)
                 ? ROUTER.hitTestYard(sx, sy, yardLayout, { farm: latestFarm, nowMs: Date.now() })
@@ -1116,7 +1182,6 @@
             if (prevHitId !== nextHitId || idx !== hoveredIdx) {
                 hoveredHit = lmHit;
                 hoveredIdx = idx;
-                canvas.style.cursor = (lmHit || idx >= 0) ? 'pointer' : 'default';
                 if (lmHit && typeof onLandmarkHover === 'function') {
                     onLandmarkHover(lmHit);
                 } else if (typeof onPlotHover === 'function') {
@@ -1124,24 +1189,43 @@
                 }
                 if (!isRich()) drawOnce();
             }
+            syncToolCursor();
         }
 
         function onMouseLeave() {
+            pointerInside = false;
             if (hoveredIdx !== -1 || hoveredHit !== null) {
                 hoveredIdx = -1;
                 hoveredHit = null;
-                canvas.style.cursor = 'default';
                 if (typeof onPlotHover === 'function') onPlotHover(-1);
                 if (!isRich()) drawOnce();
+            }
+            syncToolCursor();
+        }
+
+        function onCanvasPointerMove(e) {
+            pointerIsTouch = (e.pointerType === 'touch');
+            if (pointerIsTouch) {
+                syncToolCursor();
+            }
+        }
+
+        function onContextMenu(e) {
+            if (activeTool && !visitState) {
+                e.preventDefault();
+                if (typeof onUnequipTool === 'function') onUnequipTool();
             }
         }
 
         function onPointerDown(e) {
+            pointerIsTouch = (e.pointerType === 'touch');
             if (e.button !== undefined && e.button !== 0) return;
             if (visitState || !activeTool) return;
             const rect = canvas.getBoundingClientRect();
             const sx = e.clientX - rect.left;
             const sy = e.clientY - rect.top;
+            lastPointerX = sx;
+            lastPointerY = sy;
 
             if (ROUTER && yardLayout) {
                 const lmHit = ROUTER.hitTestYard(sx, sy, yardLayout, { farm: latestFarm, nowMs: Date.now() });
@@ -1156,6 +1240,7 @@
                 dragVisitedPlots.add(idx);
                 focusedIdx = idx;
                 bounces[idx] = 1;
+                triggerCursorSwing();
                 if (typeof onPlotActivate === 'function') {
                     onPlotActivate(idx, { isDrag: false });
                 }
@@ -1168,11 +1253,15 @@
             const rect = canvas.getBoundingClientRect();
             const sx = e.clientX - rect.left;
             const sy = e.clientY - rect.top;
+            lastPointerX = sx;
+            lastPointerY = sy;
+            syncToolCursor();
             const idx = localToIndex(sx, sy);
             if (idx >= 0 && !dragVisitedPlots.has(idx)) {
                 dragVisitedPlots.add(idx);
                 focusedIdx = idx;
                 bounces[idx] = 1;
+                triggerCursorSwing();
                 if (typeof onPlotActivate === 'function') {
                     onPlotActivate(idx, { isDrag: true });
                 }
@@ -1262,11 +1351,14 @@
         }
 
         canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointermove', onCanvasPointerMove);
         canvas.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
         window.addEventListener('pointercancel', onPointerUp);
         canvas.addEventListener('mousemove', onMouseMove);
         canvas.addEventListener('mouseleave', onMouseLeave);
+        canvas.addEventListener('pointerleave', onMouseLeave);
+        canvas.addEventListener('contextmenu', onContextMenu);
         canvas.addEventListener('click', onClick);
         canvas.addEventListener('keydown', onKeyDown);
         canvas.addEventListener('focus', onFocus);
@@ -1292,15 +1384,18 @@
                 dragVisitedPlots.clear();
                 hoveredIdx = -1;
                 hoveredHit = null;
+                syncToolCursor();
                 computeLayout();
                 ensureRunning();
             },
-            setActiveTool(toolId) {
+            setActiveTool(toolId, meta) {
                 activeTool = toolId || null;
+                activeToolMeta = meta || null;
                 if (!activeTool) {
                     isDragging = false;
                     dragVisitedPlots.clear();
                 }
+                syncToolCursor();
             },
             bouncePlot(idx) {
                 if (idx >= 0 && idx < bounces.length) {
@@ -1316,22 +1411,36 @@
                     cancelAnimationFrame(rafId);
                     rafId = null;
                 }
+                if (swingTimer) {
+                    clearTimeout(swingTimer);
+                    swingTimer = null;
+                }
+                if (cursorEl) cursorEl.classList.add('hidden');
             },
             resume() {
                 paused = false;
+                syncToolCursor();
                 ensureRunning();
             },
             destroy() {
                 destroyed = true;
                 if (rafId !== null) cancelAnimationFrame(rafId);
                 rafId = null;
+                if (swingTimer) {
+                    clearTimeout(swingTimer);
+                    swingTimer = null;
+                }
+                if (cursorEl) cursorEl.classList.add('hidden');
                 unsubMode();
                 canvas.removeEventListener('pointerdown', onPointerDown);
+                canvas.removeEventListener('pointermove', onCanvasPointerMove);
                 canvas.removeEventListener('pointermove', onPointerMove);
                 window.removeEventListener('pointerup', onPointerUp);
                 window.removeEventListener('pointercancel', onPointerUp);
                 canvas.removeEventListener('mousemove', onMouseMove);
                 canvas.removeEventListener('mouseleave', onMouseLeave);
+                canvas.removeEventListener('pointerleave', onMouseLeave);
+                canvas.removeEventListener('contextmenu', onContextMenu);
                 canvas.removeEventListener('click', onClick);
                 canvas.removeEventListener('keydown', onKeyDown);
                 canvas.removeEventListener('focus', onFocus);

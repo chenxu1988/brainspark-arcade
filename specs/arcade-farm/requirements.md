@@ -140,3 +140,15 @@ Deliver **Arcade Farm**, a persistent, 100% quiz-free QQ Farm / Happy Farm-inspi
 - **REQ-22 (Quiet Empty Decor Slots & Subtle Future Locked Plots):**
   - Hide empty **Scenic Decor** `+` circles during normal play so the meadow remains uncluttered; reveal a slot's grounded pad and `+` cue on pointer hover (clicking opens the `Decor` modal targeted to that slot), while keeping placed decor visible and keeping the HUD `Decor` modal functional for all 8 slots.
   - Keep future level-locked crop plots (`level < unlockLv`) visually quiet (faint corner stakes only), reserving full dashed borders and wooden unlock signs for plots currently buyable or hovered.
+
+---
+
+## Follow-Up Requirements — Active Hand Tool Cursor (`FARM-9`)
+
+- **REQ-23 (Illustrated Active Hand Tool Cursor):**
+  - When a **Hand Tool** (`Hoe`, `Seeds`, `Watering Can`, or `Sickle`) is equipped and a mouse/pen pointer moves over **Farm Yard** plots or meadow, hide the OS cursor (`cursor: none`) and display a `~40×40` tip-anchored illustrated tool sprite (`#hand-tool-cursor`) with zero new PNG assets (`file://`-safe) and suppressed on touch input.
+  - When `Seeds (2)` is equipped, display the currently selected crop's sprite alongside a live `×N` owned-count badge (styled amber `×0` when out of stock).
+- **REQ-24 (Smart Context Switching, Action Swing & Right-Click Unequip):**
+  - Automatically hide `#hand-tool-cursor` and restore normal `pointer` whenever hovering clickable buildings/landmarks, HUD/dock controls, open modals, or during **Neighbor Farm** visits.
+  - Trigger a brief swing/tilt animation on `#hand-tool-cursor` when clicking or dragging across a plot (skipped in `Performance` **Graphics Mode** and `prefers-reduced-motion`).
+  - Right-clicking (`contextmenu`) on the **Farm Yard** canvas unequips the active **Hand Tool** (alongside `Esc` and clicking the active dock button).

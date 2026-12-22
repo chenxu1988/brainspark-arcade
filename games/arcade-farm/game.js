@@ -322,7 +322,7 @@
         syncNeighborVisitView(nowMs);
         VIEWS.renderRoomView(ctx, nowMs);
         if (isoYard && typeof isoYard.setActiveTool === 'function') {
-            isoYard.setActiveTool(ui.activeHandTool);
+            isoYard.setActiveTool(ui.activeHandTool, buildActiveToolMeta());
         }
         if (isoYard && !ui.activeRoom) isoYard.update(farm, nowMs);
         if (els.almanacModal && !els.almanacModal.classList.contains('hidden')) {
@@ -480,10 +480,23 @@
         }, 1100);
     }
 
+    function buildActiveToolMeta() {
+        if (ui.activeHandTool !== 'seeds') return null;
+        const crop = CAT.CROP_MAP[ui.quickSeedId] || CAT.CROPS[0];
+        const qty = (farm && crop && typeof LOGIC.getSeedCount === 'function')
+            ? LOGIC.getSeedCount(farm, crop.id)
+            : 0;
+        return {
+            sprite: crop ? crop.sprite : 'crop-wheat.png',
+            badgeText: `×${qty}`,
+            isEmpty: qty <= 0
+        };
+    }
+
     function setActiveHandTool(toolId) {
         ui.activeHandTool = toolId || null;
         if (isoYard && typeof isoYard.setActiveTool === 'function') {
-            isoYard.setActiveTool(ui.activeHandTool);
+            isoYard.setActiveTool(ui.activeHandTool, buildActiveToolMeta());
         }
         renderAll();
     }
@@ -1384,14 +1397,36 @@
     if (ISO_YARD && els.isoCanvas) {
         isoYard = ISO_YARD.create({
             canvas: els.isoCanvas,
+            cursorEl: $('#hand-tool-cursor'),
+            hasOpenModal,
+            onUnequipTool() {
+                if (ui.activeHandTool) {
+                    setActiveHandTool(null);
+                    sound.playClick();
+                }
+            },
             CAT,
             VIEWS,
             ROUTER,
             onPlotActivate(idx, opts) {
-                handlePlotClick(idx, els.isoCanvas, opts);
+                try {
+                    handlePlotClick(idx, els.isoCanvas, opts);
+                } catch (err) {
+                    if (window.ArcadeDiagnostics && typeof window.ArcadeDiagnostics.logError === 'function') {
+                        window.ArcadeDiagnostics.logError('farm_plot_activate_error', err, { plotIdx: idx });
+                    }
+                    throw err;
+                }
             },
             onLandmarkActivate(hit) {
-                roomRouter.activateLandmark(hit.kind, hit.targetId, { isReadyBubble: hit.isReadyBubble });
+                try {
+                    roomRouter.activateLandmark(hit.kind, hit.targetId, { isReadyBubble: hit.isReadyBubble });
+                } catch (err) {
+                    if (window.ArcadeDiagnostics && typeof window.ArcadeDiagnostics.logError === 'function') {
+                        window.ArcadeDiagnostics.logError('farm_landmark_activate_error', err, { kind: hit && hit.kind });
+                    }
+                    throw err;
+                }
             },
             onLandmarkHover(hit) {
                 if (!hit || !els.yardStatus) return;

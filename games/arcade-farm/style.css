@@ -3578,3 +3578,82 @@ html[data-graphics="performance"] .workshop-queue-item.active {
         grid-template-columns: 1fr;
     }
 }
+
+/* ---- Active Hand Tool Cursor Overlay (FARM-9) ---- */
+.hand-tool-cursor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 9;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.hand-tool-cursor-inner {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    transform: translate(-8px, -32px);
+    transform-origin: 20% 80%;
+}
+
+.hand-tool-cursor[data-tool="seeds"] .hand-tool-cursor-inner {
+    transform: translate(-20px, -28px);
+    transform-origin: 50% 70%;
+}
+
+.hand-tool-cursor-img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 3px 4px rgba(45, 32, 16, 0.38));
+}
+
+.hand-tool-cursor-badge {
+    position: absolute;
+    right: -8px;
+    bottom: -4px;
+    min-width: 22px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: #15803d;
+    border: 1.5px solid #fffdf5;
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    box-shadow: 0 2px 4px rgba(30, 20, 10, 0.28);
+}
+
+.hand-tool-cursor-badge.is-empty {
+    background: #d97706;
+}
+
+@keyframes hand-tool-swing {
+    0% { transform: translate(-8px, -32px) rotate(0deg) scale(1); }
+    40% { transform: translate(-8px, -32px) rotate(-26deg) scale(1.06); }
+    100% { transform: translate(-8px, -32px) rotate(0deg) scale(1); }
+}
+
+@keyframes hand-tool-seeds-swing {
+    0% { transform: translate(-20px, -28px) rotate(0deg) scale(1); }
+    40% { transform: translate(-20px, -28px) rotate(-14deg) scale(1.08); }
+    100% { transform: translate(-20px, -28px) rotate(0deg) scale(1); }
+}
+
+.hand-tool-cursor.is-swinging .hand-tool-cursor-inner {
+    animation: hand-tool-swing 180ms ease-out;
+}
+
+.hand-tool-cursor[data-tool="seeds"].is-swinging .hand-tool-cursor-inner {
+    animation: hand-tool-seeds-swing 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hand-tool-cursor.is-swinging .hand-tool-cursor-inner,
+    .hand-tool-cursor[data-tool="seeds"].is-swinging .hand-tool-cursor-inner {
+        animation: none;
+    }
+}
