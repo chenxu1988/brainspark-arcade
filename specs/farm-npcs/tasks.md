@@ -2,7 +2,7 @@
 
 - **Slug:** `farm-npcs`
 - **Spec:** [requirements.md](./requirements.md) | [design.md](./design.md)
-- **Status:** `Implemented (9/20 unique busts generated; 11 expression variants cloned pending image-gen quota reset)`
+- **Status:** `Implemented (18/20 unique busts generated; gus-thinking & mei-thinking cloned from neutral pending image-gen quota)`
 - **Tracking:** Linear ([FEN-144](https://linear.app/fengyan-studio/issue/FEN-144/arcade-farm-building-npcs), `FEN-153`)
 
 ## Implementation Checklist
