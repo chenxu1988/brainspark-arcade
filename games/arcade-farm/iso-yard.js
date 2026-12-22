@@ -130,20 +130,20 @@
             if (visitState && visitState.neighbor) {
                 const maxTileWByWidth = w / 5.2;
                 const maxTileWByHeight = (h - 70) / 2.6;
-                tileW = Math.max(76, Math.min(126, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+                tileW = Math.max(76, Math.min(196, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
                 tileH = Math.round(tileW * 0.5);
                 originX = w * 0.5 - ((COLS - ROWS) * tileW) / 4;
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
                 originY = Math.max(tileH * 1.3, (h - gridHeight) * 0.52 + tileH * 0.65);
             } else {
                 // Living Ranch (FARM-6): enlarged 3x6 central crop field framed by 11 perimeter landmarks
-                const maxTileWByWidth = (w * 0.56) / 4.5;
-                const maxTileWByHeight = (h * 0.68) / 2.25;
-                tileW = Math.max(92, Math.min(148, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+                const maxTileWByWidth = (w * 0.58) / 4.5;
+                const maxTileWByHeight = (h * 0.54) / 2.25;
+                tileW = Math.max(96, Math.min(212, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
                 tileH = Math.round(tileW * 0.5);
                 originX = w * 0.50 - ((COLS - ROWS) * tileW) / 4;
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
-                originY = Math.max(tileH * 1.15, (h - gridHeight) * 0.34 + tileH * 0.55);
+                originY = Math.max(tileH * 1.15, (h - gridHeight) * 0.48 + tileH * 0.50);
             }
         }
 

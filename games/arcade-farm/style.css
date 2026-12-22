@@ -275,8 +275,8 @@ html, body.farm-page {
     inset: 0;
     background-image: url('../../assets/farm/bg-valley.jpg');
     background-size: cover;
-    background-position: center 100%;
-    transform: scale(1.14) translateY(-7%);
+    background-position: center bottom;
+    transform: scale(1.22);
     transform-origin: center bottom;
     z-index: 0;
 }
@@ -3213,7 +3213,7 @@ html[data-graphics="performance"] .workshop-queue-item.active {
 .hand-tool-dock {
     position: absolute;
     left: 50%;
-    bottom: 12px;
+    bottom: 24px;
     transform: translateX(-50%);
     z-index: 8;
     display: inline-flex;

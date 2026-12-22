@@ -97,29 +97,29 @@
             makeLandmark({
                 id: 'pen_chicken', kind: 'animal', targetId: 'chicken',
                 label: (animalMap.chicken && animalMap.chicken.name) || 'Chicken Coop', zone: 'left-meadow',
-                nx: 0.018, ny: 0.495, nw: 0.120, nh: 0.158
+                nx: 0.018, ny: 0.485, nw: 0.120, nh: 0.158
             }),
             makeLandmark({
                 id: 'pen_cow', kind: 'animal', targetId: 'cow',
                 label: (animalMap.cow && animalMap.cow.name) || 'Cow Barn', zone: 'left-meadow',
-                nx: 0.018, ny: 0.652, nw: 0.118, nh: 0.158
+                nx: 0.018, ny: 0.646, nw: 0.118, nh: 0.158
             }),
             makeLandmark({
                 id: 'pen_bee', kind: 'animal', targetId: 'bee',
                 label: (animalMap.bee && animalMap.bee.name) || 'Bee Apiary', zone: 'bottom-left',
-                nx: 0.140, ny: 0.814, nw: 0.110, nh: 0.166
+                nx: 0.140, ny: 0.768, nw: 0.110, nh: 0.162
             }),
             makeLandmark({
                 id: 'pen_golden_duck', kind: 'animal', targetId: 'golden_duck',
                 label: (animalMap.golden_duck && animalMap.golden_duck.name) || 'Golden Duck Pond', zone: 'bottom-left',
-                nx: 0.254, ny: 0.814, nw: 0.112, nh: 0.166
+                nx: 0.254, ny: 0.768, nw: 0.112, nh: 0.162
             }),
 
             // Bottom-right perimeter gap: 11th Landmark — Farm Shop (between Golden Duck Pond & Juice & Jam Press)
             makeLandmark({
                 id: 'farm_shop', kind: 'shop', targetId: 'farm_shop',
                 label: 'Farm Shop', zone: 'bottom-right',
-                nx: 0.680, ny: 0.805, nw: 0.114, nh: 0.176
+                nx: 0.680, ny: 0.758, nw: 0.114, nh: 0.172
             }),
 
             // Top-right / right meadow: 4 Workshops
@@ -141,7 +141,7 @@
             makeLandmark({
                 id: 'ws_juice_press', kind: 'workshop', targetId: 'juice_press',
                 label: (workshopMap.juice_press && workshopMap.juice_press.name) || 'Juice & Jam Press', zone: 'right-ridge',
-                nx: 0.842, ny: 0.790, nw: 0.112, nh: 0.180
+                nx: 0.842, ny: 0.746, nw: 0.112, nh: 0.176
             })
         ];
 
@@ -149,12 +149,12 @@
         const decorCoords = [
             { nx: 0.265, ny: 0.34 },
             { nx: 0.720, ny: 0.34 },
-            { nx: 0.185, ny: 0.53 },
-            { nx: 0.822, ny: 0.53 },
-            { nx: 0.185, ny: 0.71 },
-            { nx: 0.818, ny: 0.71 },
-            { nx: 0.295, ny: 0.74 },
-            { nx: 0.745, ny: 0.74 }
+            { nx: 0.165, ny: 0.52 },
+            { nx: 0.835, ny: 0.52 },
+            { nx: 0.175, ny: 0.69 },
+            { nx: 0.805, ny: 0.69 },
+            { nx: 0.295, ny: 0.70 },
+            { nx: 0.715, ny: 0.70 }
         ];
         const decorRadius = Math.max(20, Math.min(28, Math.round(w * 0.022)));
         const decorSpots = decorCoords.map((pt, idx) => ({
