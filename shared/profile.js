@@ -619,7 +619,15 @@
             tools: {
                 sprinkler: false,
                 harvester: false,
-                ranchBell: false
+                ranchBell: false,
+                cozyHammock: false
+            },
+            energy: {
+                date: today,
+                current: 30,
+                tempCapBonus: 0,
+                mealsUsed: 0,
+                drinksUsed: 0
             },
             decor: {
                 theme: 'valley',
@@ -634,6 +642,45 @@
                     leo: [false, false, false]
                 }
             }
+        };
+    }
+
+    const FARM_ENERGY_DEFAULTS = Object.freeze({
+        BASE_MAX: 30,
+        PER_LEVEL_MAX: 2,
+        HAMMOCK_BONUS: 15,
+        LEARNING_RUN_RECHARGE: 15,
+        DAILY_MEAL_LIMIT: 3,
+        DAILY_DRINK_LIMIT: 2
+    });
+
+    function computeFarmBaseMaxEnergy(level, hasHammock) {
+        const lv = Math.max(1, Math.min(25, Math.floor(Number(level) || 1)));
+        return FARM_ENERGY_DEFAULTS.BASE_MAX
+            + (lv - 1) * FARM_ENERGY_DEFAULTS.PER_LEVEL_MAX
+            + (hasHammock ? FARM_ENERGY_DEFAULTS.HAMMOCK_BONUS : 0);
+    }
+
+    function normalizeFarmEnergy(rawEnergy, level, hasHammock, todayKey) {
+        const today = todayKey || getLocalDateKey();
+        const baseMax = computeFarmBaseMaxEnergy(level, hasHammock);
+        if (!rawEnergy || typeof rawEnergy !== 'object' || String(rawEnergy.date || '') !== today) {
+            return {
+                date: today,
+                current: baseMax,
+                tempCapBonus: 0,
+                mealsUsed: 0,
+                drinksUsed: 0
+            };
+        }
+        const tempCapBonus = Math.max(0, Math.floor(Number(rawEnergy.tempCapBonus) || 0));
+        const effMax = baseMax + tempCapBonus;
+        return {
+            date: today,
+            current: Math.max(0, Math.min(effMax, Math.floor(Number(rawEnergy.current ?? baseMax) || 0))),
+            tempCapBonus,
+            mealsUsed: Math.max(0, Math.min(FARM_ENERGY_DEFAULTS.DAILY_MEAL_LIMIT, Math.floor(Number(rawEnergy.mealsUsed) || 0))),
+            drinksUsed: Math.max(0, Math.min(FARM_ENERGY_DEFAULTS.DAILY_DRINK_LIMIT, Math.floor(Number(rawEnergy.drinksUsed) || 0)))
         };
     }
 
@@ -760,6 +807,9 @@
         const rawDaily = (raw.dailyCoinRuns && typeof raw.dailyCoinRuns === 'object') ? raw.dailyCoinRuns : {};
         const rawNeighbors = (raw.neighbors && typeof raw.neighbors === 'object') ? raw.neighbors : {};
         const normNeighborArr = (arr) => [0, 1, 2].map((i) => Boolean(Array.isArray(arr) && arr[i]));
+        const normLevel = Math.max(1, Math.min(25, Math.floor(Number(raw.level) || 1)));
+        const hasHammock = Boolean(rawTools.cozyHammock);
+        const energy = normalizeFarmEnergy(raw.energy, normLevel, hasHammock, today);
 
         return {
             schemaVersion: 1,
@@ -767,7 +817,7 @@
             starterGranted: true,
             coins: Math.max(0, Math.floor(Number(raw.coins) || 0)),
             xp: Math.max(0, Math.floor(Number(raw.xp) || 0)),
-            level: Math.max(1, Math.min(25, Math.floor(Number(raw.level) || 1))),
+            level: normLevel,
             fertilizer: Math.max(0, Math.floor(Number(raw.fertilizer) || 0)),
             plots,
             animals,
@@ -786,8 +836,10 @@
             tools: {
                 sprinkler: Boolean(rawTools.sprinkler),
                 harvester: Boolean(rawTools.harvester),
-                ranchBell: Boolean(rawTools.ranchBell)
+                ranchBell: Boolean(rawTools.ranchBell),
+                cozyHammock: hasHammock
             },
+            energy,
             decor: {
                 theme,
                 unlockedThemes,
@@ -1032,7 +1084,10 @@
             migrateLegacyGlobalKeys(initStore);
             global.localStorage.setItem(PROFILES_KEY, JSON.stringify(initStore));
             return initStore;
-        } catch {
+        } catch (err) {
+            if (global.ArcadeDiagnostics && typeof global.ArcadeDiagnostics.logError === 'function') {
+                global.ArcadeDiagnostics.logError('storage_load_error', err);
+            }
             return { activeUser: 'Guest', users: { Guest: createDefaultProfile() } };
         }
     }
@@ -1044,8 +1099,10 @@
             if (activeProf) {
                 global.localStorage.setItem(PROFILE_KEY, JSON.stringify(activeProf));
             }
-        } catch {
-            // Ignore storage quota / private mode errors
+        } catch (err) {
+            if (global.ArcadeDiagnostics && typeof global.ArcadeDiagnostics.logError === 'function') {
+                global.ArcadeDiagnostics.logError('storage_save_error', err);
+            }
         }
         return store;
     }
@@ -1917,6 +1974,17 @@
         const validRun = Boolean(completed) && hasAttempts;
         const effectiveAcc = hasAttempts ? Math.max(0, Math.min(100, Number(accuracy) || 0)) : 0;
 
+        if (global.ArcadeDiagnostics && typeof global.ArcadeDiagnostics.logEvent === 'function') {
+            global.ArcadeDiagnostics.logEvent('funnel', 'session_recorded', {
+                grade: grade !== null && grade !== undefined ? Number(grade) : null,
+                accuracy: Math.round(effectiveAcc),
+                score: Number(score) || 0,
+                missedCount: Array.isArray(missedItems) ? missedItems.length : 0,
+                completed: Boolean(completed),
+                isPracticeDrill: Boolean(isPracticeDrill)
+            }, { gameId: String(gameId || 'unknown') });
+        }
+
         const store = loadStore();
         const activeUser = store.activeUser;
         const profile = normalizeProfile(store.users[activeUser]);
@@ -1930,9 +1998,11 @@
         const starsEarned = computeMasteryStars(effectiveAcc, validRun, attempts);
         profile.stars += starsEarned;
 
-        // Learning-to-Farm Coin Bridge (soft 50% diminishing returns after 8 valid runs/day, 0 for Practice Drills)
+        // Learning-to-Farm Coin & Energy Bridge (soft 50% diminishing returns on Coins after 8 valid runs/day; flat +15 Energy recharge; 0 for Practice Drills)
         let farmCoinsEarned = 0;
         let farmCoinsDiminished = false;
+        let farmEnergyRestored = 0;
+        let farmEnergy = null;
         if (validRun && !isPracticeDrill && profile.farm) {
             const todayKey = getLocalDateKey(sessionDate);
             if (!profile.farm.dailyCoinRuns || profile.farm.dailyCoinRuns.date !== todayKey) {
@@ -1944,6 +2014,16 @@
             farmCoinsEarned = farmCoinsDiminished ? Math.max(1, Math.floor(baseCoins * 0.5)) : baseCoins;
             profile.farm.dailyCoinRuns.count = priorCount + 1;
             profile.farm.coins = Math.max(0, Number(profile.farm.coins) || 0) + farmCoinsEarned;
+
+            const hasHammock = Boolean(profile.farm.tools && profile.farm.tools.cozyHammock);
+            profile.farm.energy = normalizeFarmEnergy(profile.farm.energy, profile.farm.level, hasHammock, todayKey);
+            const effMax = computeFarmBaseMaxEnergy(profile.farm.level, hasHammock) + profile.farm.energy.tempCapBonus;
+            const beforeEnergy = profile.farm.energy.current;
+            const afterEnergy = Math.min(effMax, beforeEnergy + FARM_ENERGY_DEFAULTS.LEARNING_RUN_RECHARGE);
+            profile.farm.energy.current = afterEnergy;
+            farmEnergyRestored = afterEnergy - beforeEnergy;
+            farmEnergy = { current: afterEnergy, max: effMax };
+
             profile.farm.updatedAt = sessionIso;
         }
 
@@ -1989,6 +2069,8 @@
             questStarsEarned: questResult.questStarsEarned,
             farmCoinsEarned,
             farmCoinsDiminished,
+            farmEnergyRestored,
+            farmEnergy,
             questCoinsEarned: questResult.questCoinsEarned,
             dailyChestCoins: questResult.dailyChestCoins,
             streakMilestoneStars: streakResult.milestoneStars,
@@ -2419,13 +2501,17 @@
         const unlockedThemes = unionStrings(lf.decor && lf.decor.unlockedThemes, rf.decor && rf.decor.unlockedThemes);
         const prefDecor = pref.decor || { theme: 'valley', slots: Array(8).fill(null) };
 
+        const mergedLevel = Math.max(Number(lf.level) || 1, Number(rf.level) || 1);
+        const mergedHammock = Boolean((lf.tools && lf.tools.cozyHammock) || (rf.tools && rf.tools.cozyHammock));
+        const mergedEnergy = normalizeFarmEnergy(pref.energy, mergedLevel, mergedHammock, getLocalDateKey());
+
         return {
             schemaVersion: 1,
             updatedAt: maxIsoTimestamp(lf.updatedAt, rf.updatedAt),
             starterGranted: Boolean(lf.starterGranted || rf.starterGranted),
             coins: Number(pref.coins) || 0,
             xp: Math.max(Number(lf.xp) || 0, Number(rf.xp) || 0),
-            level: Math.max(Number(lf.level) || 1, Number(rf.level) || 1),
+            level: mergedLevel,
             fertilizer: Number(pref.fertilizer) || 0,
             plots,
             animals,
@@ -2440,8 +2526,10 @@
             tools: {
                 sprinkler: Boolean((lf.tools && lf.tools.sprinkler) || (rf.tools && rf.tools.sprinkler)),
                 harvester: Boolean((lf.tools && lf.tools.harvester) || (rf.tools && rf.tools.harvester)),
-                ranchBell: Boolean((lf.tools && lf.tools.ranchBell) || (rf.tools && rf.tools.ranchBell))
+                ranchBell: Boolean((lf.tools && lf.tools.ranchBell) || (rf.tools && rf.tools.ranchBell)),
+                cozyHammock: mergedHammock
             },
+            energy: mergedEnergy,
             decor: {
                 theme: unlockedThemes.includes(prefDecor.theme) ? prefDecor.theme : 'valley',
                 unlockedThemes,

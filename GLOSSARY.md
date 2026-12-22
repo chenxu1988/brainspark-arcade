@@ -85,7 +85,7 @@ An optional adaptive mode that increases the frequency of questions from a stude
 _Avoid_: Weak strength toggle, drill bias, remedial mode
 
 **Fast Track**:
-An accelerated challenge path for a student's strong **Skill Areas** that surfaces harder tiers or next-grade content from existing **Curriculum Banks** and highlights accelerated progress in the Hub and **Parent Report**.
+An adaptive recommendation state triggered when a student achieves `strong` **Skill Status** in a **Skill Area**, nudging them toward **Challenge Tier** or **Vertical Stretch** and highlighting accelerated progress in the Hub and **Parent Report**.
 _Avoid_: Fast learner section, gifted mode, skip-grade mode
 
 **Parent Report**:
@@ -145,8 +145,20 @@ The fixed, single-screen interactive 2.5D exterior of **Arcade Farm** where play
 _Avoid_: Main screen, farm list, overworld map, ranch sidebar
 
 **Room View**:
-A full-stage illustrated interior scene opened by clicking a landmark in the **Farm Yard**, giving each **Animal Pen**, **Workshop**, **Storage Barn**, and **Order Board** its own background art and tactile layout with a return path to the **Farm Yard**.
+A full-stage illustrated interior scene opened by clicking a landmark in the **Farm Yard**, giving each **Animal Pen**, **Workshop**, **Storage Barn**, **Order Board**, and **Farm Shop** its own background art and tactile layout with a return path to the **Farm Yard**.
 _Avoid_: Building modal, workbench drawer, popup tab
+
+**Room Host**:
+An **Arcade Farm** NPC who staffs one or more **Room Views**, reacts to player actions and learning milestones with expression portraits and contextual dialogue, and builds friendship through visits and gifts.
+_Avoid_: Building NPC, room character, shopkeeper (as generic term)
+
+**Heart Floor**:
+The permanent minimum friendship tier for a **Room Host** that absence drift and mismatched gifts can never drop below once earned.
+_Avoid_: Friendship lock, minimum hearts, decay cap
+
+**Farm Mailbox**:
+The non-blocking `📬` **Farm Yard** header modal where players open **Friend Letters** from **Room Hosts** and **Seasonal Holiday** postcards to claim level-safe care gifts.
+_Avoid_: Inbox, mail popup, gift tray, letter drawer
 
 **Storage Barn**:
 The single **Arcade Farm** inventory landmark where bought **Seeds**, harvested crops, animal products, feed, and crafted goods are stored by category, and where harvested or crafted goods are sold for **Farm Coins**, distinct from **Animal Pens**.
@@ -203,3 +215,35 @@ _Avoid_: Badnik, enemy robot, minion, spike bot
 **Armory Blast Door**:
 An in-world answer gate along the arena wall in **Math Tanks** that opens after clearing a combat wave so the player drives through the matching answer to fortify the Star Base, claim a wave power-up, and advance without modal popups or stray-bullet false misses.
 _Avoid_: Quiz door, answer portal, bonus gate, shield pad
+
+**Diagnostic Log**:
+An anonymous, first-party record of runtime errors, device context, gameplay funnel events, and optional friend-submitted debug snapshots collected to debug and balance arcade games without storing student personal information.
+_Avoid_: Player logs, telemetry, tracking data, analytics events
+
+**Chill Mode**:
+The untimed pacing mode (default for reasoning and turn-based games) that removes countdown pressure so students can focus on accuracy, multi-step thinking, and reading explanations.
+_Avoid_: Relaxed mode, practice timer, no-timer mode, casual mode
+
+**Timed Mode**:
+An optional, clock-driven pacing mode that adds a countdown timer in exchange for bonus points, leaving core mastery and star eligibility accessible in **Chill Mode**.
+_Avoid_: Speed mode, rush mode, timed-mode-toggle, challenge clock
+
+**Challenge Tier**:
+An opt-in horizontal depth setting (`Standard` or `Challenge`) within any grade level that presents deeper reasoning tasks (DOK 3–4 and LAUSD GATE Depth & Complexity lenses) without requiring students to leave their grade band.
+_Avoid_: Gifted mode, hard mode, bonus difficulty, expert toggle
+
+**Vertical Stretch**:
+Advancing a student to content from a higher supported grade level in a game's **Curriculum Bank** (scaling across K–12 as grade bands ship), orthogonal to **Challenge Tier**.
+_Avoid_: Skip-grade mode, Grade 6 mode, grade jump
+
+**Farm Energy**:
+The daily stamina pool in **Arcade Farm** spent on active field, ranch, and workshop chores, restored to full at local midnight, recharged by valid learning game runs, and topped up via edible goods in the **Lunchbox**.
+_Avoid_: Stamina bar, farm mana, AP, action points
+
+**Fullness Limit**:
+The per-day intake cap (`3 Meals` and `2 Drinks` per local day) governing how many edible items a player can consume in **Arcade Farm** to restore **Farm Energy**, encouraging healthy moderation and preventing infinite snack loops.
+_Avoid_: Hunger meter, stomach gauge, caffeine cap, food cooldown
+
+**Lunchbox**:
+The compact HUD popover opened from the **Farm Energy** pill in **Arcade Farm** where players view their daily **Fullness Limit** and eat eligible raw or crafted food and drinks directly from the **Storage Barn**.
+_Avoid_: Snack bag, kitchen menu, picnic modal, energy shop

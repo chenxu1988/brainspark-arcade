@@ -426,6 +426,32 @@
         let state = STATES.MENU;
         let currentGrade = initialGrade;
         let bankLoadSeq = 0;
+        let runStartMs = 0;
+        const diagGameId = String(cfg.gameId || 'unknown');
+
+        function getDiag() {
+            return global.ArcadeDiagnostics || null;
+        }
+
+        function resolveRunMode() {
+            if (missionActive) return 'daily_mission';
+            try {
+                const params = new URLSearchParams(global.location ? global.location.search : '');
+                if (params.get('practice') === '1' || params.get('smartReview') === '1') return 'smart_review';
+            } catch {}
+            return 'normal';
+        }
+
+        function emitDiagEvent(type, name, data) {
+            const diag = getDiag();
+            if (diag && typeof diag.logEvent === 'function') {
+                diag.logEvent(type, name, data, { gameId: diagGameId });
+            }
+        }
+
+        if (getDiag() && typeof getDiag().setGameId === 'function') {
+            getDiag().setGameId(diagGameId);
+        }
 
         const timeouts = new Set();
         const intervals = new Set();
@@ -608,6 +634,14 @@
             stopSpeechNow();
             if (global.ArcadeFX && typeof global.ArcadeFX.resume === 'function') global.ArcadeFX.resume();
             state = STATES.PLAYING;
+            runStartMs = Date.now();
+            emitDiagEvent('funnel', 'game_start', {
+                grade: currentGrade,
+                mode: resolveRunMode()
+            });
+            if (getDiag() && typeof getDiag().startFpsMonitor === 'function') {
+                getDiag().startFpsMonitor(diagGameId);
+            }
             syncModalVisibility();
             if (typeof cfg.onStart === 'function') {
                 cfg.onStart(currentGrade);
@@ -623,6 +657,9 @@
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (getDiag() && typeof getDiag().stopFpsMonitor === 'function') {
+                getDiag().stopFpsMonitor();
+            }
             if (global.ArcadeFX && typeof global.ArcadeFX.pause === 'function') global.ArcadeFX.pause();
             state = STATES.PAUSED;
             syncModalVisibility();
@@ -635,6 +672,9 @@
         function resume() {
             if (state !== STATES.PAUSED) return state;
             state = STATES.PLAYING;
+            if (getDiag() && typeof getDiag().startFpsMonitor === 'function') {
+                getDiag().startFpsMonitor(diagGameId);
+            }
             if (global.ArcadeFX && typeof global.ArcadeFX.resume === 'function') global.ArcadeFX.resume();
             syncModalVisibility();
             if (typeof cfg.onResume === 'function') {
@@ -656,6 +696,15 @@
             if (global.ArcadeFX && typeof global.ArcadeFX.clear === 'function') global.ArcadeFX.clear();
             if (global.ArcadeFX && typeof global.ArcadeFX.resume === 'function') global.ArcadeFX.resume();
             state = STATES.PLAYING;
+            runStartMs = Date.now();
+            emitDiagEvent('funnel', 'game_start', {
+                grade: currentGrade,
+                mode: resolveRunMode(),
+                restarted: true
+            });
+            if (getDiag() && typeof getDiag().startFpsMonitor === 'function') {
+                getDiag().startFpsMonitor(diagGameId);
+            }
             syncModalVisibility();
             if (typeof cfg.onRestart === 'function') {
                 cfg.onRestart(currentGrade);
@@ -670,6 +719,20 @@
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (getDiag() && typeof getDiag().stopFpsMonitor === 'function') {
+                getDiag().stopFpsMonitor();
+            }
+            const durationMs = runStartMs > 0 ? Math.max(0, Date.now() - runStartMs) : 0;
+            runStartMs = 0;
+            const resObj = (result && typeof result === 'object') ? result : {};
+            emitDiagEvent('funnel', 'game_complete', {
+                grade: currentGrade,
+                mode: resObj.isPracticeDrill ? 'practice_drill' : resolveRunMode(),
+                durationMs,
+                ...(typeof resObj.score === 'number' ? { score: resObj.score } : {}),
+                ...(typeof resObj.accuracy === 'number' ? { accuracy: Math.round(resObj.accuracy) } : {}),
+                ...(typeof resObj.missedCount === 'number' ? { missedCount: resObj.missedCount } : {})
+            });
             state = STATES.ENDED;
             syncModalVisibility();
             if (missionActive) {
@@ -682,9 +745,22 @@
         }
 
         function returnToMenu() {
+            const prevState = state;
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (getDiag() && typeof getDiag().stopFpsMonitor === 'function') {
+                getDiag().stopFpsMonitor();
+            }
+            if (runStartMs > 0 && (prevState === STATES.PLAYING || prevState === STATES.PAUSED)) {
+                emitDiagEvent('funnel', 'game_abandon', {
+                    grade: currentGrade,
+                    mode: resolveRunMode(),
+                    durationMs: Math.max(0, Date.now() - runStartMs),
+                    fromState: prevState
+                });
+            }
+            runStartMs = 0;
             if (global.ArcadeFX && typeof global.ArcadeFX.clear === 'function') global.ArcadeFX.clear();
             state = STATES.MENU;
             syncModalVisibility();
@@ -719,10 +795,40 @@
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (getDiag() && typeof getDiag().stopFpsMonitor === 'function') {
+                getDiag().stopFpsMonitor();
+            }
+            if (runStartMs > 0 && (state === STATES.PLAYING || state === STATES.PAUSED)) {
+                emitDiagEvent('funnel', 'game_abandon', {
+                    grade: currentGrade,
+                    mode: resolveRunMode(),
+                    durationMs: Math.max(0, Date.now() - runStartMs),
+                    fromState: 'HUB_EXIT'
+                });
+                runStartMs = 0;
+            }
             if (typeof cfg.onHubExit === 'function') {
                 cfg.onHubExit();
             }
         });
+
+        // DIAG-1: Mount "Report Issue" trigger inside Pause modal
+        if (els.pauseModal && doc && typeof doc.createElement === 'function' && typeof els.pauseModal.querySelector === 'function') {
+            const pauseHost = els.pauseModal.querySelector('.arcade-modal-card, .modal-card, .modal-content, .modal-box') || els.pauseModal;
+            if (pauseHost && !pauseHost.querySelector('.diag-pause-btn') && typeof pauseHost.appendChild === 'function') {
+                const reportBtn = doc.createElement('button');
+                reportBtn.type = 'button';
+                reportBtn.className = 'arcade-btn secondary diag-pause-btn';
+                reportBtn.textContent = '🐛 Report Issue';
+                addListener(reportBtn, 'click', () => {
+                    const diag = getDiag();
+                    if (diag && typeof diag.openBugModal === 'function') {
+                        diag.openBugModal({ gameId: diagGameId });
+                    }
+                });
+                pauseHost.appendChild(reportBtn);
+            }
+        }
 
         if (els.gradeSelect) {
             addListener(els.gradeSelect, 'change', (e) => {
@@ -741,6 +847,10 @@
 
         function handleKeydown(e) {
             if (!e) return;
+            const diag = getDiag();
+            if (diag && typeof diag.isBugModalOpen === 'function' && diag.isBugModalOpen()) {
+                return;
+            }
             const target = e.target || (doc ? doc.activeElement : null);
             if (e.key === 'Escape') {
                 if (state === STATES.PLAYING || state === STATES.PAUSED) {
@@ -870,8 +980,14 @@
 
         const coinLine = doc.createElement('span');
         coinLine.className = 'farm-reward-coins';
+        const energyRestored = Math.max(0, Math.floor(Number(opts.farmEnergyRestored ?? 0) || 0));
+        const farmEnergy = (opts.farmEnergy && typeof opts.farmEnergy === 'object') ? opts.farmEnergy : null;
         if (isPracticeDrill) {
             coinLine.textContent = '🪙 Practice Drill · 0 Farm Coins';
+        } else if (energyRestored > 0) {
+            coinLine.textContent = `🪙 +${totalCoins} Farm Coins · ⚡ +${energyRestored} Energy`;
+        } else if (farmEnergy && farmEnergy.max > 0 && farmEnergy.current >= farmEnergy.max) {
+            coinLine.textContent = `🪙 +${totalCoins} Farm Coins · ⚡ Energy Full`;
         } else {
             coinLine.textContent = `🪙 +${totalCoins} Farm Coins`;
         }
