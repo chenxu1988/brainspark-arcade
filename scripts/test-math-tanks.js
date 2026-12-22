@@ -10,7 +10,7 @@ function test(name, fn) {
     tests.push({ name, fn });
 }
 
-test('ARENA_CONSTANTS, TILE enum, and 4 symmetrical 15x11 stages match Variant B spec', () => {
+test('ARENA_CONSTANTS, TILE enum, ARMORY_DOOR_COLS, WAVE_ROSTERS, and 4 symmetrical 15x11 stages match Loop B spec', () => {
     const MathTanksLogic = require(logicPath);
     const C = MathTanksLogic.ARENA_CONSTANTS;
     assert.strictEqual(C.cols, 15);
@@ -20,12 +20,19 @@ test('ARENA_CONSTANTS, TILE enum, and 4 symmetrical 15x11 stages match Variant B
     assert.strictEqual(C.cornerSnapPx, 14);
     assert.strictEqual(C.playerSpeedPx, 170);
     assert.deepStrictEqual(C.enemySpeedByGrade, { 3: 56, 4: 66, 5: 76 });
+    assert.strictEqual(C.scoutSpeedMultiplier, 1.35);
+    assert.strictEqual(C.heavySpeedMultiplier, 0.78);
     assert.strictEqual(C.bulletSpeedPx, 420);
     assert.strictEqual(C.fireCooldownSec, 0.22);
+    assert.strictEqual(C.turboCooldownSec, 0.12);
     assert.strictEqual(C.enemyPelletSpeedPx, 190);
     assert.strictEqual(C.spawnTelegraphSec, 0.8);
+    assert.strictEqual(C.doorLockSec, 0.25);
     assert.strictEqual(C.waveAdvanceDelayMs, 650);
     assert.strictEqual(C.coachStripMs, 2400);
+    assert.strictEqual(C.totalStages, 4);
+    assert.strictEqual(C.wavesPerStage, 2);
+    assert.strictEqual(C.totalWaves, 8);
 
     const TILE = MathTanksLogic.TILE;
     assert.strictEqual(TILE.EMPTY, 0);
@@ -35,6 +42,9 @@ test('ARENA_CONSTANTS, TILE enum, and 4 symmetrical 15x11 stages match Variant B
     assert.strictEqual(TILE.BUSH, 4);
     assert.strictEqual(TILE.BASE, 5);
     assert.strictEqual(TILE.STEEL, 9);
+
+    assert.ok(Array.isArray(MathTanksLogic.ARMORY_DOOR_COLS) && MathTanksLogic.ARMORY_DOOR_COLS.length === 4, 'Must define 4 top-wall Armory Blast Door columns');
+    assert.ok(Array.isArray(MathTanksLogic.WAVE_ROSTERS) && MathTanksLogic.WAVE_ROSTERS.length === 8, 'Must define 8 wave rosters (4 stages x 2 waves)');
 
     assert.strictEqual(MathTanksLogic.STAGES.length, 4);
     const expectedNames = ['Brick Courtyard', 'Twin Canals', 'Steel Bastion', 'Star Fortress'];
@@ -46,6 +56,11 @@ test('ARENA_CONSTANTS, TILE enum, and 4 symmetrical 15x11 stages match Variant B
             for (let c = 0; c < 7; c++) {
                 assert.strictEqual(row[c], row[14 - c], `Stage ${idx} row ${r} col ${c} must be symmetrical`);
             }
+        });
+        // All 4 Armory Blast Door bays on row 0 must have a clear approach tile on row 1
+        MathTanksLogic.ARMORY_DOOR_COLS.forEach((col) => {
+            assert.strictEqual(stage.grid[0][col], TILE.EMPTY, `Stage ${idx} door col ${col} row 0 must be EMPTY`);
+            assert.strictEqual(stage.grid[1][col], TILE.EMPTY, `Stage ${idx} door col ${col} row 1 must be EMPTY`);
         });
         // Star Base at (7, 10) wrapped in 5-tile U-shaped brick fortress
         assert.strictEqual(stage.grid[10][7], TILE.BASE);
@@ -169,10 +184,130 @@ test('Ballistics: 420 px/s bullet, 0.22s cooldown, 2-hit brick, steel indestruct
     assert.strictEqual(game.bullets.length, 0, 'Player bullet should be consumed on pellet cancel');
 });
 
-test('Field-as-Answer Hunt/Sweep, 0.8s telegraph, 1st-wrong ricochet vs 2nd-wrong Heart loss', () => {
+test('Loop B Pure Combat: 3 enemy types (Standard 1-hit, Scout 1.35x, Heavy 2-hit 0.78x) and combat -> armory_doors transition', () => {
     const MathTanksLogic = require(logicPath);
-    const { TILE } = MathTanksLogic;
-    const game = MathTanksLogic.createGame({ grade: 4, mode: 'arcade' });
+    const { TILE, ARENA_CONSTANTS: C } = MathTanksLogic;
+    const game = MathTanksLogic.createGame({ grade: 4, mode: 'arcade', stageIndex: 2 });
+    game.waveIndex = 4; // Stage 3 Wave 5: 3 Standard + 1 Scout + 1 Heavy
+
+    const wave = {
+        key: 'mt:4:g4_factors:1',
+        grade: 4,
+        topic: 'number',
+        standard: '4.OA.4',
+        skillId: 'math_multiplication',
+        waveType: 'sweep',
+        prompt: 'SHOOT: FACTORS OF 24',
+        targetsNeeded: 2,
+        tanks: [
+            { label: '6', glyph: null, correct: true, explain: '6 divides 24.' },
+            { label: '5', glyph: null, correct: false, explain: '5 does not divide 24.' },
+            { label: '8', glyph: null, correct: true, explain: '8 divides 24.' },
+            { label: '9', glyph: null, correct: false, explain: '9 does not divide 24.' }
+        ],
+        reconstructMeta: { grade: 4, generator: 'g4_factors', seed: 1 }
+    };
+
+    MathTanksLogic.loadWave(game, wave, { stageIndex: 2 });
+    assert.strictEqual(game.phase, 'combat');
+    assert.strictEqual(game.enemies.length, 5, 'Wave 5 must spawn 5 enemies (3 Standard, 1 Scout, 1 Heavy)');
+    assert.strictEqual(game.armoryDoors.length, 0, 'Armory doors remain closed during combat');
+    assert.ok(Math.abs(game.timers.spawnTelegraph - 0.8) < 0.001);
+
+    const standards = game.enemies.filter((e) => e.type === 'standard');
+    const scouts = game.enemies.filter((e) => e.type === 'scout');
+    const heavies = game.enemies.filter((e) => e.type === 'heavy');
+    assert.strictEqual(standards.length, 3);
+    assert.strictEqual(scouts.length, 1);
+    assert.strictEqual(heavies.length, 1);
+
+    const baseSpeed = C.enemySpeedByGrade[4];
+    assert.strictEqual(standards[0].hp, 1);
+    assert.ok(Math.abs(standards[0].speed - baseSpeed) < 0.01);
+    assert.strictEqual(scouts[0].hp, 1);
+    assert.ok(Math.abs(scouts[0].speed - baseSpeed * C.scoutSpeedMultiplier) < 0.01);
+    assert.strictEqual(heavies[0].hp, 2);
+    assert.ok(Math.abs(heavies[0].speed - baseSpeed * C.heavySpeedMultiplier) < 0.01);
+
+    // Enemies carry no answer text
+    assert.ok(game.enemies.every((e) => !e.label && !e.glyph), 'Combat enemies must be 100% text-free');
+
+    // During 0.8s telegraph, bullets cannot damage enemies
+    for (let r = 0; r <= 4; r++) for (let c = 0; c < 15; c++) game.grid[r][c] = TILE.EMPTY;
+    const target0 = standards[0];
+    target0.x = 5 * 48 + 24;
+    target0.y = 2 * 48 + 24;
+    game.player.x = target0.x;
+    game.player.y = 4 * 48 + 24;
+    game.player.dir = 'up';
+    MathTanksLogic.step(game, 0.016, { fire: true });
+    for (let i = 0; i < 12; i++) MathTanksLogic.step(game, 0.02, {});
+    assert.strictEqual(target0.alive, true, 'Enemy should not be shootable during 0.8s telegraph');
+
+    // Finish telegraph
+    for (let i = 0; i < 10; i++) MathTanksLogic.step(game, 0.08, {});
+    assert.strictEqual(game.timers.spawnTelegraph, 0);
+
+    // Heavy tank requires 2 hits (1st hit damages armor, 2nd hit destroys)
+    const heavy = heavies[0];
+    heavy.x = 7 * 48 + 24;
+    heavy.y = 2 * 48 + 24;
+    heavy.dir = 'down';
+    heavy.moveTimer = 5;
+    game.player.x = heavy.x;
+    game.player.y = 4 * 48 + 24;
+    game.player.dir = 'up';
+    game.bullets = [];
+    game.player.fireCooldown = 0;
+
+    let sawArmorHit = false;
+    MathTanksLogic.step(game, 0.016, { fire: true });
+    for (let i = 0; i < 15; i++) {
+        const ev = MathTanksLogic.step(game, 0.02, {});
+        if (ev.some((e) => e.type === 'tank_armor_hit')) sawArmorHit = true;
+    }
+    assert.ok(sawArmorHit, '1st hit on Heavy Tank must emit tank_armor_hit');
+    assert.strictEqual(heavy.alive, true, 'Heavy Tank survives 1st hit');
+    assert.strictEqual(heavy.hp, 1);
+
+    // 2nd hit destroys Heavy Tank
+    game.bullets = [];
+    game.player.fireCooldown = 0;
+    MathTanksLogic.step(game, 0.016, { fire: true });
+    for (let i = 0; i < 15; i++) MathTanksLogic.step(game, 0.02, {});
+    assert.strictEqual(heavy.alive, false, '2nd hit destroys Heavy Tank');
+
+    // Add an active enemy pellet, then destroy remaining 4 enemies -> opens armory_doors and clears pellets
+    game.pellets.push({ x: 3 * 48 + 24, y: 6 * 48 + 24, dir: 'down', speed: 190 });
+    const remaining = game.enemies.filter((e) => e.alive);
+    let sawDoorOpen = false;
+    remaining.forEach((en) => {
+        en.x = 5 * 48 + 24;
+        en.y = 2 * 48 + 24;
+        en.dir = 'down';
+        en.moveTimer = 5;
+        game.player.x = en.x;
+        game.player.y = 4 * 48 + 24;
+        game.player.dir = 'up';
+        game.bullets = [];
+        game.player.fireCooldown = 0;
+        MathTanksLogic.step(game, 0.016, { fire: true });
+        for (let i = 0; i < 15; i++) {
+            const ev = MathTanksLogic.step(game, 0.02, {});
+            if (ev.some((e) => e.type === 'armory_doors_open')) sawDoorOpen = true;
+        }
+    });
+
+    assert.ok(sawDoorOpen, 'Destroying all combat tanks must open Armory Blast Doors');
+    assert.strictEqual(game.phase, 'armory_doors');
+    assert.strictEqual(game.pellets.length, 0, 'Enemy pellets must clear when entering armory_doors');
+    assert.strictEqual(game.armoryDoors.length, 4, 'Must open 4 Armory Blast Doors along row 0');
+    assert.strictEqual(game.stats.attempts, 0, 'Pure combat kills do not count as math attempts');
+});
+
+test('Armory Blast Doors: 0.25s lock-in, zero bullet false misses, hunt/sweep flow, 1st/2nd wrong-door penalties', () => {
+    const MathTanksLogic = require(logicPath);
+    const game = MathTanksLogic.createGame({ grade: 4, mode: 'arcade', rng: () => 0 });
 
     const sweepWave = {
         key: 'mt:4:g4_factors:1',
@@ -192,125 +327,102 @@ test('Field-as-Answer Hunt/Sweep, 0.8s telegraph, 1st-wrong ricochet vs 2nd-wron
         reconstructMeta: { grade: 4, generator: 'g4_factors', seed: 1 }
     };
 
-    MathTanksLogic.loadWave(game, sweepWave);
-    assert.strictEqual(game.enemies.length, 4);
-    assert.ok(Math.abs(game.timers.spawnTelegraph - 0.8) < 0.001);
+    MathTanksLogic.loadWave(game, sweepWave, { skipCombat: true });
+    assert.strictEqual(game.phase, 'armory_doors');
+    assert.strictEqual(game.armoryDoors.length, 4);
     assert.strictEqual(game.waveState.targetsLeft, 2);
 
-    // Clear column of enemy 0 so bullet can reach it, test telegraph blocks shot
-    const e0 = game.enemies[0];
-    const col0 = Math.floor(e0.x / 48);
-    for (let r = 0; r <= 10; r++) game.grid[r][col0] = TILE.EMPTY;
-    game.player.x = e0.x;
-    game.player.y = 4 * 48 + 24;
+    // Shooting at a wrong door MUST NOT trigger a miss (zero stray-bullet false misses)
+    const wrongDoor1 = game.armoryDoors[1];
+    game.player.x = wrongDoor1.x;
+    game.player.y = 2 * 48 + 24;
     game.player.dir = 'up';
-
-    // During telegraph, tanks are not shootable (bullet passes or doesn't pop)
     MathTanksLogic.step(game, 0.016, { fire: true });
-    for (let i = 0; i < 15; i++) MathTanksLogic.step(game, 0.02, {});
-    assert.strictEqual(e0.alive, true, 'Enemy should not be shootable during 0.8s telegraph');
+    for (let i = 0; i < 20; i++) MathTanksLogic.step(game, 0.02, {});
+    assert.strictEqual(wrongDoor1.state, 'open', 'Stray bullets must never trigger Armory Blast Doors');
+    assert.strictEqual(game.stats.attempts, 0);
+    assert.strictEqual(game.stats.missedItems.length, 0);
 
-    // Finish telegraph
-    for (let i = 0; i < 10; i++) MathTanksLogic.step(game, 0.08, {});
-    assert.strictEqual(game.timers.spawnTelegraph, 0);
+    // Partial drive-in (< 0.25s) and backing out resets lockProgress
+    game.player.x = wrongDoor1.x;
+    game.player.y = wrongDoor1.y;
+    MathTanksLogic.step(game, 0.1, {});
+    assert.ok(wrongDoor1.lockProgress > 0 && wrongDoor1.lockProgress < 1);
+    game.player.y = 3 * 48 + 24;
+    MathTanksLogic.step(game, 0.05, {});
+    assert.strictEqual(wrongDoor1.lockProgress, 0, 'Leaving door before 0.25s must reset lockProgress');
 
-    // Clear rows 1..3 so test positions are open
-    for (let r = 1; r <= 3; r++) {
-        for (let c = 0; c < 15; c++) game.grid[r][c] = TILE.EMPTY;
+    // 1st wrong door lock-in (0.25s): shuttered, 0 Hearts, streak=0, Missed Item, Coach Strip 2.4s
+    game.player.x = wrongDoor1.x;
+    game.player.y = wrongDoor1.y;
+    let sawWrong1 = false;
+    for (let i = 0; i < 6; i++) {
+        const ev = MathTanksLogic.step(game, 0.05, {});
+        if (ev.some((e) => e.type === 'armory_door_wrong')) sawWrong1 = true;
     }
-
-    // Shoot wrong tank #1 (index 1, label '5') -> 1st wrong shot: ricochet, 0 Heart loss, wrongMarked, missedItem
-    const wrong1 = game.enemies[1];
-    wrong1.x = 3 * 48 + 24;
-    wrong1.y = 2 * 48 + 24;
-    wrong1.dir = 'down';
-    wrong1.moveTimer = 5;
-    game.player.x = wrong1.x;
-    game.player.y = 4 * 48 + 24;
-    game.player.dir = 'up';
-    game.bullets = [];
-    game.player.fireCooldown = 0;
-
-    let sawRicochet = false;
-    MathTanksLogic.step(game, 0.016, { fire: true });
-    for (let i = 0; i < 15; i++) {
-        const ev = MathTanksLogic.step(game, 0.02, {});
-        if (ev.some((e) => e.type === 'tank_ricochet')) sawRicochet = true;
-    }
-    assert.ok(sawRicochet, '1st wrong shot should emit tank_ricochet');
-    assert.strictEqual(wrong1.wrongMarked, true, 'Wrong tank should be marked X');
-    assert.strictEqual(game.player.hearts, 3, '1st wrong shot costs 0 Hearts');
+    assert.ok(sawWrong1, '1st wrong door must emit armory_door_wrong');
+    assert.strictEqual(wrongDoor1.state, 'shuttered');
+    assert.strictEqual(game.player.hearts, 3, '1st wrong door costs 0 Hearts');
     assert.strictEqual(game.stats.streak, 0);
     assert.strictEqual(game.stats.missedItems.length, 1);
-    assert.ok(game.timers.coachStripMs > 0, 'Coach Strip timer should activate');
+    assert.ok(game.timers.coachStripMs > 2000, 'Coach Strip activates for 2.4s');
 
-    // Shoot wrong tank #2 (index 3, label '9') -> 2nd wrong shot in wave: costs 1 Heart, 1.5s invuln
-    const wrong2 = game.enemies[3];
-    wrong2.x = 11 * 48 + 24;
-    wrong2.y = 2 * 48 + 24;
-    wrong2.dir = 'down';
-    wrong2.moveTimer = 5;
-    game.grid[3][11] = TILE.EMPTY;
-    game.player.x = wrong2.x;
-    game.player.y = 4 * 48 + 24;
-    game.player.dir = 'up';
-    game.bullets = [];
-    game.player.fireCooldown = 0;
+    // 2nd wrong door in same wave: costs -1 Player Heart + 1.5s invulnerability
+    const wrongDoor2 = game.armoryDoors[3];
+    game.player.x = wrongDoor2.x;
+    game.player.y = wrongDoor2.y;
+    for (let i = 0; i < 6; i++) MathTanksLogic.step(game, 0.05, {});
+    assert.strictEqual(wrongDoor2.state, 'shuttered');
+    assert.strictEqual(game.player.hearts, 2, '2nd wrong door in same wave costs 1 Heart');
+    assert.ok(game.player.invulnTimer > 1.0, '2nd wrong door grants 1.5s invulnerability');
 
-    MathTanksLogic.step(game, 0.016, { fire: true });
-    for (let i = 0; i < 15; i++) {
-        MathTanksLogic.step(game, 0.02, {});
-    }
-    assert.strictEqual(game.player.hearts, 2, '2nd wrong shot in same wave costs 1 Heart');
-    assert.ok(game.player.invulnTimer > 1.0, '2nd wrong shot grants 1.5s invulnerability');
-
-    // Shoot both correct targets (index 0 and index 2) -> Sweep wave clears after 650ms
-    const c1 = game.enemies[0];
-    c1.x = 5 * 48 + 24;
-    c1.y = 2 * 48 + 24;
-    c1.dir = 'down';
-    c1.moveTimer = 5;
-    game.player.x = c1.x;
-    game.player.y = 4 * 48 + 24;
-    game.bullets = [];
-    game.player.fireCooldown = 0;
-    MathTanksLogic.step(game, 0.016, { fire: true });
-    for (let i = 0; i < 15; i++) MathTanksLogic.step(game, 0.02, {});
-    assert.strictEqual(c1.alive, false);
+    // Sweep 1st correct door -> locks green (claimed), increments streak, wave stays in armory_doors
+    const correct1 = game.armoryDoors[0];
+    game.player.x = correct1.x;
+    game.player.y = correct1.y;
+    for (let i = 0; i < 6; i++) MathTanksLogic.step(game, 0.05, {});
+    assert.strictEqual(correct1.state, 'claimed');
+    assert.strictEqual(game.stats.streak, 1);
     assert.strictEqual(game.waveState.targetsLeft, 1);
-    assert.strictEqual(game.status, 'playing');
+    assert.strictEqual(game.phase, 'armory_doors');
 
-    const c2 = game.enemies[2];
-    c2.x = 9 * 48 + 24;
-    c2.y = 2 * 48 + 24;
-    c2.dir = 'down';
-    c2.moveTimer = 5;
-    game.grid[3][9] = TILE.EMPTY;
-    game.player.x = c2.x;
-    game.player.y = 4 * 48 + 24;
-    game.bullets = [];
-    game.player.fireCooldown = 0;
-    MathTanksLogic.step(game, 0.016, { fire: true });
-    for (let i = 0; i < 15; i++) MathTanksLogic.step(game, 0.02, {});
-    assert.strictEqual(c2.alive, false);
+    // Sweep 2nd correct door -> unlocks Armory reward and enters wave_transition (650ms)
+    const correct2 = game.armoryDoors[2];
+    game.player.x = correct2.x;
+    game.player.y = correct2.y;
+    let sawReward = false;
+    for (let i = 0; i < 6; i++) {
+        const ev = MathTanksLogic.step(game, 0.05, {});
+        if (ev.some((e) => e.type === 'armory_reward')) sawReward = true;
+    }
+    assert.ok(sawReward, 'Completing sweep doors must emit armory_reward');
+    assert.strictEqual(correct2.state, 'claimed');
     assert.strictEqual(game.waveState.targetsLeft, 0);
+    assert.strictEqual(game.phase, 'wave_transition');
     assert.strictEqual(game.status, 'wave_clear');
-    assert.ok(game.enemies.every((e) => !e.alive), 'Remaining distractors dissolve on wave clear');
+
+    // After 650ms -> emits ready_next_wave
+    let sawReadyNext = false;
+    for (let i = 0; i < 10; i++) {
+        const ev = MathTanksLogic.step(game, 0.08, {});
+        if (ev.some((e) => e.type === 'ready_next_wave')) sawReadyNext = true;
+    }
+    assert.ok(sawReadyNext, 'Should emit ready_next_wave after 650ms waveAdvanceDelayMs');
 });
 
-test('3-streak Power-Up Crates (Freeze, Shield, Fortress, Turbo) and 2-hit Commander Tank Boss Wave', () => {
+test('Stage 4 Wave 8 2-Phase Commander Tank Boss, Mid-Boss Armory Gate, Overcharge & 3-Streak Crates', () => {
     const MathTanksLogic = require(logicPath);
-    const { TILE } = MathTanksLogic;
+    const { TILE, ARENA_CONSTANTS: C } = MathTanksLogic;
     const game = MathTanksLogic.createGame({ grade: 5, mode: 'arcade', stageIndex: 3, rng: () => 0 });
 
-    const bossPhase1 = {
+    const bossWave = {
         key: 'mt:5:g5_expressions:1',
         grade: 5,
         topic: 'number',
         standard: '5.OA.2',
         skillId: 'math_order_of_ops',
         waveType: 'hunt',
-        prompt: 'BOSS HIT 1: DOUBLE 6, THEN + 3',
+        prompt: 'DOUBLE 6, THEN + 3',
         targetsNeeded: 1,
         tanks: [
             { label: '15', glyph: null, correct: true, explain: '2 × 6 + 3 = 15.' },
@@ -319,72 +431,123 @@ test('3-streak Power-Up Crates (Freeze, Shield, Fortress, Turbo) and 2-hit Comma
             { label: '9', glyph: null, correct: false, explain: 'Not 9.' }
         ]
     };
-    const bossPhase2 = {
-        key: 'mt:5:g5_volume:2',
-        grade: 5,
-        topic: 'number',
-        standard: '5.MD.5',
-        skillId: 'math_area_perimeter',
-        waveType: 'hunt',
-        prompt: 'BOSS HIT 2: VOL 2 × 3 × 4',
-        targetsNeeded: 1,
-        tanks: [
-            { label: '24', glyph: null, correct: true, explain: '2 × 3 × 4 = 24.' },
-            { label: '18', glyph: null, correct: false, explain: 'Not 18.' },
-            { label: '12', glyph: null, correct: false, explain: 'Not 12.' },
-            { label: '9', glyph: null, correct: false, explain: 'Not 9.' }
-        ]
-    };
 
-    game.waveIndex = 11; // Stage 4 final wave
-    game.stats.streak = 2; // Next correct shot triggers 3-streak crate
-    MathTanksLogic.loadWave(game, bossPhase1, { isBossWave: true, bossPhase2Wave: bossPhase2 });
+    game.waveIndex = 7; // Stage 4 Wave 8 (final wave)
+    game.baseShields = 2; // Verify Mid-Boss Armory restores +1 Base Shield
+    game.stats.streak = 2; // Clearing Mid-Boss door triggers 3-streak crate
+    MathTanksLogic.loadWave(game, bossWave, { stageIndex: 3, isBossWave: true });
+
+    assert.strictEqual(game.phase, 'boss_phase_1');
     assert.strictEqual(game.waveState.isBossWave, true);
+    assert.strictEqual(game.waveState.bossPhase, 1);
     assert.strictEqual(game.waveState.bossHp, 2);
+    assert.strictEqual(game.enemies.length, 3, 'Boss Phase 1 spawns Commander Tank + 2 Scouts');
+    assert.strictEqual(game.enemies.filter((e) => e.isBoss).length, 1);
+    assert.strictEqual(game.enemies.filter((e) => e.type === 'scout').length, 2);
 
     // Finish telegraph & clear path
     for (let i = 0; i < 10; i++) MathTanksLogic.step(game, 0.09, {});
-    for (let r = 1; r <= 3; r++) for (let c = 0; c < 15; c++) game.grid[r][c] = TILE.EMPTY;
+    for (let r = 1; r <= 4; r++) for (let c = 0; c < 15; c++) game.grid[r][c] = TILE.EMPTY;
 
-    // Hit 1 on Commander Tank -> bossHp 2 -> 1, prompt shifts, 3-streak spawns crate
-    const boss1 = game.enemies.find((e) => e.correct);
-    boss1.x = 1 * 48 + 24;
+    // Destroy Phase 1 Commander Tank (2 hits) + 2 Scouts -> opens Mid-Boss Armory Gate
+    const boss1 = game.enemies.find((e) => e.isBoss);
+    boss1.x = 7 * 48 + 24;
     boss1.y = 2 * 48 + 24;
     boss1.dir = 'down';
     boss1.moveTimer = 5;
     game.player.x = boss1.x;
     game.player.y = 4 * 48 + 24;
     game.player.dir = 'up';
+
+    // Hit 1 cracks armor
     game.bullets = [];
     game.player.fireCooldown = 0;
-
     MathTanksLogic.step(game, 0.016, { fire: true });
     for (let i = 0; i < 15; i++) MathTanksLogic.step(game, 0.02, {});
-    assert.strictEqual(game.waveState.bossHp, 1);
-    assert.strictEqual(game.waveState.prompt, 'BOSS HIT 2: VOL 2 × 3 × 4');
-    assert.ok(game.crate !== null, '3-answer streak should spawn Power-Up Crate');
+    assert.strictEqual(boss1.hp, 1);
+    assert.strictEqual(boss1.alive, true);
+
+    // Hit 2 defeats Phase 1 Commander Tank
+    game.bullets = [];
+    game.player.fireCooldown = 0;
+    MathTanksLogic.step(game, 0.016, { fire: true });
+    for (let i = 0; i < 15; i++) MathTanksLogic.step(game, 0.02, {});
+    assert.strictEqual(boss1.alive, false);
+    assert.strictEqual(game.phase, 'boss_phase_1', 'Must also clear 2 Scout escorts before Mid-Boss Armory Gate opens');
+
+    // Destroy 2 Scout escorts -> Mid-Boss Armory Doors open
+    let sawMidBossDoors = false;
+    game.enemies.filter((e) => e.alive).forEach((sc) => {
+        sc.x = 5 * 48 + 24;
+        sc.y = 2 * 48 + 24;
+        sc.dir = 'down';
+        sc.moveTimer = 5;
+        game.player.x = sc.x;
+        game.player.y = 4 * 48 + 24;
+        game.player.dir = 'up';
+        game.bullets = [];
+        game.player.fireCooldown = 0;
+        MathTanksLogic.step(game, 0.016, { fire: true });
+        for (let i = 0; i < 15; i++) {
+            const ev = MathTanksLogic.step(game, 0.02, {});
+            if (ev.some((e) => e.type === 'armory_doors_open' && e.isMidBoss)) sawMidBossDoors = true;
+        }
+    });
+    assert.ok(sawMidBossDoors, 'Clearing Boss Phase 1 + escorts must open Mid-Boss Armory Doors');
+    assert.strictEqual(game.phase, 'armory_doors');
+    assert.strictEqual(game.waveState.bossRetreated, true);
+    assert.strictEqual(game.pellets.length, 0);
+
+    // Drive into correct Armory Door -> Armor-Piercing Overcharge + Base Steel + +1 Base Shield + 3-streak Crate + Boss Phase 2
+    const correctDoor = game.armoryDoors.find((d) => d.correct);
+    game.player.x = correctDoor.x;
+    game.player.y = correctDoor.y;
+    let sawPhase2 = false;
+    for (let i = 0; i < 6; i++) {
+        const ev = MathTanksLogic.step(game, 0.05, {});
+        if (ev.some((e) => e.type === 'boss_phase_2')) sawPhase2 = true;
+    }
+    assert.ok(sawPhase2, 'Clearing Mid-Boss Armory Door must launch Boss Phase 2');
+    assert.strictEqual(game.phase, 'boss_phase_2');
+    assert.strictEqual(game.activePowerUp, 'overcharge', 'Must grant Armor-Piercing Overcharge');
+    assert.strictEqual(game.baseSteelActive, true, 'Must grant Base Steel');
+    assert.strictEqual(game.grid[9][7], TILE.STEEL);
+    assert.strictEqual(game.baseShields, 3, 'Must restore +1 Base Shield if < 3');
+    assert.ok(game.crate !== null, '3-answer streak must spawn Power-Up Crate');
     assert.ok(Math.abs(game.crate.timer - 10) < 0.5);
+    assert.strictEqual(game.enemies.length, 3, 'Boss Phase 2 spawns Enraged Commander Tank + 2 Standards');
+    assert.strictEqual(game.enemies.filter((e) => e.isBoss && e.enraged).length, 1);
+    assert.strictEqual(game.enemies.filter((e) => e.type === 'standard').length, 2);
 
-    // Collect crate (rng=0 -> 'freeze' -> 6s freeze)
-    game.player.x = game.crate.x;
-    game.player.y = game.crate.y;
-    MathTanksLogic.step(game, 0.016, {});
-    assert.strictEqual(game.crate, null);
-    assert.ok(game.timers.freeze > 5.5, 'Freeze Clock should last 6s');
-
-    // Hit 2 on Commander Tank -> bossDefeated, wave_clear -> victory after 650ms
-    const boss2 = game.enemies.find((e) => e.correct);
-    boss2.x = 1 * 48 + 24;
-    boss2.y = 2 * 48 + 24;
-    game.player.x = boss2.x;
+    // Verify Armor-Piercing Overcharge fires 2 parallel faster bullets with 0.12s cooldown
+    game.player.x = 7 * 48 + 24;
     game.player.y = 4 * 48 + 24;
     game.player.dir = 'up';
     game.bullets = [];
     game.player.fireCooldown = 0;
     MathTanksLogic.step(game, 0.016, { fire: true });
+    assert.strictEqual(game.bullets.length, 2, 'Overcharge must fire 2 parallel bullets');
+    assert.ok(game.bullets[0].speed > C.bulletSpeedPx, 'Overcharge bullets must be faster (Turbo Bolt)');
+    assert.ok(Math.abs(game.player.fireCooldown - C.turboCooldownSec) < 0.02, 'Overcharge uses 0.12s turbo cooldown');
+
+    // Finish Phase 2 telegraph and destroy Enraged Commander Tank (2 hits) -> Victory + bossDefeated
+    for (let i = 0; i < 10; i++) MathTanksLogic.step(game, 0.09, {});
+    const boss2 = game.enemies.find((e) => e.isBoss);
+    boss2.x = 7 * 48 + 24;
+    boss2.y = 2 * 48 + 24;
+    boss2.dir = 'down';
+    boss2.moveTimer = 5;
+    game.player.x = boss2.x;
+    game.player.y = 4 * 48 + 24;
+    game.player.dir = 'up';
+    game.bullets = [];
+    game.player.fireCooldown = 0;
+    // With Overcharge dual bullets, 1 volley of 2 parallel bullets deals 2 hits!
+    MathTanksLogic.step(game, 0.016, { fire: true });
     for (let i = 0; i < 15; i++) MathTanksLogic.step(game, 0.02, {});
-    assert.strictEqual(game.waveState.bossHp, 0);
+    assert.strictEqual(boss2.alive, false, 'Enraged Commander Tank destroyed');
     assert.strictEqual(game.stats.bossDefeated, true);
+    assert.strictEqual(game.phase, 'wave_transition');
     assert.strictEqual(game.status, 'wave_clear');
 
     // Advance 650ms -> victory
@@ -392,11 +555,11 @@ test('3-streak Power-Up Crates (Freeze, Shield, Fortress, Turbo) and 2-hit Comma
     assert.strictEqual(game.status, 'victory');
 });
 
-test('Relaxed Patrol mode, Defeat on 0 Base Shields, and PLAT-7 Victory/Defeat scoring invariants', () => {
+test('Relaxed Patrol, Direct Door-Only Practice Drill, Defeat on 0 Base Shields, and PLAT-7 scoring invariants', () => {
     const MathTanksLogic = require(logicPath);
-    const { TILE, ARENA_CONSTANTS: C } = MathTanksLogic;
+    const { ARENA_CONSTANTS: C } = MathTanksLogic;
 
-    // Relaxed Patrol: 25% slower enemies, 0 pellets in Stage 2+, 0 wrong-shot Heart loss
+    // Relaxed Patrol: 25% slower enemies, 0 pellets in Stage 2+, 0 wrong-door Heart loss
     const relaxed = MathTanksLogic.createGame({ grade: 4, mode: 'relaxed', stageIndex: 1 });
     const wave = {
         key: 'mt:4:g4_primes:1',
@@ -414,35 +577,46 @@ test('Relaxed Patrol mode, Defeat on 0 Base Shields, and PLAT-7 Victory/Defeat s
             { label: '9', correct: false, explain: '9 is composite.' }
         ]
     };
-    MathTanksLogic.loadWave(relaxed, wave);
-    assert.strictEqual(relaxed.enemies[0].speed, C.enemySpeedByGrade[4] * 0.75);
+    MathTanksLogic.loadWave(relaxed, wave, { stageIndex: 1 });
+    const stdEnemy = relaxed.enemies.find((e) => e.type === 'standard');
+    assert.strictEqual(stdEnemy.speed, C.enemySpeedByGrade[4] * 0.75);
 
     // Finish telegraph & run 3s: zero enemy pellets in Relaxed Patrol
     for (let i = 0; i < 40; i++) MathTanksLogic.step(relaxed, 0.1, {});
     assert.strictEqual(relaxed.pellets.length, 0, 'Relaxed Patrol must not fire enemy pellets');
 
-    // 2 wrong shots in Relaxed Patrol cost 0 Hearts
-    for (let r = 1; r <= 3; r++) for (let c = 0; c < 15; c++) relaxed.grid[r][c] = TILE.EMPTY;
+    // 2 wrong Armory Doors in Relaxed Patrol cost 0 Hearts
+    MathTanksLogic.loadWave(relaxed, wave, { skipCombat: true });
     for (let wIdx = 1; wIdx <= 2; wIdx++) {
-        const wt = relaxed.enemies[wIdx];
-        wt.x = 3 * 48 + 24;
-        wt.y = 2 * 48 + 24;
-        wt.dir = 'down';
-        wt.moveTimer = 5;
-        relaxed.player.x = wt.x;
-        relaxed.player.y = 4 * 48 + 24;
-        relaxed.player.dir = 'up';
-        relaxed.bullets = [];
-        relaxed.player.fireCooldown = 0;
-        MathTanksLogic.step(relaxed, 0.016, { fire: true });
-        for (let i = 0; i < 15; i++) MathTanksLogic.step(relaxed, 0.02, {});
+        const wd = relaxed.armoryDoors[wIdx];
+        relaxed.player.x = wd.x;
+        relaxed.player.y = wd.y;
+        for (let i = 0; i < 6; i++) MathTanksLogic.step(relaxed, 0.05, {});
     }
-    assert.strictEqual(relaxed.player.hearts, 3, 'Relaxed Patrol never costs Hearts on wrong shots');
+    assert.strictEqual(relaxed.player.hearts, 3, 'Relaxed Patrol never costs Hearts on wrong doors');
+
+    // Direct Door-Only Practice Drill: skips combat, opens 4 doors immediately, no Armory reward
+    const drill = MathTanksLogic.createGame({ grade: 4, mode: 'arcade' });
+    MathTanksLogic.loadWave(drill, wave, { practiceDrill: true });
+    assert.strictEqual(drill.phase, 'armory_doors');
+    assert.strictEqual(drill.enemies.length, 0);
+    assert.strictEqual(drill.armoryDoors.length, 4);
+    assert.strictEqual(drill.timers.spawnTelegraph, 0);
+    const drillCorrect = drill.armoryDoors.find((d) => d.correct);
+    drill.player.x = drillCorrect.x;
+    drill.player.y = drillCorrect.y;
+    let drillSawReward = false;
+    for (let i = 0; i < 6; i++) {
+        const ev = MathTanksLogic.step(drill, 0.05, {});
+        if (ev.some((e) => e.type === 'armory_reward')) drillSawReward = true;
+    }
+    assert.strictEqual(drillSawReward, false, 'Practice Drill must not emit armory_reward');
+    assert.strictEqual(drill.phase, 'wave_transition');
 
     // PLAT-7 Victory scoring invariants
     relaxed.status = 'victory';
-    relaxed.stats.attempts = 10;
-    relaxed.stats.correctShots = 10;
+    relaxed.stats.attempts = 8;
+    relaxed.stats.correctShots = 8;
     const winSummary = MathTanksLogic.getRunSummary(relaxed);
     assert.strictEqual(winSummary.completed, true);
     assert.strictEqual(winSummary.stars, 3);
@@ -467,9 +641,66 @@ test('Relaxed Patrol mode, Defeat on 0 Base Shields, and PLAT-7 Victory/Defeat s
     assert.strictEqual(lossSummary.coins, 0);
 });
 
-test('Power-Ups: Star Shield, Base Fortress (12s steel + revert), and Turbo Bolt (2 bullets)', () => {
+test('Armory Rewards (Base Steel + 1-Wave Power-Ups: Dual Shot, Turbo, Shield, Freeze) & Crate Power-Ups', () => {
     const MathTanksLogic = require(logicPath);
     const { TILE } = MathTanksLogic;
+
+    // 1. Armory reward grants Base Steel + 1-wave Dual Shot (rng=0 -> 'dual_shot')
+    const g = MathTanksLogic.createGame({ grade: 4, mode: 'arcade', rng: () => 0 });
+    g.baseShields = 2;
+    const huntWave = {
+        key: 'mt:4:hunt:1',
+        grade: 4,
+        topic: 'number',
+        standard: '4.OA.4',
+        skillId: 'math_multiplication',
+        waveType: 'hunt',
+        prompt: 'SOLVE: 6 × 4 = ?',
+        targetsNeeded: 1,
+        tanks: [
+            { label: '24', correct: true, explain: '6 × 4 = 24.' },
+            { label: '20', correct: false, explain: 'No.' },
+            { label: '28', correct: false, explain: 'No.' },
+            { label: '18', correct: false, explain: 'No.' }
+        ]
+    };
+    MathTanksLogic.loadWave(g, huntWave, { skipCombat: true });
+    const d0 = g.armoryDoors[0];
+    g.player.x = d0.x;
+    g.player.y = d0.y;
+    for (let i = 0; i < 6; i++) MathTanksLogic.step(g, 0.05, {});
+    assert.strictEqual(g.baseShields, 3, 'Armory reward restores +1 Base Shield');
+    assert.strictEqual(g.pendingBaseSteel, true);
+    assert.strictEqual(g.pendingPowerUp, 'dual_shot');
+
+    // Load next wave -> Base Steel active + Dual Shot fires 2 parallel bullets
+    g.waveIndex = 1;
+    MathTanksLogic.loadWave(g, huntWave);
+    assert.strictEqual(g.baseSteelActive, true);
+    assert.strictEqual(g.grid[9][7], TILE.STEEL);
+    assert.strictEqual(g.activePowerUp, 'dual_shot');
+    g.player.x = 7 * 48 + 24;
+    g.player.y = 8 * 48 + 24;
+    g.player.dir = 'up';
+    MathTanksLogic.step(g, 0.016, { fire: true });
+    assert.strictEqual(g.bullets.length, 2, 'Dual Shot 1-wave Power-Up fires 2 parallel bullets');
+
+    // Verify wave-start Freeze Clock (6s after telegraph) & Star Shield 1-wave Power-Ups
+    g.pendingPowerUp = 'freeze';
+    MathTanksLogic.loadWave(g, huntWave);
+    assert.strictEqual(g.activePowerUp, 'freeze');
+    assert.strictEqual(g.timers.freeze, 6);
+    // Telegraph does not consume wave-start Freeze Clock
+    for (let i = 0; i < 8; i++) MathTanksLogic.step(g, 0.1, {});
+    assert.ok(g.timers.spawnTelegraph < 0.001);
+    assert.strictEqual(g.timers.freeze, 6, 'Wave-start Freeze Clock preserves full 6s during spawn telegraph');
+
+    g.player.hearts = 2;
+    g.pendingPowerUp = 'shield';
+    MathTanksLogic.loadWave(g, huntWave);
+    assert.strictEqual(g.player.hearts, 3, 'Star Shield 1-wave Power-Up restores +1 Heart if < 3');
+
+    // 2. Crate Power-Ups: Star Shield, Base Fortress (12s steel + revert), Turbo Bolt, Freeze Clock
     const game = MathTanksLogic.createGame({ grade: 4, mode: 'arcade' });
 
     // Star Shield: +1 Heart when < 3, 7s invuln when === 3
