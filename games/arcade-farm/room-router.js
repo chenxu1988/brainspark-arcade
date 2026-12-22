@@ -48,22 +48,31 @@
         return 0;
     }
 
+    const VALLEY_BACKDROP = Object.freeze({
+        width: 1280,
+        height: 720,
+        cssScale: 1.22,
+        barnU1: 0.532,
+        barnU2: 0.696,
+        barnV1: 0.405,
+        barnV2: 0.565
+    });
+    const DEPTH_Y_MIN = 0.37;
+    const DEPTH_Y_SPAN = 0.43;
+
     function projectValleyBarnRect(w, h) {
-        const imgW = 1280;
-        const imgH = 720;
-        const cssScale = 1.22;
-        const baseScale = Math.max(w / imgW, h / imgH);
-        const drawW = imgW * baseScale;
-        const drawH = imgH * baseScale;
+        const baseScale = Math.max(w / VALLEY_BACKDROP.width, h / VALLEY_BACKDROP.height);
+        const drawW = VALLEY_BACKDROP.width * baseScale;
+        const drawH = VALLEY_BACKDROP.height * baseScale;
         const x0 = (w - drawW) / 2;
         const y0 = h - drawH;
-        const projX = (u) => (w / 2) + (x0 + u * drawW - w / 2) * cssScale;
-        const projY = (v) => h + (y0 + v * drawH - h) * cssScale;
+        const projX = (u) => (w / 2) + (x0 + u * drawW - w / 2) * VALLEY_BACKDROP.cssScale;
+        const projY = (v) => h + (y0 + v * drawH - h) * VALLEY_BACKDROP.cssScale;
 
-        const x1 = Math.max(0, Math.round(projX(0.532)));
-        const x2 = Math.min(w, Math.round(projX(0.696)));
-        const y1 = Math.max(0, Math.round(projY(0.405)));
-        const y2 = Math.min(h, Math.round(projY(0.565)));
+        const x1 = Math.max(0, Math.round(projX(VALLEY_BACKDROP.barnU1)));
+        const x2 = Math.min(w, Math.round(projX(VALLEY_BACKDROP.barnU2)));
+        const y1 = Math.max(0, Math.round(projY(VALLEY_BACKDROP.barnV1)));
+        const y2 = Math.min(h, Math.round(projY(VALLEY_BACKDROP.barnV2)));
         return {
             x: x1,
             y: y1,
@@ -100,7 +109,7 @@
                 y = Math.round(def.ny * h);
                 lw = Math.round(def.nw * w);
                 lh = Math.round(def.nh * h);
-                const t = Math.max(0, Math.min(1, (def.ny - 0.37) / 0.43));
+                const t = Math.max(0, Math.min(1, (def.ny - DEPTH_Y_MIN) / DEPTH_Y_SPAN));
                 depthScale = Number((0.88 + t * 0.16).toFixed(3));
             }
             const hasBubble = def.kind === 'animal' || def.kind === 'workshop' || def.kind === 'orders';
@@ -200,10 +209,10 @@
             })
         ];
 
-        // 8 Perimeter Scenic Decor spots (all grounded in meadow, outside enlarged crop diamond & nameplates)
+        // 8 Perimeter Scenic Decor spots (all grounded in meadow, clear of crop diamond, valley barn & nameplates)
         const decorCoords = [
             { nx: 0.265, ny: 0.40 },
-            { nx: 0.720, ny: 0.40 },
+            { nx: 0.720, ny: 0.47 },
             { nx: 0.165, ny: 0.55 },
             { nx: 0.820, ny: 0.56 },
             { nx: 0.175, ny: 0.71 },

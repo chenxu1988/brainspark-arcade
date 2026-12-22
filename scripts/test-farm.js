@@ -1688,6 +1688,10 @@ test('FARM-8 layout seam: theme-aware Storage Barn, grounded landmarks below hor
     assert.strictEqual(valleyBarn.useBackdropArt, true, 'valley Storage Barn uses painted backdrop barn');
     assert.ok(valleyBarn.cx > 1280 * 0.55 && valleyBarn.cx < 1280 * 0.72, `valley Storage Barn centered on painted barn (got cx=${valleyBarn.cx})`);
     assert.ok(valleyBarn.y >= 120 && valleyBarn.y < 260, `valley Storage Barn aligns vertically with painted barn (got y=${valleyBarn.y})`);
+    for (const sp of valleyLayout.decorSpots) {
+        const hit = ArcadeFarmRoomRouter.hitTestYard(sp.x, sp.y, valleyLayout, { farm: null });
+        assert.ok(hit && hit.kind === 'decor' && hit.slotIdx === sp.slotIdx, `valley decor_${sp.slotIdx} must be reachable without landmark occlusion`);
+    }
 
     // 2. Non-valley themes (coast/sierra/starlight): Storage Barn uses sprite in grounded top-left meadow
     for (const themeId of ['coast', 'sierra', 'starlight']) {

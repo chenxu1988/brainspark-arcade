@@ -501,7 +501,6 @@ html, body.farm-page {
     background: linear-gradient(135deg, rgba(255, 251, 235, 0.96) 0%, rgba(254, 243, 199, 0.96) 100%);
     border: 2px solid #f59e0b;
     box-shadow: 0 4px 14px rgba(45, 32, 16, 0.18);
-    box-shadow: 0 4px 12px rgba(180, 83, 9, 0.14);
 }
 
 .neighbor-visit-portrait {

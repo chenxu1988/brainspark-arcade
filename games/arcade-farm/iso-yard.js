@@ -520,10 +520,21 @@
             ctx.restore();
         }
 
-        function drawConstructionLot(lm, label, costText, isHovered, previewSpriteFile, lotKind) {
+        function fitSpriteInBox(img, maxW, targetH) {
+            const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+            let drawH = targetH;
+            let drawW = drawH * aspect;
+            if (drawW > maxW) {
+                drawW = maxW;
+                drawH = drawW / aspect;
+            }
+            return { drawW, drawH };
+        }
+
+        function drawConstructionLot(lm, label, costText, isHovered, previewSpriteFile) {
             ctx.save();
             const scale = lm.depthScale || 1;
-            const isWorkshop = lotKind === 'workshop';
+            const isWorkshop = lm.kind === 'workshop';
             // Grounded dirt/stone foundation pad
             const rx = lm.w * 0.44 * Math.min(1.04, scale);
             const ry = lm.h * 0.22 * Math.min(1.04, scale);
@@ -560,13 +571,7 @@
             const img = previewSpriteFile ? getSprite(previewSpriteFile) : null;
             if (img && img.complete && img.naturalWidth > 0) {
                 ctx.globalAlpha = isHovered ? 0.80 : 0.62;
-                const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-                let drawH = lm.h * 0.72 * scale;
-                let drawW = drawH * aspect;
-                if (drawW > lm.w * 0.90) {
-                    drawW = lm.w * 0.90;
-                    drawH = drawW / aspect;
-                }
+                const { drawW, drawH } = fitSpriteInBox(img, lm.w * 0.90, lm.h * 0.72 * scale);
                 ctx.drawImage(img, lm.cx - drawW / 2, cy - drawH * 0.78, drawW, drawH);
                 ctx.globalAlpha = 1;
             }
@@ -665,12 +670,12 @@
                     const img = getSprite(spriteFile);
                     const barnItems = Object.values(latestFarm.barn || {}).reduce((s, n) => s + (Number(n) || 0), 0);
                     const seedItems = global.FarmLogic ? global.FarmLogic.countOwnedSeeds(latestFarm) : 0;
-                    drawBuildingLandmark(lm, img, 'Storage Barn', `${barnItems + seedItems} items`, isHov, false);
+                    drawBuildingLandmark(lm, img, 'Storage Barn', `${barnItems + seedItems} items`, isHov);
                 } else if (lm.kind === 'orders') {
                     const spriteFile = (CAT.LANDMARK_SPRITES && CAT.LANDMARK_SPRITES.order_board) || 'building-order-board.png';
                     const img = getSprite(spriteFile);
                     const sub = readyCount > 0 ? `${readyCount} Ready!` : 'Deliveries';
-                    drawBuildingLandmark(lm, img, 'Order Board', sub, isHov, false);
+                    drawBuildingLandmark(lm, img, 'Order Board', sub, isHov);
                     if (readyCount > 0) {
                         drawReadyBubble(lm.readyBubble, readyCount, 'icon-coin.png', false, isBubbleHov, now, rich);
                     }
@@ -679,7 +684,7 @@
                     const img = getSprite(spriteFile);
                     const totalSeeds = global.FarmLogic ? global.FarmLogic.countOwnedSeeds(latestFarm) : 0;
                     const sub = totalSeeds === 0 ? 'Buy Seeds!' : 'Seeds & Animals';
-                    drawBuildingLandmark(lm, img, 'Farm Shop', sub, isHov, false);
+                    drawBuildingLandmark(lm, img, 'Farm Shop', sub, isHov);
                 } else if (lm.kind === 'animal') {
                     const spec = CAT.ANIMAL_MAP[lm.targetId];
                     const pen = latestFarm.animals && latestFarm.animals[lm.targetId];
@@ -693,7 +698,7 @@
                         let sub = pen.count === 0 ? 'Empty · Buy in Shop' : `${pen.count}/${spec.maxCount} · Idle`;
                         if (readyCount > 0) sub = `Ready ×${readyCount}`;
                         else if (pen.readyAt > nowMs) sub = VIEWS.formatDuration(pen.readyAt - nowMs);
-                        drawBuildingLandmark(lm, img, spec.name, sub, isHov, false);
+                        drawBuildingLandmark(lm, img, spec.name, sub, isHov);
                         if (readyCount > 0) {
                             drawReadyBubble(lm.readyBubble, readyCount, spec.productSprite, ranchBellUnlocked, isBubbleHov, now, rich);
                         }
@@ -705,12 +710,12 @@
                     const img = getSprite(spec.sprite);
                     if (!ws || !ws.unlocked) {
                         const costText = `Lv ${spec.unlockLv} · ${spec.coinCost} 🪙`;
-                        drawConstructionLot(lm, spec.name, costText, isHov, spec.sprite, 'workshop');
+                        drawConstructionLot(lm, spec.name, costText, isHov, spec.sprite);
                     } else {
                         let sub = 'Open';
                         if (readyCount > 0) sub = `Ready ×${readyCount}`;
                         else if (ws.queue && ws.queue.length > 0) sub = VIEWS.formatDuration(Math.max(0, ws.queue[0].readyAt - nowMs));
-                        drawBuildingLandmark(lm, img, spec.name, sub, isHov, false);
+                        drawBuildingLandmark(lm, img, spec.name, sub, isHov);
                         if (readyCount > 0) {
                             const firstTray = ws.readyTray && ws.readyTray[0];
                             const rec = firstTray && CAT.RECIPE_MAP ? CAT.RECIPE_MAP[firstTray.recipeId] : null;
@@ -721,7 +726,7 @@
             }
         }
 
-        function drawBuildingLandmark(lm, img, title, subtext, isHovered, isLocked) {
+        function drawBuildingLandmark(lm, img, title, subtext, isHovered) {
             ctx.save();
             // Theme-aware painted backdrop landmark (California Valley center red barn)
             if (lm.useBackdropArt) {
@@ -734,7 +739,7 @@
                     ctx.fill();
                     ctx.stroke();
                 }
-                drawNameplate(lm.cx, lm.y + lm.h - 2, title, subtext, isHovered, isLocked);
+                drawNameplate(lm.cx, lm.y + lm.h - 2, title, subtext, isHovered, false);
                 ctx.restore();
                 return;
             }
@@ -746,14 +751,9 @@
             let drawW = lm.w * 0.80 * scale;
             let drawH = lm.h * 0.78 * scale;
             if (img && img.complete && img.naturalWidth > 0) {
-                const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-                drawH = lm.h * 0.82 * scale;
-                drawW = drawH * aspect;
-                const maxW = lm.w * 0.98;
-                if (drawW > maxW) {
-                    drawW = maxW;
-                    drawH = drawW / aspect;
-                }
+                const fitted = fitSpriteInBox(img, lm.w * 0.98, lm.h * 0.82 * scale);
+                drawW = fitted.drawW;
+                drawH = fitted.drawH;
             }
 
             // Soft dirt/grass ground footprint pad
@@ -779,13 +779,11 @@
             }
 
             if (img && img.complete && img.naturalWidth > 0) {
-                if (isLocked) ctx.globalAlpha = 0.56;
                 const lift = isHovered ? 3 : 0;
                 ctx.drawImage(img, lm.cx - drawW / 2, baseY - drawH - lift, drawW, drawH);
-                ctx.globalAlpha = 1;
             }
 
-            drawNameplate(lm.cx, lm.y + lm.h - 2, title, subtext, isHovered, isLocked);
+            drawNameplate(lm.cx, lm.y + lm.h - 2, title, subtext, isHovered, false);
             ctx.restore();
         }
 
