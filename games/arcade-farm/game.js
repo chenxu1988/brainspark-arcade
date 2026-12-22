@@ -2,6 +2,7 @@
     'use strict';
 
     const CAT = window.ArcadeDB && window.ArcadeDB.FARM_CATALOG;
+    const NPC_DB = window.ArcadeDB && window.ArcadeDB.FARM_NPCS;
     const LOGIC = window.FarmLogic;
     const ROUTER = window.ArcadeFarmRoomRouter;
     const PROFILE = window.ArcadeProfile;
@@ -9,6 +10,8 @@
     const SHELL = window.ArcadeShell;
     const VIEWS = window.ArcadeFarmViews;
     const MODALS = window.ArcadeFarmModals;
+    const NPC_ENGINE = window.ArcadeFarmNpcEngine || null;
+    const NPC_UI = window.ArcadeFarmNpcUI || null;
     const FX = window.ArcadeFX || null;
     const ISO_YARD = window.ArcadeFarmIsoYard || null;
 
@@ -79,6 +82,7 @@
         roomSubtitle: $('#room-subtitle'),
         roomHeaderExtra: $('#room-header-extra'),
         roomBody: $('#room-body'),
+        npcHostCol: $('#npc-host-col'),
         btnBackToYard: $('#btn-back-to-yard'),
         levelBadge: $('#hud-level-badge'),
         xpTrack: $('#hud-xp-track'),
@@ -94,6 +98,8 @@
         fertPill: $('#hud-fert'),
         fertVal: $('#hud-fert-val'),
         btnUpgrades: $('#btn-upgrades'),
+        btnMailbox: $('#btn-mailbox'),
+        badgeMailbox: $('#badge-mailbox'),
         btnNeighbors: $('#btn-neighbors'),
         badgeNeighbors: $('#badge-neighbors'),
         btnDecor: $('#btn-decor'),
@@ -118,6 +124,8 @@
         almanacModal: $('#almanac-modal'),
         almanacFilters: $('#almanac-filters'),
         almanacList: $('#almanac-list'),
+        mailboxModal: $('#mailbox-modal'),
+        mailboxBody: $('#mailbox-body'),
         seedPopover: $('#seed-popover'),
         seedPopoverTitle: $('#seed-popover-title'),
         seedPopoverSubtitle: $('#seed-popover-subtitle'),
@@ -146,6 +154,39 @@
     let farm = null;
     let currentStars = 0;
     let isoYard = null;
+    let npcEnterDone = false;
+
+    function getActivePlayerName() {
+        const name = PROFILE && typeof PROFILE.getActiveUser === 'function' ? PROFILE.getActiveUser() : '';
+        return (name && name !== 'Guest') ? name : 'friend';
+    }
+
+    const npcEngine = (NPC_ENGINE && NPC_DB) ? NPC_ENGINE.create({ catalog: CAT, npcs: NPC_DB }) : null;
+    const npcUI = NPC_UI ? NPC_UI.create({ sound, getPlayerName: getActivePlayerName }) : null;
+
+    function announceHeartUp(res) {
+        if (res && res.heartUp > 0) {
+            sound.playAction('farm_levelup');
+            showToast(`♥ Friendship Heart ${res.heartUp} unlocked!`, true);
+        }
+    }
+
+    function triggerHostRoomAction(actionType, itemName) {
+        if (!npcEngine || !npcUI || !ui.activeRoom || !els.npcHostCol) return;
+        roomRouter.recordRoomAction();
+        const res = npcEngine.onRoomAction(farm, ui.activeRoom.id, actionType, {
+            playerName: getActivePlayerName(),
+            itemName
+        });
+        if (!res) return;
+        if (res.pointsAdded > 0 || res.heartUp > 0) commitFarm();
+        announceHeartUp(res);
+        if (!res.throttled && res.text) {
+            npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, res, true);
+        } else if (res.pointsAdded > 0) {
+            npcUI.refreshHostHeartsAndPicker(els.npcHostCol, farm, npcEngine);
+        }
+    }
 
     function loadState() {
         const profile = PROFILE.loadProfile();
@@ -154,6 +195,10 @@
         const now = Date.now();
         LOGIC.tickFarm(farm, now, CAT);
         LOGIC.refreshOrders(farm, now, PROFILE.getLocalDateKey(new Date(now)), CAT);
+        if (npcEngine && !npcEnterDone) {
+            npcEnterDone = true;
+            npcEngine.onFarmEnter(farm);
+        }
         PROFILE.saveFarmState(farm);
     }
 
@@ -241,7 +286,8 @@
             || !els.neighborsModal.classList.contains('hidden')
             || !els.decorModal.classList.contains('hidden')
             || (els.lunchboxPopover && !els.lunchboxPopover.classList.contains('hidden'))
-            || (els.almanacModal && !els.almanacModal.classList.contains('hidden'));
+            || (els.almanacModal && !els.almanacModal.classList.contains('hidden'))
+            || (els.mailboxModal && !els.mailboxModal.classList.contains('hidden'));
     }
 
     function handleLunchboxOutsideClick(e) {
@@ -278,6 +324,7 @@
         els.decorModal.classList.add('hidden');
         closeLunchbox();
         if (els.almanacModal) els.almanacModal.classList.add('hidden');
+        if (els.mailboxModal) els.mailboxModal.classList.add('hidden');
         ui.seedTargetPlotIdx = null;
         ui.activePopover = null;
         ui.selectedDecorId = null;
@@ -285,7 +332,7 @@
     }
 
     function getCtx() {
-        return { farm, currentStars, ui, els, CAT, LOGIC, PROFILE, sound, hasOpenModal, closeAllModals };
+        return { farm, currentStars, ui, els, CAT, LOGIC, PROFILE, sound, hasOpenModal, closeAllModals, npcEngine, npcUI };
     }
 
     // ---- Room View & Farm Yard Router Seam ----
@@ -299,15 +346,34 @@
         onOpenRoom(scene) {
             ui.activeRoom = scene;
             if (isoYard) isoYard.pause();
+            if (npcUI) npcUI.clearFarewellToast();
             sound.playClick();
             renderAll();
+            if (npcEngine && npcUI && els.npcHostCol) {
+                const entry = npcEngine.enterRoom(farm, scene.id, { playerName: getActivePlayerName() });
+                if (entry) {
+                    commitFarm();
+                    announceHeartUp(entry);
+                    npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, entry, true);
+                }
+            }
             if (els.btnBackToYard) els.btnBackToYard.focus({ preventScroll: true });
         },
-        onCloseRoom() {
+        onCloseRoom(info) {
+            const closingInfo = info || {};
             ui.activeRoom = null;
             sound.playClick();
+            if (npcUI) npcUI.cleanup();
             if (isoYard && !ui.isPaused) isoYard.resume();
             renderAll();
+            if (npcEngine && npcUI && closingInfo.scene) {
+                const bye = npcEngine.getExitGoodbye(farm, closingInfo.scene.id, {
+                    durationMs: closingInfo.durationMs,
+                    actionCount: closingInfo.actionCount,
+                    playerName: getActivePlayerName()
+                });
+                if (bye) npcUI.showFarewellToast(bye);
+            }
         },
         onExteriorCollect(res, kind, targetId) {
             commitFarm();
@@ -428,6 +494,10 @@
         const today = PROFILE.getLocalDateKey(new Date(nowMs));
         const res = LOGIC.doNeighborChore(farm, ui.visitingNeighborId, choreIdx, today, nowMs, CAT);
         if (res.ok) {
+            if (npcEngine && (ui.visitingNeighborId === 'rosa' || ui.visitingNeighborId === 'leo')) {
+                const domRes = npcEngine.recordDomainAction(farm, ui.visitingNeighborId);
+                announceHeartUp(domRes);
+            }
             commitFarm();
             if (FX && pt) {
                 FX.burst(pt.x, pt.y, res.freeFertilizer > 0 ? 'confetti' : 'water', { count: res.freeFertilizer > 0 ? 28 : 16 });
@@ -751,6 +821,10 @@
         if (route.action !== 'execute_bulk') return;
         const res = LOGIC.harvestAllPlots(farm, Date.now(), CAT);
         if (res.ok) {
+            if (npcEngine && (ui.visitingNeighborId === 'rosa' || ui.visitingNeighborId === 'leo')) {
+                const domRes = npcEngine.recordDomainAction(farm, ui.visitingNeighborId);
+                announceHeartUp(domRes);
+            }
             commitFarm();
             sound.playAction('farm_harvest');
             showToast(res.soilBonusCoins > 0
@@ -775,6 +849,10 @@
         if (route.action !== 'execute_bulk') return;
         const res = LOGIC.waterAllPlots(farm, Date.now(), CAT);
         if (res.ok) {
+            if (npcEngine && (ui.visitingNeighborId === 'rosa' || ui.visitingNeighborId === 'leo')) {
+                const domRes = npcEngine.recordDomainAction(farm, ui.visitingNeighborId);
+                announceHeartUp(domRes);
+            }
             commitFarm();
             sound.playAction('farm_water');
             showToast(`Watered ${res.wateredCount} plot${res.wateredCount === 1 ? '' : 's'} (-10% growth time)!`);
@@ -958,6 +1036,7 @@
                     }
                     showToast(`Bought ×${qty} ${crop ? crop.name : cropId} Seeds!`);
                     renderAll();
+                    triggerHostRoomAction('buy', crop ? crop.name : cropId);
                 } else {
                     sound.playError();
                     if (res.reason) showToast(res.reason);
@@ -1020,6 +1099,9 @@
                     showToast(`Built ${spec.name}!`);
                     if (FX) FX.burstAtElement(buyPenBtn, 'confetti', { count: 22 });
                     renderAll();
+                    triggerHostRoomAction('unlock', spec.name);
+                } else {
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }
@@ -1037,6 +1119,7 @@
                     }
                     announceLevelUp(res);
                     renderAll();
+                    triggerHostRoomAction('collect', spec.productName);
                 }
                 return;
             }
@@ -1046,6 +1129,9 @@
                 const spec = CAT.ANIMAL_MAP[penId];
                 if (applyActionResult(LOGIC.feedAnimalPen(farm, penId, nowMs, CAT), 'farm_animal', `Fed ${spec.name}!`)) {
                     if (FX) FX.burstAtElement(feedPenBtn, 'plant', { count: 12 });
+                    triggerHostRoomAction('feed', spec.name);
+                } else {
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }
@@ -1055,7 +1141,11 @@
             }
             const penFert = e.target.closest('[data-pen-fert]');
             if (penFert) {
-                applyActionResult(LOGIC.fertilizeAnimalPen(farm, penFert.dataset.penFert, nowMs, CAT), 'farm_fertilize');
+                if (applyActionResult(LOGIC.fertilizeAnimalPen(farm, penFert.dataset.penFert, nowMs, CAT), 'farm_fertilize')) {
+                    triggerHostRoomAction('fertilize');
+                } else {
+                    triggerHostRoomAction('error_hint');
+                }
                 return;
             }
             const penInst = e.target.closest('[data-pen-instant]');
@@ -1071,7 +1161,11 @@
             const buyWsBtn = e.target.closest('[data-buy-ws]');
             if (buyWsBtn) {
                 const wsId = buyWsBtn.dataset.buyWs;
-                applyActionResult(LOGIC.buyWorkshop(farm, wsId, nowMs, CAT), 'farm_craft', `Built ${CAT.WORKSHOP_MAP[wsId].name}!`);
+                if (applyActionResult(LOGIC.buyWorkshop(farm, wsId, nowMs, CAT), 'farm_craft', `Built ${CAT.WORKSHOP_MAP[wsId].name}!`)) {
+                    triggerHostRoomAction('unlock', CAT.WORKSHOP_MAP[wsId].name);
+                } else {
+                    triggerHostRoomAction('error_hint');
+                }
                 return;
             }
             const collectWsBtn = e.target.closest('[data-collect-ws]');
@@ -1086,6 +1180,7 @@
                     }
                     announceLevelUp(res);
                     renderAll();
+                    triggerHostRoomAction('collect', 'crafted goods');
                 }
                 return;
             }
@@ -1096,12 +1191,17 @@
                     sound.playAction('farm_craft');
                     showToast(`Expanded queue to ${res.slots} slots!`);
                     renderAll();
+                    triggerHostRoomAction('buy', 'workshop slot');
                 }
                 return;
             }
             const fertWsBtn = e.target.closest('[data-fert-ws]');
             if (fertWsBtn) {
-                applyActionResult(LOGIC.fertilizeWorkshop(farm, fertWsBtn.dataset.fertWs, nowMs, CAT), 'farm_fertilize');
+                if (applyActionResult(LOGIC.fertilizeWorkshop(farm, fertWsBtn.dataset.fertWs, nowMs, CAT), 'farm_fertilize')) {
+                    triggerHostRoomAction('fertilize');
+                } else {
+                    triggerHostRoomAction('error_hint');
+                }
                 return;
             }
             const instWsBtn = e.target.closest('[data-instant-ws]');
@@ -1120,6 +1220,9 @@
                         FX.react(craftBtn, 'squish');
                         FX.burstAtElement(craftBtn, 'dust', { count: 8 });
                     }
+                    triggerHostRoomAction('craft', recipe.name);
+                } else {
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }
@@ -1166,6 +1269,8 @@
                         spawnFloat(sellBtn, `+${res.coinsEarned} 🪙`, 'coin');
                     }
                     renderAll();
+                    const soldMeta = CAT.ITEM_MAP && CAT.ITEM_MAP[itemId];
+                    triggerHostRoomAction('sell', soldMeta ? soldMeta.name : itemId);
                 }
                 return;
             }
@@ -1188,6 +1293,11 @@
                     }
                     announceLevelUp(res);
                     renderAll();
+                    triggerHostRoomAction('fulfill_order');
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
+                    triggerHostRoomAction('error_hint');
                 }
                 return;
             }
@@ -1198,6 +1308,95 @@
                     commitFarm();
                     sound.playClick();
                     showToast('Order discarded — new request in 15m.');
+                    renderAll();
+                }
+            }
+        });
+    }
+
+    if (els.npcHostCol && npcEngine && npcUI) {
+        els.npcHostCol.addEventListener('click', (e) => {
+            const hostId = npcUI.getCurrentHostId();
+            if (!hostId) return;
+            if (e.target.closest('[data-npc-hear]')) {
+                npcUI.speakCurrentLine();
+                return;
+            }
+            if (e.target.closest('[data-npc-toggle-gift]')) {
+                sound.playClick();
+                npcUI.toggleGiftPicker(els.npcHostCol, farm, npcEngine);
+                return;
+            }
+            if (e.target.closest('[data-npc-close-gift]')) {
+                sound.playClick();
+                npcUI.toggleGiftPicker(els.npcHostCol, farm, npcEngine, false);
+                return;
+            }
+            const giveBtn = e.target.closest('[data-npc-give-gift]');
+            if (giveBtn) {
+                const itemId = giveBtn.dataset.npcGiveGift;
+                const res = npcEngine.giveGift(farm, hostId, itemId, { playerName: getActivePlayerName() });
+                npcUI.toggleGiftPicker(els.npcHostCol, farm, npcEngine, false);
+                if (res && res.ok) {
+                    roomRouter.recordRoomAction();
+                    commitFarm();
+                    sound.playAction('coin');
+                    announceHeartUp(res);
+                    renderAll();
+                    npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, {
+                        hostId,
+                        host: NPC_DB.HOSTS[hostId],
+                        expr: res.expr,
+                        text: res.text,
+                        locked: false
+                    }, true);
+                } else if (res && res.reason) {
+                    sound.playError();
+                    showToast(res.reason);
+                }
+                return;
+            }
+            if (e.target.closest('[data-npc-chat]')) {
+                roomRouter.recordRoomAction();
+                const chatRes = npcEngine.chatWithHost(farm, hostId, { playerName: getActivePlayerName() });
+                if (chatRes) {
+                    if (chatRes.heartUp > 0) commitFarm();
+                    announceHeartUp(chatRes);
+                    npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, chatRes, true);
+                }
+            }
+        });
+    }
+
+    if (els.btnMailbox && els.mailboxModal && npcEngine && npcUI) {
+        els.btnMailbox.addEventListener('click', () => {
+            closeAllModals();
+            npcUI.renderMailboxModal(els.mailboxBody, farm, npcEngine);
+            els.mailboxModal.classList.remove('hidden');
+            sound.playClick();
+        });
+    }
+
+    if (els.mailboxBody && npcEngine && npcUI) {
+        els.mailboxBody.addEventListener('click', (e) => {
+            if (e.target.closest('[data-claim-holiday-card]')) {
+                const res = npcEngine.claimHolidayCard(farm);
+                if (res && res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_levelup');
+                    showToast('🎉 Holiday gift claimed! Check your Farm Coins & Fertilizer!');
+                    npcUI.renderMailboxModal(els.mailboxBody, farm, npcEngine);
+                    renderAll();
+                }
+                return;
+            }
+            if (e.target.closest('[data-claim-friend-letter]')) {
+                const res = npcEngine.claimFriendLetter(farm);
+                if (res && res.ok) {
+                    commitFarm();
+                    sound.playAction('coin');
+                    showToast('💌 Friend Letter gift claimed!');
+                    npcUI.renderMailboxModal(els.mailboxBody, farm, npcEngine);
                     renderAll();
                 }
             }
@@ -1461,6 +1660,7 @@
             ui.toastTimer = null;
         }
         clearToolPulse();
+        if (npcUI) npcUI.cleanup();
         if (sound.bgmController) sound.bgmController.stop();
         sound.stopSpeech();
         if (isoYard) isoYard.pause();

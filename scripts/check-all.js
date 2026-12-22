@@ -134,7 +134,7 @@ if (dbRes.status !== 0) {
     console.log(dbRes.stdout.trim());
 }
 
-// 2a. Run Arcade Farm PLAT-9 asset hygiene validator
+// 2a. Run Arcade Farm PLAT-9 asset hygiene & NPC catalog validators
 const farmAssetsValidator = path.join(__dirname, 'validate-farm-assets.js');
 if (fs.existsSync(farmAssetsValidator)) {
     const farmAssetRes = spawnSync(process.execPath, [farmAssetsValidator], { encoding: 'utf8' });
@@ -144,9 +144,18 @@ if (fs.existsSync(farmAssetsValidator)) {
         console.log(farmAssetRes.stdout.trim());
     }
 }
+const farmNpcsValidator = path.join(__dirname, 'validate-farm-npcs.js');
+if (fs.existsSync(farmNpcsValidator)) {
+    const farmNpcRes = spawnSync(process.execPath, [farmNpcsValidator], { encoding: 'utf8' });
+    if (farmNpcRes.status !== 0) {
+        fail(`validate-farm-npcs.js failed:\n${farmNpcRes.stderr || farmNpcRes.stdout}`);
+    } else if (farmNpcRes.stdout.trim()) {
+        console.log(farmNpcRes.stdout.trim());
+    }
+}
 
 // 2b. Run ArcadeProfile, ArcadeShell, Cloud API, PERF-2, Pattern Factory, Smart Review, Standards Catalog, Farm, and Audio unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-fossil-miner.js', 'test-smart-review.js', 'test-farm.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js', 'test-math-tanks.js', 'test-diagnostics.js']) {
+for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-fossil-miner.js', 'test-smart-review.js', 'test-farm.js', 'test-farm-npcs.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js', 'test-math-tanks.js', 'test-diagnostics.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });

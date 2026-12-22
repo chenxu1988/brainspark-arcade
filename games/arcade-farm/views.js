@@ -95,6 +95,17 @@
                 els.badgeNeighbors.classList.add('hidden');
             }
         }
+
+        if (els.badgeMailbox) {
+            const mb = (farm && farm.npcs && farm.npcs.mailbox) || {};
+            const unread = (mb.friendLetter ? 1 : 0) + (mb.holidayCard ? 1 : 0);
+            if (unread > 0) {
+                els.badgeMailbox.textContent = String(unread);
+                els.badgeMailbox.classList.remove('hidden');
+            } else {
+                els.badgeMailbox.classList.add('hidden');
+            }
+        }
     }
 
     function renderToolbar(ctx, nowMs) {
@@ -1152,8 +1163,12 @@
     }
 
     function renderAlmanac(ctx) {
-        const { ui, els, CAT, LOGIC } = ctx;
+        const { farm, ui, els, CAT, LOGIC, npcEngine, npcUI } = ctx;
         if (!els.almanacList) return;
+        if (ui.almanacFilter === 'Friends' && npcEngine && npcUI) {
+            els.almanacList.innerHTML = npcUI.renderAlmanacFriendsHtml(farm, npcEngine);
+            return;
+        }
         const entries = LOGIC.getAlmanacEntries(ui.almanacFilter, CAT);
         els.almanacList.innerHTML = entries.map((entry) => `
             <article class="almanac-card">

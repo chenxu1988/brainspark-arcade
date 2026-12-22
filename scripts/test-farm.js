@@ -720,7 +720,7 @@ test('FarmLogic Almanac helpers: getAlmanacEntries category filtering and getIte
 test('ArcadeProfile Starter Grant, Retroactive Bonus (capped at 200), and idempotency', () => {
     const { ArcadeProfile } = loadFarmEnv({ loadCatalog: false });
     const fresh = ArcadeProfile.loadProfile();
-    assert.strictEqual(fresh.farm.schemaVersion, 1);
+    assert.strictEqual(fresh.farm.schemaVersion, 2);
     assert.strictEqual(fresh.farm.starterGranted, true);
     assert.strictEqual(fresh.farm.coins, 100);
     assert.strictEqual(fresh.farm.plots.filter((p) => p.unlocked).length, 3);

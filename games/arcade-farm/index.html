@@ -49,6 +49,9 @@
                 Upgrades
             </button>
             <div id="hud-extra-actions" class="hud-extra-actions">
+                <button type="button" id="btn-mailbox" class="farm-hud-btn" title="Open Farm Mailbox for Friend Letters & Seasonal Holidays">
+                    📬 Mail <span id="badge-mailbox" class="hud-btn-badge hidden">0</span>
+                </button>
                 <button type="button" id="btn-neighbors" class="farm-hud-btn" title="Visit California Neighbor Farms for Daily Chores">
                     Neighbors <span id="badge-neighbors" class="hud-btn-badge hidden">0</span>
                 </button>
@@ -173,8 +176,14 @@
                 <div id="room-header-extra" class="room-header-extra"></div>
             </div>
 
-            <div class="room-body" id="room-body"></div>
+            <div class="room-stage-row">
+                <div class="room-body" id="room-body"></div>
+                <aside class="npc-host-col" id="npc-host-col" aria-label="Room Host"></aside>
+            </div>
         </section>
+
+        <!-- Non-Blocking Right-Top Exit Farewell Toast -->
+        <div id="npc-farewell-toast" class="npc-farewell-toast hidden" role="status" aria-live="polite" aria-atomic="true"></div>
     </main>
 
     <!-- Seed Picker Modal / Popover -->
@@ -257,8 +266,21 @@
                 <button type="button" class="barn-filter" data-almanac-filter="Crops">Crops</button>
                 <button type="button" class="barn-filter" data-almanac-filter="Animals">Animals</button>
                 <button type="button" class="barn-filter" data-almanac-filter="Soil & Water">Soil &amp; Water</button>
+                <button type="button" class="barn-filter" data-almanac-filter="Friends">Friends ♥</button>
             </div>
             <div id="almanac-list" class="almanac-list"></div>
+        </div>
+    </div>
+
+    <!-- Unified 2-Slot Farm Mailbox Modal (Friend Letters + Seasonal Holidays) -->
+    <div id="mailbox-modal" class="farm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mailbox-modal-title">
+        <div class="farm-modal mailbox-modal">
+            <div class="farm-modal-header">
+                <h2 id="mailbox-modal-title">📬 Farm Mailbox</h2>
+                <button type="button" class="modal-close-btn" data-close-modal="mailbox-modal" aria-label="Close Farm Mailbox">✕</button>
+            </div>
+            <p class="farm-modal-sub">Open Friend Letters from Room Hosts and Seasonal Holiday postcards for care gifts!</p>
+            <div id="mailbox-body" class="mailbox-body"></div>
         </div>
     </div>
 
@@ -288,7 +310,10 @@
     <script src="../../shared/diagnostics.js"></script>
     <script src="../../shared/game-shell.js"></script>
     <script src="../../db/farm-catalog.js"></script>
+    <script src="../../db/farm-npcs.js"></script>
     <script src="./logic.js"></script>
+    <script src="./npc-engine.js"></script>
+    <script src="./npc-ui.js"></script>
     <script src="./room-router.js"></script>
     <script src="./views.js"></script>
     <script src="./iso-yard.js"></script>

@@ -9,7 +9,7 @@ const farmAssetsDir = path.join(rootDir, 'assets', 'farm');
 
 const MAX_PNG_BYTES = 150 * 1024;
 const MAX_JPG_BYTES = 400 * 1024;
-const MAX_TOTAL_BYTES = Math.floor(4.8 * 1024 * 1024);
+const MAX_TOTAL_BYTES = Math.floor(7.5 * 1024 * 1024);
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -105,6 +105,28 @@ const MANIFEST = [
     { file: 'npc-rosa.png', type: 'png', width: 256, height: 256, category: 'portrait' },
     { file: 'npc-leo.png', type: 'png', width: 256, height: 256, category: 'portrait' },
     { file: 'farm-hero.png', type: 'png', width: 256, height: 256, category: 'portrait' },
+
+    // 20 Half-Body Room Host Expression Busts (320x384 RGBA PNG, FEN-144 / FEN-151)
+    { file: 'npc-rosa-neutral.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-rosa-happy.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-rosa-excited.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-rosa-thinking.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-leo-neutral.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-leo-happy.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-leo-excited.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-leo-thinking.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-gus-neutral.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-gus-happy.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-gus-excited.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-gus-thinking.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-mei-neutral.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-mei-happy.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-mei-excited.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-mei-thinking.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-nia-neutral.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-nia-happy.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-nia-excited.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
+    { file: 'npc-nia-thinking.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
 
     // 7 UI & FX Icons (128x128 PNG)
     { file: 'icon-coin.png', type: 'png', width: 128, height: 128, category: 'ui' },

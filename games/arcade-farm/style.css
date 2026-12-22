@@ -3894,3 +3894,551 @@ html[data-graphics="performance"] .workshop-queue-item.active {
         animation: none;
     }
 }
+
+
+/* ============================================================================
+   Variant D: Right JRPG Shopkeeper Room Host Column + Mailbox + Almanac Friends
+   ============================================================================ */
+
+.room-stage-row {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 14px;
+    overflow: hidden;
+}
+
+.room-stage-row > .room-body {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.npc-host-col {
+    flex: 0 0 264px;
+    width: 264px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    position: relative;
+    z-index: 3;
+}
+
+.npc-host-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    position: relative;
+}
+
+.npc-bust-wrap {
+    position: relative;
+    width: 230px;
+    height: 256px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    margin-bottom: -18px;
+    z-index: 2;
+    pointer-events: auto;
+}
+
+.npc-bust-btn {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.npc-bust-btn:focus-visible {
+    outline: 3px solid #fbbf24;
+    border-radius: 14px;
+}
+
+.npc-bust-img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    object-position: bottom center;
+    transform-origin: bottom center;
+    filter: drop-shadow(0 6px 10px rgba(32, 16, 4, 0.35));
+    animation: npcGentleBreathe 3.6s ease-in-out infinite;
+    transition: transform 0.2s ease;
+}
+
+.npc-bust-img.is-swapping {
+    animation: npcExprSwap 0.3s ease-out;
+}
+
+@keyframes npcGentleBreathe {
+    0%, 100% { transform: scaleY(1) translateY(0); }
+    50% { transform: scaleY(1.018) translateY(-2px); }
+}
+
+@keyframes npcExprSwap {
+    0% { transform: scale(0.97) translateY(2px); }
+    60% { transform: scale(1.02) translateY(-3px); }
+    100% { transform: scale(1) translateY(0); }
+}
+
+.npc-emote-badge {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #fffbeb;
+    border: 2px solid #92400e;
+    box-shadow: 0 3px 8px rgba(32, 16, 4, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    z-index: 4;
+    pointer-events: none;
+}
+
+.npc-emote-badge.is-pop {
+    animation: npcEmotePop 0.55s ease-out;
+}
+
+@keyframes npcEmotePop {
+    0% { transform: scale(0.5) translateY(8px); opacity: 0; }
+    60% { transform: scale(1.14) translateY(-3px); opacity: 1; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.npc-dialogue-box {
+    position: relative;
+    z-index: 3;
+    width: 100%;
+    background: linear-gradient(180deg, #fffaf0 0%, #f6e7c8 100%);
+    border: 3px solid #5a3113;
+    border-radius: 14px;
+    padding: 12px 11px 10px;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.72), 0 8px 18px rgba(32, 16, 4, 0.36);
+    color: #3d2412;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.npc-host-stage.flair-gold-ribbon .npc-dialogue-box {
+    border-color: #d97706;
+    box-shadow: inset 0 2px 0 rgba(255, 251, 235, 0.9), 0 0 0 2px rgba(251, 191, 36, 0.45), 0 8px 18px rgba(32, 16, 4, 0.36);
+}
+
+.npc-host-stage.flair-best-friend .npc-dialogue-box {
+    border-color: #b45309;
+    box-shadow: inset 0 2px 0 rgba(255, 251, 235, 0.95), 0 0 0 3px rgba(250, 204, 21, 0.65), 0 10px 22px rgba(32, 16, 4, 0.42);
+}
+
+.npc-nameplate-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.npc-nameplate {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #8b5427 0%, #643614 100%);
+    color: #fef3c7;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    border: 1.5px solid #3f210b;
+}
+
+.npc-hearts-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    font-size: 0.85rem;
+    line-height: 1;
+}
+
+.npc-heart {
+    color: #c4a484;
+}
+
+.npc-heart.is-filled {
+    color: #e11d48;
+}
+
+.npc-role-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.7rem;
+    color: #7c4a1d;
+    font-weight: 700;
+}
+
+.npc-heart-bar {
+    flex: 0 0 68px;
+    height: 6px;
+    background: rgba(90, 49, 19, 0.18);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.npc-heart-bar-fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #f43f5e, #fb7185);
+    border-radius: 999px;
+}
+
+.npc-locked-chip {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(90, 49, 19, 0.14);
+    color: #6b3e1b;
+    font-size: 0.66rem;
+    font-weight: 800;
+}
+
+.npc-dialogue-text {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.38;
+    min-height: 3.9em;
+    color: #361f0e;
+    font-weight: 600;
+}
+
+.npc-dialogue-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.npc-act-btn {
+    flex: 1;
+    padding: 5px 6px;
+    border-radius: 8px;
+    border: 1.5px solid #78421b;
+    background: linear-gradient(180deg, #fffdf7 0%, #f1dcb2 100%);
+    color: #45230b;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.npc-act-btn:hover:not(:disabled),
+.npc-act-btn:focus-visible {
+    background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+    border-color: #92400e;
+}
+
+.npc-act-btn:disabled,
+.npc-act-btn.is-done {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.npc-gift-picker {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 8px);
+    background: #fffbeb;
+    border: 2.5px solid #5a3113;
+    border-radius: 12px;
+    padding: 8px;
+    box-shadow: 0 10px 24px rgba(24, 12, 4, 0.42);
+    z-index: 12;
+}
+
+.npc-gift-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #5a3113;
+    margin-bottom: 6px;
+}
+
+.npc-gift-close {
+    background: transparent;
+    border: 0;
+    color: #7c4a1d;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 2px 5px;
+}
+
+.npc-gift-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 165px;
+    overflow-y: auto;
+}
+
+.npc-gift-item-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 8px;
+    border: 1.5px solid #d6b889;
+    background: #ffffff;
+    color: #3d2412;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+}
+
+.npc-gift-item-btn:hover {
+    background: #fef3c7;
+    border-color: #d97706;
+}
+
+.npc-gift-sprite {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+}
+
+.npc-gift-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.npc-gift-qty {
+    color: #7c4a1d;
+    font-size: 0.7rem;
+}
+
+.npc-gift-empty {
+    margin: 4px 0;
+    font-size: 0.74rem;
+    color: #7c4a1d;
+}
+
+/* Non-blocking right-top exit farewell toast */
+.npc-farewell-toast {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 300px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #fffaf0 0%, #f5e2ba 100%);
+    border: 2.5px solid #5a3113;
+    box-shadow: 0 8px 20px rgba(32, 16, 4, 0.34);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.npc-farewell-toast.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.npc-farewell-avatar {
+    width: 42px;
+    height: 48px;
+    object-fit: contain;
+    object-position: bottom center;
+    flex-shrink: 0;
+}
+
+.npc-farewell-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: #3d2412;
+    font-size: 0.78rem;
+}
+
+.npc-farewell-copy strong {
+    font-size: 0.74rem;
+    color: #7c3f12;
+}
+
+/* Unified 2-slot Farm Mailbox modal */
+.mailbox-modal {
+    max-width: 560px;
+}
+
+.mailbox-cards-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.mailbox-card {
+    background: #fffbeb;
+    border: 2px solid #c99d62;
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #3d2412;
+}
+
+.mailbox-card.is-holiday {
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    border-color: #d97706;
+}
+
+.mailbox-card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.mailbox-host-avatar {
+    width: 44px;
+    height: 50px;
+    object-fit: contain;
+}
+
+.mailbox-tag {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: #92400e;
+    margin-right: 6px;
+}
+
+.mailbox-card-text {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.45;
+}
+
+.mailbox-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(120, 66, 27, 0.25);
+}
+
+.mailbox-gift-summary {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #6b3e1b;
+}
+
+.mailbox-empty {
+    text-align: center;
+    padding: 18px 10px;
+    color: #6b3e1b;
+    font-size: 0.88rem;
+}
+
+/* Almanac Friends cards */
+.almanac-friend-img {
+    width: 56px;
+    height: 66px;
+    object-fit: contain;
+    object-position: bottom center;
+}
+
+.friend-role-sub {
+    display: block;
+    font-size: 0.74rem;
+    color: #7c4a1d;
+    margin-bottom: 4px;
+}
+
+.friend-prefs-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 4px 0;
+}
+
+.friend-pref-chip {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #fef3c7;
+    color: #5a3113;
+}
+
+.friend-pref-chip.is-unknown {
+    background: rgba(90, 49, 19, 0.08);
+    color: #8c6b4d;
+}
+
+.friend-pref-chip.is-nmt {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.friend-craving-line {
+    font-size: 0.76rem;
+    color: #92400e;
+    margin-top: 3px;
+}
+
+.friend-craving-line.is-muted {
+    color: #8c6b4d;
+}
+
+.friend-fact-line {
+    margin: 5px 0 0;
+    font-size: 0.76rem;
+    color: #4a280d;
+}
+
+/* Performance Graphics Mode & prefers-reduced-motion freeze (REQ-3) */
+html[data-graphics="performance"] .npc-bust-img,
+html[data-graphics="performance"] .npc-bust-img.is-swapping,
+html[data-graphics="performance"] .npc-emote-badge.is-pop {
+    animation: none !important;
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .npc-bust-img,
+    .npc-bust-img.is-swapping,
+    .npc-emote-badge.is-pop,
+    .npc-farewell-toast {
+        animation: none !important;
+        transition: none !important;
+    }
+}

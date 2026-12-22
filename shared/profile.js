@@ -585,7 +585,7 @@
             });
         }
         return {
-            schemaVersion: 1,
+            schemaVersion: 2,
             updatedAt: now instanceof Date ? now.toISOString() : new Date().toISOString(),
             starterGranted: true,
             coins: 100,
@@ -641,8 +641,243 @@
                     rosa: [false, false, false],
                     leo: [false, false, false]
                 }
+            },
+            npcs: createDefaultFarmNpcs(true)
+        };
+    }
+
+    const NPC_HOST_IDS = Object.freeze(['rosa', 'leo', 'gus', 'mei', 'nia']);
+    const NPC_HEART_THRESHOLDS = Object.freeze([0, 40, 100, 200, 360, 620]);
+    const NPC_HIGHLIGHT_PRIORITY = Object.freeze({
+        daily_chest: 5,
+        streak_milestone: 4,
+        badge: 3,
+        mastery: 2,
+        fast_track: 2,
+        perfect_run: 1
+    });
+    const NPC_HIGHLIGHT_TTL_MS = 48 * 60 * 60 * 1000;
+
+    function createDefaultHostFriendship() {
+        return {
+            points: 0,
+            floorHeart: 0,
+            lastVisitDate: null,
+            lastChatDate: null,
+            lastActionDate: null,
+            lastGiftDate: null,
+            lastGiftItemId: null,
+            giftRepeatStreak: 0,
+            weeklyCravingWeek: null,
+            weeklyCravingDone: false,
+            claimedHearts: [],
+            discoveredPrefs: []
+        };
+    }
+
+    function createDefaultFarmNpcs(baselineSeeded) {
+        const friendship = {};
+        NPC_HOST_IDS.forEach((id) => {
+            friendship[id] = createDefaultHostFriendship();
+        });
+        return {
+            lastVisitAt: null,
+            baselineSeeded: Boolean(baselineSeeded),
+            metHosts: [],
+            seenEvents: [],
+            holidayClaimed: [],
+            holidayGreeted: {},
+            pendingHighlights: [],
+            friendship,
+            mailbox: {
+                friendLetter: null,
+                holidayCard: null,
+                lastLetterCheckDate: null,
+                daysSinceLetter: 0
             }
         };
+    }
+
+    function computeBaselineSeenEvents(parsedProfile) {
+        const events = [];
+        if (!parsedProfile || typeof parsedProfile !== 'object') return events;
+        if (Array.isArray(parsedProfile.badges)) {
+            parsedProfile.badges.forEach((b) => {
+                if (b) events.push(`badge:${String(b)}`);
+            });
+        }
+        if (parsedProfile.streak && Array.isArray(parsedProfile.streak.milestonesAwarded)) {
+            parsedProfile.streak.milestonesAwarded.forEach((m) => {
+                if (m) events.push(`streak:${Number(m)}`);
+            });
+        }
+        if (parsedProfile.mastery && typeof parsedProfile.mastery === 'object') {
+            Object.keys(parsedProfile.mastery).forEach((gid) => {
+                const byGrade = parsedProfile.mastery[gid];
+                if (byGrade && typeof byGrade === 'object') {
+                    Object.keys(byGrade).forEach((gr) => {
+                        if (byGrade[gr]) events.push(`mastery:${gid}:${gr}:${byGrade[gr]}`);
+                    });
+                }
+            });
+        }
+        return dedupeStrings(events).slice(-30);
+    }
+
+    function normalizePendingHighlights(rawList, seenSet, nowMs) {
+        if (!Array.isArray(rawList)) return [];
+        const byId = new Map();
+        rawList.forEach((item) => {
+            if (!item || typeof item !== 'object' || !item.id || !item.type) return;
+            const id = String(item.id);
+            if (seenSet && seenSet.has(id)) return;
+            const ts = parseTimestamp(item.createdAt);
+            if (ts > 0 && nowMs - ts > NPC_HIGHLIGHT_TTL_MS) return;
+            const prev = byId.get(id);
+            if (!prev || ts > parseTimestamp(prev.createdAt)) {
+                byId.set(id, {
+                    id,
+                    type: String(item.type),
+                    label: String(item.label || ''),
+                    gameId: String(item.gameId || ''),
+                    createdAt: typeof item.createdAt === 'string' && item.createdAt ? item.createdAt : new Date(nowMs).toISOString()
+                });
+            }
+        });
+        return Array.from(byId.values())
+            .sort((a, b) => {
+                const pa = NPC_HIGHLIGHT_PRIORITY[a.type] || 0;
+                const pb = NPC_HIGHLIGHT_PRIORITY[b.type] || 0;
+                if (pb !== pa) return pb - pa;
+                return parseTimestamp(b.createdAt) - parseTimestamp(a.createdAt);
+            })
+            .slice(0, 3);
+    }
+
+    function normalizeHostFriendship(raw) {
+        const base = createDefaultHostFriendship();
+        if (!raw || typeof raw !== 'object') return base;
+        const floorHeart = Math.max(0, Math.min(5, Math.floor(Number(raw.floorHeart) || 0)));
+        const minPts = NPC_HEART_THRESHOLDS[floorHeart] || 0;
+        const points = Math.max(minPts, Math.min(620, Math.floor(Number(raw.points) || 0)));
+        const claimedHearts = Array.isArray(raw.claimedHearts)
+            ? Array.from(new Set(raw.claimedHearts.map((n) => Math.floor(Number(n))).filter((n) => n >= 1 && n <= 5))).sort((a, b) => a - b)
+            : [];
+        return {
+            points,
+            floorHeart,
+            lastVisitDate: typeof raw.lastVisitDate === 'string' && raw.lastVisitDate ? raw.lastVisitDate : null,
+            lastChatDate: typeof raw.lastChatDate === 'string' && raw.lastChatDate ? raw.lastChatDate : null,
+            lastActionDate: typeof raw.lastActionDate === 'string' && raw.lastActionDate ? raw.lastActionDate : null,
+            lastGiftDate: typeof raw.lastGiftDate === 'string' && raw.lastGiftDate ? raw.lastGiftDate : null,
+            lastGiftItemId: typeof raw.lastGiftItemId === 'string' && raw.lastGiftItemId ? raw.lastGiftItemId : null,
+            giftRepeatStreak: Math.max(0, Math.floor(Number(raw.giftRepeatStreak) || 0)),
+            weeklyCravingWeek: typeof raw.weeklyCravingWeek === 'string' && raw.weeklyCravingWeek ? raw.weeklyCravingWeek : null,
+            weeklyCravingDone: Boolean(raw.weeklyCravingDone),
+            claimedHearts,
+            discoveredPrefs: dedupeStrings(raw.discoveredPrefs)
+        };
+    }
+
+    function normalizeFarmNpcs(raw, parsedProfile, isV1Upgrade, nowDate) {
+        const now = nowDate instanceof Date ? nowDate : new Date();
+        const nowMs = now.getTime();
+        const currentYearPrefix = `${now.getFullYear()}:`;
+        const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+
+        let baselineSeeded = Boolean(src.baselineSeeded);
+        let seenEvents = dedupeStrings(src.seenEvents).slice(-30);
+        if (!baselineSeeded) {
+            if (isV1Upgrade || !raw) {
+                const seeded = computeBaselineSeenEvents(parsedProfile);
+                seenEvents = dedupeStrings([...seenEvents, ...seeded]).slice(-30);
+            }
+            baselineSeeded = true;
+        }
+        const seenSet = new Set(seenEvents);
+
+        const metHosts = dedupeStrings(src.metHosts).filter((id) => NPC_HOST_IDS.includes(id)).slice(0, 5);
+        const holidayClaimed = dedupeStrings(src.holidayClaimed)
+            .filter((k) => k.startsWith(currentYearPrefix))
+            .slice(0, 6);
+
+        const holidayGreeted = {};
+        if (src.holidayGreeted && typeof src.holidayGreeted === 'object' && !Array.isArray(src.holidayGreeted)) {
+            Object.keys(src.holidayGreeted).forEach((k) => {
+                if (k.startsWith(currentYearPrefix)) {
+                    const hosts = dedupeStrings(src.holidayGreeted[k]).filter((id) => NPC_HOST_IDS.includes(id));
+                    if (hosts.length > 0) holidayGreeted[k] = hosts;
+                }
+            });
+        }
+
+        const friendship = {};
+        const rawFr = (src.friendship && typeof src.friendship === 'object') ? src.friendship : {};
+        NPC_HOST_IDS.forEach((id) => {
+            friendship[id] = normalizeHostFriendship(rawFr[id]);
+        });
+
+        const rawMb = (src.mailbox && typeof src.mailbox === 'object') ? src.mailbox : {};
+        const fl = (rawMb.friendLetter && typeof rawMb.friendLetter === 'object' && rawMb.friendLetter.hostId)
+            ? {
+                id: String(rawMb.friendLetter.id || ''),
+                hostId: String(rawMb.friendLetter.hostId),
+                templateId: String(rawMb.friendLetter.templateId || ''),
+                createdDate: String(rawMb.friendLetter.createdDate || ''),
+                gift: rawMb.friendLetter.gift && typeof rawMb.friendLetter.gift === 'object' ? { ...rawMb.friendLetter.gift } : null
+            }
+            : null;
+        let hc = (rawMb.holidayCard && typeof rawMb.holidayCard === 'object' && rawMb.holidayCard.holidayId)
+            ? {
+                year: Math.floor(Number(rawMb.holidayCard.year) || now.getFullYear()),
+                holidayId: String(rawMb.holidayCard.holidayId),
+                createdDate: String(rawMb.holidayCard.createdDate || ''),
+                gift: rawMb.holidayCard.gift && typeof rawMb.holidayCard.gift === 'object' ? { ...rawMb.holidayCard.gift } : null
+            }
+            : null;
+        if (hc && holidayClaimed.includes(`${hc.year}:${hc.holidayId}`)) {
+            hc = null;
+        }
+
+        return {
+            lastVisitAt: typeof src.lastVisitAt === 'string' && src.lastVisitAt ? src.lastVisitAt : null,
+            baselineSeeded,
+            metHosts,
+            seenEvents,
+            holidayClaimed,
+            holidayGreeted,
+            pendingHighlights: normalizePendingHighlights(src.pendingHighlights, seenSet, nowMs),
+            friendship,
+            mailbox: {
+                friendLetter: fl,
+                holidayCard: hc,
+                lastLetterCheckDate: typeof rawMb.lastLetterCheckDate === 'string' && rawMb.lastLetterCheckDate ? rawMb.lastLetterCheckDate : null,
+                daysSinceLetter: Math.max(0, Math.floor(Number(rawMb.daysSinceLetter) || 0))
+            }
+        };
+    }
+
+    function stampPendingHighlights(profile, candidates, nowDate) {
+        if (!profile || !profile.farm || !Array.isArray(candidates) || candidates.length === 0) return;
+        const now = nowDate instanceof Date ? nowDate : new Date();
+        const nowMs = now.getTime();
+        const nowIso = now.toISOString();
+        if (!profile.farm.npcs) {
+            profile.farm.npcs = normalizeFarmNpcs(null, profile, false, now);
+        }
+        const seenSet = new Set(profile.farm.npcs.seenEvents || []);
+        const combined = [...(profile.farm.npcs.pendingHighlights || [])];
+        candidates.forEach((c) => {
+            if (!c || !c.id || !c.type || seenSet.has(c.id)) return;
+            combined.push({
+                id: String(c.id),
+                type: String(c.type),
+                label: String(c.label || ''),
+                gameId: String(c.gameId || ''),
+                createdAt: nowIso
+            });
+        });
+        profile.farm.npcs.pendingHighlights = normalizePendingHighlights(combined, seenSet, nowMs);
     }
 
     const FARM_ENERGY_DEFAULTS = Object.freeze({
@@ -707,6 +942,7 @@
             const retroBonus = Math.min(200, Math.max(0, priorValidRuns) * 10);
             base.coins = 100 + retroBonus;
             base.starterGranted = true;
+            base.npcs = normalizeFarmNpcs(null, parsedProfile, true);
             if (parsedProfile && typeof parsedProfile.updatedAt === 'string' && parsedProfile.updatedAt) {
                 base.updatedAt = parsedProfile.updatedAt;
             }
@@ -810,9 +1046,11 @@
         const normLevel = Math.max(1, Math.min(25, Math.floor(Number(raw.level) || 1)));
         const hasHammock = Boolean(rawTools.cozyHammock);
         const energy = normalizeFarmEnergy(raw.energy, normLevel, hasHammock, today);
+        const isV1Upgrade = (Number(raw.schemaVersion) || 1) < 2 || !raw.npcs;
+        const npcs = normalizeFarmNpcs(raw.npcs, parsedProfile, isV1Upgrade);
 
         return {
-            schemaVersion: 1,
+            schemaVersion: 2,
             updatedAt: (typeof raw.updatedAt === 'string' && raw.updatedAt.trim()) ? raw.updatedAt.trim() : base.updatedAt,
             starterGranted: true,
             coins: Math.max(0, Math.floor(Number(raw.coins) || 0)),
@@ -855,7 +1093,8 @@
                     rosa: normNeighborArr(rawNeighbors.done && rawNeighbors.done.rosa),
                     leo: normNeighborArr(rawNeighbors.done && rawNeighbors.done.leo)
                 }
-            }
+            },
+            npcs
         };
     }
 
@@ -2038,12 +2277,14 @@
 
         const gradeKey = normalizeGradeKey(grade);
         const earnedRank = computeMasteryRank(effectiveAcc, validRun, attempts, masteryThresholds);
+        let masteryUpgraded = false;
         if (gradeKey && earnedRank) {
             if (!profile.mastery || typeof profile.mastery !== 'object') profile.mastery = {};
             if (!profile.mastery[gameId] || typeof profile.mastery[gameId] !== 'object') profile.mastery[gameId] = {};
             const prevRank = profile.mastery[gameId][gradeKey];
             if (!prevRank || (MASTERY_ORDER[earnedRank] || 0) > (MASTERY_ORDER[prevRank] || 0)) {
                 profile.mastery[gameId][gradeKey] = earnedRank;
+                masteryUpgraded = true;
             }
         }
 
@@ -2057,6 +2298,29 @@
         if (bossDefeated && hasAttempts && unlockBadgeInProfile(profile, 'boss_slayer')) newlyUnlocked.push('boss_slayer');
         if (validRun && hasValidRunInAllGames(profile) && unlockBadgeInProfile(profile, 'all_rounder')) newlyUnlocked.push('all_rounder');
         if (validRun && summarizeMastery(profile).count >= 8 && unlockBadgeInProfile(profile, 'mastery_8')) newlyUnlocked.push('mastery_8');
+
+        // Stamp prioritized cross-game learning highlights for Arcade Farm Room Hosts (max 3, 48h TTL)
+        if (validRun && !isPracticeDrill && profile.farm) {
+            const hlToday = getLocalDateKey(sessionDate);
+            const hlCandidates = [];
+            if (questResult.dailyChestAwarded) {
+                hlCandidates.push({ id: `daily_chest:${hlToday}`, type: 'daily_chest', label: 'Daily Chest', gameId: String(gameId || '') });
+            }
+            (streakResult.milestonesAwarded || []).forEach((days) => {
+                hlCandidates.push({ id: `streak:${days}`, type: 'streak_milestone', label: `${days}-Day Streak`, gameId: String(gameId || '') });
+            });
+            newlyUnlocked.forEach((bId) => {
+                const bDef = BADGE_CATALOG.find((b) => b.id === bId);
+                hlCandidates.push({ id: `badge:${bId}`, type: 'badge', label: (bDef && bDef.name) || String(bId), gameId: String(gameId || '') });
+            });
+            if (masteryUpgraded && gradeKey && earnedRank) {
+                hlCandidates.push({ id: `mastery:${gameId}:${gradeKey}:${earnedRank}`, type: 'mastery', label: String(gameId || ''), gameId: String(gameId || '') });
+            }
+            if (effectiveAcc >= 100) {
+                hlCandidates.push({ id: `perfect:${gameId}:${hlToday}`, type: 'perfect_run', label: String(gameId || ''), gameId: String(gameId || '') });
+            }
+            stampPendingHighlights(profile, hlCandidates, sessionDate);
+        }
 
         logMissedItems(profile, gameId, missedItems);
         recordSkillBreakdown(profile, gameId, gradeKey, skillBreakdown, sessionIso);
@@ -2112,7 +2376,7 @@
         const farm = profile.farm;
         const today = getLocalDateKey(new Date(nowMs));
         if (!farm || typeof farm !== 'object') {
-            return { readyCrops: 0, readyAnimals: 0, readyWorkshops: 0, totalReady: 0, neighborChoresLeft: 3, starterOnly: true };
+            return { readyCrops: 0, readyAnimals: 0, readyWorkshops: 0, totalReady: 0, neighborChoresLeft: 3, unreadMailCount: 0, starterOnly: true };
         }
 
         let readyCrops = 0;
@@ -2156,9 +2420,15 @@
             neighborChoresLeft += doneArr.filter((d) => !d).length;
         });
 
+        const mailbox = (farm.npcs && farm.npcs.mailbox) || {};
+        const unreadMailCount = (mailbox.friendLetter ? 1 : 0) + (mailbox.holidayCard ? 1 : 0);
         const totalReady = readyCrops + readyAnimals + readyWorkshops;
         const starterOnly = (Number(farm.xp) || 0) === 0 && !anyPlanted && totalReady === 0;
-        return { readyCrops, readyAnimals, readyWorkshops, totalReady, neighborChoresLeft, starterOnly };
+        return { readyCrops, readyAnimals, readyWorkshops, totalReady, neighborChoresLeft, unreadMailCount, starterOnly };
+    }
+
+    function getFarmHudSummary(nowMs = Date.now(), profileInput = null) {
+        return getFarmReadySummary(nowMs, profileInput);
     }
 
     function getGameData(gameId, fallback = {}) {
@@ -2505,8 +2775,87 @@
         const mergedHammock = Boolean((lf.tools && lf.tools.cozyHammock) || (rf.tools && rf.tools.cozyHammock));
         const mergedEnergy = normalizeFarmEnergy(pref.energy, mergedLevel, mergedHammock, getLocalDateKey());
 
+        const lNpcs = normalizeFarmNpcs(lf.npcs, null, false);
+        const rNpcs = normalizeFarmNpcs(rf.npcs, null, false);
+        const nowYearPrefix = `${new Date().getFullYear()}:`;
+        const mergedSeen = dedupeStrings([...lNpcs.seenEvents, ...rNpcs.seenEvents]).slice(-30);
+        const mergedHolidayClaimed = dedupeStrings([...lNpcs.holidayClaimed, ...rNpcs.holidayClaimed])
+            .filter((k) => k.startsWith(nowYearPrefix))
+            .slice(0, 6);
+        const mergedHolidayGreeted = {};
+        const allGreetKeys = new Set([...Object.keys(lNpcs.holidayGreeted), ...Object.keys(rNpcs.holidayGreeted)]);
+        allGreetKeys.forEach((k) => {
+            if (k.startsWith(nowYearPrefix)) {
+                mergedHolidayGreeted[k] = unionStrings(lNpcs.holidayGreeted[k], rNpcs.holidayGreeted[k]);
+            }
+        });
+        const mergedFriendship = {};
+        NPC_HOST_IDS.forEach((hostId) => {
+            const a = lNpcs.friendship[hostId] || createDefaultHostFriendship();
+            const b = rNpcs.friendship[hostId] || createDefaultHostFriendship();
+            const floorHeart = Math.max(a.floorHeart || 0, b.floorHeart || 0);
+            const points = Math.max(NPC_HEART_THRESHOLDS[floorHeart] || 0, a.points || 0, b.points || 0);
+            const maxDate = (d1, d2) => {
+                if (!d1) return d2 || null;
+                if (!d2) return d1;
+                return d2 > d1 ? d2 : d1;
+            };
+            const weeklyCravingWeek = maxDate(a.weeklyCravingWeek, b.weeklyCravingWeek);
+            let weeklyCravingDone = false;
+            if (a.weeklyCravingWeek && b.weeklyCravingWeek && a.weeklyCravingWeek === b.weeklyCravingWeek) {
+                weeklyCravingDone = Boolean(a.weeklyCravingDone || b.weeklyCravingDone);
+            } else if (weeklyCravingWeek === b.weeklyCravingWeek) {
+                weeklyCravingDone = Boolean(b.weeklyCravingDone);
+            } else {
+                weeklyCravingDone = Boolean(a.weeklyCravingDone);
+            }
+            const lastGiftDate = maxDate(a.lastGiftDate, b.lastGiftDate);
+            const sameGiftDay = Boolean(a.lastGiftDate && b.lastGiftDate && a.lastGiftDate === b.lastGiftDate);
+            mergedFriendship[hostId] = {
+                points,
+                floorHeart,
+                lastVisitDate: maxDate(a.lastVisitDate, b.lastVisitDate),
+                lastChatDate: maxDate(a.lastChatDate, b.lastChatDate),
+                lastActionDate: maxDate(a.lastActionDate, b.lastActionDate),
+                lastGiftDate,
+                lastGiftItemId: lastGiftDate === b.lastGiftDate ? b.lastGiftItemId : a.lastGiftItemId,
+                giftRepeatStreak: sameGiftDay
+                    ? Math.max(a.giftRepeatStreak || 0, b.giftRepeatStreak || 0)
+                    : (lastGiftDate === b.lastGiftDate ? (b.giftRepeatStreak || 0) : (a.giftRepeatStreak || 0)),
+                weeklyCravingWeek,
+                weeklyCravingDone,
+                claimedHearts: Array.from(new Set([...(a.claimedHearts || []), ...(b.claimedHearts || [])])).sort((x, y) => x - y),
+                discoveredPrefs: unionStrings(a.discoveredPrefs, b.discoveredPrefs)
+            };
+        });
+        const prefMb = remoteNewer ? rNpcs.mailbox : lNpcs.mailbox;
+        let mergedHolidayCard = prefMb.holidayCard ? { ...prefMb.holidayCard } : null;
+        if (mergedHolidayCard && mergedHolidayClaimed.includes(`${mergedHolidayCard.year}:${mergedHolidayCard.holidayId}`)) {
+            mergedHolidayCard = null;
+        }
+        const mergedNpcs = {
+            lastVisitAt: maxIsoTimestamp(lNpcs.lastVisitAt, rNpcs.lastVisitAt) || null,
+            baselineSeeded: Boolean(lNpcs.baselineSeeded || rNpcs.baselineSeeded),
+            metHosts: unionStrings(lNpcs.metHosts, rNpcs.metHosts).slice(0, 5),
+            seenEvents: mergedSeen,
+            holidayClaimed: mergedHolidayClaimed,
+            holidayGreeted: mergedHolidayGreeted,
+            pendingHighlights: normalizePendingHighlights(
+                [...lNpcs.pendingHighlights, ...rNpcs.pendingHighlights],
+                new Set(mergedSeen),
+                Date.now()
+            ),
+            friendship: mergedFriendship,
+            mailbox: {
+                friendLetter: prefMb.friendLetter ? { ...prefMb.friendLetter } : null,
+                holidayCard: mergedHolidayCard,
+                lastLetterCheckDate: prefMb.lastLetterCheckDate || null,
+                daysSinceLetter: Math.max(0, Number(prefMb.daysSinceLetter) || 0)
+            }
+        };
+
         return {
-            schemaVersion: 1,
+            schemaVersion: 2,
             updatedAt: maxIsoTimestamp(lf.updatedAt, rf.updatedAt),
             starterGranted: Boolean(lf.starterGranted || rf.starterGranted),
             coins: Number(pref.coins) || 0,
@@ -2536,7 +2885,8 @@
                 slots: Array.isArray(prefDecor.slots) ? prefDecor.slots.slice(0, 8) : Array(8).fill(null)
             },
             dailyCoinRuns,
-            neighbors
+            neighbors,
+            npcs: mergedNpcs
         };
     }
 
@@ -3232,6 +3582,7 @@
         saveFarmState,
         spendStarsForFarm,
         getFarmReadySummary,
+        getFarmHudSummary,
         getDailyQuests,
         getStreakGraceStatus,
         getLocalDateKey,

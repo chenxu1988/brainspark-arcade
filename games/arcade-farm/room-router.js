@@ -302,9 +302,15 @@
 
         let activeRoom = null;
         let visitingNeighborId = null;
+        let roomEnteredAt = 0;
+        let roomActionCount = 0;
 
         function getState() {
-            return { activeRoom, visitingNeighborId };
+            return { activeRoom, visitingNeighborId, roomEnteredAt, roomActionCount };
+        }
+
+        function recordRoomAction() {
+            if (activeRoom) roomActionCount += 1;
         }
 
         function openRoom(sceneId) {
@@ -312,15 +318,24 @@
             if (!scene) return null;
             stopSpeech();
             activeRoom = scene;
+            roomEnteredAt = getNow();
+            roomActionCount = 0;
             if (typeof o.onOpenRoom === 'function') o.onOpenRoom(scene);
             return scene;
         }
 
         function closeRoom() {
             if (!activeRoom) return false;
+            const prevScene = activeRoom;
+            const durationMs = Math.max(0, getNow() - roomEnteredAt);
+            const actionCount = roomActionCount;
             stopSpeech();
             activeRoom = null;
-            if (typeof o.onCloseRoom === 'function') o.onCloseRoom();
+            roomEnteredAt = 0;
+            roomActionCount = 0;
+            if (typeof o.onCloseRoom === 'function') {
+                o.onCloseRoom({ scene: prevScene, durationMs, actionCount });
+            }
             return true;
         }
 
@@ -400,6 +415,7 @@
 
         return {
             getState,
+            recordRoomAction,
             openRoom,
             closeRoom,
             enterNeighborVisit,

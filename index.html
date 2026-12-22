@@ -1226,9 +1226,13 @@
                 const summary = window.ArcadeProfile.getFarmReadySummary(Date.now(), profile);
                 const farmLv = (profile.farm && Number(profile.farm.level)) || 1;
                 const farmCoins = (profile.farm && Number(profile.farm.coins)) || 0;
+                const mailSuffix = summary.unreadMailCount > 0 ? ` · 📬 ${summary.unreadMailCount}` : '';
                 if (summary.totalReady > 0) {
-                    farmBadgeEl.textContent = `🌾 ${summary.totalReady} ready!`;
+                    farmBadgeEl.textContent = `🌾 ${summary.totalReady} ready!${mailSuffix}`;
                     if (farmDescEl) farmDescEl.textContent = `Level ${farmLv} Ranch · 🪙 ${farmCoins} Farm Coins — Harvest crops, collect pens, or fulfill orders!`;
+                } else if (summary.unreadMailCount > 0) {
+                    farmBadgeEl.textContent = `📬 ${summary.unreadMailCount} New Mail!`;
+                    if (farmDescEl) farmDescEl.textContent = `Level ${farmLv} Ranch · 🪙 ${farmCoins} Farm Coins — Check your Farm Mailbox for letters and holiday gifts!`;
                 } else if (summary.starterOnly) {
                     farmBadgeEl.textContent = '🌱 Start Your Farm!';
                     if (farmDescEl) farmDescEl.textContent = `🪙 ${farmCoins} Farm Coins & 3 starter plots waiting — plant your first crops anytime!`;
