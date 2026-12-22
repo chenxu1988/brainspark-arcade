@@ -10,7 +10,7 @@
         red:    { top: '#c46a4a', left: '#944830', right: '#783824', furrow: '#a75338' },
         black:  { top: '#5d504a', left: '#413733', right: '#312926', furrow: '#4b403b' },
         gold:   { top: '#e2b548', left: '#b88b26', right: '#966f19', furrow: '#c99c33' },
-        locked: { top: '#8ea38b', left: '#6d826b', right: '#576b55', furrow: '#7c917a' }
+        locked: { top: '#a9c67a', left: '#829e58', right: '#6c8746', furrow: '#95b268' }
     };
 
     const NEIGHBOR_LAYOUTS = {
@@ -119,13 +119,13 @@
                 originY = Math.max(tileH * 1.3, (h - gridHeight) * 0.52 + tileH * 0.65);
             } else {
                 // Living Ranch: center 3x6 plots prominently in the open central meadow
-                const maxTileWByWidth = (w * 0.58) / 4.55;
-                const maxTileWByHeight = (h * 0.58) / 2.2;
-                tileW = Math.max(70, Math.min(112, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+                const maxTileWByWidth = (w * 0.56) / 4.5;
+                const maxTileWByHeight = (h * 0.56) / 2.2;
+                tileW = Math.max(70, Math.min(106, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
                 tileH = Math.round(tileW * 0.5);
                 originX = w * 0.51 - ((COLS - ROWS) * tileW) / 4;
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
-                originY = Math.max(h * 0.40, (h - gridHeight) * 0.56 + tileH * 0.68);
+                originY = Math.max(h * 0.46, (h - gridHeight) * 0.58 + tileH * 0.65);
             }
         }
 
@@ -266,36 +266,27 @@
 
             ctx.save();
             ctx.beginPath();
-            ctx.moveTo(pTop.x, pTop.y + 9);
-            ctx.lineTo(pRight.x, pRight.y + 9);
-            ctx.lineTo(pBottom.x, pBottom.y + 11);
-            ctx.lineTo(pLeft.x, pLeft.y + 9);
-            ctx.closePath();
-            ctx.fillStyle = 'rgba(28, 54, 34, 0.20)';
-            ctx.fill();
-
-            ctx.beginPath();
             ctx.moveTo(pTop.x, pTop.y);
             ctx.lineTo(pRight.x, pRight.y);
             ctx.lineTo(pBottom.x, pBottom.y);
             ctx.lineTo(pLeft.x, pLeft.y);
             ctx.closePath();
-            ctx.fillStyle = 'rgba(134, 184, 108, 0.52)';
+            ctx.fillStyle = 'rgba(134, 184, 108, 0.46)';
             ctx.fill();
-            ctx.strokeStyle = 'rgba(92, 145, 70, 0.58)';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(92, 145, 70, 0.50)';
+            ctx.lineWidth = 1.6;
             ctx.stroke();
             ctx.restore();
         }
 
         function drawNameplate(cx, bottomY, title, subtext, isHovered, isLocked) {
             ctx.save();
-            ctx.font = '700 11px Fredoka, system-ui, sans-serif';
+            ctx.font = '700 12.5px Fredoka, system-ui, sans-serif';
             const titleW = ctx.measureText(title).width;
-            ctx.font = '600 10px Nunito, system-ui, sans-serif';
+            ctx.font = '700 11px Nunito, system-ui, sans-serif';
             const subW = subtext ? ctx.measureText(subtext).width : 0;
-            const pillW = Math.max(titleW, subW) + 18;
-            const pillH = subtext ? 30 : 20;
+            const pillW = Math.max(titleW, subW) + 22;
+            const pillH = subtext ? 34 : 23;
             const px = cx - pillW / 2;
             const py = bottomY - pillH + 6;
 
@@ -311,14 +302,14 @@
 
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = '700 11px Fredoka, system-ui, sans-serif';
+            ctx.font = '700 12.5px Fredoka, system-ui, sans-serif';
             ctx.fillStyle = isLocked && !isHovered ? '#fef3c7' : '#4a260c';
-            ctx.fillText(title, cx, subtext ? py + 10 : py + pillH / 2 + 0.5);
+            ctx.fillText(title, cx, subtext ? py + 11 : py + pillH / 2 + 0.5);
 
             if (subtext) {
-                ctx.font = '700 9.5px Nunito, system-ui, sans-serif';
+                ctx.font = '700 11px Nunito, system-ui, sans-serif';
                 ctx.fillStyle = isLocked && !isHovered ? '#fde68a' : '#15803d';
-                ctx.fillText(subtext, cx, py + 22);
+                ctx.fillText(subtext, cx, py + 24.5);
             }
             ctx.restore();
         }
@@ -381,17 +372,17 @@
             const ry = lm.h * 0.24;
             const cy = lm.y + lm.h * 0.62;
 
-            ctx.fillStyle = isHovered ? 'rgba(196, 152, 98, 0.72)' : 'rgba(155, 118, 74, 0.58)';
-            ctx.strokeStyle = isHovered ? '#fef08a' : '#854d0e';
-            ctx.lineWidth = isHovered ? 2.6 : 2;
+            ctx.fillStyle = isHovered ? 'rgba(196, 178, 110, 0.42)' : 'rgba(165, 185, 110, 0.24)';
+            ctx.strokeStyle = isHovered ? '#fef08a' : 'rgba(133, 77, 14, 0.55)';
+            ctx.lineWidth = isHovered ? 2.2 : 1.5;
             ctx.beginPath();
             ctx.ellipse(lm.cx, cy, rx, ry, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
 
             // Wooden fence rail posts around the oval perimeter
-            ctx.strokeStyle = '#925420';
-            ctx.lineWidth = 2.4;
+            ctx.strokeStyle = 'rgba(146, 84, 32, 0.55)';
+            ctx.lineWidth = 1.6;
             ctx.setLineDash([7, 5]);
             ctx.beginPath();
             ctx.ellipse(lm.cx, cy - 4, rx * 0.94, ry * 0.88, 0, 0, Math.PI * 2);
@@ -401,7 +392,7 @@
             // Subtle ghost preview of the animal habitat sprite so students see what unlocks here
             const img = previewSpriteFile ? getSprite(previewSpriteFile) : null;
             if (img && img.complete && img.naturalWidth > 0) {
-                ctx.globalAlpha = isHovered ? 0.62 : 0.44;
+                ctx.globalAlpha = isHovered ? 0.78 : 0.58;
                 const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
                 let drawH = lm.h * 0.74;
                 let drawW = drawH * aspect;
@@ -413,19 +404,21 @@
                 ctx.globalAlpha = 1;
             }
 
-            // Small badge icon
+            // Small badge icon offset to side so it doesn't obscure animal sprite
+            const bx = lm.cx + rx * 0.48;
+            const by = cy - 6;
             ctx.fillStyle = 'rgba(69, 43, 21, 0.88)';
             ctx.strokeStyle = '#fbbf24';
             ctx.lineWidth = 1.6;
             ctx.beginPath();
-            ctx.arc(lm.cx, cy - 8, 13, 0, Math.PI * 2);
+            ctx.arc(bx, by, 12, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-            ctx.font = '700 13px Fredoka, sans-serif';
+            ctx.font = '700 12px Fredoka, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#fef3c7';
-            ctx.fillText('🔨', lm.cx, cy - 7.5);
+            ctx.fillText('🔨', bx, by + 0.5);
 
             drawNameplate(lm.cx, lm.y + lm.h - 2, label, costText, isHovered, true);
             ctx.restore();
@@ -468,18 +461,18 @@
                         ctx.stroke();
                     }
                 } else {
-                    ctx.fillStyle = isHov ? 'rgba(254, 249, 195, 0.72)' : 'rgba(255, 252, 240, 0.32)';
-                    ctx.strokeStyle = isHov ? '#d97706' : 'rgba(255, 255, 255, 0.62)';
-                    ctx.lineWidth = isHov ? 2.2 : 1.5;
+                    ctx.fillStyle = isHov ? 'rgba(254, 249, 195, 0.76)' : 'rgba(255, 252, 240, 0.24)';
+                    ctx.strokeStyle = isHov ? '#d97706' : 'rgba(255, 255, 255, 0.48)';
+                    ctx.lineWidth = isHov ? 2.2 : 1.3;
                     ctx.setLineDash([4, 4]);
                     ctx.beginPath();
-                    ctx.arc(sp.x, sp.y, sp.r * 0.72, 0, Math.PI * 2);
+                    ctx.arc(sp.x, sp.y, sp.r * 0.56, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.stroke();
                     ctx.setLineDash([]);
 
-                    ctx.font = '700 15px Fredoka, sans-serif';
-                    ctx.fillStyle = isHov ? '#92400e' : 'rgba(88, 50, 20, 0.75)';
+                    ctx.font = '700 14px Fredoka, sans-serif';
+                    ctx.fillStyle = isHov ? '#92400e' : 'rgba(88, 50, 20, 0.55)';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillText('+', sp.x, sp.y + 0.5);
@@ -550,17 +543,17 @@
 
         function drawBuildingLandmark(lm, img, title, subtext, isHovered, isLocked) {
             ctx.save();
-            // Ground contact shadow
-            ctx.fillStyle = isHovered ? 'rgba(254, 240, 138, 0.32)' : 'rgba(28, 38, 22, 0.24)';
+            // Ground contact shadow tucked directly under building footprint
+            ctx.fillStyle = isHovered ? 'rgba(254, 240, 138, 0.34)' : 'rgba(45, 58, 28, 0.15)';
             ctx.beginPath();
-            ctx.ellipse(lm.cx, lm.y + lm.h * 0.78, lm.w * 0.42, lm.h * 0.14, 0, 0, Math.PI * 2);
+            ctx.ellipse(lm.cx, lm.y + lm.h * 0.73, lm.w * 0.30, lm.h * 0.07, 0, 0, Math.PI * 2);
             ctx.fill();
 
             if (isHovered) {
                 ctx.strokeStyle = '#fef08a';
                 ctx.lineWidth = 2.6;
                 ctx.beginPath();
-                ctx.ellipse(lm.cx, lm.y + lm.h * 0.78, lm.w * 0.44, lm.h * 0.16, 0, 0, Math.PI * 2);
+                ctx.ellipse(lm.cx, lm.y + lm.h * 0.73, lm.w * 0.34, lm.h * 0.09, 0, 0, Math.PI * 2);
                 ctx.stroke();
             }
 
@@ -574,7 +567,7 @@
                     drawH = drawW / aspect;
                 }
                 const lift = isHovered ? 3 : 0;
-                ctx.drawImage(img, lm.cx - drawW / 2, lm.y + lm.h * 0.78 - drawH - lift, drawW, drawH);
+                ctx.drawImage(img, lm.cx - drawW / 2, lm.y + lm.h * 0.79 - drawH - lift, drawW, drawH);
                 ctx.globalAlpha = 1;
             }
 

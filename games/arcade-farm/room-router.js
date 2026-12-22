@@ -80,73 +80,73 @@
         }
 
         const landmarks = [
-            // Top-left roadside (grounded on upper-left green hill, below sky horizon)
+            // Top-left roadside (grounded on foreground meadow below hill horizon)
             makeLandmark({
                 id: 'storage_barn', kind: 'barn', targetId: 'storage_barn',
                 label: 'Storage Barn', zone: 'top-left',
-                nx: 0.03, ny: 0.28, nw: 0.115, nh: 0.215
+                nx: 0.045, ny: 0.44, nw: 0.12, nh: 0.215
             }),
             makeLandmark({
                 id: 'order_board', kind: 'orders', targetId: 'order_board',
                 label: 'Order Board', zone: 'top-left',
-                nx: 0.155, ny: 0.305, nw: 0.095, nh: 0.19
+                nx: 0.17, ny: 0.44, nw: 0.095, nh: 0.185
             }),
 
             // Left / bottom-left meadow: 4 Animal Pens
             makeLandmark({
                 id: 'pen_chicken', kind: 'animal', targetId: 'chicken',
                 label: (animalMap.chicken && animalMap.chicken.name) || 'Chicken Coop', zone: 'left-meadow',
-                nx: 0.025, ny: 0.515, nw: 0.14, nh: 0.185
+                nx: 0.035, ny: 0.64, nw: 0.14, nh: 0.175
             }),
             makeLandmark({
                 id: 'pen_cow', kind: 'animal', targetId: 'cow',
                 label: (animalMap.cow && animalMap.cow.name) || 'Cow Barn', zone: 'left-meadow',
-                nx: 0.035, ny: 0.73, nw: 0.145, nh: 0.19
+                nx: 0.085, ny: 0.80, nw: 0.145, nh: 0.185
             }),
             makeLandmark({
                 id: 'pen_bee', kind: 'animal', targetId: 'bee',
                 label: (animalMap.bee && animalMap.bee.name) || 'Bee Apiary', zone: 'bottom-left',
-                nx: 0.195, ny: 0.76, nw: 0.135, nh: 0.185
+                nx: 0.25, ny: 0.805, nw: 0.135, nh: 0.18
             }),
             makeLandmark({
                 id: 'pen_golden_duck', kind: 'animal', targetId: 'golden_duck',
                 label: (animalMap.golden_duck && animalMap.golden_duck.name) || 'Golden Duck Pond', zone: 'bottom-left',
-                nx: 0.35, ny: 0.78, nw: 0.14, nh: 0.185
+                nx: 0.405, ny: 0.81, nw: 0.14, nh: 0.18
             }),
 
-            // Top-right / right ridge: 4 Workshops (grounded on sunlit right hills)
+            // Top-right / right meadow: 4 Workshops (grounded below hill horizon)
             makeLandmark({
                 id: 'ws_feed_mill', kind: 'workshop', targetId: 'feed_mill',
                 label: (workshopMap.feed_mill && workshopMap.feed_mill.name) || 'Feed Mill', zone: 'top-right',
-                nx: 0.72, ny: 0.28, nw: 0.11, nh: 0.205
+                nx: 0.70, ny: 0.43, nw: 0.115, nh: 0.205
             }),
             makeLandmark({
                 id: 'ws_dairy', kind: 'workshop', targetId: 'dairy',
                 label: (workshopMap.dairy && workshopMap.dairy.name) || 'Dairy', zone: 'right-ridge',
-                nx: 0.855, ny: 0.325, nw: 0.115, nh: 0.205
+                nx: 0.84, ny: 0.43, nw: 0.115, nh: 0.20
             }),
             makeLandmark({
                 id: 'ws_bakery', kind: 'workshop', targetId: 'bakery',
                 label: (workshopMap.bakery && workshopMap.bakery.name) || 'Bakery', zone: 'right-ridge',
-                nx: 0.855, ny: 0.545, nw: 0.115, nh: 0.205
+                nx: 0.84, ny: 0.635, nw: 0.115, nh: 0.195
             }),
             makeLandmark({
                 id: 'ws_juice_press', kind: 'workshop', targetId: 'juice_press',
                 label: (workshopMap.juice_press && workshopMap.juice_press.name) || 'Juice & Jam Press', zone: 'right-ridge',
-                nx: 0.795, ny: 0.76, nw: 0.12, nh: 0.205
+                nx: 0.76, ny: 0.80, nw: 0.125, nh: 0.195
             })
         ];
 
-        // 8 Perimeter Scenic Decor spots (all grounded on hills/meadow, avoiding sky & center plots)
+        // 8 Perimeter Scenic Decor spots (all grounded in meadow, outside center crop diamond & nameplates)
         const decorCoords = [
-            { nx: 0.285, ny: 0.38 },
-            { nx: 0.39, ny: 0.355 },
-            { nx: 0.515, ny: 0.355 },
-            { nx: 0.64, ny: 0.385 },
-            { nx: 0.535, ny: 0.86 },
-            { nx: 0.635, ny: 0.89 },
-            { nx: 0.735, ny: 0.86 },
-            { nx: 0.225, ny: 0.635 }
+            { nx: 0.30, ny: 0.47 },
+            { nx: 0.64, ny: 0.47 },
+            { nx: 0.21, ny: 0.69 },
+            { nx: 0.78, ny: 0.67 },
+            { nx: 0.31, ny: 0.73 },
+            { nx: 0.71, ny: 0.74 },
+            { nx: 0.63, ny: 0.89 },
+            { nx: 0.71, ny: 0.90 }
         ];
         const decorRadius = Math.max(20, Math.min(28, Math.round(w * 0.022)));
         const decorSpots = decorCoords.map((pt, idx) => ({
