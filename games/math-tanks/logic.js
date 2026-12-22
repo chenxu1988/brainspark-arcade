@@ -594,7 +594,7 @@
             game.phase = 'wave_transition';
             game.status = 'wave_clear';
             game.timers.waveAdvanceMs = ARENA_CONSTANTS.waveAdvanceDelayMs;
-            game.events.push({ type: 'boss_defeated' });
+            game.events.push({ type: 'boss_defeated', x: enemy.x, y: enemy.y });
             game.events.push({ type: 'wave_clear', waveIndex: game.waveIndex });
             return;
         }
