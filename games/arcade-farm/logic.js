@@ -96,7 +96,15 @@
             tools: {
                 sprinkler: false,
                 harvester: false,
-                ranchBell: false
+                ranchBell: false,
+                cozyHammock: false
+            },
+            energy: {
+                date: today,
+                current: (cat.ENERGY_CONFIG && cat.ENERGY_CONFIG.BASE_MAX) || 30,
+                tempCapBonus: 0,
+                mealsUsed: 0,
+                drinksUsed: 0
             },
             decor: {
                 theme: 'valley',
@@ -221,8 +229,174 @@
             }
             farm.level = nextLevel;
             farm.coins = Math.max(0, Number(farm.coins) || 0) + bonusCoins;
+            if (farm.energy && typeof farm.energy === 'object') {
+                const perLv = (cat.ENERGY_CONFIG && cat.ENERGY_CONFIG.PER_LEVEL_MAX) || 2;
+                const gainEnergy = (nextLevel - prevLevel) * perLv;
+                const effMax = getMaxEnergy(farm, cat);
+                farm.energy.current = Math.min(effMax, Math.max(0, Number(farm.energy.current) || 0) + gainEnergy);
+            }
         }
         return { leveledUp: nextLevel > prevLevel, newLevel: farm.level, bonusCoins };
+    }
+
+    // ---- Farm Energy, Fullness Limit & Lunchbox (FARM-10) ----
+
+    function getEnergyConfig(cat) {
+        const cfg = cat && cat.ENERGY_CONFIG;
+        return {
+            BASE_MAX: (cfg && cfg.BASE_MAX) || 30,
+            PER_LEVEL_MAX: (cfg && cfg.PER_LEVEL_MAX) || 2,
+            HAMMOCK_BONUS: (cfg && cfg.HAMMOCK_BONUS) || 15,
+            LEARNING_RUN_RECHARGE: (cfg && cfg.LEARNING_RUN_RECHARGE) || 15,
+            DAILY_MEAL_LIMIT: (cfg && cfg.DAILY_MEAL_LIMIT) || 3,
+            DAILY_DRINK_LIMIT: (cfg && cfg.DAILY_DRINK_LIMIT) || 2,
+            COSTS: (cfg && cfg.COSTS) || { till: 1, plant: 1, water: 1, feed: 2, craft: 2 }
+        };
+    }
+
+    function getBaseMaxEnergy(farm, catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getEnergyConfig(cat);
+        const lv = Math.max(1, Math.min(25, Math.floor(Number(farm && farm.level) || 1)));
+        const hammockBonus = hasTool(farm, 'cozyHammock') ? cfg.HAMMOCK_BONUS : 0;
+        return cfg.BASE_MAX + (lv - 1) * cfg.PER_LEVEL_MAX + hammockBonus;
+    }
+
+    function getMaxEnergy(farm, catalog = null) {
+        const base = getBaseMaxEnergy(farm, catalog);
+        const tempCap = Math.max(0, Math.floor(Number(farm && farm.energy && farm.energy.tempCapBonus) || 0));
+        return base + tempCap;
+    }
+
+    function ensureEnergyDay(farm, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getEnergyConfig(cat);
+        const today = getLocalDateKey(nowMs);
+        const baseMax = getBaseMaxEnergy(farm, cat);
+        if (!farm.energy || typeof farm.energy !== 'object' || String(farm.energy.date || '') !== today) {
+            farm.energy = {
+                date: today,
+                current: baseMax,
+                tempCapBonus: 0,
+                mealsUsed: 0,
+                drinksUsed: 0
+            };
+        } else {
+            const tempCapBonus = Math.max(0, Math.floor(Number(farm.energy.tempCapBonus) || 0));
+            const effMax = baseMax + tempCapBonus;
+            farm.energy.tempCapBonus = tempCapBonus;
+            farm.energy.current = Math.max(0, Math.min(effMax, Math.floor(Number(farm.energy.current) || 0)));
+            farm.energy.mealsUsed = Math.max(0, Math.min(cfg.DAILY_MEAL_LIMIT, Math.floor(Number(farm.energy.mealsUsed) || 0)));
+            farm.energy.drinksUsed = Math.max(0, Math.min(cfg.DAILY_DRINK_LIMIT, Math.floor(Number(farm.energy.drinksUsed) || 0)));
+        }
+        return farm.energy;
+    }
+
+    function spendEnergy(farm, cost, nowMs, cat) {
+        const amount = Math.max(0, Math.floor(Number(cost) || 0));
+        const state = ensureEnergyDay(farm, nowMs, cat);
+        if (amount === 0) return { ok: true, spent: 0, current: state.current, max: getMaxEnergy(farm, cat) };
+        if (state.current < amount) {
+            return {
+                ok: false,
+                code: 'LOW_ENERGY',
+                needed: amount,
+                current: state.current,
+                max: getMaxEnergy(farm, cat),
+                reason: 'Out of energy! Eat a snack in your Lunchbox or play a learning game to recharge!'
+            };
+        }
+        state.current -= amount;
+        return { ok: true, spent: amount, current: state.current, max: getMaxEnergy(farm, cat) };
+    }
+
+    function getEdibleBarnItems(farm, catalog = null) {
+        const cat = getCatalog(catalog);
+        const edibles = cat.EDIBLE_ITEMS || {};
+        const barn = (farm && farm.barn && typeof farm.barn === 'object') ? farm.barn : {};
+        const list = [];
+        Object.keys(edibles).forEach((itemId) => {
+            const qty = Math.floor(Number(barn[itemId]) || 0);
+            if (qty <= 0) return;
+            const spec = edibles[itemId];
+            const meta = (cat.ITEM_MAP && cat.ITEM_MAP[itemId]) || {};
+            list.push({
+                id: itemId,
+                name: meta.name || itemId,
+                sprite: meta.sprite || '',
+                qty,
+                category: spec.category,
+                energyRestore: spec.energyRestore,
+                tempCapBonus: spec.tempCapBonus || 0
+            });
+        });
+        list.sort((a, b) => {
+            if (a.category !== b.category) return a.category === 'meal' ? -1 : 1;
+            return b.energyRestore - a.energyRestore;
+        });
+        return list;
+    }
+
+    function eatBarnItem(farm, itemId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getEnergyConfig(cat);
+        const state = ensureEnergyDay(farm, nowMs, cat);
+        const spec = cat.EDIBLE_ITEMS && cat.EDIBLE_ITEMS[itemId];
+        if (!spec) return { ok: false, code: 'NOT_EDIBLE', reason: 'That item is not edible.' };
+        const have = (farm && farm.barn && Number(farm.barn[itemId])) || 0;
+        if (have < 1) return { ok: false, code: 'NO_ITEM', reason: 'You do not have any left in your Storage Barn.' };
+
+        if (spec.category === 'meal' && state.mealsUsed >= cfg.DAILY_MEAL_LIMIT) {
+            return {
+                ok: false,
+                code: 'FULL_MEALS',
+                reason: "I'm full, I can't eat more today!"
+            };
+        }
+        if (spec.category === 'drink' && state.drinksUsed >= cfg.DAILY_DRINK_LIMIT) {
+            return {
+                ok: false,
+                code: 'FULL_DRINKS',
+                reason: "Enough drinks for today — I'm all hydrated!"
+            };
+        }
+
+        const beforeMax = getMaxEnergy(farm, cat);
+        const capBonus = Math.max(0, Math.floor(Number(spec.tempCapBonus) || 0));
+        if (state.current >= beforeMax && capBonus === 0) {
+            return {
+                ok: false,
+                code: 'ENERGY_FULL',
+                reason: 'Already full of energy!'
+            };
+        }
+
+        addBarnItem(farm, itemId, -1);
+        if (spec.category === 'meal') state.mealsUsed += 1;
+        else state.drinksUsed += 1;
+
+        if (capBonus > 0) {
+            state.tempCapBonus += capBonus;
+        }
+        const afterMax = getMaxEnergy(farm, cat);
+        const beforeCurrent = state.current;
+        state.current = Math.min(afterMax, beforeCurrent + spec.energyRestore);
+        const restored = state.current - beforeCurrent;
+        farm.updatedAt = new Date(nowMs).toISOString();
+
+        const meta = (cat.ITEM_MAP && cat.ITEM_MAP[itemId]) || {};
+        return {
+            ok: true,
+            itemId,
+            name: meta.name || itemId,
+            category: spec.category,
+            energyRestored: restored,
+            tempCapAdded: capBonus,
+            current: state.current,
+            max: afterMax,
+            mealsUsed: state.mealsUsed,
+            drinksUsed: state.drinksUsed
+        };
     }
 
     function clampTimerEntry(entry, nowMs) {
@@ -238,6 +412,8 @@
     function tickFarm(farm, nowMs = Date.now(), catalog = null) {
         const cat = getCatalog(catalog);
         if (!farm || typeof farm !== 'object') return farm;
+
+        ensureEnergyDay(farm, nowMs, cat);
 
         // 1. Clamp plots (zero withering on forward jumps)
         if (Array.isArray(farm.plots)) {
@@ -319,15 +495,17 @@
     }
 
     function tillPlot(farm, plotIdx, nowMs = Date.now(), catalog = null) {
-        getCatalog(catalog);
+        const cat = getCatalog(catalog);
         const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
         if (!plot || !plot.unlocked) return { ok: false, reason: 'Plot is locked' };
         if (plot.cropId) return { ok: false, reason: 'Plot already has a crop' };
         const fromState = plot.soilState === 'stubble' ? 'stubble' : (plot.soilState === 'tilled' ? 'tilled' : 'untilled');
         if (fromState === 'tilled') return { ok: false, reason: 'Soil is already tilled' };
+        const energyRes = spendEnergy(farm, getEnergyConfig(cat).COSTS.till, nowMs, cat);
+        if (!energyRes.ok) return energyRes;
         plot.soilState = 'tilled';
         farm.updatedAt = new Date(nowMs).toISOString();
-        return { ok: true, fromState };
+        return { ok: true, fromState, energySpent: energyRes.spent };
     }
 
     function plantCrop(farm, plotIdx, cropId, nowMs = Date.now(), catalog = null) {
@@ -361,6 +539,9 @@
             return { ok: false, needsShop: true, reason: 'Buy seeds in the Farm Shop first!' };
         }
 
+        const energyRes = spendEnergy(farm, getEnergyConfig(cat).COSTS.plant, nowMs, cat);
+        if (!energyRes.ok) return energyRes;
+
         const durationMs = Math.max(1000, Math.round(crop.growthMs * tier.timeMult));
         addSeedItem(farm, crop.id, -1);
         plot.cropId = crop.id;
@@ -377,11 +558,12 @@
             durationMs,
             costCoins: 0,
             seedConsumed: 1,
-            remainingSeeds: (farm.seeds && Number(farm.seeds[crop.id])) || 0
+            remainingSeeds: (farm.seeds && Number(farm.seeds[crop.id])) || 0,
+            energySpent: energyRes.spent
         };
     }
 
-    function waterPlot(farm, plotIdx, nowMs = Date.now(), catalog = null) {
+    function waterPlot(farm, plotIdx, nowMs = Date.now(), catalog = null, opts = null) {
         const cat = getCatalog(catalog);
         tickFarm(farm, nowMs, cat);
         const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
@@ -390,11 +572,17 @@
         const remaining = plot.readyAt - nowMs;
         if (remaining <= 0) return { ok: false, reason: 'Crop is already ready' };
 
+        const freeEnergy = Boolean(opts && opts.freeEnergy);
+        const energyRes = freeEnergy
+            ? { ok: true, spent: 0 }
+            : spendEnergy(farm, getEnergyConfig(cat).COSTS.water, nowMs, cat);
+        if (!energyRes.ok) return energyRes;
+
         const reduction = Math.round(remaining * cat.CONSTANTS.WATER_REDUCTION_PCT);
         plot.readyAt = Math.max(nowMs, plot.readyAt - reduction);
         plot.watered = true;
         farm.updatedAt = new Date(nowMs).toISOString();
-        return { ok: true, reducedMs: reduction };
+        return { ok: true, reducedMs: reduction, energySpent: energyRes.spent };
     }
 
     function consumeFertilizer(farm, cat) {
@@ -605,7 +793,7 @@
         return { ok: true, count: pen.count, coinCost: spec.extraAnimalCoinCost };
     }
 
-    function feedAnimalPen(farm, penId, nowMs = Date.now(), catalog = null) {
+    function feedAnimalPen(farm, penId, nowMs = Date.now(), catalog = null, opts = null) {
         const cat = getCatalog(catalog);
         tickFarm(farm, nowMs, cat);
         const spec = cat.ANIMAL_MAP[penId];
@@ -617,13 +805,19 @@
         const have = (farm.barn && Number(farm.barn[spec.feedId])) || 0;
         if (have < needed) return { ok: false, reason: `Need ${needed} ${spec.feedId}` };
 
+        const freeEnergy = Boolean((opts && opts.freeEnergy) || hasTool(farm, 'ranchBell'));
+        const energyRes = freeEnergy
+            ? { ok: true, spent: 0 }
+            : spendEnergy(farm, getEnergyConfig(cat).COSTS.feed, nowMs, cat);
+        if (!energyRes.ok) return energyRes;
+
         addBarnItem(farm, spec.feedId, -needed);
         pen.startedAt = nowMs;
         pen.durationMs = spec.cycleMs;
         pen.readyAt = nowMs + spec.cycleMs;
         pen.fertilized = false;
         farm.updatedAt = new Date(nowMs).toISOString();
-        return { ok: true, feedUsed: needed, readyAt: pen.readyAt };
+        return { ok: true, feedUsed: needed, readyAt: pen.readyAt, energySpent: energyRes.spent };
     }
 
     function fertilizeAnimalPen(farm, penId, nowMs = Date.now(), catalog = null) {
@@ -742,6 +936,9 @@
             if (have < need) return { ok: false, reason: `Not enough ${k}` };
         }
 
+        const energyRes = spendEnergy(farm, getEnergyConfig(cat).COSTS.craft, nowMs, cat);
+        if (!energyRes.ok) return energyRes;
+
         inputKeys.forEach((k) => addBarnItem(farm, k, -recipe.inputs[k]));
 
         const prev = ws.queue.length > 0 ? ws.queue[ws.queue.length - 1] : null;
@@ -754,7 +951,7 @@
         };
         ws.queue.push(entry);
         farm.updatedAt = new Date(nowMs).toISOString();
-        return { ok: true, entry };
+        return { ok: true, entry, energySpent: energyRes.spent };
     }
 
     function fertilizeWorkshop(farm, wsId, nowMs = Date.now(), catalog = null) {
@@ -1229,7 +1426,7 @@
 
     function ensureTools(farm) {
         if (!farm.tools || typeof farm.tools !== 'object') {
-            farm.tools = { sprinkler: false, harvester: false, ranchBell: false };
+            farm.tools = { sprinkler: false, harvester: false, ranchBell: false, cozyHammock: false };
         }
         return farm.tools;
     }
@@ -1249,6 +1446,11 @@
             return { ok: false, reason: `Need ${tool.starCost} ⭐ to unlock ${tool.name}.`, starCost: tool.starCost };
         }
         tools[toolId] = true;
+        if (toolId === 'cozyHammock') {
+            const state = ensureEnergyDay(farm, nowMs, cat);
+            const bonus = getEnergyConfig(cat).HAMMOCK_BONUS;
+            state.current = Math.min(getMaxEnergy(farm, cat), state.current + bonus);
+        }
         farm.updatedAt = new Date(nowMs).toISOString();
         return { ok: true, toolId, name: tool.name, starCost: tool.starCost };
     }
@@ -1269,7 +1471,7 @@
         for (let i = 0; i < farm.plots.length; i++) {
             const p = farm.plots[i];
             if (p && p.unlocked && p.cropId && !p.watered && nowMs < p.readyAt) {
-                const res = waterPlot(farm, i, nowMs, cat);
+                const res = waterPlot(farm, i, nowMs, cat, { freeEnergy: true });
                 if (res.ok) wateredIndices.push(i);
             }
         }
@@ -1464,6 +1666,11 @@
         claimEmergencySeeds,
         getLevelForXp,
         addFarmXp,
+        getBaseMaxEnergy,
+        getMaxEnergy,
+        ensureEnergyDay,
+        getEdibleBarnItems,
+        eatBarnItem,
         tickFarm,
         getStarInstantCost,
         tillPlot,

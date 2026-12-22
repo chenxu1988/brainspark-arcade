@@ -198,10 +198,11 @@ test('FARM_CATALOG exposes exact locked counts and Star sink total (1,839 Stars 
     assert.strictEqual(FARM_CATALOG.DECOR_ITEMS.length, 13, '13 decor items');
     assert.strictEqual(FARM_CATALOG.BACKDROP_THEMES.length, 4, '4 backdrop themes');
     assert.strictEqual(FARM_CATALOG.NEIGHBORS.length, 2, '2 neighbor farms');
-    assert.ok(Array.isArray(FARM_CATALOG.FARM_TOOLS) && FARM_CATALOG.FARM_TOOLS.length === 3, '3 permanent Star-unlocked Farm Tools');
+    assert.ok(Array.isArray(FARM_CATALOG.FARM_TOOLS) && FARM_CATALOG.FARM_TOOLS.length === 4, '4 permanent Star-unlocked Farm Tools');
     assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.sprinkler.starCost, 40, 'Irrigation Sprinkler costs 40 Stars');
     assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.harvester.starCost, 60, 'Harvest Helper costs 60 Stars');
     assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.ranchBell.starCost, 80, 'Ranch Bell costs 80 Stars');
+    assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.cozyHammock.starCost, 30, 'Cozy Hammock costs 30 Stars');
     assert.ok(FARM_CATALOG.ROOM_SCENES && Object.keys(FARM_CATALOG.ROOM_SCENES).length === 11, '11 unique Room View scenes including Farm Shop');
     assert.ok(FARM_CATALOG.ALMANAC_FACTS.length >= 15, 'Almanac facts populated');
 
@@ -215,7 +216,7 @@ test('FARM_CATALOG exposes exact locked counts and Star sink total (1,839 Stars 
     const workshopSlotStars = FARM_CATALOG.WORKSHOPS.length * FARM_CATALOG.WORKSHOP_SLOT_STAR_COSTS.reduce((s, c) => s + c, 0); // 120
     const themeStars = FARM_CATALOG.BACKDROP_THEMES.reduce((sum, t) => sum + (t.starCost || 0), 0); // 180
     const decorStars = FARM_CATALOG.DECOR_ITEMS.reduce((sum, d) => sum + (d.starCost || 0), 0); // 180
-    const toolStars = FARM_CATALOG.FARM_TOOLS.reduce((sum, t) => sum + (t.starCost || 0), 0); // 180
+    const toolStars = FARM_CATALOG.FARM_TOOLS.reduce((sum, t) => sum + (t.starCost || 0), 0); // 210
 
     assert.strictEqual(totalSoilStars, 864);
     assert.strictEqual(plotStars, 140);
@@ -224,11 +225,11 @@ test('FARM_CATALOG exposes exact locked counts and Star sink total (1,839 Stars 
     assert.strictEqual(workshopSlotStars, 120);
     assert.strictEqual(themeStars, 180);
     assert.strictEqual(decorStars, 180);
-    assert.strictEqual(toolStars, 180);
+    assert.strictEqual(toolStars, 210);
     assert.strictEqual(
         totalSoilStars + plotStars + exoticStars + animalStars + workshopSlotStars + themeStars + decorStars + toolStars,
-        1839,
-        'Permanent Star sinks must total exactly 1,839 Stars'
+        1869,
+        'Permanent Star sinks must total exactly 1,869 Stars'
     );
 
     // Verify Coin plots 4..12 total = 7,450 Coins
@@ -907,12 +908,13 @@ test('FarmLogic & ArcadeProfile Farm Tools: Lv1 defaults, Star unlocks, gated bu
     const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
     const MIN = 60 * 1000;
 
-    // 1. Lv 1 defaults: all 3 tools locked
+    // 1. Lv 1 defaults: all 4 tools locked
     const farm = FarmLogic.createInitialFarm(T0);
-    assert.deepStrictEqual({ ...farm.tools }, { sprinkler: false, harvester: false, ranchBell: false });
+    assert.deepStrictEqual({ ...farm.tools }, { sprinkler: false, harvester: false, ranchBell: false, cozyHammock: false });
     assert.strictEqual(FarmLogic.hasTool(farm, 'sprinkler'), false);
     assert.strictEqual(FarmLogic.hasTool(farm, 'harvester'), false);
     assert.strictEqual(FarmLogic.hasTool(farm, 'ranchBell'), false);
+    assert.strictEqual(FarmLogic.hasTool(farm, 'cozyHammock'), false);
 
     // 2. Plant 2 wheat plots -> bulk Water All & Harvest All rejected while locked
     FarmLogic.tillPlot(farm, 0, T0);
@@ -991,7 +993,7 @@ test('FarmLogic & ArcadeProfile Farm Tools: Lv1 defaults, Star unlocks, gated bu
     const legacyFarm = ArcadeProfile.getFarmState();
     delete legacyFarm.tools;
     const saved = ArcadeProfile.saveFarmState(legacyFarm);
-    assert.deepStrictEqual({ ...saved.tools }, { sprinkler: false, harvester: false, ranchBell: false });
+    assert.deepStrictEqual({ ...saved.tools }, { sprinkler: false, harvester: false, ranchBell: false, cozyHammock: false });
 
     const localProf = ArcadeProfile.loadProfile();
     localProf.updatedAt = '2026-12-21T10:00:00.000Z';
@@ -1006,7 +1008,7 @@ test('FarmLogic & ArcadeProfile Farm Tools: Lv1 defaults, Star unlocks, gated bu
     const merged = ArcadeProfile.mergeProfiles(localProf, remoteProf);
     assert.deepStrictEqual(
         { ...merged.farm.tools },
-        { sprinkler: true, harvester: true, ranchBell: true },
+        { sprinkler: true, harvester: true, ranchBell: true, cozyHammock: false },
         'farm.tools must merge monotonically via boolean OR'
     );
 });
@@ -1739,6 +1741,145 @@ test('FARM-9 Hand Tool cursor parity: DOM overlay, reduced-motion swing guard, r
     assert.ok(/prefers-reduced-motion:\s*reduce[\s\S]*hand-tool-cursor\.is-swinging/.test(farmCss), 'cursor swing respects prefers-reduced-motion');
     assert.ok(isoJs.includes("canvas.style.cursor = 'none'") && isoJs.includes("addEventListener('contextmenu'"), 'iso-yard hides OS cursor when tool active and binds right-click unequip');
     assert.ok(gameJs.includes('buildActiveToolMeta') && gameJs.includes("cursorEl: $('#hand-tool-cursor')"), 'game.js wires seed badge meta and cursorEl');
+});
+
+test('FARM-10 Farm Energy, Fullness Limit, Lunchbox, Learning Recharge & Cloud Merge', () => {
+    const { ArcadeProfile, FarmLogic, FARM_CATALOG } = loadFarmEnv({ loadLogic: true });
+    const day1Ms = new Date(2026, 4, 10, 10, 0, 0).getTime();
+    const day2Ms = new Date(2026, 4, 11, 8, 0, 0).getTime();
+    const farm = FarmLogic.createInitialFarm(day1Ms, FARM_CATALOG);
+
+    // 1. Cap progression: Lv1 = 30, Lv25 = 78, +15 Cozy Hammock = 93
+    assert.strictEqual(FarmLogic.getBaseMaxEnergy(farm, FARM_CATALOG), 30, 'Lv1 base max Energy is 30');
+    assert.strictEqual(farm.energy.current, 30, 'Starts at full Energy');
+    farm.level = 25;
+    assert.strictEqual(FarmLogic.getBaseMaxEnergy(farm, FARM_CATALOG), 78, 'Lv25 base max Energy is 78');
+    farm.level = 1;
+
+    // 2. Action costs: Hoe (1), Plant (1), Water (1), Harvest (0)
+    const tillRes = FarmLogic.tillPlot(farm, 0, day1Ms, FARM_CATALOG);
+    assert.strictEqual(tillRes.ok, true);
+    assert.strictEqual(farm.energy.current, 29, 'Hoe costs 1 Energy');
+
+    const plantRes = FarmLogic.plantCrop(farm, 0, 'wheat', day1Ms, FARM_CATALOG);
+    assert.strictEqual(plantRes.ok, true);
+    assert.strictEqual(farm.energy.current, 28, 'Plant costs 1 Energy');
+
+    const waterRes = FarmLogic.waterPlot(farm, 0, day1Ms, FARM_CATALOG);
+    assert.strictEqual(waterRes.ok, true);
+    assert.strictEqual(farm.energy.current, 27, 'Manual Water costs 1 Energy');
+
+    // Harvest is 0 Energy even at 0 Energy
+    farm.energy.current = 0;
+    const harvestRes = FarmLogic.harvestPlot(farm, 0, day1Ms + 10 * 60 * 1000, FARM_CATALOG);
+    assert.strictEqual(harvestRes.ok, true, 'Harvest stays free at 0 Energy');
+    assert.strictEqual(farm.energy.current, 0);
+
+    // Atomic rollback when out of Energy (plot state stays stubble)
+    const blockedTill = FarmLogic.tillPlot(farm, 0, day1Ms + 10 * 60 * 1000, FARM_CATALOG);
+    assert.strictEqual(blockedTill.ok, false);
+    assert.strictEqual(blockedTill.code, 'LOW_ENERGY');
+    assert.strictEqual(farm.plots[0].soilState, 'stubble', 'Plot state unchanged when out of Energy');
+
+    // 3. Stars-unlocked Irrigation Sprinkler (Water All) costs 0 Energy
+    farm.energy.current = 5;
+    FarmLogic.tillPlot(farm, 1, day1Ms, FARM_CATALOG);
+    FarmLogic.plantCrop(farm, 1, 'wheat', day1Ms, FARM_CATALOG);
+    farm.tools.sprinkler = true;
+    farm.energy.current = 0;
+    const waterAllRes = FarmLogic.waterAllPlots(farm, day1Ms, FARM_CATALOG);
+    assert.strictEqual(waterAllRes.ok, true, 'Water All succeeds at 0 Energy');
+    assert.strictEqual(farm.energy.current, 0);
+
+    // 4. Cozy Hammock (30 Stars) permanently adds +15 max Energy and restores +15 immediately
+    const hammockRes = FarmLogic.buyFarmTool(farm, 'cozyHammock', 30, day1Ms, FARM_CATALOG);
+    assert.strictEqual(hammockRes.ok, true);
+    assert.strictEqual(FarmLogic.getBaseMaxEnergy(farm, FARM_CATALOG), 45, 'Cozy Hammock raises Lv1 max Energy to 45');
+    assert.strictEqual(farm.energy.current, 15, 'Buying Cozy Hammock restores +15 Energy immediately');
+
+    // 5. Lunchbox eating, 3 Meals / 2 Drinks Fullness Limit, and Feast tempCapBonus
+    farm.barn.carrot = 5;
+    farm.barn.golden_custard_pie = 2;
+    farm.barn.carrot_juice = 3;
+    farm.energy.current = 5;
+
+    const m1 = FarmLogic.eatBarnItem(farm, 'carrot', day1Ms, FARM_CATALOG);
+    assert.strictEqual(m1.ok, true);
+    assert.strictEqual(farm.energy.current, 9, 'Carrot restores +4 Energy');
+    assert.strictEqual(farm.energy.mealsUsed, 1);
+
+    const m2 = FarmLogic.eatBarnItem(farm, 'carrot', day1Ms, FARM_CATALOG);
+    assert.strictEqual(m2.ok, true);
+    const m3 = FarmLogic.eatBarnItem(farm, 'golden_custard_pie', day1Ms, FARM_CATALOG);
+    assert.strictEqual(m3.ok, true);
+    assert.strictEqual(farm.energy.tempCapBonus, 15, 'Golden Custard Pie grants +15 tempCapBonus today');
+    assert.strictEqual(FarmLogic.getMaxEnergy(farm, FARM_CATALOG), 60, 'Effective max = 45 + 15 = 60');
+
+    // 4th meal blocked by Fullness Limit
+    const m4 = FarmLogic.eatBarnItem(farm, 'carrot', day1Ms, FARM_CATALOG);
+    assert.strictEqual(m4.ok, false);
+    assert.strictEqual(m4.code, 'FULL_MEALS');
+    assert.ok(/full/i.test(m4.reason), 'Playful fullness message returned');
+
+    // Drinks cap at 2/day
+    farm.energy.current = 10;
+    assert.strictEqual(FarmLogic.eatBarnItem(farm, 'carrot_juice', day1Ms, FARM_CATALOG).ok, true);
+    assert.strictEqual(FarmLogic.eatBarnItem(farm, 'carrot_juice', day1Ms, FARM_CATALOG).ok, true);
+    const d3 = FarmLogic.eatBarnItem(farm, 'carrot_juice', day1Ms, FARM_CATALOG);
+    assert.strictEqual(d3.ok, false);
+    assert.strictEqual(d3.code, 'FULL_DRINKS');
+
+    // 6. Local midnight rollover resets Energy to base max, clears tempCapBonus & fullness counters
+    FarmLogic.tickFarm(farm, day2Ms, FARM_CATALOG);
+    assert.strictEqual(farm.energy.current, 45, 'Midnight rollover refills to base max (45)');
+    assert.strictEqual(farm.energy.tempCapBonus, 0, 'tempCapBonus clears on new day');
+    assert.strictEqual(farm.energy.mealsUsed, 0);
+    assert.strictEqual(farm.energy.drinksUsed, 0);
+
+    // Wasteful-eat guard at full Energy
+    const wasteRes = FarmLogic.eatBarnItem(farm, 'carrot', day2Ms, FARM_CATALOG);
+    assert.strictEqual(wasteRes.ok, false);
+    assert.strictEqual(wasteRes.code, 'ENERGY_FULL');
+
+    // 7. Learning-run recharge via ArcadeProfile.recordSession (+15 valid, 0 Practice Drill, no diminishing returns)
+    const p = ArcadeProfile.loadProfile();
+    p.farm.energy.current = 0;
+    p.farm.dailyCoinRuns = { date: ArcadeProfile.getLocalDateKey(new Date()), count: 9 };
+    ArcadeProfile.saveFarmState(p.farm);
+
+    const practiceRes = ArcadeProfile.recordSession({
+        gameId: 'astro-math',
+        grade: 3,
+        score: 100,
+        attempts: 10,
+        correct: 10,
+        isPracticeDrill: true
+    });
+    assert.strictEqual(practiceRes.farmEnergyRestored, 0, 'Practice Drill restores 0 Energy');
+    assert.strictEqual(ArcadeProfile.loadProfile().farm.energy.current, 0);
+
+    const validRes = ArcadeProfile.recordSession({
+        gameId: 'astro-math',
+        grade: 3,
+        score: 100,
+        attempts: 10,
+        correct: 10
+    });
+    assert.strictEqual(validRes.farmEnergyRestored, 15, 'Valid learning run restores flat +15 Energy even past 8 daily runs');
+    assert.strictEqual(ArcadeProfile.loadProfile().farm.energy.current, 15);
+
+    // 8. mergeProfiles keeps cozyHammock monotonically
+    const localP = ArcadeProfile.loadProfile();
+    const remoteP = JSON.parse(JSON.stringify(localP));
+    remoteP.farm.tools.cozyHammock = true;
+    remoteP.farm.updatedAt = new Date(Date.now() + 60000).toISOString();
+    const merged = ArcadeProfile.mergeProfiles(localP, remoteP);
+    assert.strictEqual(merged.farm.tools.cozyHammock, true, 'mergeProfiles preserves cozyHammock monotonically');
+
+    // 9. HUD & Lunchbox DOM parity
+    const farmHtml = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'index.html'), 'utf8');
+    assert.ok(/id=["']btn-energy["']/.test(farmHtml), '#btn-energy HUD pill present');
+    assert.ok(/id=["']lunchbox-popover["']/.test(farmHtml), '#lunchbox-popover present');
 });
 
 (async () => {

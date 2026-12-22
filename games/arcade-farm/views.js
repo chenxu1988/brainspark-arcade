@@ -58,6 +58,18 @@
         els.starsPill.textContent = `⭐ ${currentStars}`;
         els.coinsVal.textContent = String(farm.coins || 0);
 
+        if (els.energyBtn && els.energyVal && typeof LOGIC.ensureEnergyDay === 'function') {
+            const eState = LOGIC.ensureEnergyDay(farm, Date.now(), CAT);
+            const eMax = LOGIC.getMaxEnergy(farm, CAT);
+            const cfg = CAT.ENERGY_CONFIG || {};
+            const mealLimit = cfg.DAILY_MEAL_LIMIT || 3;
+            const drinkLimit = cfg.DAILY_DRINK_LIMIT || 2;
+            els.energyVal.textContent = `${eState.current}/${eMax}`;
+            const isLow = eMax > 0 && (eState.current / eMax) < 0.2;
+            els.energyBtn.classList.toggle('low-energy', isLow);
+            els.energyBtn.title = `Farm Energy: ${eState.current}/${eMax} (Meals ${eState.mealsUsed}/${mealLimit}, Drinks ${eState.drinksUsed}/${drinkLimit}) — click to open Lunchbox`;
+        }
+
         const fertCount = Number(farm.fertilizer) || 0;
         if (fertCount > 0) {
             els.fertPill.classList.remove('hidden');
@@ -1161,6 +1173,62 @@
         `).join('');
     }
 
+    function renderLunchbox(ctx) {
+        const { farm, els, CAT, LOGIC } = ctx;
+        if (!els.lunchboxBody || typeof LOGIC.ensureEnergyDay !== 'function') return;
+        const eState = LOGIC.ensureEnergyDay(farm, Date.now(), CAT);
+        const eMax = LOGIC.getMaxEnergy(farm, CAT);
+        const cfg = CAT.ENERGY_CONFIG || {};
+        const mealLimit = cfg.DAILY_MEAL_LIMIT || 3;
+        const drinkLimit = cfg.DAILY_DRINK_LIMIT || 2;
+        const pct = eMax > 0 ? Math.min(100, Math.round((eState.current / eMax) * 100)) : 0;
+        const isLow = eMax > 0 && (eState.current / eMax) < 0.2;
+        const mealsFull = eState.mealsUsed >= mealLimit;
+        const drinksFull = eState.drinksUsed >= drinkLimit;
+        const edibles = LOGIC.getEdibleBarnItems(farm, CAT);
+
+        const capNote = eState.tempCapBonus > 0 ? ` (+${eState.tempCapBonus} Feast Cap)` : '';
+        const listHtml = edibles.length > 0
+            ? `<div class="lunchbox-list">${edibles.map((item) => {
+                const isMeal = item.category === 'meal';
+                const catFull = isMeal ? mealsFull : drinksFull;
+                const actionLabel = isMeal ? 'Eat' : 'Drink';
+                const capBadge = item.tempCapBonus > 0 ? ` · +${item.tempCapBonus} Max Today` : '';
+                return `
+                    <div class="lunchbox-item">
+                        <img src="${assetUrl(item.sprite)}" alt="${escapeHtml(item.name)}">
+                        <div class="lunchbox-item-info">
+                            <span class="lunchbox-item-name">${escapeHtml(item.name)} ×${item.qty}</span>
+                            <span class="lunchbox-item-meta">${isMeal ? '🍽️ Meal' : '🥤 Drink'} · +${item.energyRestore} ⚡${capBadge}</span>
+                        </div>
+                        <button type="button" class="lunchbox-eat-btn" data-eat-item="${escapeHtml(item.id)}" ${catFull ? 'aria-disabled="true"' : ''}>${actionLabel}</button>
+                    </div>
+                `;
+            }).join('')}</div>`
+            : `<div class="lunchbox-empty">
+                <p>No snacks in your Storage Barn yet! Harvest Carrots, Tomatoes, Strawberries, or craft treats in Dairy, Bakery &amp; Juice Press.</p>
+                <a href="../../index.html" class="lunchbox-empty-link">🎮 Play a Learning Game (+15 ⚡)</a>
+            </div>`;
+
+        els.lunchboxBody.innerHTML = `
+            <div class="lunchbox-meter-wrap">
+                <div class="lunchbox-meter-top">
+                    <span>⚡ Energy: ${eState.current} / ${eMax}${capNote}</span>
+                    <span>${pct}%</span>
+                </div>
+                <div class="lunchbox-bar-track">
+                    <div class="lunchbox-bar-fill${isLow ? ' low-energy' : ''}" style="width:${pct}%"></div>
+                </div>
+            </div>
+            <div class="lunchbox-caps">
+                <span class="lunchbox-cap-chip${mealsFull ? ' is-full' : ''}">🍽️ Meals: ${eState.mealsUsed}/${mealLimit}</span>
+                <span class="lunchbox-cap-chip${drinksFull ? ' is-full' : ''}">🥤 Drinks: ${eState.drinksUsed}/${drinkLimit}</span>
+            </div>
+            ${listHtml}
+            <div class="lunchbox-tip">Play any learning game for <strong>+15 ⚡</strong>, or rest until tomorrow for a full refill!</div>
+        `;
+    }
+
     window.ArcadeFarmViews = {
         ASSET_BASE,
         assetUrl,
@@ -1170,6 +1238,7 @@
         canFulfillOrder,
         buildBarnViewModel,
         renderHud,
+        renderLunchbox,
         renderToolbar,
         renderPlots,
         renderLandmarksA11y,

@@ -514,6 +514,44 @@
         })
     ]);
 
+    const ENERGY_CONFIG = Object.freeze({
+        BASE_MAX: 30,
+        PER_LEVEL_MAX: 2,
+        HAMMOCK_BONUS: 15,
+        LEARNING_RUN_RECHARGE: 15,
+        DAILY_MEAL_LIMIT: 3,
+        DAILY_DRINK_LIMIT: 2,
+        COSTS: Object.freeze({
+            till: 1,
+            plant: 1,
+            water: 1,
+            feed: 2,
+            craft: 2
+        })
+    });
+
+    const EDIBLE_ITEMS = Object.freeze({
+        // Early-game raw farm snacks (Lv1–5 access)
+        carrot: Object.freeze({ id: 'carrot', category: 'meal', energyRestore: 4, tempCapBonus: 0 }),
+        tomato: Object.freeze({ id: 'tomato', category: 'meal', energyRestore: 5, tempCapBonus: 0 }),
+        strawberry: Object.freeze({ id: 'strawberry', category: 'meal', energyRestore: 6, tempCapBonus: 0 }),
+        blueberry: Object.freeze({ id: 'blueberry', category: 'meal', energyRestore: 8, tempCapBonus: 0 }),
+        milk: Object.freeze({ id: 'milk', category: 'drink', energyRestore: 8, tempCapBonus: 0 }),
+
+        // Crafted Meals (Dairy & Bakery)
+        country_bread: Object.freeze({ id: 'country_bread', category: 'meal', energyRestore: 15, tempCapBonus: 0 }),
+        berry_yogurt: Object.freeze({ id: 'berry_yogurt', category: 'meal', energyRestore: 20, tempCapBonus: 0 }),
+        honey_muffin: Object.freeze({ id: 'honey_muffin', category: 'meal', energyRestore: 25, tempCapBonus: 0 }),
+        strawberry_cake: Object.freeze({ id: 'strawberry_cake', category: 'meal', energyRestore: 32, tempCapBonus: 0 }),
+        golden_custard_pie: Object.freeze({ id: 'golden_custard_pie', category: 'meal', energyRestore: 40, tempCapBonus: 15 }),
+
+        // Crafted Drinks (Juice & Jam Press)
+        carrot_juice: Object.freeze({ id: 'carrot_juice', category: 'drink', energyRestore: 15, tempCapBonus: 0 }),
+        honey_lemonade: Object.freeze({ id: 'honey_lemonade', category: 'drink', energyRestore: 22, tempCapBonus: 0 }),
+        blueberry_smoothie: Object.freeze({ id: 'blueberry_smoothie', category: 'drink', energyRestore: 30, tempCapBonus: 0 }),
+        starfruit_elixir: Object.freeze({ id: 'starfruit_elixir', category: 'drink', energyRestore: 35, tempCapBonus: 15 })
+    });
+
     const FARM_TOOLS = Object.freeze([
         Object.freeze({
             id: 'sprinkler',
@@ -521,7 +559,7 @@
             starCost: 40,
             icon: 'icon-water-can.png',
             toolbarAction: 'waterAll',
-            desc: 'Unlocks 1-click Water All in the Yard Toolbar to water every unwatered growing plot at once.'
+            desc: 'Unlocks 1-click Water All in the Yard Toolbar to water every unwatered growing plot at once (0 Energy).'
         }),
         Object.freeze({
             id: 'harvester',
@@ -537,7 +575,15 @@
             starCost: 80,
             icon: 'farm-hero.png',
             toolbarAction: 'exteriorCollect',
-            desc: 'Tap any Ready bubble on Animal Pens or Workshops in the Farm Yard to collect immediately in 1 tap.'
+            desc: 'Tap any Ready bubble on Animal Pens or Workshops in the Farm Yard to collect in 1 tap, and feed animals for 0 Energy.'
+        }),
+        Object.freeze({
+            id: 'cozyHammock',
+            name: 'Cozy Hammock',
+            starCost: 30,
+            icon: 'decor-picnic-bench.png',
+            toolbarAction: 'maxEnergy',
+            desc: 'Permanently increases your daily Max Farm Energy by +15 and restores +15 Energy right away.'
         })
     ]);
 
@@ -614,6 +660,8 @@
     global.ArcadeDB = global.ArcadeDB || {};
     global.ArcadeDB.FARM_CATALOG = Object.freeze({
         CONSTANTS,
+        ENERGY_CONFIG,
+        EDIBLE_ITEMS,
         SOIL_TIERS,
         CROPS,
         PLOTS,

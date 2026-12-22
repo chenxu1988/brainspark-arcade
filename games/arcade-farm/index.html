@@ -37,6 +37,10 @@
                 <img src="../../assets/farm/icon-coin.png" alt="" class="pill-sprite">
                 <span id="hud-coins-val">100</span>
             </span>
+            <button type="button" id="btn-energy" class="arcade-pill farm-energy-pill" aria-expanded="false" aria-controls="lunchbox-popover" title="Farm Energy — click to open Lunchbox">
+                <span aria-hidden="true">⚡</span>
+                <span id="hud-energy-val">30/30</span>
+            </button>
             <span id="hud-fert" class="arcade-pill farm-fert-pill hidden" title="Free Fertilizer from Neighbor Chores">
                 <img src="../../assets/farm/icon-fertilizer.png" alt="" class="pill-sprite">
                 <span id="hud-fert-val">0</span>
@@ -60,6 +64,15 @@
             <button type="button" id="sound-toggle" class="arcade-btn secondary hud-icon-btn" aria-label="Toggle Sound Effects" title="Toggle Sound">🔊</button>
         </div>
     </header>
+
+    <!-- Lunchbox Popover (Farm Energy & Fullness Limit, FARM-10) -->
+    <div id="lunchbox-popover" class="lunchbox-popover hidden" role="dialog" aria-label="Farm Lunchbox">
+        <div class="lunchbox-header">
+            <strong>🍱 Farm Lunchbox</strong>
+            <button type="button" id="btn-lunchbox-close" class="lunchbox-close-btn" aria-label="Close Lunchbox">✕</button>
+        </div>
+        <div id="lunchbox-body" class="lunchbox-body"></div>
+    </div>
 
     <!-- Fixed Single-Screen 1280x610 Living Ranch Stage -->
     <main class="ranch-stage" id="ranch-stage">

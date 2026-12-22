@@ -700,12 +700,16 @@
             const waterBtn = e.target.closest('[data-pop-water]');
             if (waterBtn) {
                 const plotIdx = Number(waterBtn.dataset.popWater);
-                if (LOGIC.waterPlot(farm, plotIdx, nowMs, CAT).ok) {
+                const res = LOGIC.waterPlot(farm, plotIdx, nowMs, CAT);
+                if (res.ok) {
                     commitFarm();
                     sound.playAction('farm_water');
                     renderAll();
                     const tile = els.plotsGrid.querySelector(`[data-plot-idx="${plotIdx}"]`);
                     if (tile) spawnWaterSplash(tile);
+                } else if (res.reason) {
+                    sound.playClick();
+                    showToast(res.reason);
                 }
                 return;
             }

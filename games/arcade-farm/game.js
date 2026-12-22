@@ -57,6 +57,8 @@
         activeFact: null,
         isPaused: false,
         toastTimer: null,
+        dragLowEnergyNotified: false,
+        lunchboxOutsideBound: false,
         tickerId: null
     };
 
@@ -84,6 +86,11 @@
         xpLabel: $('#hud-xp-label'),
         starsPill: $('#hud-stars'),
         coinsVal: $('#hud-coins-val'),
+        energyBtn: $('#btn-energy'),
+        energyVal: $('#hud-energy-val'),
+        lunchboxPopover: $('#lunchbox-popover'),
+        lunchboxBody: $('#lunchbox-body'),
+        lunchboxClose: $('#btn-lunchbox-close'),
         fertPill: $('#hud-fert'),
         fertVal: $('#hud-fert-val'),
         btnUpgrades: $('#btn-upgrades'),
@@ -233,7 +240,34 @@
             || !els.upgradesModal.classList.contains('hidden')
             || !els.neighborsModal.classList.contains('hidden')
             || !els.decorModal.classList.contains('hidden')
+            || (els.lunchboxPopover && !els.lunchboxPopover.classList.contains('hidden'))
             || (els.almanacModal && !els.almanacModal.classList.contains('hidden'));
+    }
+
+    function handleLunchboxOutsideClick(e) {
+        if (!els.lunchboxPopover || els.lunchboxPopover.classList.contains('hidden')) return;
+        if (els.lunchboxPopover.contains(e.target) || (els.energyBtn && els.energyBtn.contains(e.target))) return;
+        closeLunchbox();
+    }
+
+    function closeLunchbox() {
+        if (els.lunchboxPopover) els.lunchboxPopover.classList.add('hidden');
+        if (els.energyBtn) els.energyBtn.setAttribute('aria-expanded', 'false');
+        if (ui.lunchboxOutsideBound) {
+            document.removeEventListener('click', handleLunchboxOutsideClick);
+            ui.lunchboxOutsideBound = false;
+        }
+    }
+
+    function openLunchbox() {
+        if (!els.lunchboxPopover) return;
+        VIEWS.renderLunchbox(getCtx());
+        els.lunchboxPopover.classList.remove('hidden');
+        if (els.energyBtn) els.energyBtn.setAttribute('aria-expanded', 'true');
+        if (!ui.lunchboxOutsideBound) {
+            document.addEventListener('click', handleLunchboxOutsideClick);
+            ui.lunchboxOutsideBound = true;
+        }
     }
 
     function closeAllModals() {
@@ -242,6 +276,7 @@
         els.upgradesModal.classList.add('hidden');
         els.neighborsModal.classList.add('hidden');
         els.decorModal.classList.add('hidden');
+        closeLunchbox();
         if (els.almanacModal) els.almanacModal.classList.add('hidden');
         ui.seedTargetPlotIdx = null;
         ui.activePopover = null;
@@ -333,6 +368,9 @@
         }
         if (!els.neighborsModal.classList.contains('hidden')) {
             MODALS.renderNeighborsModal(ctx);
+        }
+        if (els.lunchboxPopover && !els.lunchboxPopover.classList.contains('hidden')) {
+            VIEWS.renderLunchbox(ctx);
         }
     }
 
@@ -524,8 +562,22 @@
         return null;
     }
 
+    function notifyLowEnergy(res, isDrag) {
+        if (isDrag) {
+            if (ui.dragLowEnergyNotified) return;
+            ui.dragLowEnergyNotified = true;
+        }
+        sound.playClick();
+        showToast((res && res.reason) || 'Out of energy! Eat a snack in your Lunchbox or play a learning game to recharge!');
+    }
+
     function handlePlotClick(plotIdx, btnEl, opts = {}) {
         const isDrag = Boolean(opts && opts.isDrag);
+        if (!isDrag) {
+            ui.dragLowEnergyNotified = false;
+        } else if (ui.dragLowEnergyNotified) {
+            return;
+        }
         const nowMs = Date.now();
         LOGIC.tickFarm(farm, nowMs, CAT);
         const plot = farm.plots[plotIdx];
@@ -579,6 +631,8 @@
                     }
                     if (isoYard) isoYard.bouncePlot(plotIdx);
                     renderAll();
+                } else if (res.code === 'LOW_ENERGY') {
+                    notifyLowEnergy(res, isDrag);
                 }
                 return;
             }
@@ -600,6 +654,8 @@
                     }
                     if (isoYard) isoYard.bouncePlot(plotIdx);
                     renderAll();
+                } else if (res.code === 'LOW_ENERGY') {
+                    notifyLowEnergy(res, isDrag);
                 } else if (!isDrag) {
                     ui.seedTargetPlotIdx = plotIdx;
                     MODALS.renderSeedModal(getCtx());
@@ -626,6 +682,8 @@
                     }
                     if (isoYard) isoYard.bouncePlot(plotIdx);
                     renderAll();
+                } else if (res.code === 'LOW_ENERGY') {
+                    notifyLowEnergy(res, isDrag);
                 }
                 return;
             }
@@ -1313,6 +1371,46 @@
         }
     }, true);
 
+    // ---- Lunchbox Popover (Farm Energy, FARM-10) ----
+    if (els.energyBtn && els.lunchboxPopover) {
+        els.energyBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isHidden = els.lunchboxPopover.classList.contains('hidden');
+            closeAllModals();
+            if (isHidden) {
+                openLunchbox();
+            }
+            sound.playClick();
+        });
+    }
+    if (els.lunchboxClose) {
+        els.lunchboxClose.addEventListener('click', () => {
+            closeLunchbox();
+            sound.playClick();
+        });
+    }
+    if (els.lunchboxBody) {
+        els.lunchboxBody.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-eat-item]');
+            if (!btn) return;
+            const itemId = btn.dataset.eatItem;
+            const res = LOGIC.eatBarnItem(farm, itemId, Date.now(), CAT);
+            if (!res.ok) {
+                sound.playClick();
+                showToast(res.reason || "Can't eat that right now.");
+                return;
+            }
+            commitFarm();
+            sound.playAction('farm_harvest');
+            const capMsg = res.tempCapAdded > 0 ? ` & +${res.tempCapAdded} Max Today` : '';
+            showToast(`Yum! ${res.name} restored +${res.energyRestored} ⚡${capMsg}!`);
+            if (els.energyBtn) spawnFloat(els.energyBtn, `+${res.energyRestored} ⚡`, 'xp');
+            renderAll();
+        });
+    }
+    window.addEventListener('pointerup', () => { ui.dragLowEnergyNotified = false; });
+    window.addEventListener('pointercancel', () => { ui.dragLowEnergyNotified = false; });
+
     // ---- Audio Toggles ----
     if (els.soundToggle) {
         els.soundToggle.addEventListener('click', () => {
@@ -1352,6 +1450,8 @@
 
     function teardown() {
         ui.isPaused = true;
+        ui.dragLowEnergyNotified = false;
+        closeLunchbox();
         if (ui.tickerId !== null) {
             shell.clearTimer(ui.tickerId);
             ui.tickerId = null;
