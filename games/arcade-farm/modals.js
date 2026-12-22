@@ -668,17 +668,6 @@
                 sound.playClick();
                 return;
             }
-            const unlockBtn = e.target.closest('[data-unlock-exotic]');
-            if (unlockBtn) {
-                const cropId = unlockBtn.dataset.unlockExotic;
-                if (spendStarsAndCommit(() => LOGIC.unlockExoticCrop(farm, cropId, currentStars, Date.now(), CAT))) {
-                    sound.playAction('farm_levelup');
-                    showToast(`Unlocked ${CAT.CROP_MAP[cropId].name}!`);
-                    renderSeedModal(getCtx());
-                    renderAll();
-                }
-                return;
-            }
             const pickBtn = e.target.closest('[data-pick-seed]');
             if (!pickBtn) return;
             const cropId = pickBtn.dataset.pickSeed;

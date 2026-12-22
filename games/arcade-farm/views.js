@@ -97,7 +97,7 @@
             }
         }
         const activeSeedQty = Number(ownedSeeds[seed.id]) || 0;
-        const totalOwnedSeeds = Object.values(ownedSeeds).reduce((s, n) => s + Math.max(0, Number(n) || 0), 0);
+        const totalOwnedSeeds = LOGIC.countOwnedSeeds(farm);
         if (els.dockSeedImg) els.dockSeedImg.src = assetUrl(seed.sprite);
         if (els.dockSeedName) {
             els.dockSeedName.textContent = totalOwnedSeeds > 0
@@ -243,15 +243,14 @@
             return;
         }
         const items = [];
-        const totalBarn = Object.values(farm.barn || {}).reduce((s, n) => s + (Number(n) || 0), 0)
-            + Object.values(farm.seeds || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+        const totalSeeds = ctx.LOGIC ? ctx.LOGIC.countOwnedSeeds(farm) : 0;
+        const totalBarn = Object.values(farm.barn || {}).reduce((s, n) => s + (Number(n) || 0), 0) + totalSeeds;
         items.push({ kind: 'barn', targetId: 'storage_barn', label: `Storage Barn, ${totalBarn} items. Enter Storage Barn Room View.` });
 
         const orderSlots = (farm.orders && Array.isArray(farm.orders.slots)) ? farm.orders.slots : [];
         const readyOrders = orderSlots.filter((s) => canFulfillOrder(farm, s)).length;
         items.push({ kind: 'orders', targetId: 'order_board', label: `Order Board, ${readyOrders} orders ready to deliver. Enter Order Board Room View.` });
 
-        const totalSeeds = Object.values(farm.seeds || {}).reduce((s, n) => s + (Number(n) || 0), 0);
         items.push({ kind: 'shop', targetId: 'farm_shop', label: `Farm Shop, ${totalSeeds} seeds owned. Buy Seeds and Animals in Farm Shop Room View.` });
 
         CAT.ANIMALS.forEach((spec) => {
@@ -373,7 +372,6 @@
         const hasEnoughFeed = haveFeed >= needFeed;
         const starCost = LOGIC.getStarInstantCost(rem);
         const canFert = isProducing && !pen.fertilized && (farm.fertilizer > 0 || farm.coins >= CAT.CONSTANTS.FERTILIZER_COIN_COST);
-        const canAddAnimal = pen.count < spec.maxCount && farm.coins >= spec.extraAnimalCoinCost;
 
         let primaryActionHtml = '';
         if (pen.count <= 0) {
@@ -937,7 +935,7 @@
         const activeTab = ui.shopTab === 'animals' ? 'animals' : 'seeds';
         ui.shopTab = activeTab;
         const ownedSeeds = (farm && farm.seeds && typeof farm.seeds === 'object') ? farm.seeds : {};
-        const totalOwnedSeeds = Object.values(ownedSeeds).reduce((s, n) => s + Math.max(0, Number(n) || 0), 0);
+        const totalOwnedSeeds = LOGIC ? LOGIC.countOwnedSeeds(farm) : 0;
 
         els.roomTitle.textContent = 'Farm Shop';
         els.roomSubtitle.textContent = activeTab === 'animals'

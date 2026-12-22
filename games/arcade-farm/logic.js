@@ -114,28 +114,30 @@
         };
     }
 
-    function addBarnItem(farm, itemId, qty) {
+    function addMapQty(map, itemId, qty) {
         const amount = Math.floor(Number(qty) || 0);
         if (!itemId || amount === 0) return;
-        if (!farm.barn || typeof farm.barn !== 'object') farm.barn = {};
-        const next = (Number(farm.barn[itemId]) || 0) + amount;
+        const next = (Number(map[itemId]) || 0) + amount;
         if (next <= 0) {
-            delete farm.barn[itemId];
+            delete map[itemId];
         } else {
-            farm.barn[itemId] = next;
+            map[itemId] = next;
         }
     }
 
+    function addBarnItem(farm, itemId, qty) {
+        if (!farm.barn || typeof farm.barn !== 'object') farm.barn = {};
+        addMapQty(farm.barn, itemId, qty);
+    }
+
     function addSeedItem(farm, cropId, qty) {
-        const amount = Math.floor(Number(qty) || 0);
-        if (!cropId || amount === 0) return;
         if (!farm.seeds || typeof farm.seeds !== 'object') farm.seeds = {};
-        const next = (Number(farm.seeds[cropId]) || 0) + amount;
-        if (next <= 0) {
-            delete farm.seeds[cropId];
-        } else {
-            farm.seeds[cropId] = next;
-        }
+        addMapQty(farm.seeds, cropId, qty);
+    }
+
+    function countOwnedSeeds(farm) {
+        if (!farm || !farm.seeds || typeof farm.seeds !== 'object') return 0;
+        return Object.values(farm.seeds).reduce((s, n) => s + Math.max(0, Number(n) || 0), 0);
     }
 
     function buySeeds(farm, cropId, qty = 1, nowMs = Date.now(), catalog = null) {
@@ -170,8 +172,7 @@
     function canClaimEmergencySeeds(farm, catalog = null) {
         const cat = getCatalog(catalog);
         if (!farm || typeof farm !== 'object') return false;
-        const totalSeeds = Object.values(farm.seeds || {}).reduce((s, n) => s + Math.max(0, Number(n) || 0), 0);
-        if (totalSeeds > 0) return false;
+        if (countOwnedSeeds(farm) > 0) return false;
         const hasPlanted = Array.isArray(farm.plots) && farm.plots.some((p) => p && p.cropId);
         if (hasPlanted) return false;
         const hasSellable = Object.entries(farm.barn || {}).some(([id, qty]) => Number(qty) > 0 && Boolean(cat.ITEM_MAP && cat.ITEM_MAP[id]));
@@ -183,7 +184,7 @@
     function claimEmergencySeeds(farm, nowMs = Date.now(), catalog = null) {
         const cat = getCatalog(catalog);
         if (!canClaimEmergencySeeds(farm, cat)) {
-            return { ok: false, reason: 'Neighbor Seed Gift is only available when you have no seeds, crops, goods, or coins for seeds.' };
+            return { ok: false, reason: 'Neighbor Seed Gift is only available when you have no seeds, crops, goods, or Farm Coins for seeds.' };
         }
         const cropId = cat.CONSTANTS.EMERGENCY_SEED_CROP || 'wheat';
         const qty = cat.CONSTANTS.EMERGENCY_SEED_QTY || 3;
@@ -589,7 +590,7 @@
         return { ok: true, starCost: 0, coinCost: spec.coinCost };
     }
 
-    function buyExtraAnimal(farm, penId, nowMs = Date.now(), catalog = null) {
+    function buyAnimal(farm, penId, nowMs = Date.now(), catalog = null) {
         const cat = getCatalog(catalog);
         const spec = cat.ANIMAL_MAP[penId];
         const pen = farm && farm.animals ? farm.animals[penId] : null;
@@ -1457,6 +1458,7 @@
         createInitialFarm,
         addBarnItem,
         addSeedItem,
+        countOwnedSeeds,
         buySeeds,
         canClaimEmergencySeeds,
         claimEmergencySeeds,
@@ -1474,8 +1476,8 @@
         upgradePlotSoil,
         unlockExoticCrop,
         buyAnimalPen,
-        buyAnimal: buyExtraAnimal,
-        buyExtraAnimal,
+        buyAnimal,
+        buyExtraAnimal: buyAnimal,
         feedAnimalPen,
         fertilizeAnimalPen,
         instantFinishAnimalPen,

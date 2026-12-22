@@ -552,7 +552,7 @@
                     const spriteFile = (CAT.LANDMARK_SPRITES && CAT.LANDMARK_SPRITES.storage_barn) || 'building-storage-barn.png';
                     const img = getSprite(spriteFile);
                     const barnItems = Object.values(latestFarm.barn || {}).reduce((s, n) => s + (Number(n) || 0), 0);
-                    const seedItems = Object.values(latestFarm.seeds || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+                    const seedItems = global.FarmLogic ? global.FarmLogic.countOwnedSeeds(latestFarm) : 0;
                     drawBuildingLandmark(lm, img, 'Storage Barn', `${barnItems + seedItems} items`, isHov, false);
                 } else if (lm.kind === 'orders') {
                     const spriteFile = (CAT.LANDMARK_SPRITES && CAT.LANDMARK_SPRITES.order_board) || 'building-order-board.png';
@@ -565,7 +565,7 @@
                 } else if (lm.kind === 'shop') {
                     const spriteFile = (CAT.LANDMARK_SPRITES && CAT.LANDMARK_SPRITES.farm_shop) || 'building-farm-shop.png';
                     const img = getSprite(spriteFile);
-                    const totalSeeds = Object.values(latestFarm.seeds || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+                    const totalSeeds = global.FarmLogic ? global.FarmLogic.countOwnedSeeds(latestFarm) : 0;
                     const sub = totalSeeds === 0 ? 'Buy Seeds!' : 'Seeds & Animals';
                     drawBuildingLandmark(lm, img, 'Farm Shop', sub, isHov, false);
                 } else if (lm.kind === 'animal') {

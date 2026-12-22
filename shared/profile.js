@@ -647,10 +647,6 @@
         return out;
     }
 
-    function normalizeFarmSeeds(rawSeeds) {
-        return normalizeFarmBarn(rawSeeds);
-    }
-
     function normalizeFarm(raw, parsedProfile) {
         const base = createDefaultFarm();
         const isFirstGrant = !raw || typeof raw !== 'object' || !raw.starterGranted;
@@ -777,7 +773,7 @@
             animals,
             workshops,
             barn: normalizeFarmBarn(raw.barn),
-            seeds: raw.seeds === undefined ? { wheat: 6 } : normalizeFarmSeeds(raw.seeds),
+            seeds: raw.seeds === undefined ? { wheat: 6 } : normalizeFarmBarn(raw.seeds),
             orders: {
                 slots: orderSlots,
                 dailySpecialDate: rawOrders.dailySpecialDate ? String(rawOrders.dailySpecialDate) : today,
@@ -2435,7 +2431,7 @@
             animals,
             workshops,
             barn: normalizeFarmBarn(pref.barn),
-            seeds: normalizeFarmSeeds(pref.seeds),
+            seeds: pref.seeds === undefined ? { wheat: 6 } : normalizeFarmBarn(pref.seeds),
             orders: pref.orders ? JSON.parse(JSON.stringify(pref.orders)) : { slots: [], dailySpecialDate: getLocalDateKey(), dailySpecialDone: false },
             unlocks: {
                 crops: unionStrings(lf.unlocks && lf.unlocks.crops, rf.unlocks && rf.unlocks.crops),

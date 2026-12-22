@@ -274,8 +274,10 @@ html, body.farm-page {
     position: absolute;
     inset: 0;
     background-image: url('../../assets/farm/bg-valley.jpg');
-    background-size: 112% auto;
+    background-size: cover;
     background-position: center 100%;
+    transform: scale(1.14) translateY(-7%);
+    transform-origin: center bottom;
     z-index: 0;
 }
 

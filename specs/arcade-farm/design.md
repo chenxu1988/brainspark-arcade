@@ -198,6 +198,7 @@ Agreed design for upgrading **Room Views** (`games/arcade-farm/views.js`, `games
    - Provide a `- [ qty ] +` stepper paired with `Sell N (+X 🪙)` showing exact **Farm Coins** payout.
    - When an active **Order Board** slot needs `K` of the selected item and the player holds `qty > K`, offer a safe `Sell Spare (qty - K)` quick button; style `Sell All` as muted/amber with a `Needed for Order` warning instead of a bright green primary CTA.
    - Trigger instant non-blocking `+N 🪙` floating feedback and coin SFX on sell (no blocking confirmation modals).
+5. **Filter Tabs with Live Counts & Progression Hints:** Display live item counts on **Storage Barn** category tabs (`All (N)`, `Seeds (N)`, `Crops (N)`, `Animals (N)`, `Crafted (N)`, `Feed (N)`), visually dim `0`-count tabs, and display a concise unlock hint when clicking an empty category (e.g., `"Unlock Chicken Coop at Farm Lv 2 to store animal goods"`).
 
 ---
 
@@ -223,4 +224,3 @@ Agreed design for upgrading **Room Views** (`games/arcade-farm/views.js`, `games
 - **Assets & Verification (`assets/farm/`, `scripts/validate-farm-assets.js`, `scripts/test-farm.js`):**
   - Add illustrated **Farm Shop** exterior sprite (`assets/farm/building-farm-shop.png`, `<= 150 KB`) and interior **Room View** backdrop (`assets/farm/room-farm-shop.jpg`, `<= 400 KB`), registered in `scripts/validate-farm-assets.js`.
   - Add unit tests in `scripts/test-farm.js` covering `buySeeds`, `plantCrop` seed consumption & out-of-stock rejection, softlock emergency gift, empty `unlockAnimalPen` + `buyAnimal` gating, legacy save preservation, and 11-landmark `computeYardLayout` / `hitTestYard` parity.
-5. **Filter Tabs with Live Counts & Progression Hints:** Display live item counts on **Storage Barn** category tabs (`All (N)`, `Crops (N)`, `Animals (N)`, `Crafted (N)`, `Feed (N)`), visually dim `0`-count tabs, and display a concise unlock hint when clicking an empty category (e.g., `"Unlock Chicken Coop at Farm Lv 2 to store animal goods"`).

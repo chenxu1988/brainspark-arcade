@@ -995,12 +995,6 @@
                 }
                 return;
             }
-            const penAdd = e.target.closest('[data-pen-add]');
-            if (penAdd) {
-                const penId = penAdd.dataset.penAdd;
-                applyActionResult(LOGIC.buyExtraAnimal(farm, penId, nowMs, CAT), 'farm_animal', `Added another ${CAT.ANIMAL_MAP[penId].animalName}!`);
-                return;
-            }
 
             // Workshop Room actions
             const buyWsBtn = e.target.closest('[data-buy-ws]');
