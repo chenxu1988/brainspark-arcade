@@ -87,9 +87,23 @@
 
     function renderToolbar(ctx, nowMs) {
         const { farm, ui, els, CAT, LOGIC } = ctx;
-        const seed = CAT.CROP_MAP[ui.quickSeedId] || CAT.CROPS[0];
+        const ownedSeeds = (farm && farm.seeds && typeof farm.seeds === 'object') ? farm.seeds : {};
+        let seed = CAT.CROP_MAP[ui.quickSeedId] || CAT.CROPS[0];
+        if ((Number(ownedSeeds[seed.id]) || 0) <= 0) {
+            const firstOwned = CAT.CROPS.find((c) => (Number(ownedSeeds[c.id]) || 0) > 0);
+            if (firstOwned) {
+                seed = firstOwned;
+                ui.quickSeedId = firstOwned.id;
+            }
+        }
+        const activeSeedQty = Number(ownedSeeds[seed.id]) || 0;
+        const totalOwnedSeeds = Object.values(ownedSeeds).reduce((s, n) => s + Math.max(0, Number(n) || 0), 0);
         if (els.dockSeedImg) els.dockSeedImg.src = assetUrl(seed.sprite);
-        if (els.dockSeedName) els.dockSeedName.textContent = `${seed.name} (${seed.seedCost})`;
+        if (els.dockSeedName) {
+            els.dockSeedName.textContent = totalOwnedSeeds > 0
+                ? `${seed.name} ×${activeSeedQty}`
+                : '0 Seeds';
+        }
 
         if (els.handToolDock) {
             els.handToolDock.classList.toggle('hidden', Boolean(ui.visitingNeighborId));
@@ -155,7 +169,9 @@
         if (ui.activeHandTool === 'hoe') {
             els.yardStatus.textContent = 'Hoe active — click or drag over untilled soil or stubble to till.';
         } else if (ui.activeHandTool === 'seeds') {
-            els.yardStatus.textContent = `Seeds (${seed.name}) active — click or drag over tilled plots to plant.`;
+            els.yardStatus.textContent = activeSeedQty > 0
+                ? `Seeds (${seed.name} ×${activeSeedQty}) active — click or drag over tilled plots to plant.`
+                : 'No seeds in stock! Visit the Farm Shop (bottom-right) to buy seeds.';
         } else if (ui.activeHandTool === 'water') {
             els.yardStatus.textContent = 'Watering Can active — click or drag over dry growing crops (-10% time).';
         } else if (ui.activeHandTool === 'sickle') {
@@ -165,7 +181,9 @@
         } else if (stubbleCount > 0 || untilledCount > 0) {
             els.yardStatus.textContent = 'Equip Hoe (1) to till soil or clear stubble, or click any building to enter.';
         } else if (tilledCount > 0) {
-            els.yardStatus.textContent = `Equip Seeds (2) to plant ${seed.name}, or click any building to enter.`;
+            els.yardStatus.textContent = totalOwnedSeeds > 0
+                ? `Equip Seeds (2) to plant ${seed.name} (×${activeSeedQty}), or click any building to enter.`
+                : 'Out of seeds! Visit Farm Shop to buy seeds before planting.';
         } else if (unwateredCount > 0) {
             els.yardStatus.textContent = 'Equip Watering Can (3) to water crops (-10% time), or click a crop to inspect.';
         } else {
@@ -225,12 +243,16 @@
             return;
         }
         const items = [];
-        const totalBarn = Object.values(farm.barn || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+        const totalBarn = Object.values(farm.barn || {}).reduce((s, n) => s + (Number(n) || 0), 0)
+            + Object.values(farm.seeds || {}).reduce((s, n) => s + (Number(n) || 0), 0);
         items.push({ kind: 'barn', targetId: 'storage_barn', label: `Storage Barn, ${totalBarn} items. Enter Storage Barn Room View.` });
 
         const orderSlots = (farm.orders && Array.isArray(farm.orders.slots)) ? farm.orders.slots : [];
         const readyOrders = orderSlots.filter((s) => canFulfillOrder(farm, s)).length;
         items.push({ kind: 'orders', targetId: 'order_board', label: `Order Board, ${readyOrders} orders ready to deliver. Enter Order Board Room View.` });
+
+        const totalSeeds = Object.values(farm.seeds || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+        items.push({ kind: 'shop', targetId: 'farm_shop', label: `Farm Shop, ${totalSeeds} seeds owned. Buy Seeds and Animals in Farm Shop Room View.` });
 
         CAT.ANIMALS.forEach((spec) => {
             const pen = farm.animals && farm.animals[spec.id];
@@ -325,7 +347,7 @@
                         <img src="${assetUrl(spec.idleSprite)}" alt="${escapeHtml(spec.name)}" class="room-locked-sprite">
                         <h2>Build ${escapeHtml(spec.name)}</h2>
                         <p class="room-locked-desc">Unlocks at <strong>Farm Level ${spec.unlockLv}</strong> · Cost: <strong>${escapeHtml(priceText)}</strong></p>
-                        <p class="room-locked-note">Raises ${escapeHtml(spec.animalName)}s that produce <strong>${escapeHtml(spec.productName)}</strong> every ${formatDuration(spec.cycleMs)}.</p>
+                        <p class="room-locked-note">Builds an empty habitat for ${escapeHtml(spec.animalName)}s (produces <strong>${escapeHtml(spec.productName)}</strong> every ${formatDuration(spec.cycleMs)}). Buy your first ${escapeHtml(spec.animalName)} in the Farm Shop!</p>
                         <button type="button" class="${isStar ? 'btn-star-farm' : 'btn-primary-farm'} room-big-btn"
                                 data-buy-pen="${spec.id}" ${lvOk && affordable ? '' : 'disabled'}>
                             Build ${escapeHtml(spec.name)} (${escapeHtml(priceText)})
@@ -354,7 +376,18 @@
         const canAddAnimal = pen.count < spec.maxCount && farm.coins >= spec.extraAnimalCoinCost;
 
         let primaryActionHtml = '';
-        if (isReady) {
+        if (pen.count <= 0) {
+            primaryActionHtml = `
+                <div class="room-feed-row">
+                    <div class="room-timer-banner">
+                        <span>This ${escapeHtml(spec.name)} is built and ready for its first <strong>${escapeHtml(spec.animalName)}</strong>!</span>
+                    </div>
+                    <button type="button" class="btn-primary-farm room-big-btn" data-go-shop="animals">
+                        Go to Farm Shop (Buy ${escapeHtml(spec.animalName)}) →
+                    </button>
+                </div>
+            `;
+        } else if (isReady) {
             primaryActionHtml = `
                 <button type="button" class="btn-primary-farm room-big-btn" data-room-collect-pen="${spec.id}">
                     <img src="${assetUrl(spec.productSprite)}" alt="" class="btn-inline-sprite">
@@ -406,9 +439,9 @@
                         <div class="room-primary-actions">${primaryActionHtml}</div>
                         ${pen.count < spec.maxCount ? `
                             <div class="room-upgrade-strip">
-                                <span>Expand herd for more ${escapeHtml(spec.productName)} per feeding:</span>
-                                <button type="button" class="btn-primary-farm" data-pen-add="${spec.id}" ${canAddAnimal ? '' : 'disabled'}>
-                                    + Add ${escapeHtml(spec.animalName)} (${spec.extraAnimalCoinCost} Farm Coins)
+                                <span>${pen.count === 0 ? `Buy your first ${escapeHtml(spec.animalName)} in the Farm Shop:` : `Expand herd for more ${escapeHtml(spec.productName)} per feeding:`}</span>
+                                <button type="button" class="btn-primary-farm" data-go-shop="animals">
+                                    Buy ${escapeHtml(spec.animalName)} in Farm Shop (${spec.extraAnimalCoinCost} 🪙) →
                                 </button>
                             </div>
                         ` : '<div class="room-upgrade-strip"><span>Maximum herd capacity reached!</span></div>'}
@@ -560,7 +593,8 @@
     }
 
     const BARN_CATEGORY_META = [
-        { key: 'all', label: 'All', emptyHint: 'Harvest crops or collect animal & workshop goods to fill your Storage Barn!' },
+        { key: 'all', label: 'All', emptyHint: 'Buy seeds in the Farm Shop or harvest crops & goods to fill your Storage Barn!' },
+        { key: 'seed', label: 'Seeds', emptyHint: 'Visit the Farm Shop to stock up on Seeds for planting.' },
         { key: 'crop', label: 'Crops', emptyHint: 'Plant and harvest crops in your Farm Yard to store them here.' },
         { key: 'animal', label: 'Animals', emptyHint: 'Unlock Chicken Coop at Farm Lv 2 to store animal goods.' },
         { key: 'crafted', label: 'Crafted', emptyHint: 'Unlock Dairy at Farm Lv 4 or Bakery at Farm Lv 6 to craft goods.' },
@@ -571,6 +605,7 @@
         const safeFarm = farm || {};
         const safeUi = ui || {};
         const itemMap = (CAT && CAT.ITEM_MAP) || {};
+        const cropMap = (CAT && CAT.CROP_MAP) || {};
         const activeFilter = BARN_CATEGORY_META.some((c) => c.key === safeUi.barnFilter) ? safeUi.barnFilter : 'all';
 
         const orderNeeds = {};
@@ -587,7 +622,33 @@
             });
         });
 
-        const entries = Object.entries(safeFarm.barn || {})
+        const seedEntries = Object.entries(safeFarm.seeds || {})
+            .filter(([, qty]) => Number(qty) > 0)
+            .map(([cropId, qty]) => {
+                const crop = cropMap[cropId];
+                if (!crop) return null;
+                return {
+                    id: `seed:${cropId}`,
+                    cropId,
+                    isSeed: true,
+                    qty: Number(qty),
+                    meta: {
+                        id: `seed:${cropId}`,
+                        name: `${crop.name} Seeds`,
+                        kind: 'seed',
+                        baseSell: 0,
+                        seedCost: crop.seedCost,
+                        sprite: crop.sprite,
+                        fact: crop.fact
+                    },
+                    orderNeed: 0,
+                    spareQty: 0,
+                    isOrderProtected: false
+                };
+            })
+            .filter(Boolean);
+
+        const barnEntries = Object.entries(safeFarm.barn || {})
             .filter(([, qty]) => Number(qty) > 0)
             .map(([id, qty]) => {
                 const meta = itemMap[id];
@@ -597,6 +658,8 @@
                 const spareQty = Math.max(0, count - orderNeed);
                 return {
                     id,
+                    cropId: null,
+                    isSeed: false,
                     qty: count,
                     meta,
                     orderNeed,
@@ -605,6 +668,8 @@
                 };
             })
             .filter(Boolean);
+
+        const entries = [...barnEntries, ...seedEntries];
 
         const totalQty = entries.reduce((sum, e) => sum + e.qty, 0);
         const tabs = BARN_CATEGORY_META.map((cat) => {
@@ -630,10 +695,10 @@
         }
 
         const rawSellQty = Math.floor(Number(safeUi.barnSellQty));
-        const sellQty = selected
+        const sellQty = (selected && !selected.isSeed)
             ? Math.min(selected.qty, Math.max(1, Number.isFinite(rawSellQty) && rawSellQty > 0 ? rawSellQty : 1))
             : 0;
-        const sellPayout = selected ? sellQty * (Number(selected.meta.baseSell) || 0) : 0;
+        const sellPayout = (selected && !selected.isSeed) ? sellQty * (Number(selected.meta.baseSell) || 0) : 0;
 
         const catMeta = BARN_CATEGORY_META.find((c) => c.key === activeFilter) || BARN_CATEGORY_META[0];
         return {
@@ -678,6 +743,7 @@
                     <div class="room-card barn-empty-card">
                         <h2>No ${escapeHtml(vm.tabs.find((t) => t.key === vm.filter)?.label || 'Items')} Stored Yet</h2>
                         <p class="barn-empty-hint">${escapeHtml(vm.emptyHint)}</p>
+                        ${vm.filter === 'seed' ? '<button type="button" class="btn-primary-farm" data-go-shop="seeds">Visit Farm Shop →</button>' : ''}
                     </div>
                 </div>
             `;
@@ -710,31 +776,61 @@
         const sel = vm.selected;
         const allPayout = sel.qty * (Number(sel.meta.baseSell) || 0);
         const sparePayout = sel.spareQty * (Number(sel.meta.baseSell) || 0);
-        const orderStatusHtml = sel.isOrderProtected
+        const orderStatusHtml = sel.isSeed
             ? `
-                <div class="barn-order-status is-needed">
-                    <span>📋 Needed for Order Board: <strong>${sel.orderNeed}</strong></span>
-                    <span class="barn-order-sub">${sel.spareQty > 0 ? `Spare above orders: ${sel.spareQty}` : 'Keep for active orders!'}</span>
+                <div class="barn-order-status is-clear">
+                    <span>🌱 Plant-Only Seeds — Not Sellable</span>
+                    <span class="barn-order-sub">Equip Seeds (2) in the Farm Yard to plant on tilled soil.</span>
+                </div>
+            `
+            : (sel.isOrderProtected
+                ? `
+                    <div class="barn-order-status is-needed">
+                        <span>📋 Needed for Order Board: <strong>${sel.orderNeed}</strong></span>
+                        <span class="barn-order-sub">${sel.spareQty > 0 ? `Spare above orders: ${sel.spareQty}` : 'Keep for active orders!'}</span>
+                    </div>
+                `
+                : `
+                    <div class="barn-order-status is-clear">
+                        <span>Not needed by active orders — safe to sell!</span>
+                    </div>
+                `);
+
+        const sellOrPlantControlsHtml = sel.isSeed
+            ? `
+                <div class="barn-sell-controls">
+                    <div class="barn-quick-sell-row">
+                        <button type="button" class="btn-primary-farm" data-plant-seed-from-barn="${escapeHtml(sel.cropId)}">
+                            Plant in Farm Yard
+                        </button>
+                        <button type="button" class="btn-secondary-farm" data-go-shop="seeds">
+                            Buy More in Farm Shop →
+                        </button>
+                    </div>
                 </div>
             `
             : `
-                <div class="barn-order-status is-clear">
-                    <span>Not needed by active orders — safe to sell!</span>
+                <div class="barn-sell-controls">
+                    <div class="barn-stepper-row">
+                        <button type="button" class="barn-step-btn" data-sell-step="-1" aria-label="Decrease sell quantity" ${vm.sellQty <= 1 ? 'disabled' : ''}>−</button>
+                        <span class="barn-step-qty" aria-live="polite">${vm.sellQty}</span>
+                        <button type="button" class="barn-step-btn" data-sell-step="1" aria-label="Increase sell quantity" ${vm.sellQty >= sel.qty ? 'disabled' : ''}>+</button>
+                        <button type="button" class="btn-primary-farm barn-sell-primary" data-sell-item="${sel.id}" data-sell-qty="${vm.sellQty}" data-sell-role="stepper">
+                            Sell ${vm.sellQty} (+${vm.sellPayout} 🪙)
+                        </button>
+                    </div>
+                    <div class="barn-quick-sell-row">
+                        ${sel.isOrderProtected && sel.spareQty > 0 ? `
+                            <button type="button" class="btn-secondary-farm barn-spare-btn" data-sell-item="${sel.id}" data-sell-qty="${sel.spareQty}" data-sell-role="spare">
+                                Sell Spare (${sel.spareQty}) · +${sparePayout} 🪙
+                            </button>
+                        ` : ''}
+                        <button type="button" class="${sel.isOrderProtected ? 'barn-sell-all-guard is-order-guarded' : 'btn-secondary-farm barn-sell-all-btn'}" data-sell-item="${sel.id}" data-sell-qty="${sel.qty}" data-sell-role="all">
+                            ${sel.isOrderProtected ? `Sell All (${sel.qty}) · Needed for Order` : `Sell All (${sel.qty}) · +${allPayout} 🪙`}
+                        </button>
+                    </div>
                 </div>
             `;
-
-        const quickActionsHtml = `
-            <div class="barn-quick-sell-row">
-                ${sel.isOrderProtected && sel.spareQty > 0 ? `
-                    <button type="button" class="btn-secondary-farm barn-spare-btn" data-sell-item="${sel.id}" data-sell-qty="${sel.spareQty}" data-sell-role="spare">
-                        Sell Spare (${sel.spareQty}) · +${sparePayout} 🪙
-                    </button>
-                ` : ''}
-                <button type="button" class="${sel.isOrderProtected ? 'barn-sell-all-guard is-order-guarded' : 'btn-secondary-farm barn-sell-all-btn'}" data-sell-item="${sel.id}" data-sell-qty="${sel.qty}" data-sell-role="all">
-                    ${sel.isOrderProtected ? `Sell All (${sel.qty}) · Needed for Order` : `Sell All (${sel.qty}) · +${allPayout} 🪙`}
-                </button>
-            </div>
-        `;
 
         const factHtml = sel.meta.fact
             ? `
@@ -764,22 +860,15 @@
                                 <h2>${escapeHtml(sel.meta.name)}</h2>
                                 <div class="barn-ledger-stats">
                                     <span class="barn-stat-pill">In Barn: <strong>×${sel.qty}</strong></span>
-                                    <span class="barn-stat-pill">Value: <strong>${sel.meta.baseSell} 🪙</strong> each</span>
+                                    ${sel.isSeed
+                                        ? `<span class="barn-stat-pill">Shop Price: <strong>${sel.meta.seedCost} 🪙</strong></span>`
+                                        : `<span class="barn-stat-pill">Value: <strong>${sel.meta.baseSell} 🪙</strong> each</span>`
+                                    }
                                 </div>
                             </div>
                         </div>
                         ${orderStatusHtml}
-                        <div class="barn-sell-controls">
-                            <div class="barn-stepper-row">
-                                <button type="button" class="barn-step-btn" data-sell-step="-1" aria-label="Decrease sell quantity" ${vm.sellQty <= 1 ? 'disabled' : ''}>−</button>
-                                <span class="barn-step-qty" aria-live="polite">${vm.sellQty}</span>
-                                <button type="button" class="barn-step-btn" data-sell-step="1" aria-label="Increase sell quantity" ${vm.sellQty >= sel.qty ? 'disabled' : ''}>+</button>
-                                <button type="button" class="btn-primary-farm barn-sell-primary" data-sell-item="${sel.id}" data-sell-qty="${vm.sellQty}" data-sell-role="stepper">
-                                    Sell ${vm.sellQty} (+${vm.sellPayout} 🪙)
-                                </button>
-                            </div>
-                            ${quickActionsHtml}
-                        </div>
+                        ${sellOrPlantControlsHtml}
                         ${factHtml}
                     </aside>
                 </div>
@@ -843,6 +932,155 @@
         els.roomBody.innerHTML = `<div class="room-stage-frame room-stage-orders"><div class="room-orders-grid">${cardsHtml || '<div class="room-card"><div class="empty-state">Plant and harvest crops to unlock orders!</div></div>'}</div></div>`;
     }
 
+    function renderShopRoom(ctx) {
+        const { farm, currentStars, ui, els, CAT, LOGIC } = ctx;
+        const activeTab = ui.shopTab === 'animals' ? 'animals' : 'seeds';
+        ui.shopTab = activeTab;
+        const ownedSeeds = (farm && farm.seeds && typeof farm.seeds === 'object') ? farm.seeds : {};
+        const totalOwnedSeeds = Object.values(ownedSeeds).reduce((s, n) => s + Math.max(0, Number(n) || 0), 0);
+
+        els.roomTitle.textContent = 'Farm Shop';
+        els.roomSubtitle.textContent = activeTab === 'animals'
+            ? 'Buy livestock for your unlocked Animal Pens'
+            : `Stock up on Seeds (×1 or ×5 packs) · ${totalOwnedSeeds} seed${totalOwnedSeeds === 1 ? '' : 's'} in Storage Barn`;
+
+        els.roomHeaderExtra.innerHTML = `
+            <div class="barn-filters" role="tablist" aria-label="Farm Shop Tabs">
+                <button type="button" class="barn-filter ${activeTab === 'seeds' ? 'active' : ''}" data-shop-tab="seeds" role="tab" aria-selected="${activeTab === 'seeds' ? 'true' : 'false'}">Seeds</button>
+                <button type="button" class="barn-filter ${activeTab === 'animals' ? 'active' : ''}" data-shop-tab="animals" role="tab" aria-selected="${activeTab === 'animals' ? 'true' : 'false'}">Animals</button>
+            </div>
+            <button type="button" class="room-shortcut-btn" data-go-barn="seed" title="View owned seeds in Storage Barn">Storage Barn →</button>
+        `;
+
+        if (activeTab === 'animals') {
+            const cardsHtml = CAT.ANIMALS.map((spec) => {
+                const pen = farm.animals && farm.animals[spec.id];
+                const unlocked = Boolean(pen && pen.unlocked);
+                const count = unlocked ? (Number(pen.count) || 0) : 0;
+                const isFull = unlocked && count >= spec.maxCount;
+                const canBuy = unlocked && !isFull && farm.coins >= spec.extraAnimalCoinCost;
+
+                let actionHtml = '';
+                if (!unlocked) {
+                    const penCost = spec.starCost > 0 ? `${spec.starCost} ⭐` : `${spec.coinCost} 🪙`;
+                    actionHtml = `
+                        <div class="shop-lock-note">Build ${escapeHtml(spec.name)} first (Lv ${spec.unlockLv} · ${escapeHtml(penCost)})</div>
+                        <button type="button" class="btn-secondary-farm" data-go-pen="${spec.id}">Go to ${escapeHtml(spec.name)} →</button>
+                    `;
+                } else if (isFull) {
+                    actionHtml = `
+                        <span class="order-tag">Pen Full (${count}/${spec.maxCount})</span>
+                        <button type="button" class="btn-secondary-farm" data-go-pen="${spec.id}">Visit ${escapeHtml(spec.name)} →</button>
+                    `;
+                } else {
+                    actionHtml = `
+                        <div class="shop-buy-row">
+                            <button type="button" class="btn-primary-farm" data-shop-buy-animal="${spec.id}" ${canBuy ? '' : 'disabled'}>
+                                Buy ${escapeHtml(spec.animalName)} (${spec.extraAnimalCoinCost} 🪙)
+                            </button>
+                            <button type="button" class="btn-secondary-farm" data-go-pen="${spec.id}">Visit Pen →</button>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <article class="room-card shop-item-card ${unlocked ? '' : 'is-locked'}">
+                        <div class="shop-card-head">
+                            <img src="${assetUrl(spec.readySprite)}" alt="${escapeHtml(spec.animalName)}" class="shop-card-img">
+                            <div class="shop-card-info">
+                                <h3>${escapeHtml(spec.animalName)}</h3>
+                                <div class="shop-card-sub">${escapeHtml(spec.name)} · <strong>${count}/${spec.maxCount}</strong> owned</div>
+                                <div class="shop-card-meta">Produces ${escapeHtml(spec.productName)} (${spec.productSell} 🪙) every ${formatDuration(spec.cycleMs)}</div>
+                            </div>
+                            <button type="button" class="info-fact-btn" data-fact-id="${spec.id}" aria-label="Science fact about ${escapeHtml(spec.name)}" title="California Science Fact">i</button>
+                        </div>
+                        <div class="shop-card-actions">${actionHtml}</div>
+                    </article>
+                `;
+            }).join('');
+
+            els.roomBody.innerHTML = `
+                <div class="room-stage-frame">
+                    <div class="shop-animals-grid">${cardsHtml}</div>
+                </div>
+            `;
+            return;
+        }
+
+        const showEmergencyGift = Boolean(LOGIC && typeof LOGIC.canClaimEmergencySeeds === 'function' && LOGIC.canClaimEmergencySeeds(farm, CAT));
+        const emergencyHtml = showEmergencyGift
+            ? `
+                <div class="shop-emergency-banner" role="region" aria-label="Neighbor Seed Gift">
+                    <div>
+                        <strong>Need a fresh start?</strong> Sunny Rosa sent a free <strong>Neighbor Seed Gift (+3 Wheat Seeds)</strong>! Play any learning game to earn more Farm Coins.
+                    </div>
+                    <button type="button" class="btn-primary-farm" data-claim-emergency-seeds="1">
+                        Claim +3 Free Wheat Seeds
+                    </button>
+                </div>
+            `
+            : '';
+
+        const unlockedExotics = new Set((farm.unlocks && farm.unlocks.crops) || []);
+        const seedsHtml = CAT.CROPS.map((crop) => {
+            const lvOk = farm.level >= crop.unlockLv;
+            const exoticUnlocked = !crop.exotic || unlockedExotics.has(crop.id);
+            const qty = Number(ownedSeeds[crop.id]) || 0;
+            const cost1 = crop.seedCost;
+            const cost5 = crop.seedCost * 5;
+
+            let actionsHtml = '';
+            if (!lvOk) {
+                actionsHtml = `<span class="shop-lock-note">Unlocks at Farm Lv ${crop.unlockLv}</span>`;
+            } else if (crop.exotic && !exoticUnlocked) {
+                actionsHtml = `
+                    <button type="button" class="btn-star-farm" data-shop-unlock-exotic="${crop.id}" ${currentStars >= crop.starUnlock ? '' : 'disabled'}>
+                        Unlock Exotic (${crop.starUnlock} ⭐)
+                    </button>
+                `;
+            } else {
+                actionsHtml = `
+                    <div class="shop-buy-row">
+                        <button type="button" class="btn-primary-farm" data-buy-seed="${crop.id}" data-buy-qty="1" ${farm.coins >= cost1 ? '' : 'disabled'}>
+                            Buy ×1 (${cost1} 🪙)
+                        </button>
+                        <button type="button" class="btn-secondary-farm" data-buy-seed="${crop.id}" data-buy-qty="5" ${farm.coins >= cost5 ? '' : 'disabled'}>
+                            Buy ×5 (${cost5} 🪙)
+                        </button>
+                    </div>
+                `;
+            }
+
+            const tagHtml = crop.exotic
+                ? '<span class="seed-tag">Gold Soil</span>'
+                : (crop.harvests > 1 ? `<span class="seed-tag">${crop.harvests}× Regrow</span>` : '');
+
+            return `
+                <article class="room-card shop-item-card ${!lvOk ? 'is-locked' : ''}">
+                    <div class="shop-card-head">
+                        <img src="${assetUrl(crop.sprite)}" alt="${escapeHtml(crop.name)}" class="shop-card-img">
+                        <div class="shop-card-info">
+                            <div class="shop-title-row">
+                                <h3>${escapeHtml(crop.name)}</h3>
+                                <span class="shop-owned-pill ${qty > 0 ? 'has-stock' : ''}">Owned: ×${qty}</span>
+                            </div>
+                            <div class="shop-card-meta">${formatDuration(crop.growthMs)} · Sells ${crop.baseSell} 🪙 · +${crop.baseXp} XP ${tagHtml}</div>
+                        </div>
+                        <button type="button" class="info-fact-btn" data-fact-id="${crop.id}" aria-label="Science fact about ${escapeHtml(crop.name)}" title="California Science Fact">i</button>
+                    </div>
+                    <div class="shop-card-actions">${actionsHtml}</div>
+                </article>
+            `;
+        }).join('');
+
+        els.roomBody.innerHTML = `
+            <div class="room-stage-frame shop-stage-frame">
+                ${emergencyHtml}
+                <div class="shop-seeds-grid">${seedsHtml}</div>
+            </div>
+        `;
+    }
+
     function renderRoomView(ctx, nowMs) {
         const { ui, els, CAT } = ctx;
         if (!els.roomView || !els.farmYardView) return;
@@ -865,7 +1103,9 @@
         const activeEl = document.activeElement;
         if (activeEl && els.roomView.contains(activeEl) && !ctx.hasOpenModal()) {
             const attrs = [
-                'data-filter', 'data-go-orders', 'data-barn-select', 'data-sell-step', 'data-sell-role',
+                'data-filter', 'data-go-orders', 'data-go-shop', 'data-go-barn', 'data-go-pen',
+                'data-shop-tab', 'data-buy-seed', 'data-shop-buy-animal', 'data-shop-unlock-exotic', 'data-claim-emergency-seeds',
+                'data-plant-seed-from-barn', 'data-barn-select', 'data-sell-step', 'data-sell-role',
                 'data-deliver-order', 'data-discard-order', 'data-craft-recipe', 'data-sell-item',
                 'data-room-collect-pen', 'data-room-feed-pen', 'data-buy-pen', 'data-buy-ws',
                 'data-collect-ws', 'data-slot-ws', 'data-fert-ws', 'data-instant-ws',
@@ -891,6 +1131,8 @@
             renderBarnRoom(ctx);
         } else if (scene.archetype === 'orders') {
             renderOrdersRoom(ctx, nowMs);
+        } else if (scene.archetype === 'shop') {
+            renderShopRoom(ctx);
         }
 
         if (focusSelector) {

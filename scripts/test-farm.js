@@ -202,7 +202,7 @@ test('FARM_CATALOG exposes exact locked counts and Star sink total (1,839 Stars 
     assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.sprinkler.starCost, 40, 'Irrigation Sprinkler costs 40 Stars');
     assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.harvester.starCost, 60, 'Harvest Helper costs 60 Stars');
     assert.strictEqual(FARM_CATALOG.FARM_TOOL_MAP.ranchBell.starCost, 80, 'Ranch Bell costs 80 Stars');
-    assert.ok(FARM_CATALOG.ROOM_SCENES && Object.keys(FARM_CATALOG.ROOM_SCENES).length === 10, '10 unique Room View scenes');
+    assert.ok(FARM_CATALOG.ROOM_SCENES && Object.keys(FARM_CATALOG.ROOM_SCENES).length === 11, '11 unique Room View scenes including Farm Shop');
     assert.ok(FARM_CATALOG.ALMANAC_FACTS.length >= 15, 'Almanac facts populated');
 
     // Verify exact permanent Star sink total = 1,839 Stars (1,659 + 180 Farm Tools)
@@ -256,12 +256,14 @@ test('FarmLogic crop cycle: plant, Soil Tier speed & instant Coin bonus, Water -
     assert.strictEqual(farm.plots.filter((p) => p.unlocked).length, 3);
     assert.strictEqual(farm.barn.wheat, 3);
 
-    // Till plot 0 & plot 1, then plant Wheat on plot 0 (Normal soil, 5m = 300,000 ms, seed 4 coins)
+    // Till plot 0 & plot 1, then plant Wheat on plot 0 (Normal soil, 5m = 300,000 ms, consumes 1 starter Wheat seed)
+    assert.strictEqual(farm.seeds.wheat, 6, 'new farm starts with 6 Wheat seeds');
     FarmLogic.tillPlot(farm, 0, T0);
     FarmLogic.tillPlot(farm, 1, T0);
     const plantRes = FarmLogic.plantCrop(farm, 0, 'wheat', T0);
     assert.strictEqual(plantRes.ok, true);
-    assert.strictEqual(farm.coins, 96);
+    assert.strictEqual(farm.coins, 100, 'plantCrop consumes owned seed rather than charging coins');
+    assert.strictEqual(farm.seeds.wheat, 5, 'planting consumes 1 Wheat seed');
     assert.strictEqual(farm.plots[0].durationMs, 5 * MIN);
     assert.strictEqual(farm.plots[0].readyAt, T0 + 5 * MIN);
 
@@ -274,7 +276,7 @@ test('FarmLogic crop cycle: plant, Soil Tier speed & instant Coin bonus, Water -
     // Fertilizer costs 15 coins when free inventory is 0, clamps readyAt to nowMs
     const fertRes = FarmLogic.fertilizePlot(farm, 0, T0);
     assert.strictEqual(fertRes.ok, true);
-    assert.strictEqual(farm.coins, 81);
+    assert.strictEqual(farm.coins, 85);
     assert.strictEqual(farm.plots[0].readyAt, T0);
     assert.strictEqual(FarmLogic.fertilizePlot(farm, 0, T0).ok, false, 'Fertilizer allowed once per cycle');
 
@@ -307,7 +309,9 @@ test('FarmLogic crop cycle: plant, Soil Tier speed & instant Coin bonus, Water -
     assert.strictEqual(exRes.starCost, 25);
     assert.strictEqual(FarmLogic.plantCrop(farm, 0, 'golden_apple', T0).ok, false, 'Normal soil rejects exotic crop');
 
-    // Plant Golden Apple on Gold Soil (3h * 0.55 = 99m), 3 harvests
+    // Buy 1 Golden Apple seed, then plant on Gold Soil (3h * 0.55 = 99m), 3 harvests
+    const gaBuy = FarmLogic.buySeeds(farm, 'golden_apple', 1, T0);
+    assert.strictEqual(gaBuy.ok, true);
     const gaPlant = FarmLogic.plantCrop(farm, 1, 'golden_apple', T0);
     assert.strictEqual(gaPlant.ok, true);
     assert.strictEqual(farm.plots[1].durationMs, Math.round(180 * MIN * 0.55));
@@ -343,6 +347,7 @@ test('FarmLogic backward clock-jump clamping [0, durationMs]', () => {
     const farm = FarmLogic.createInitialFarm(T0);
 
     FarmLogic.tillPlot(farm, 0, T0);
+    FarmLogic.buySeeds(farm, 'carrot', 1, T0);
     FarmLogic.plantCrop(farm, 0, 'carrot', T0); // 10m
     // Clock jumps backward 2 hours
     const T_BACK = T0 - 120 * MIN;
@@ -391,9 +396,12 @@ test('FarmLogic Animal Pens, non-blocking FIFO Workshops (offline readyTray), an
     assert.strictEqual(farm.barn.chicken_feed, 4);
     assert.strictEqual(farm.workshops.feed_mill.readyTray.length, 0);
 
-    // Buy Chicken Coop (bundles 1st hen free) + 1 extra hen (120 coins)
+    // Buy Chicken Coop (builds empty pen count: 0), then buy 2 hens (120 coins each)
     const coopBuy = FarmLogic.buyAnimalPen(farm, 'chicken', 0, T0 + 2.5 * MIN);
     assert.strictEqual(coopBuy.ok, true);
+    assert.strictEqual(farm.animals.chicken.count, 0, 'unlocked Animal Pen starts empty (count: 0)');
+    const hen1 = FarmLogic.buyAnimal(farm, 'chicken', T0 + 2.5 * MIN);
+    assert.strictEqual(hen1.ok, true);
     assert.strictEqual(farm.animals.chicken.count, 1);
     const hen2 = FarmLogic.buyExtraAnimal(farm, 'chicken', T0 + 2.5 * MIN);
     assert.strictEqual(hen2.ok, true);
@@ -1126,21 +1134,35 @@ test('Living Ranch RoomRouter seam: 10 landmarks -> unique Room Views, Escape/Ba
     farm.workshops.feed_mill.unlocked = true;
     farm.workshops.feed_mill.readyTray = [{ recipeId: 'chicken_feed', completedAt: T0 }];
 
-    // 1. Layout covers 10 landmarks + 8 perimeter decor spots inside 1280x610
+    // 1. Layout covers 11 landmarks + 8 perimeter decor spots inside 1280x610 with zero landmark overlap
     const layout = ArcadeFarmRoomRouter.computeYardLayout(1280, 610, FARM_CATALOG);
-    assert.strictEqual(layout.landmarks.length, 10, '10 Farm Yard building/board landmarks');
+    assert.strictEqual(layout.landmarks.length, 11, '11 Farm Yard building/board landmarks including Farm Shop');
     assert.strictEqual(layout.decorSpots.length, 8, '8 perimeter Scenic Decor spots');
     layout.landmarks.forEach((lm) => {
         assert.ok(lm.x >= 0 && lm.x + lm.w <= 1280, `landmark ${lm.id} within width`);
         assert.ok(lm.y >= 0 && lm.y + lm.h <= 610, `landmark ${lm.id} within height`);
     });
+    for (let i = 0; i < layout.landmarks.length; i++) {
+        for (let j = i + 1; j < layout.landmarks.length; j++) {
+            const a = layout.landmarks[i];
+            const b = layout.landmarks[j];
+            const overlaps = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+            assert.strictEqual(overlaps, false, `landmarks ${a.id} and ${b.id} must not overlap at 1280x610`);
+        }
+    }
 
-    // Hit-testing finds every landmark & decor spot by center point
+    // Hit-testing finds every landmark (including Farm Shop) & decor spot by center point
     const storageLm = layout.landmarks.find((l) => l.sceneId === 'storage_barn');
     assert.ok(storageLm, 'Storage Barn landmark present');
     const hitBarn = ArcadeFarmRoomRouter.hitTestYard(storageLm.x + storageLm.w / 2, storageLm.y + storageLm.h / 2, layout, { farm, nowMs: T0 });
     assert.strictEqual(hitBarn.kind, 'barn');
     assert.strictEqual(hitBarn.targetId, 'storage_barn');
+
+    const shopLm = layout.landmarks.find((l) => l.sceneId === 'farm_shop');
+    assert.ok(shopLm, 'Farm Shop 11th landmark present');
+    const hitShop = ArcadeFarmRoomRouter.hitTestYard(shopLm.x + shopLm.w / 2, shopLm.y + shopLm.h / 2, layout, { farm, nowMs: T0 });
+    assert.strictEqual(hitShop.kind, 'shop');
+    assert.strictEqual(hitShop.targetId, 'farm_shop');
 
     const decor0 = layout.decorSpots[0];
     const hitDecor = ArcadeFarmRoomRouter.hitTestYard(decor0.x, decor0.y, layout, { farm, nowMs: T0 });
@@ -1302,9 +1324,10 @@ test('FARM-4 Storage Barn view-model seam: order-need aggregation, spare qty, Se
 
     // 1. Default filter='all', no prior selection -> auto-selects first item (wheat), aggregates wheat need across 2 orders (3+2=5)
     const vm1 = ArcadeFarmViews.buildBarnViewModel(farm, { barnFilter: 'all', barnSelectedId: null, barnSellQty: 99 }, FARM_CATALOG);
-    assert.strictEqual(vm1.totalQty, 9);
+    assert.strictEqual(vm1.totalQty, 15, '9 barn goods + 6 starter wheat seeds');
     assert.strictEqual(vm1.readyOrderCount, 1, 'o1 is fulfillable with 7 wheat');
-    assert.strictEqual(vm1.tabs.find((t) => t.key === 'all').count, 2);
+    assert.strictEqual(vm1.tabs.find((t) => t.key === 'all').count, 3);
+    assert.strictEqual(vm1.tabs.find((t) => t.key === 'seed').count, 1);
     assert.strictEqual(vm1.tabs.find((t) => t.key === 'crop').count, 2);
     assert.strictEqual(vm1.tabs.find((t) => t.key === 'animal').count, 0);
     assert.strictEqual(vm1.tabs.find((t) => t.key === 'crafted').count, 0);
@@ -1383,7 +1406,8 @@ test('FARM-4 renderRoomView DOM seam: Storage Barn Master-Detail, order-safe sel
     ArcadeFarmViews.renderRoomView(ctx, T0);
     assert.strictEqual(els.roomView.getAttribute('data-room-archetype'), 'barn');
     const headerHtml = els.roomHeaderExtra.innerHTML;
-    assert.ok(headerHtml.includes('All (2)'), 'header tabs show All (2)');
+    assert.ok(headerHtml.includes('All (3)'), 'header tabs show All (3) including starter Seeds');
+    assert.ok(headerHtml.includes('Seeds (1)'), 'header tabs show Seeds (1)');
     assert.ok(headerHtml.includes('Crops (2)'), 'header tabs show Crops (2)');
     assert.ok(headerHtml.includes('Animals (0)') && headerHtml.includes('is-empty'), '0-count category tab is dimmed with is-empty');
     assert.ok(headerHtml.includes('data-go-orders="1"') && /Order Ready/i.test(headerHtml), 'Order Ready -> Order Board shortcut surfaced when orders are fulfillable');
@@ -1465,6 +1489,7 @@ test('FARM-5 Soil Lifecycle: untilled -> tillPlot -> plant -> water -> harvest (
 
     // 4. Multi-harvest regrow (Tomato, 3 harvests) skips stubble until final harvest
     farm.level = 6;
+    assert.strictEqual(FarmLogic.buySeeds(farm, 'tomato', 1, T0).ok, true);
     assert.strictEqual(FarmLogic.tillPlot(farm, 1, T0).ok, true);
     assert.strictEqual(FarmLogic.plantCrop(farm, 1, 'tomato', T0).ok, true);
     const h1 = FarmLogic.harvestPlot(farm, 1, farm.plots[1].readyAt);
@@ -1517,6 +1542,140 @@ test('FARM-5 Soil Lifecycle: untilled -> tillPlot -> plant -> water -> harvest (
     pRemote.farm.plots[0].soilState = 'stubble';
     const merged = ArcadeProfile.mergeProfiles(pLocal, pRemote);
     assert.strictEqual(merged.farm.plots[0].soilState, 'stubble', 'newer farm.updatedAt soilState wins in mergeProfiles');
+});
+
+test('FARM-6 pre-bought seeds, softlock emergency gift, empty Animal Pen + buyAnimal gating, and legacy save preservation', () => {
+    const { ArcadeProfile, FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 22, 12, 0, 0);
+
+    // 1. New farm starts with 6 Wheat seeds
+    const farm = FarmLogic.createInitialFarm(T0);
+    assert.strictEqual(farm.seeds.wheat, 6);
+    assert.strictEqual(FarmLogic.canClaimEmergencySeeds(farm), false);
+
+    // 2. buySeeds supports x1 and x5 packs, enforces level, exotic unlock & coins
+    const buy5 = FarmLogic.buySeeds(farm, 'carrot', 5, T0);
+    assert.strictEqual(buy5.ok, true);
+    assert.strictEqual(buy5.costCoins, 25);
+    assert.strictEqual(farm.seeds.carrot, 5);
+    assert.strictEqual(farm.coins, 75);
+    assert.strictEqual(FarmLogic.buySeeds(farm, 'corn', 1, T0).ok, false, 'level-locked crop rejected');
+    assert.strictEqual(FarmLogic.buySeeds(farm, 'wheat', 50, T0).ok, false, 'insufficient coins rejected');
+
+    // 3. plantCrop consumes owned seed and rejects with needsShop when out of stock
+    FarmLogic.tillPlot(farm, 0, T0);
+    const plantCarrot = FarmLogic.plantCrop(farm, 0, 'carrot', T0);
+    assert.strictEqual(plantCarrot.ok, true);
+    assert.strictEqual(farm.seeds.carrot, 4);
+    assert.strictEqual(farm.coins, 75, 'planting does not deduct coins');
+
+    farm.seeds = {};
+    FarmLogic.tillPlot(farm, 1, T0);
+    const noSeedRes = FarmLogic.plantCrop(farm, 1, 'wheat', T0);
+    assert.strictEqual(noSeedRes.ok, false);
+    assert.strictEqual(noSeedRes.needsShop, true);
+
+    // 4. Softlock emergency Neighbor Seed Gift (+3 Wheat Seeds) only when 0 seeds, 0 planted, 0 barn goods, <4 coins
+    farm.plots[0].cropId = null;
+    farm.barn = {};
+    farm.coins = 3;
+    assert.strictEqual(FarmLogic.canClaimEmergencySeeds(farm), true);
+    const giftRes = FarmLogic.claimEmergencySeeds(farm, T0);
+    assert.strictEqual(giftRes.ok, true);
+    assert.strictEqual(giftRes.qty, 3);
+    assert.strictEqual(farm.seeds.wheat, 3);
+    assert.strictEqual(FarmLogic.canClaimEmergencySeeds(farm), false, 'cannot claim again once seeds > 0');
+
+    // 5. Empty Animal Pen unlock (count: 0) + buyAnimal gating until pen unlocked
+    farm.level = 5;
+    farm.coins = 1000;
+    assert.strictEqual(FarmLogic.buyAnimal(farm, 'chicken', T0).ok, false, 'cannot buy animal before pen unlocked');
+    const penRes = FarmLogic.buyAnimalPen(farm, 'chicken', 0, T0);
+    assert.strictEqual(penRes.ok, true);
+    assert.strictEqual(farm.animals.chicken.unlocked, true);
+    assert.strictEqual(farm.animals.chicken.count, 0, 'newly unlocked pen starts empty');
+    assert.strictEqual(FarmLogic.feedAnimalPen(farm, 'chicken', T0).ok, false, 'cannot feed empty pen');
+    const firstHen = FarmLogic.buyAnimal(farm, 'chicken', T0);
+    assert.strictEqual(firstHen.ok, true);
+    assert.strictEqual(farm.animals.chicken.count, 1);
+
+    // 6. ArcadeProfile preserves empty unlocked pens (count: 0) AND legacy pens with count >= 1, plus seeds merge
+    const savedEmpty = ArcadeProfile.saveFarmState(farm);
+    assert.strictEqual(savedEmpty.animals.chicken.count, 1);
+    farm.animals.cow.unlocked = true;
+    farm.animals.cow.count = 0;
+    const savedZero = ArcadeProfile.saveFarmState(farm);
+    assert.strictEqual(savedZero.animals.cow.unlocked, true);
+    assert.strictEqual(savedZero.animals.cow.count, 0, 'profile normalization preserves count: 0 on unlocked pen');
+
+    const legacySave = {
+        starterGranted: true,
+        coins: 200,
+        xp: 100,
+        level: 3,
+        animals: { chicken: { unlocked: true, count: 2, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 } }
+    };
+    const normLegacy = ArcadeProfile.saveFarmState(legacySave);
+    assert.strictEqual(normLegacy.animals.chicken.count, 2, 'legacy save with 2 hens preserved');
+    assert.strictEqual(normLegacy.seeds.wheat, 6, 'legacy save without seeds receives 6 starter Wheat seeds');
+
+    // Hybrid mergeProfiles resolves seeds under newer farm.updatedAt
+    const p1 = ArcadeProfile.loadProfile();
+    p1.farm.updatedAt = '2026-12-22T10:00:00.000Z';
+    p1.farm.seeds = { wheat: 2 };
+    const p2 = JSON.parse(JSON.stringify(p1));
+    p2.farm.updatedAt = '2026-12-22T12:00:00.000Z';
+    p2.farm.seeds = { carrot: 5 };
+    const mergedSeeds = ArcadeProfile.mergeProfiles(p1, p2);
+    assert.strictEqual(mergedSeeds.farm.seeds.carrot, 5);
+    assert.strictEqual(mergedSeeds.farm.seeds.wheat, undefined);
+});
+
+test('FARM-6 renderRoomView DOM seam: Farm Shop (Seeds x1/x5, emergency gift, Animals gating) & Storage Barn plant-only Seeds tab', () => {
+    const { FARM_CATALOG, FarmLogic, ArcadeFarmViews, mockDom } = loadFarmEnv({ loadLogic: true, loadViews: true });
+    const T0 = Date.UTC(2026, 11, 22, 12, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    const makeEl = mockDom.makeEl;
+    const els = {
+        farmYardView: makeEl('section'),
+        roomView: makeEl('section'),
+        roomBg: makeEl('div'),
+        roomTitle: makeEl('h1'),
+        roomSubtitle: makeEl('span'),
+        roomHeaderExtra: makeEl('div'),
+        roomBody: makeEl('div')
+    };
+
+    // 1. Farm Shop Seeds tab renders x1/x5 buttons and owned pill
+    const shopUi = { activeRoom: FARM_CATALOG.ROOM_SCENES.farm_shop, shopTab: 'seeds' };
+    ArcadeFarmViews.renderRoomView({ farm, currentStars: 20, ui: shopUi, els, CAT: FARM_CATALOG, LOGIC: FarmLogic, hasOpenModal: () => false }, T0);
+    assert.strictEqual(els.roomTitle.textContent, 'Farm Shop');
+    assert.ok(els.roomBody.innerHTML.includes('data-buy-seed="wheat"'), 'Wheat seed buy buttons rendered');
+    assert.ok(els.roomBody.innerHTML.includes('data-buy-qty="5"'), 'x5 pack buy button rendered');
+    assert.strictEqual(els.roomBody.innerHTML.includes('data-claim-emergency-seeds'), false, 'emergency gift hidden when not softlocked');
+
+    // 2. Softlocked farm shows Neighbor Seed Gift banner in Farm Shop
+    farm.seeds = {};
+    farm.barn = {};
+    farm.coins = 2;
+    ArcadeFarmViews.renderRoomView({ farm, currentStars: 0, ui: shopUi, els, CAT: FARM_CATALOG, LOGIC: FarmLogic, hasOpenModal: () => false }, T0);
+    assert.ok(els.roomBody.innerHTML.includes('data-claim-emergency-seeds="1"'), 'emergency Neighbor Seed Gift banner shown when softlocked');
+
+    // 3. Farm Shop Animals tab locks unbuilt pens and allows buying when pen unlocked
+    farm.level = 5;
+    farm.coins = 500;
+    FarmLogic.buyAnimalPen(farm, 'chicken', 0, T0);
+    shopUi.shopTab = 'animals';
+    ArcadeFarmViews.renderRoomView({ farm, currentStars: 0, ui: shopUi, els, CAT: FARM_CATALOG, LOGIC: FarmLogic, hasOpenModal: () => false }, T0);
+    assert.ok(els.roomBody.innerHTML.includes('data-shop-buy-animal="chicken"'), 'unlocked Chicken Coop enables buying Hen in Farm Shop');
+    assert.strictEqual(els.roomBody.innerHTML.includes('data-shop-buy-animal="cow"'), false, 'unbuilt Cow Barn locks Dairy Cow purchase');
+
+    // 4. Storage Barn Seeds tab shows plant-only ledger with zero sell buttons
+    farm.seeds = { wheat: 4 };
+    const barnUi = { activeRoom: FARM_CATALOG.ROOM_SCENES.storage_barn, barnFilter: 'seed', barnSelectedId: null, barnSellQty: 1 };
+    ArcadeFarmViews.renderRoomView({ farm, currentStars: 0, ui: barnUi, els, CAT: FARM_CATALOG, LOGIC: FarmLogic, hasOpenModal: () => false }, T0);
+    assert.ok(els.roomBody.innerHTML.includes('data-plant-seed-from-barn="wheat"'), 'Storage Barn Seeds tab offers Plant in Farm Yard');
+    assert.strictEqual(els.roomBody.innerHTML.includes('data-sell-item'), false, 'Seeds in Storage Barn must not have sell buttons');
 });
 
 (async () => {

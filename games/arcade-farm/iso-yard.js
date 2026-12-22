@@ -136,14 +136,14 @@
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
                 originY = Math.max(tileH * 1.3, (h - gridHeight) * 0.52 + tileH * 0.65);
             } else {
-                // Living Ranch: center 3x6 plots prominently in the open central meadow
+                // Living Ranch (FARM-6): enlarged 3x6 central crop field framed by 11 perimeter landmarks
                 const maxTileWByWidth = (w * 0.56) / 4.5;
-                const maxTileWByHeight = (h * 0.56) / 2.2;
-                tileW = Math.max(70, Math.min(106, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+                const maxTileWByHeight = (h * 0.68) / 2.25;
+                tileW = Math.max(92, Math.min(148, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
                 tileH = Math.round(tileW * 0.5);
-                originX = w * 0.51 - ((COLS - ROWS) * tileW) / 4;
+                originX = w * 0.50 - ((COLS - ROWS) * tileW) / 4;
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
-                originY = Math.max(h * 0.46, (h - gridHeight) * 0.58 + tileH * 0.65);
+                originY = Math.max(tileH * 1.15, (h - gridHeight) * 0.34 + tileH * 0.55);
             }
         }
 
@@ -541,7 +541,7 @@
                 ctx.restore();
             }
 
-            // 2. 10 Homestead Landmarks (Storage Barn, Order Board, 4 Animal Pens, 4 Workshops)
+            // 2. 11 Homestead Landmarks (Storage Barn, Order Board, Farm Shop, 4 Animal Pens, 4 Workshops)
             for (let i = 0; i < yardLayout.landmarks.length; i++) {
                 const lm = yardLayout.landmarks[i];
                 const isHov = hoveredHit && hoveredHit.landmark && hoveredHit.landmark.id === lm.id;
@@ -551,8 +551,9 @@
                 if (lm.kind === 'barn') {
                     const spriteFile = (CAT.LANDMARK_SPRITES && CAT.LANDMARK_SPRITES.storage_barn) || 'building-storage-barn.png';
                     const img = getSprite(spriteFile);
-                    const totalItems = Object.values(latestFarm.barn || {}).reduce((s, n) => s + (Number(n) || 0), 0);
-                    drawBuildingLandmark(lm, img, 'Storage Barn', `${totalItems} items`, isHov, false);
+                    const barnItems = Object.values(latestFarm.barn || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+                    const seedItems = Object.values(latestFarm.seeds || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+                    drawBuildingLandmark(lm, img, 'Storage Barn', `${barnItems + seedItems} items`, isHov, false);
                 } else if (lm.kind === 'orders') {
                     const spriteFile = (CAT.LANDMARK_SPRITES && CAT.LANDMARK_SPRITES.order_board) || 'building-order-board.png';
                     const img = getSprite(spriteFile);
@@ -561,6 +562,12 @@
                     if (readyCount > 0) {
                         drawReadyBubble(lm.readyBubble, readyCount, 'icon-coin.png', false, isBubbleHov, now, rich);
                     }
+                } else if (lm.kind === 'shop') {
+                    const spriteFile = (CAT.LANDMARK_SPRITES && CAT.LANDMARK_SPRITES.farm_shop) || 'building-farm-shop.png';
+                    const img = getSprite(spriteFile);
+                    const totalSeeds = Object.values(latestFarm.seeds || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+                    const sub = totalSeeds === 0 ? 'Buy Seeds!' : 'Seeds & Animals';
+                    drawBuildingLandmark(lm, img, 'Farm Shop', sub, isHov, false);
                 } else if (lm.kind === 'animal') {
                     const spec = CAT.ANIMAL_MAP[lm.targetId];
                     const pen = latestFarm.animals && latestFarm.animals[lm.targetId];
@@ -571,7 +578,7 @@
                     } else {
                         const sprite = readyCount > 0 ? spec.readySprite : spec.idleSprite;
                         const img = getSprite(sprite);
-                        let sub = `${pen.count}/${spec.maxCount} · Idle`;
+                        let sub = pen.count === 0 ? 'Empty · Buy in Shop' : `${pen.count}/${spec.maxCount} · Idle`;
                         if (readyCount > 0) sub = `Ready ×${readyCount}`;
                         else if (pen.readyAt > nowMs) sub = VIEWS.formatDuration(pen.readyAt - nowMs);
                         drawBuildingLandmark(lm, img, spec.name, sub, isHov, false);
@@ -834,7 +841,7 @@
                         const readyPulse = (rich && isReady)
                             ? 1 + Math.sin(now * 0.0045 + swayPhases[cell.idx]) * 0.03
                             : 1;
-                        const size = isReady ? tileW * 0.62 : (isSeedStage ? tileW * 0.44 : tileW * 0.50);
+                        const size = isReady ? tileW * 0.68 : (isSeedStage ? tileW * 0.44 : tileW * 0.56);
                         const b = bounces[cell.idx];
                         const anchorY = pt.y + (isSeedStage ? size * 0.34 : size * 0.24);
 

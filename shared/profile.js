@@ -606,6 +606,7 @@
                 juice_press: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false }
             },
             barn: { wheat: 3 },
+            seeds: { wheat: 6 },
             orders: {
                 slots: [],
                 dailySpecialDate: today,
@@ -644,6 +645,10 @@
             if (k && qty > 0) out[String(k)] = qty;
         });
         return out;
+    }
+
+    function normalizeFarmSeeds(rawSeeds) {
+        return normalizeFarmBarn(rawSeeds);
     }
 
     function normalizeFarm(raw, parsedProfile) {
@@ -691,7 +696,7 @@
             const unlocked = Boolean(ra.unlocked);
             animals[k] = {
                 unlocked,
-                count: unlocked ? Math.max(1, Math.min(3, Math.floor(Number(ra.count) || 1))) : 0,
+                count: unlocked ? Math.max(0, Math.min(3, Math.floor(Number(ra.count) || 0))) : 0,
                 startedAt: Math.max(0, Number(ra.startedAt) || 0),
                 readyAt: Math.max(0, Number(ra.readyAt) || 0),
                 durationMs: Math.max(0, Number(ra.durationMs) || 0),
@@ -772,6 +777,7 @@
             animals,
             workshops,
             barn: normalizeFarmBarn(raw.barn),
+            seeds: raw.seeds === undefined ? { wheat: 6 } : normalizeFarmSeeds(raw.seeds),
             orders: {
                 slots: orderSlots,
                 dailySpecialDate: rawOrders.dailySpecialDate ? String(rawOrders.dailySpecialDate) : today,
@@ -2351,7 +2357,7 @@
             const unlocked = Boolean(la.unlocked || ra.unlocked);
             animals[k] = {
                 unlocked,
-                count: unlocked ? Math.max(1, Number(la.count) || 0, Number(ra.count) || 0) : 0,
+                count: unlocked ? Math.max(0, Number(la.count) || 0, Number(ra.count) || 0) : 0,
                 startedAt: Number(pa.startedAt) || 0,
                 readyAt: Number(pa.readyAt) || 0,
                 durationMs: Number(pa.durationMs) || 0,
@@ -2429,6 +2435,7 @@
             animals,
             workshops,
             barn: normalizeFarmBarn(pref.barn),
+            seeds: normalizeFarmSeeds(pref.seeds),
             orders: pref.orders ? JSON.parse(JSON.stringify(pref.orders)) : { slots: [], dailySpecialDate: getLocalDateKey(), dailySpecialDone: false },
             unlocks: {
                 crops: unionStrings(lf.unlocks && lf.unlocks.crops, rf.unlocks && rf.unlocks.crops),

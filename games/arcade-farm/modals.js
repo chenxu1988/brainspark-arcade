@@ -183,18 +183,36 @@
     }
 
     function renderSeedModal(ctx) {
-        const { farm, currentStars, ui, els, CAT } = ctx;
+        const { farm, ui, els, CAT } = ctx;
         const targetPlot = ui.seedTargetPlotIdx !== null ? farm.plots[ui.seedTargetPlotIdx] : null;
         const tier = targetPlot ? (CAT.SOIL_TIERS[targetPlot.soilTier] || CAT.SOIL_TIERS[0]) : CAT.SOIL_TIERS[0];
+        const ownedSeeds = (farm && farm.seeds && typeof farm.seeds === 'object') ? farm.seeds : {};
+        const ownedCrops = CAT.CROPS.filter((c) => (Number(ownedSeeds[c.id]) || 0) > 0);
+
         els.seedPopoverTitle.textContent = targetPlot
             ? `Plant on Plot #${ui.seedTargetPlotIdx + 1} (${tier.name})`
             : 'Choose Active Seed';
-        els.seedPopoverSubtitle.textContent = targetPlot
-            ? `Growth times reflect ${tier.name}. Click a crop to plant immediately.`
-            : 'Pick your active seed for the Seeds tool (key 2).';
+        els.seedPopoverSubtitle.textContent = ownedCrops.length > 0
+            ? (targetPlot
+                ? `Showing owned Seeds in your Storage Barn (${tier.name}). Click a seed to plant.`
+                : 'Pick an owned seed from your Storage Barn for the Seeds tool (key 2).')
+            : 'You have no Seeds in your Storage Barn right now.';
+
+        if (ownedCrops.length === 0) {
+            els.seedGrid.innerHTML = `
+                <div class="seed-picker-empty">
+                    <p><strong>Out of Seeds!</strong> Visit the <strong>Farm Shop</strong> to buy Seed packs (or claim a free Neighbor Seed Gift if you are out of Farm Coins).</p>
+                    <button type="button" class="btn-primary-farm" data-go-shop-from-seed="seeds">
+                        Go to Farm Shop →
+                    </button>
+                </div>
+            `;
+            return;
+        }
 
         const unlockedExotics = new Set((farm.unlocks && farm.unlocks.crops) || []);
-        els.seedGrid.innerHTML = CAT.CROPS.map((crop) => {
+        const cardsHtml = ownedCrops.map((crop) => {
+            const qty = Number(ownedSeeds[crop.id]) || 0;
             const lvOk = farm.level >= crop.unlockLv;
             const exoticUnlocked = !crop.exotic || unlockedExotics.has(crop.id);
             const soilOk = !crop.exotic || !targetPlot || tier.allowsExotic;
@@ -202,16 +220,14 @@
             const selected = ui.quickSeedId === crop.id;
 
             let lockNote = '';
-            let actionAttr = `data-pick-seed="${crop.id}"`;
             let disabled = false;
 
             if (!lvOk) {
                 lockNote = `Unlocks Lv ${crop.unlockLv}`;
                 disabled = true;
             } else if (crop.exotic && !exoticUnlocked) {
-                lockNote = `Unlock ${crop.starUnlock} ⭐`;
-                actionAttr = `data-unlock-exotic="${crop.id}"`;
-                disabled = currentStars < crop.starUnlock;
+                lockNote = 'Unlock Exotic in Farm Shop';
+                disabled = true;
             } else if (!soilOk) {
                 lockNote = 'Requires Gold Soil';
                 disabled = true;
@@ -223,18 +239,27 @@
 
             return `
                 <div class="seed-card-wrap">
-                    <button type="button" class="seed-card ${selected ? 'selected' : ''} ${disabled ? 'locked' : ''}" ${actionAttr} ${disabled ? 'disabled' : ''}>
+                    <button type="button" class="seed-card ${selected ? 'selected' : ''} ${disabled ? 'locked' : ''}" data-pick-seed="${crop.id}" ${disabled ? 'disabled' : ''}>
                         <img src="${assetUrl(crop.sprite)}" alt="${escapeHtml(crop.name)}">
-                        <span class="seed-name">${escapeHtml(crop.name)}</span>
+                        <span class="seed-name">${escapeHtml(crop.name)} <span class="seed-owned-qty">×${qty}</span></span>
                         ${tagHtml}
                         <span class="seed-meta">
-                            ${lockNote ? escapeHtml(lockNote) : `${formatDuration(adjMs)} · ${crop.seedCost} Farm Coins<br>Sells ${crop.baseSell} · +${crop.baseXp} XP`}
+                            ${lockNote ? escapeHtml(lockNote) : `${formatDuration(adjMs)} · Sells ${crop.baseSell} 🪙 · +${crop.baseXp} XP`}
                         </span>
                     </button>
                     <button type="button" class="info-fact-btn" data-fact-id="${crop.id}" aria-label="Science fact about ${escapeHtml(crop.name)}" title="California Science Fact">i</button>
                 </div>
             `;
         }).join('');
+
+        els.seedGrid.innerHTML = `
+            ${cardsHtml}
+            <div class="seed-picker-footer">
+                <button type="button" class="btn-secondary-farm" data-go-shop-from-seed="seeds">
+                    Buy More Seeds in Farm Shop →
+                </button>
+            </div>
+        `;
     }
 
     function renderActionPopover(ctx, nowMs) {
@@ -629,6 +654,13 @@
         els.seedGrid.addEventListener('click', (e) => {
             const ctx = getCtx();
             const { farm, currentStars, ui, CAT, LOGIC, sound } = ctx;
+            const shopBtn = e.target.closest('[data-go-shop-from-seed]');
+            if (shopBtn) {
+                ui.shopTab = shopBtn.dataset.goShopFromSeed === 'animals' ? 'animals' : 'seeds';
+                closeAllModals();
+                if (typeof openRoom === 'function') openRoom('farm_shop');
+                return;
+            }
             const factBtn = e.target.closest('[data-fact-id]');
             if (factBtn) {
                 e.stopPropagation();

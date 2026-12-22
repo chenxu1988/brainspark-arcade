@@ -39,6 +39,7 @@
 
     const ui = {
         activeRoom: null,
+        shopTab: 'seeds',
         barnFilter: 'all',
         barnSelectedId: null,
         barnSellQty: 1,
@@ -580,9 +581,9 @@
                     const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
                     if (FX && pt) {
                         FX.burst(pt.x, pt.y, 'plant');
-                        FX.floatText(pt.x, pt.y - 12, `-${res.costCoins} 🪙`, { color: '#fef08a' });
+                        FX.floatText(pt.x, pt.y - 12, '🌱 Planted!', { color: '#86efac' });
                     } else {
-                        spawnFloat(btnEl, `-${res.costCoins} Farm Coins`, 'coin');
+                        spawnFloat(btnEl, 'Planted!', 'xp');
                     }
                     if (isoYard) isoYard.bouncePlot(plotIdx);
                     renderAll();
@@ -815,11 +816,24 @@
         VIEWS.renderRoomView(getCtx(), nowMs || Date.now());
     }
 
-    // Room View Header & Body Delegated Events (all 4 archetypes)
+    // Room View Header & Body Delegated Events (all 5 archetypes)
     if (els.roomHeaderExtra) {
         els.roomHeaderExtra.addEventListener('click', (e) => {
             if (e.target.closest('[data-go-orders]')) {
                 roomRouter.openRoom('order_board');
+                return;
+            }
+            const goBarnBtn = e.target.closest('[data-go-barn]');
+            if (goBarnBtn) {
+                ui.barnFilter = goBarnBtn.dataset.goBarn || 'all';
+                roomRouter.openRoom('storage_barn');
+                return;
+            }
+            const shopTabBtn = e.target.closest('[data-shop-tab]');
+            if (shopTabBtn) {
+                ui.shopTab = shopTabBtn.dataset.shopTab === 'animals' ? 'animals' : 'seeds';
+                sound.playClick();
+                VIEWS.renderRoomView(getCtx(), Date.now());
                 return;
             }
             const filterBtn = e.target.closest('[data-filter]');
@@ -835,6 +849,95 @@
     if (els.roomBody) {
         els.roomBody.addEventListener('click', (e) => {
             const nowMs = Date.now();
+
+            // Cross-room navigation shortcuts (Farm Shop, Animal Pens, Barn -> Plant)
+            const goShopBtn = e.target.closest('[data-go-shop]');
+            if (goShopBtn) {
+                ui.shopTab = goShopBtn.dataset.goShop === 'animals' ? 'animals' : 'seeds';
+                roomRouter.openRoom('farm_shop');
+                return;
+            }
+            const goPenBtn = e.target.closest('[data-go-pen]');
+            if (goPenBtn) {
+                roomRouter.openRoom(`pen_${goPenBtn.dataset.goPen}`);
+                return;
+            }
+            const plantFromBarnBtn = e.target.closest('[data-plant-seed-from-barn]');
+            if (plantFromBarnBtn) {
+                ui.quickSeedId = plantFromBarnBtn.dataset.plantSeedFromBarn;
+                ui.activeHandTool = 'seeds';
+                roomRouter.closeRoom();
+                return;
+            }
+
+            // Farm Shop Room actions
+            const buySeedBtn = e.target.closest('[data-buy-seed]');
+            if (buySeedBtn) {
+                const cropId = buySeedBtn.dataset.buySeed;
+                const qty = Number(buySeedBtn.dataset.buyQty) || 1;
+                const res = LOGIC.buySeeds(farm, cropId, qty, nowMs, CAT);
+                if (res.ok) {
+                    const crop = CAT.CROP_MAP[cropId];
+                    if (!farm.seeds[ui.quickSeedId]) ui.quickSeedId = cropId;
+                    commitFarm();
+                    sound.playAction('coin');
+                    if (FX) {
+                        FX.burstAtElement(buySeedBtn, 'sparkle', { count: 10 });
+                        FX.floatAtElement(buySeedBtn, `+${qty} ${crop ? crop.name : ''} Seeds`, { color: '#86efac' });
+                    }
+                    showToast(`Bought ×${qty} ${crop ? crop.name : cropId} Seeds!`);
+                    renderAll();
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
+                }
+                return;
+            }
+            const shopUnlockExotic = e.target.closest('[data-shop-unlock-exotic]');
+            if (shopUnlockExotic) {
+                const cropId = shopUnlockExotic.dataset.shopUnlockExotic;
+                if (spendStarsAndCommit(() => LOGIC.unlockExoticCrop(farm, cropId, currentStars, nowMs, CAT))) {
+                    sound.playAction('farm_levelup');
+                    showToast(`Unlocked ${CAT.CROP_MAP[cropId].name} Seeds!`);
+                    if (FX) FX.burstAtElement(shopUnlockExotic, 'confetti', { count: 22 });
+                    renderAll();
+                }
+                return;
+            }
+            if (e.target.closest('[data-claim-emergency-seeds]')) {
+                const res = LOGIC.claimEmergencySeeds(farm, nowMs, CAT);
+                if (res.ok) {
+                    ui.quickSeedId = res.cropId;
+                    commitFarm();
+                    sound.playAction('farm_levelup');
+                    showToast(`Sunny Rosa gifted +${res.qty} Wheat Seeds!`);
+                    renderAll();
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
+                }
+                return;
+            }
+            const shopBuyAnimal = e.target.closest('[data-shop-buy-animal]');
+            if (shopBuyAnimal) {
+                const penId = shopBuyAnimal.dataset.shopBuyAnimal;
+                const spec = CAT.ANIMAL_MAP[penId];
+                const res = LOGIC.buyAnimal(farm, penId, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_animal');
+                    if (FX) {
+                        FX.burstAtElement(shopBuyAnimal, 'confetti', { count: 18 });
+                        FX.floatAtElement(shopBuyAnimal, `+1 ${spec.animalName}!`, { color: '#fef08a' });
+                    }
+                    showToast(`Bought a ${spec.animalName} for ${spec.name}!`);
+                    renderAll();
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
+                }
+                return;
+            }
 
             // Animal Pen Room actions
             const buyPenBtn = e.target.closest('[data-buy-pen]');

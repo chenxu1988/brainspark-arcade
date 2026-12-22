@@ -274,8 +274,8 @@ html, body.farm-page {
     position: absolute;
     inset: 0;
     background-image: url('../../assets/farm/bg-valley.jpg');
-    background-size: cover;
-    background-position: center 82%;
+    background-size: 112% auto;
+    background-position: center 100%;
     z-index: 0;
 }
 
@@ -3371,5 +3371,194 @@ html[data-graphics="performance"] .workshop-queue-item.active {
         animation: none;
         outline: 3px solid #ea580c;
         outline-offset: 1px;
+    }
+}
+
+/* ---- FARM-6 Farm Shop Room View & Owned Seed Picker ---- */
+.shop-stage-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+    min-height: 0;
+}
+
+.shop-emergency-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+    border: 2px solid #16a34a;
+    color: #14532d;
+    font-size: 0.86rem;
+    box-shadow: 0 4px 12px rgba(20, 83, 45, 0.14);
+}
+
+.shop-seeds-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    overflow-y: auto;
+    padding-right: 4px;
+    min-height: 0;
+}
+
+.shop-animals-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    overflow-y: auto;
+    padding-right: 4px;
+    min-height: 0;
+}
+
+.shop-item-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+}
+
+.shop-item-card.is-locked {
+    opacity: 0.8;
+}
+
+.shop-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.shop-card-img {
+    width: 52px;
+    height: 52px;
+    object-fit: contain;
+    flex-shrink: 0;
+    padding: 4px;
+    border-radius: 10px;
+    background: #fffdf7;
+    border: 1.5px solid #e2c89c;
+}
+
+.shop-card-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.shop-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.shop-card-info h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    color: var(--farm-wood-dark);
+}
+
+.shop-card-sub {
+    font-size: 0.8rem;
+    color: #6b3e17;
+}
+
+.shop-card-meta {
+    font-size: 0.74rem;
+    color: #7c5228;
+    line-height: 1.3;
+}
+
+.shop-owned-pill {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f3e4c6;
+    border: 1px solid #d4b483;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #6b3e17;
+}
+
+.shop-owned-pill.has-stock {
+    background: #dcfce7;
+    border-color: #4ade80;
+    color: #166534;
+}
+
+.shop-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.shop-buy-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.shop-buy-row button {
+    flex: 1;
+    min-width: 96px;
+    font-size: 0.78rem;
+    padding: 6px 8px;
+}
+
+.shop-lock-note {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #92400e;
+}
+
+.seed-owned-qty {
+    display: inline-block;
+    margin-left: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.seed-picker-empty {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 24px 16px;
+    text-align: center;
+    border-radius: 12px;
+    background: #fffaf0;
+    border: 2px dashed #d4b483;
+    color: var(--farm-wood-dark);
+}
+
+.seed-picker-footer {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+    padding-top: 6px;
+}
+
+@media (max-width: 960px) {
+    .shop-seeds-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .shop-animals-grid {
+        grid-template-columns: 1fr;
     }
 }

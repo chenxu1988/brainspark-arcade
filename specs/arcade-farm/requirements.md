@@ -100,3 +100,24 @@ Deliver **Arcade Farm**, a persistent, 100% quiz-free QQ Farm / Happy Farm-inspi
   - Render `untilled` soil, fresh furrowed `tilled` soil, and dried `stubble` procedurally on the isometric canvas so every plot state is readable at a glance.
   - Clicking a plot with no tool or the wrong **Hand Tool** displays a short hint and pulses the matching **Hand Tool** in the **Tool Dock**.
   - Clicking an already-watered growing plot (or clicking any growing plot while no **Hand Tool** is active / in Inspect mode) opens the plot Action Popover for **Fertilizer**, **Star Instant-Finish**, and the Science Note.
+
+---
+
+## Follow-Up Requirements — Farm Shop, Pre-Bought Inventory & Enlarged Field (`FARM-6` / `FEN-143`, ADR `0012`)
+
+- **REQ-15 (Farm Shop Landmark & Room View):**
+  - Add **Farm Shop** as an 11th **Farm Yard** landmark placed in the open bottom-right perimeter gap (between **Golden Duck Pond** and **Juice & Jam Press**).
+  - Clicking **Farm Shop** opens a full-stage illustrated **Room View** (`farm_shop`) matching the warm wood-and-parchment ranch anatomy with `Seeds` (`×1` and `×5` pack purchases) and `Animals` tabs plus a `← Back to Farm Yard` button.
+  - Provide 1-click contextual jump links into **Farm Shop** from an empty **Hand Tools** Seed Picker (`Seeds` tab) and from an empty unlocked **Animal Pen** (`Animals` tab).
+- **REQ-16 (Pre-Bought Seeds, Unified Storage Barn & Softlock Guard):**
+  - Require players to purchase **Seeds** in **Farm Shop** before planting; `plantCrop()` consumes `1` owned seed from inventory instead of deducting **Farm Coins** on the fly.
+  - Keep all farm inventory unified inside **Storage Barn** under category tabs (`All`, `Seeds`, `Crops`, `Animal Goods`, `Feed`, `Crafted`) with no separate backpack. Bought **Seeds** are plant-only (non-sellable in **Storage Barn**) so students cannot accidentally sell seeds at a loss.
+  - Surface owned **Seeds** and live counts directly in the bottom **Hand Tools** `Seeds (2)` picker so planting stays 1-tap fast without opening **Storage Barn**.
+  - Start new farms with `6` free Wheat **Seeds**. If a player ever reaches `0` owned seeds, `0` planted crops, `0` sellable goods, and fewer **Farm Coins** than the cheapest seed, display a free **Neighbor Seed Gift (`+3` Wheat Seeds)** claim button in **Farm Shop** alongside a reminder that learning games earn **Farm Coins**.
+- **REQ-17 (Empty Animal Pens & Livestock Purchasing):**
+  - Keep existing **Animal Pen** unlock costs; unlocking an **Animal Pen** constructs an empty habitat (`count: 0`) rather than bundling a free starter animal.
+  - Players purchase their 1st and additional animals (up to pen max capacity) in the **Farm Shop** `Animals` tab; each animal species stays locked in **Farm Shop** until its matching **Animal Pen** is unlocked (no homeless livestock).
+  - Preserve existing saved profiles that already have `count >= 1` animals in unlocked pens without removing their livestock.
+- **REQ-18 (Enlarged Fixed Single-Screen Main Field):**
+  - Keep the **Farm Yard** fixed and single-screen (`1280×720` zero-scroll, no pan/zoom camera) with all 11 perimeter landmarks visible.
+  - Reclaim vertical and horizontal meadow space by raising the backdrop hill horizon (`~43%` → `~28%`), tightening outer landmark footprints (`~10–15%` trimmer), and uncapping isometric plot `tileW` (`~115–160px`, responsive to viewport) so plots and illustrated plant sprites scale `~45–60%` larger.

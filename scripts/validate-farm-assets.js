@@ -113,9 +113,10 @@ const MANIFEST = [
     { file: 'icon-crow.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'fx-water-drop.png', type: 'png', width: 128, height: 128, category: 'ui' },
 
-    // 2 Living Ranch Exterior Landmark Sprites (192x192 PNG, ADR 0008 / FEN-120)
+    // 3 Living Ranch Exterior Landmark Sprites (192x192 PNG, ADR 0008 / ADR 0012)
     { file: 'building-storage-barn.png', type: 'png', width: 192, height: 192, category: 'building' },
     { file: 'building-order-board.png', type: 'png', width: 192, height: 192, category: 'building' },
+    { file: 'building-farm-shop.png', type: 'png', width: 192, height: 192, category: 'building' },
 
     // 6 Compressed Backdrops (1280x720 JPG)
     { file: 'bg-valley.jpg', type: 'jpg', width: 1280, height: 720, category: 'backdrop' },
@@ -135,7 +136,8 @@ const MANIFEST = [
     { file: 'room-ws-bakery.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
     { file: 'room-ws-juice-press.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
     { file: 'room-storage-barn.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
-    { file: 'room-order-board.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' }
+    { file: 'room-order-board.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' },
+    { file: 'room-farm-shop.jpg', type: 'jpg', width: 1280, height: 610, category: 'room' }
 ];
 
 function paethPredictor(a, b, c) {

@@ -83,6 +83,7 @@
                 juice_press: createEmptyWorkshop()
             },
             barn: { [cat.CONSTANTS.STARTER_SEED_CROP]: cat.CONSTANTS.STARTER_SEED_QTY },
+            seeds: { [cat.CONSTANTS.STARTER_SEED_CROP]: cat.CONSTANTS.STARTER_OWNED_SEEDS_QTY || 6 },
             orders: {
                 slots: [],
                 dailySpecialDate: today,
@@ -123,6 +124,72 @@
         } else {
             farm.barn[itemId] = next;
         }
+    }
+
+    function addSeedItem(farm, cropId, qty) {
+        const amount = Math.floor(Number(qty) || 0);
+        if (!cropId || amount === 0) return;
+        if (!farm.seeds || typeof farm.seeds !== 'object') farm.seeds = {};
+        const next = (Number(farm.seeds[cropId]) || 0) + amount;
+        if (next <= 0) {
+            delete farm.seeds[cropId];
+        } else {
+            farm.seeds[cropId] = next;
+        }
+    }
+
+    function buySeeds(farm, cropId, qty = 1, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const amount = Math.floor(Number(qty) || 0);
+        if (amount <= 0) return { ok: false, reason: 'Invalid seed quantity' };
+        const crop = cat.CROP_MAP[cropId];
+        if (!crop) return { ok: false, reason: 'Unknown crop' };
+        if ((Number(farm.level) || 1) < crop.unlockLv) {
+            return { ok: false, reason: `Unlocks at Farm Lv ${crop.unlockLv}` };
+        }
+        if (crop.exotic) {
+            const unlockedCrops = (farm.unlocks && Array.isArray(farm.unlocks.crops)) ? farm.unlocks.crops : [];
+            if (!unlockedCrops.includes(cropId)) return { ok: false, reason: 'Unlock exotic crop first' };
+        }
+        const totalCost = crop.seedCost * amount;
+        if ((Number(farm.coins) || 0) < totalCost) {
+            return { ok: false, reason: 'Not enough Farm Coins', costCoins: totalCost };
+        }
+        farm.coins -= totalCost;
+        addSeedItem(farm, crop.id, amount);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return {
+            ok: true,
+            cropId: crop.id,
+            qty: amount,
+            costCoins: totalCost,
+            ownedQty: (farm.seeds && Number(farm.seeds[crop.id])) || 0
+        };
+    }
+
+    function canClaimEmergencySeeds(farm, catalog = null) {
+        const cat = getCatalog(catalog);
+        if (!farm || typeof farm !== 'object') return false;
+        const totalSeeds = Object.values(farm.seeds || {}).reduce((s, n) => s + Math.max(0, Number(n) || 0), 0);
+        if (totalSeeds > 0) return false;
+        const hasPlanted = Array.isArray(farm.plots) && farm.plots.some((p) => p && p.cropId);
+        if (hasPlanted) return false;
+        const hasSellable = Object.entries(farm.barn || {}).some(([id, qty]) => Number(qty) > 0 && Boolean(cat.ITEM_MAP && cat.ITEM_MAP[id]));
+        if (hasSellable) return false;
+        const cheapest = cat.CROPS.reduce((min, c) => Math.min(min, Number(c.seedCost) || Infinity), Infinity);
+        return (Number(farm.coins) || 0) < cheapest;
+    }
+
+    function claimEmergencySeeds(farm, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        if (!canClaimEmergencySeeds(farm, cat)) {
+            return { ok: false, reason: 'Neighbor Seed Gift is only available when you have no seeds, crops, goods, or coins for seeds.' };
+        }
+        const cropId = cat.CONSTANTS.EMERGENCY_SEED_CROP || 'wheat';
+        const qty = cat.CONSTANTS.EMERGENCY_SEED_QTY || 3;
+        addSeedItem(farm, cropId, qty);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, cropId, qty, ownedQty: (farm.seeds && Number(farm.seeds[cropId])) || 0 };
     }
 
     function getLevelForXp(xp, catalog = null) {
@@ -288,12 +355,13 @@
             if (!tier.allowsExotic) return { ok: false, reason: 'Exotic crops require Gold Soil' };
         }
 
-        if ((Number(farm.coins) || 0) < crop.seedCost) {
-            return { ok: false, reason: 'Not enough Farm Coins' };
+        const ownedSeeds = (farm.seeds && Number(farm.seeds[crop.id])) || 0;
+        if (ownedSeeds < 1) {
+            return { ok: false, needsShop: true, reason: 'Buy seeds in the Farm Shop first!' };
         }
 
         const durationMs = Math.max(1000, Math.round(crop.growthMs * tier.timeMult));
-        farm.coins -= crop.seedCost;
+        addSeedItem(farm, crop.id, -1);
         plot.cropId = crop.id;
         plot.startedAt = nowMs;
         plot.durationMs = durationMs;
@@ -303,7 +371,13 @@
         plot.harvestsLeft = crop.harvests;
         farm.updatedAt = new Date(nowMs).toISOString();
 
-        return { ok: true, durationMs, costCoins: crop.seedCost };
+        return {
+            ok: true,
+            durationMs,
+            costCoins: 0,
+            seedConsumed: 1,
+            remainingSeeds: (farm.seeds && Number(farm.seeds[crop.id])) || 0
+        };
     }
 
     function waterPlot(farm, plotIdx, nowMs = Date.now(), catalog = null) {
@@ -501,7 +575,7 @@
                 return { ok: false, reason: 'Not enough Stars', starCost: spec.starCost };
             }
             pen.unlocked = true;
-            pen.count = 1;
+            pen.count = 0;
             farm.updatedAt = new Date(nowMs).toISOString();
             return { ok: true, starCost: spec.starCost, coinCost: 0 };
         }
@@ -510,7 +584,7 @@
         }
         farm.coins -= spec.coinCost;
         pen.unlocked = true;
-        pen.count = 1;
+        pen.count = 0;
         farm.updatedAt = new Date(nowMs).toISOString();
         return { ok: true, starCost: 0, coinCost: spec.coinCost };
     }
@@ -535,7 +609,8 @@
         tickFarm(farm, nowMs, cat);
         const spec = cat.ANIMAL_MAP[penId];
         const pen = farm && farm.animals ? farm.animals[penId] : null;
-        if (!spec || !pen || !pen.unlocked || pen.count <= 0) return { ok: false, reason: 'Pen not built' };
+        if (!spec || !pen || !pen.unlocked) return { ok: false, reason: 'Pen not built' };
+        if (pen.count <= 0) return { ok: false, needsShop: true, reason: 'Buy an animal in the Farm Shop first!' };
         if (pen.readyAt > nowMs) return { ok: false, reason: 'Animals are already producing' };
         const needed = Math.max(1, Number(pen.count) || 1);
         const have = (farm.barn && Number(farm.barn[spec.feedId])) || 0;
@@ -1381,6 +1456,10 @@
         createEmptyWorkshop,
         createInitialFarm,
         addBarnItem,
+        addSeedItem,
+        buySeeds,
+        canClaimEmergencySeeds,
+        claimEmergencySeeds,
         getLevelForXp,
         addFarmXp,
         tickFarm,
@@ -1395,6 +1474,7 @@
         upgradePlotSoil,
         unlockExoticCrop,
         buyAnimalPen,
+        buyAnimal: buyExtraAnimal,
         buyExtraAnimal,
         feedAnimalPen,
         fertilizeAnimalPen,

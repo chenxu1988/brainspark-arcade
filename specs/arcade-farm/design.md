@@ -198,4 +198,29 @@ Agreed design for upgrading **Room Views** (`games/arcade-farm/views.js`, `games
    - Provide a `- [ qty ] +` stepper paired with `Sell N (+X 🪙)` showing exact **Farm Coins** payout.
    - When an active **Order Board** slot needs `K` of the selected item and the player holds `qty > K`, offer a safe `Sell Spare (qty - K)` quick button; style `Sell All` as muted/amber with a `Needed for Order` warning instead of a bright green primary CTA.
    - Trigger instant non-blocking `+N 🪙` floating feedback and coin SFX on sell (no blocking confirmation modals).
+
+---
+
+## Follow-Up Design — Farm Shop, Pre-Bought Inventory & Enlarged Field (`FARM-6` / `FEN-143`, ADR `0012`)
+
+- **Data Model & Migration (`shared/profile.js`, `db/farm-catalog.js`, `games/arcade-farm/logic.js`):**
+  - Add `seeds: { wheat: 6 }` (map of `cropId -> qty`, pruned when `<= 0`) to `profile.farm` (or dedicated seed inventory normalized cleanly in `shared/profile.js` and exposed under the `Seeds` category in **Storage Barn**).
+  - Starter grant initializes `seeds: { wheat: 6 }` for new farms; hybrid `mergeProfiles()` resolves `seeds` under the newer `farm.updatedAt` state alongside `coins` and `barn`.
+  - Add pure `buySeeds(farm, cropId, qty, nowMs, catalog)`, `canClaimEmergencySeeds(farm, catalog)`, and `claimEmergencySeeds(farm, nowMs, catalog)` in `games/arcade-farm/logic.js`.
+  - Update `plantCrop()` to consume `1` seed from `farm.seeds[cropId]` instead of deducting `crop.seedCost` on-the-fly; return `{ ok: false, needsShop: true, reason: 'Buy seeds in the Farm Shop first!' }` when out of stock.
+  - Update `unlockAnimalPen()` to keep existing unlock costs and initialize `pen.count = 0` (empty pen); update `addAnimalToPen()` (or `buyAnimal()`) to allow purchasing animal #1 through `spec.maxCount` once `pen.unlocked === true`. Existing saved profiles with `pen.count >= 1` are preserved untouched during normalization.
+- **Farm Shop Landmark & Room View (`db/farm-catalog.js`, `games/arcade-farm/room-router.js`, `views.js`, `modals.js`, `game.js`, `style.css`):**
+  - Register `farm_shop` in `FARM_CATALOG.ROOM_SCENES` and add the 11th landmark (`id: 'farm_shop'`, `kind: 'shop'`, `targetId: 'farm_shop'`) in `room-router.js` positioned in the bottom-right perimeter gap (between **Golden Duck Pond** and **Juice & Jam Press**).
+  - Render `farm_shop` **Room View** with warm wood-and-parchment framing, `Seeds` tab (`×1` and `×5` buy buttons, exotic Star unlock button where applicable, and conditional free **Neighbor Seed Gift** banner when softlocked), and `Animals` tab (showing species locked until matching **Animal Pen** is unlocked, plus current `count / maxCount`).
+  - Add 1-click contextual jump buttons (`Go to Farm Shop`) in the Seed Picker when no owned seeds are available and inside an empty unlocked **Animal Pen** **Room View**.
+- **Unified Storage Barn & Hand Tool Seed Picker (`games/arcade-farm/views.js`, `modals.js`):**
+  - Add a `Seeds` category filter tab in **Storage Barn** (`All`, `Seeds`, `Crops`, `Animal Goods`, `Feed`, `Crafted`) displaying owned `farm.seeds` tiles with `×N` badges and a plant-only info ledger (no sell buttons on seeds; includes `Plant in Farm Yard` / `Buy More in Farm Shop` shortcuts).
+  - Update the **Hand Tools** `Seeds (2)` dock label and Seed Picker modal to show owned seed quantities from `farm.seeds` and filter/highlight owned seeds first.
+- **Enlarged Single-Screen Field Layout (`games/arcade-farm/iso-yard.js`, `room-router.js`, `style.css`):**
+  - Adjust backdrop framing (`iso-yard.js` / `.ranch-backdrop`) so the hill horizon rises from `~43%` to `~28%` of stage height.
+  - Tighten the 11 perimeter landmark footprints (`~10–15%` trimmer `nw`/`nh`) and hug the left, right, and bottom edges cleanly around the open central meadow.
+  - Uncap `tileW` in `iso-yard.js` `computeLayout()` from `70–106px` to `~115–160px` (viewport-clamped so the 3×6 diamond never overlaps perimeter nameplates) and scale crop sprites proportionally so plant artwork stands out `~45–60%` larger.
+- **Assets & Verification (`assets/farm/`, `scripts/validate-farm-assets.js`, `scripts/test-farm.js`):**
+  - Add illustrated **Farm Shop** exterior sprite (`assets/farm/building-farm-shop.png`, `<= 150 KB`) and interior **Room View** backdrop (`assets/farm/room-farm-shop.jpg`, `<= 400 KB`), registered in `scripts/validate-farm-assets.js`.
+  - Add unit tests in `scripts/test-farm.js` covering `buySeeds`, `plantCrop` seed consumption & out-of-stock rejection, softlock emergency gift, empty `unlockAnimalPen` + `buyAnimal` gating, legacy save preservation, and 11-landmark `computeYardLayout` / `hitTestYard` parity.
 5. **Filter Tabs with Live Counts & Progression Hints:** Display live item counts on **Storage Barn** category tabs (`All (N)`, `Crops (N)`, `Animals (N)`, `Crafted (N)`, `Feed (N)`), visually dim `0`-count tabs, and display a concise unlock hint when clicking an empty category (e.g., `"Unlock Chicken Coop at Farm Lv 2 to store animal goods"`).

@@ -149,8 +149,16 @@ A full-stage illustrated interior scene opened by clicking a landmark in the **F
 _Avoid_: Building modal, workbench drawer, popup tab
 
 **Storage Barn**:
-The **Arcade Farm** inventory landmark where harvested crops, animal products, feed, and crafted goods are stored and sold for **Farm Coins**, distinct from **Animal Pens**.
-_Avoid_: Inventory tab, animal barn, warehouse
+The single **Arcade Farm** inventory landmark where bought **Seeds**, harvested crops, animal products, feed, and crafted goods are stored by category, and where harvested or crafted goods are sold for **Farm Coins**, distinct from **Animal Pens**.
+_Avoid_: Inventory tab, backpack, seed pouch, animal barn, warehouse
+
+**Seeds**:
+Pre-bought plantable packets purchased in the **Farm Shop**, stored in the **Storage Barn** (plant-only, non-sellable), and consumed when planting on tilled **Farm Yard** plots via the **Hand Tools** seed picker.
+_Avoid_: Seed stock, seed bag, instant seed
+
+**Farm Shop**:
+The **Arcade Farm** commerce landmark and **Room View** where players spend **Farm Coins** (and **Stars** for exotic unlocks) to purchase **Seeds** and livestock before planting crops or raising animals in unlocked **Animal Pens**.
+_Avoid_: Seed store, animal store, market popup, upgrade shop
 
 **Farm Tools**:
 Permanent **Stars**-unlocked automation upgrades in **Arcade Farm** (Irrigation Sprinkler for Water All, Harvest Helper for Harvest All, and Ranch Bell for exterior one-tap collection) that reward learning-game progression after a hands-on early game.

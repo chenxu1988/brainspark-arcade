@@ -10,6 +10,9 @@
         STARTER_PLOTS: 3,
         STARTER_SEED_CROP: 'wheat',
         STARTER_SEED_QTY: 3,
+        STARTER_OWNED_SEEDS_QTY: 6,
+        EMERGENCY_SEED_CROP: 'wheat',
+        EMERGENCY_SEED_QTY: 3,
         RETROACTIVE_COINS_PER_RUN: 10,
         RETROACTIVE_COINS_MAX: 200,
         DAILY_COIN_FULL_RUN_CAP: 8,
@@ -540,7 +543,8 @@
 
     const LANDMARK_SPRITES = Object.freeze({
         storage_barn: 'building-storage-barn.png',
-        order_board: 'building-order-board.png'
+        order_board: 'building-order-board.png',
+        farm_shop: 'building-farm-shop.png'
     });
 
     const ROOM_SCENES = Object.freeze({
@@ -553,7 +557,8 @@
         ws_bakery: Object.freeze({ id: 'ws_bakery', archetype: 'workshop', targetId: 'bakery', title: 'Bakery', bg: 'room-ws-bakery.jpg' }),
         ws_juice_press: Object.freeze({ id: 'ws_juice_press', archetype: 'workshop', targetId: 'juice_press', title: 'Juice & Jam Press', bg: 'room-ws-juice-press.jpg' }),
         storage_barn: Object.freeze({ id: 'storage_barn', archetype: 'barn', targetId: 'storage_barn', title: 'Storage Barn', bg: 'room-storage-barn.jpg' }),
-        order_board: Object.freeze({ id: 'order_board', archetype: 'orders', targetId: 'order_board', title: 'Order Board', bg: 'room-order-board.jpg' })
+        order_board: Object.freeze({ id: 'order_board', archetype: 'orders', targetId: 'order_board', title: 'Order Board', bg: 'room-order-board.jpg' }),
+        farm_shop: Object.freeze({ id: 'farm_shop', archetype: 'shop', targetId: 'farm_shop', title: 'Farm Shop', bg: 'room-farm-shop.jpg' })
     });
 
     // Indexed lookup maps for O(1) access
