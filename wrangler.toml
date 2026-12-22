@@ -22,9 +22,9 @@ AI_MODEL = "gemini-2.5-flash"
 [[d1_databases]]
 binding = "DB"
 database_name = "brainspark-arcade-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "f03805ea-a1b6-4035-b157-1169fbe82db8"
 migrations_dir = "migrations"
 
 [[kv_namespaces]]
 binding = "KV"
-id = "00000000000000000000000000000000"
+id = "fa006096ee3a41e8b06dbdc29c94f119"

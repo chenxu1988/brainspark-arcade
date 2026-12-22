@@ -3,7 +3,10 @@ Chiptune interlude pack/
 
 # Local configuration & workspace caches
 .gemini/
+.wrangler/
 .env
+.env.*
+.dev.vars
 
 # System junk files
 .DS_Store

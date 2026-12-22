@@ -1,4 +1,7 @@
 # Exclude non-public files and paid private banks from Cloudflare Pages static asset deployment
+.env
+.env.*
+.dev.vars
 private-banks
 workers
 migrations

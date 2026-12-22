@@ -8,7 +8,7 @@ crons = ["0 14 * * 1"]
 
 [vars]
 EMAIL_FROM = "BrainSpark Arcade <noreply@brainspark.example>"
-APP_ORIGIN = "https://brainspark.example"
+APP_ORIGIN = "https://brainspark-arcade.pages.dev"
 
 # Share the same D1 and KV bindings as the Cloudflare Pages project.
 # Secrets (set via `wrangler secret put <NAME>`):
@@ -18,8 +18,8 @@ APP_ORIGIN = "https://brainspark.example"
 [[d1_databases]]
 binding = "DB"
 database_name = "brainspark-arcade-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "f03805ea-a1b6-4035-b157-1169fbe82db8"
 
 [[kv_namespaces]]
 binding = "KV"
-id = "00000000000000000000000000000000"
+id = "fa006096ee3a41e8b06dbdc29c94f119"
