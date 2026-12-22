@@ -33,13 +33,21 @@
                     credentials: 'same-origin',
                     headers
                 });
-                if (!res.ok) return null;
+                if (!res.ok) {
+                    if (global.ArcadeDiagnostics && typeof global.ArcadeDiagnostics.logEvent === 'function') {
+                        global.ArcadeDiagnostics.logEvent('sync', 'cloud_pull_http_error', { status: res.status });
+                    }
+                    return null;
+                }
                 const data = await res.json();
                 if (Array.isArray(data && data.entitlements)) {
                     cachedEntitlements.set(profileId, data.entitlements);
                 }
                 return (data && data.snapshot && typeof data.snapshot === 'object') ? data.snapshot : null;
             } catch {
+                if (global.ArcadeDiagnostics && typeof global.ArcadeDiagnostics.logEvent === 'function') {
+                    global.ArcadeDiagnostics.logEvent('sync', 'cloud_pull_network_error', {});
+                }
                 return null;
             }
         },
@@ -59,13 +67,21 @@
                     headers,
                     body: JSON.stringify({ snapshot })
                 });
-                if (!res.ok) return { ok: false, status: res.status };
+                if (!res.ok) {
+                    if (global.ArcadeDiagnostics && typeof global.ArcadeDiagnostics.logEvent === 'function') {
+                        global.ArcadeDiagnostics.logEvent('sync', 'cloud_push_http_error', { status: res.status });
+                    }
+                    return { ok: false, status: res.status };
+                }
                 const data = await res.json().catch(() => ({}));
                 if (Array.isArray(data && data.entitlements)) {
                     cachedEntitlements.set(profileId, data.entitlements);
                 }
                 return { ok: true, updatedAt: data.updatedAt || null };
             } catch {
+                if (global.ArcadeDiagnostics && typeof global.ArcadeDiagnostics.logEvent === 'function') {
+                    global.ArcadeDiagnostics.logEvent('sync', 'cloud_push_network_error', {});
+                }
                 return { ok: false, offline: true };
             }
         },
@@ -98,6 +114,9 @@
             headers
         });
         if (!res.ok) {
+            if (global.ArcadeDiagnostics && typeof global.ArcadeDiagnostics.logEvent === 'function') {
+                global.ArcadeDiagnostics.logEvent('sync', 'remote_bank_http_error', { bankName, status: res.status });
+            }
             throw new Error(`Failed to load remote bank "${bankName}" (${res.status})`);
         }
         const payload = await res.json();

@@ -852,6 +852,7 @@
     <footer class="hub-footer">
         <span>100% Free Core Games · Ad-Free · Zero Trackers · Zero Student PII</span>
         <span style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="open-bug-report-btn" class="footer-link-btn">🐛 Report Bug</button>
             <button type="button" id="open-credits-btn" class="footer-link-btn">📚 Credits &amp; OER Sources</button>
             <a id="footer-parent-portal-link" href="parent.html" style="display:none;">🛡️ Parent / Teacher Portal</a>
             <a href="privacy.html">🔒 Privacy Notice</a>
@@ -1172,6 +1173,7 @@
         </div>
     </div>
 
+    <script src="shared/diagnostics.js"></script>
     <script src="shared/profile.js"></script>
     <script src="shared/cloud-adapter.js"></script>
     <script src="shared/skills.js"></script>
@@ -1181,6 +1183,16 @@
     <script src="shared/fx.js"></script>
     <script src="assets/voice/manifest.js"></script>
     <script>
+        (function () {
+            const bugBtn = document.getElementById('open-bug-report-btn');
+            if (bugBtn) {
+                bugBtn.addEventListener('click', () => {
+                    if (window.ArcadeDiagnostics && typeof window.ArcadeDiagnostics.openBugModal === 'function') {
+                        window.ArcadeDiagnostics.openBugModal({ gameId: 'hub' });
+                    }
+                });
+            }
+        })();
         function renderRankProgress(rank, { labelEl, xpEl, barEl, fillEl, xpText }) {
             if (labelEl) labelEl.textContent = `${rank.icon} ${rank.name}`;
             if (xpEl) xpEl.textContent = xpText;
