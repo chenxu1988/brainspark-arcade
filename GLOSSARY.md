@@ -167,3 +167,27 @@ _Avoid_: Quality toggle, animation flag, potato mode, low-power mode
 **Visual Effects Layer**:
 The shared, non-gameplay presentation system that renders celebratory bursts, floating reward callouts, reward flights to counters, element reactions, and optional ambient motion across arcade games without altering rules or scoring.
 _Avoid_: Particle library, juice script, animation helper
+
+**Zone**:
+A themed multi-act speed-runner course in **Spark Dash** mapped to a curriculum subject or Mixed Track, with its own visual palette and parallax environment.
+_Avoid_: World, biome, level pack, stage theme
+
+**Focus Cruise**:
+The automatic speed deceleration approaching a fork in **Spark Dash** so players can read the prompt and choose an answer tier before reaching the decision gate.
+_Avoid_: Slow-mo, quiz pause, crawl mode, reading stop
+
+**Mach-Boost**:
+A high-speed burst and reward multiplier triggered by committing to the correct answer tier at a fork in **Spark Dash**.
+_Avoid_: Turbo mode, nitro, speed streak, super boost
+
+**Homing Dash**:
+An instant snap-to-tier movement triggered by pressing a number shortcut (`1–4`) or clicking an answer tier during a fork in **Spark Dash**, preserving keyboard and mouse parity with manual jumping.
+_Avoid_: Teleport, auto-jump, quick select, lane snap
+
+**Clankbot**:
+A mechanical track hazard deployed by **Dr. Static** between forks in **Spark Dash** that can be defeated with a spin-attack or scatters rings on collision without interrupting a question.
+_Avoid_: Badnik, enemy robot, minion, spike bot
+
+**Armory Blast Door**:
+An in-world answer gate along the arena wall in **Math Tanks** that opens after clearing a combat wave so the player drives through the matching answer to fortify the Star Base, claim a wave power-up, and advance without modal popups or stray-bullet false misses.
+_Avoid_: Quiz door, answer portal, bonus gate, shield pad
