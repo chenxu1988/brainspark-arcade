@@ -21,6 +21,7 @@
         return {
             unlocked: Boolean(unlocked),
             soilTier: 0,
+            soilState: 'untilled',
             cropId: null,
             startedAt: 0,
             readyAt: 0,
@@ -249,11 +250,32 @@
         return 3;
     }
 
+    function tillPlot(farm, plotIdx, nowMs = Date.now(), catalog = null) {
+        getCatalog(catalog);
+        const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
+        if (!plot || !plot.unlocked) return { ok: false, reason: 'Plot is locked' };
+        if (plot.cropId) return { ok: false, reason: 'Plot already has a crop' };
+        const fromState = plot.soilState === 'stubble' ? 'stubble' : (plot.soilState === 'tilled' ? 'tilled' : 'untilled');
+        if (fromState === 'tilled') return { ok: false, reason: 'Soil is already tilled' };
+        plot.soilState = 'tilled';
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, fromState };
+    }
+
     function plantCrop(farm, plotIdx, cropId, nowMs = Date.now(), catalog = null) {
         const cat = getCatalog(catalog);
         const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
         if (!plot || !plot.unlocked) return { ok: false, reason: 'Plot is locked' };
         if (plot.cropId) return { ok: false, reason: 'Plot is already planted' };
+        if (plot.soilState !== 'tilled') {
+            return {
+                ok: false,
+                needsTool: 'hoe',
+                reason: plot.soilState === 'stubble'
+                    ? 'Clear the stubble with the Hoe first!'
+                    : 'Till the soil with the Hoe first!'
+            };
+        }
 
         const crop = cat.CROP_MAP[cropId];
         if (!crop) return { ok: false, reason: 'Unknown crop' };
@@ -377,6 +399,7 @@
             plot.readyAt = nowMs + regrowMs;
             plot.watered = false;
             plot.fertilized = false;
+            plot.soilState = 'tilled';
         } else {
             plot.cropId = null;
             plot.startedAt = 0;
@@ -385,6 +408,7 @@
             plot.watered = false;
             plot.fertilized = false;
             plot.harvestsLeft = 0;
+            plot.soilState = 'stubble';
         }
         farm.updatedAt = new Date(nowMs).toISOString();
 
@@ -414,6 +438,7 @@
                 return { ok: false, reason: 'Not enough Stars', starCost: spec.starCost };
             }
             plot.unlocked = true;
+            plot.soilState = 'untilled';
             farm.updatedAt = new Date(nowMs).toISOString();
             return { ok: true, starCost: spec.starCost, coinCost: 0 };
         }
@@ -422,6 +447,7 @@
         }
         farm.coins -= spec.coinCost;
         plot.unlocked = true;
+        plot.soilState = 'untilled';
         farm.updatedAt = new Date(nowMs).toISOString();
         return { ok: true, starCost: 0, coinCost: spec.coinCost };
     }
@@ -1200,6 +1226,7 @@
             if (p && p.unlocked && p.cropId && nowMs >= p.readyAt) {
                 const res = harvestPlot(farm, i, nowMs, cat);
                 if (res.ok) {
+                    if (!p.cropId) p.soilState = 'tilled';
                     harvestedIndices.push(i);
                     totalXp += res.xpEarned || 0;
                     totalBonusCoins += res.soilBonusCoins || 0;
@@ -1358,6 +1385,7 @@
         addFarmXp,
         tickFarm,
         getStarInstantCost,
+        tillPlot,
         plantCrop,
         waterPlot,
         fertilizePlot,

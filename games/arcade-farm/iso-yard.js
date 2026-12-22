@@ -5,13 +5,27 @@
     const COLS = 6;
     const ASSET_BASE = '../../assets/farm/';
 
+    const SOIL_TIER_KEYS = ['normal', 'red', 'black', 'gold'];
+
     const SOIL_STYLES = {
-        normal: { top: '#b9824e', left: '#8e5d32', right: '#744924', furrow: '#9d6a3c' },
-        red:    { top: '#c46a4a', left: '#944830', right: '#783824', furrow: '#a75338' },
-        black:  { top: '#5d504a', left: '#413733', right: '#312926', furrow: '#4b403b' },
-        gold:   { top: '#e2b548', left: '#b88b26', right: '#966f19', furrow: '#c99c33' },
+        normal: { top: '#c9935b', left: '#9c6a3b', right: '#80542c', furrow: '#aa7542', untilledTop: '#bfa074', grass: '#7ca352' },
+        red:    { top: '#d47958', left: '#a6553b', right: '#89422c', furrow: '#b86043', untilledTop: '#c2896e', grass: '#7ca352' },
+        black:  { top: '#74665f', left: '#554a45', right: '#433a36', furrow: '#5e524c', untilledTop: '#766f62', grass: '#6e9449' },
+        gold:   { top: '#ecc35b', left: '#c49830', right: '#a37b20', furrow: '#d4a83d', untilledTop: '#d7c076', grass: '#84ab55' },
         locked: { top: '#a9c67a', left: '#829e58', right: '#6c8746', furrow: '#95b268' }
     };
+
+    const SOIL_STYLES_WET = {
+        normal: { top: '#7f4f28', left: '#5e381a', right: '#492a13', furrow: '#633b1c' },
+        red:    { top: '#8c3d26', left: '#6a2b19', right: '#532012', furrow: '#6e2d1a' },
+        black:  { top: '#3c322e', left: '#29211e', right: '#1e1816', furrow: '#2b2320' },
+        gold:   { top: '#b5841d', left: '#8d6412', right: '#704e0c', furrow: '#946a14' }
+    };
+
+    function resolveTierKey(soilTier) {
+        if (typeof soilTier === 'number') return SOIL_TIER_KEYS[soilTier] || 'normal';
+        return SOIL_STYLES[soilTier] ? soilTier : 'normal';
+    }
 
     const NEIGHBOR_LAYOUTS = {
         rosa: {
@@ -64,6 +78,10 @@
         let latestFarm = null;
         let visitState = null;
         let yardLayout = null;
+        let activeTool = null;
+        let isDragging = false;
+        let suppressNextClick = false;
+        const dragVisitedPlots = new Set();
         let hoveredIdx = -1;
         let hoveredHit = null;
         let focusedIdx = -1;
@@ -169,10 +187,11 @@
             return { x: rect.left + lm.cx, y: rect.top + lm.cy };
         }
 
-        function drawIsoTile(cx, cy, style, isHovered, isFocused, now, tier, unlocked) {
+        function drawIsoTile(cx, cy, style, isHovered, isFocused, now, tier, unlocked, soilState, watered) {
             const hw = tileW / 2 - 2;
             const hh = tileH / 2 - 1;
             const depth = Math.max(7, Math.round(tileH * 0.2));
+            const effectiveState = soilState || 'tilled';
 
             ctx.beginPath();
             ctx.moveTo(cx - hw, cy);
@@ -198,18 +217,60 @@
             ctx.lineTo(cx, cy + hh);
             ctx.lineTo(cx - hw, cy);
             ctx.closePath();
-            ctx.fillStyle = style.top;
+            ctx.fillStyle = (unlocked && effectiveState === 'untilled' && style.untilledTop) ? style.untilledTop : style.top;
             ctx.fill();
 
             if (unlocked) {
-                ctx.strokeStyle = style.furrow;
-                ctx.lineWidth = 1.25;
-                for (let f = -1; f <= 1; f++) {
-                    const offset = f * 0.3;
-                    ctx.beginPath();
-                    ctx.moveTo(cx - hw * 0.52 + offset * hw * 0.38, cy - hh * 0.14 + offset * hh * 0.62);
-                    ctx.lineTo(cx + hw * 0.14 + offset * hw * 0.38, cy - hh * 0.48 + offset * hh * 0.62);
-                    ctx.stroke();
+                if (effectiveState === 'untilled') {
+                    // Packed earth with small grass tufts around perimeter (no plowed furrows)
+                    ctx.fillStyle = style.grass || '#7ca352';
+                    const tufts = [
+                        [-0.36, -0.10], [0.28, -0.18], [-0.12, 0.24], [0.34, 0.14], [-0.04, -0.34]
+                    ];
+                    for (let t = 0; t < tufts.length; t++) {
+                        const tx = cx + tufts[t][0] * hw;
+                        const ty = cy + tufts[t][1] * hh;
+                        ctx.beginPath();
+                        ctx.ellipse(tx, ty, 3.2, 1.7, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                } else {
+                    // Crisp plowed furrows (tilled or stubble)
+                    ctx.strokeStyle = style.furrow;
+                    ctx.lineWidth = watered ? 1.65 : 1.35;
+                    for (let f = -1; f <= 1; f++) {
+                        const offset = f * 0.3;
+                        ctx.beginPath();
+                        ctx.moveTo(cx - hw * 0.52 + offset * hw * 0.38, cy - hh * 0.14 + offset * hh * 0.62);
+                        ctx.lineTo(cx + hw * 0.14 + offset * hw * 0.38, cy - hh * 0.48 + offset * hh * 0.62);
+                        ctx.stroke();
+                    }
+
+                    if (effectiveState === 'stubble') {
+                        // Procedural dried golden-tan harvest stems & roots
+                        const stems = [
+                            [-0.28, -0.05, -0.25], [-0.08, -0.18, 0.12], [0.16, -0.04, 0.28],
+                            [-0.14, 0.16, -0.18], [0.06, 0.10, 0.15], [0.24, 0.12, -0.1]
+                        ];
+                        ctx.lineCap = 'round';
+                        for (let s = 0; s < stems.length; s++) {
+                            const sx = cx + stems[s][0] * hw;
+                            const sy = cy + stems[s][1] * hh;
+                            const tilt = stems[s][2] * 9;
+                            ctx.strokeStyle = '#8b6f3d';
+                            ctx.lineWidth = 2.1;
+                            ctx.beginPath();
+                            ctx.moveTo(sx, sy + 2);
+                            ctx.lineTo(sx + tilt, sy - 6.5);
+                            ctx.stroke();
+                            ctx.strokeStyle = '#d4b46a';
+                            ctx.lineWidth = 1.3;
+                            ctx.beginPath();
+                            ctx.moveTo(sx - 1.5, sy + 1.5);
+                            ctx.lineTo(sx + tilt * 0.7 - 2, sy - 5);
+                            ctx.stroke();
+                        }
+                    }
                 }
             }
 
@@ -724,8 +785,12 @@
                 if (!plot) continue;
                 const pt = gridToLocal(cell.r, cell.c);
                 const unlocked = Boolean(plot.unlocked);
-                const tier = unlocked ? (plot.soilTier || 'normal') : 'locked';
-                const style = SOIL_STYLES[tier] || SOIL_STYLES.normal;
+                const tier = unlocked ? resolveTierKey(plot.soilTier) : 'locked';
+                const isWatered = Boolean(unlocked && plot.cropId && plot.watered);
+                const style = isWatered
+                    ? (SOIL_STYLES_WET[tier] || SOIL_STYLES_WET.normal)
+                    : (SOIL_STYLES[tier] || SOIL_STYLES.normal);
+                const soilState = plot.cropId ? 'tilled' : (plot.soilState || 'untilled');
 
                 drawIsoTile(
                     pt.x,
@@ -735,7 +800,9 @@
                     cell.idx === focusedIdx,
                     now,
                     tier,
-                    unlocked
+                    unlocked,
+                    soilState,
+                    isWatered
                 );
 
                 if (bounces[cell.idx] > 0) {
@@ -929,7 +996,61 @@
             }
         }
 
+        function onPointerDown(e) {
+            if (e.button !== undefined && e.button !== 0) return;
+            if (visitState || !activeTool) return;
+            const rect = canvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left;
+            const sy = e.clientY - rect.top;
+
+            if (ROUTER && yardLayout) {
+                const lmHit = ROUTER.hitTestYard(sx, sy, yardLayout, { farm: latestFarm, nowMs: Date.now() });
+                if (lmHit) return;
+            }
+
+            const idx = localToIndex(sx, sy);
+            if (idx >= 0) {
+                isDragging = true;
+                suppressNextClick = true;
+                dragVisitedPlots.clear();
+                dragVisitedPlots.add(idx);
+                focusedIdx = idx;
+                bounces[idx] = 1;
+                if (typeof onPlotActivate === 'function') {
+                    onPlotActivate(idx, { isDrag: false });
+                }
+                if (!isRich()) drawOnce();
+            }
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging || visitState || !activeTool) return;
+            const rect = canvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left;
+            const sy = e.clientY - rect.top;
+            const idx = localToIndex(sx, sy);
+            if (idx >= 0 && !dragVisitedPlots.has(idx)) {
+                dragVisitedPlots.add(idx);
+                focusedIdx = idx;
+                bounces[idx] = 1;
+                if (typeof onPlotActivate === 'function') {
+                    onPlotActivate(idx, { isDrag: true });
+                }
+                if (!isRich()) drawOnce();
+            }
+        }
+
+        function onPointerUp() {
+            if (!isDragging) return;
+            isDragging = false;
+            dragVisitedPlots.clear();
+        }
+
         function onClick(e) {
+            if (suppressNextClick) {
+                suppressNextClick = false;
+                return;
+            }
             const rect = canvas.getBoundingClientRect();
             const sx = e.clientX - rect.left;
             const sy = e.clientY - rect.top;
@@ -996,6 +1117,10 @@
             drawOnce();
         }
 
+        canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
         canvas.addEventListener('mousemove', onMouseMove);
         canvas.addEventListener('mouseleave', onMouseLeave);
         canvas.addEventListener('click', onClick);
@@ -1019,10 +1144,19 @@
             },
             setVisitMode(nextVisit) {
                 visitState = nextVisit || null;
+                isDragging = false;
+                dragVisitedPlots.clear();
                 hoveredIdx = -1;
                 hoveredHit = null;
                 computeLayout();
                 ensureRunning();
+            },
+            setActiveTool(toolId) {
+                activeTool = toolId || null;
+                if (!activeTool) {
+                    isDragging = false;
+                    dragVisitedPlots.clear();
+                }
             },
             bouncePlot(idx) {
                 if (idx >= 0 && idx < bounces.length) {
@@ -1048,6 +1182,10 @@
                 if (rafId !== null) cancelAnimationFrame(rafId);
                 rafId = null;
                 unsubMode();
+                canvas.removeEventListener('pointerdown', onPointerDown);
+                canvas.removeEventListener('pointermove', onPointerMove);
+                window.removeEventListener('pointerup', onPointerUp);
+                window.removeEventListener('pointercancel', onPointerUp);
                 canvas.removeEventListener('mousemove', onMouseMove);
                 canvas.removeEventListener('mouseleave', onMouseLeave);
                 canvas.removeEventListener('click', onClick);

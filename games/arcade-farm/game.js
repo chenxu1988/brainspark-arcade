@@ -44,6 +44,8 @@
         barnSellQty: 1,
         almanacFilter: 'all',
         quickSeedId: 'wheat',
+        activeHandTool: null, // null (Inspect) | 'hoe' | 'seeds' | 'water' | 'sickle'
+        toolPulseTimer: null,
         seedTargetPlotIdx: null,
         activePopover: null, // { type: 'plot', id }
         upgradesTab: 'plots',
@@ -88,9 +90,9 @@
         badgeNeighbors: $('#badge-neighbors'),
         btnDecor: $('#btn-decor'),
         btnAlmanac: $('#btn-almanac'),
-        btnQuickSeed: $('#btn-quick-seed'),
-        quickSeedImg: $('#quick-seed-img'),
-        quickSeedName: $('#quick-seed-name'),
+        handToolDock: $('#hand-tool-dock'),
+        dockSeedImg: $('#dock-seed-img'),
+        dockSeedName: $('#dock-seed-name'),
         btnHarvestAll: $('#btn-harvest-all'),
         harvestAllCount: $('#harvest-all-count'),
         btnWaterAll: $('#btn-water-all'),
@@ -160,6 +162,10 @@
         if (ui.toastTimer) {
             shell.clearTimer(ui.toastTimer);
             ui.toastTimer = null;
+        }
+        if (ui.toolPulseTimer) {
+            shell.clearTimer(ui.toolPulseTimer);
+            ui.toolPulseTimer = null;
         }
         ui.toastTimer = shell.setTimeout(() => {
             ui.toastTimer = null;
@@ -450,13 +456,64 @@
         return false;
     }
 
-    function handlePlotClick(plotIdx, btnEl) {
+    function pulseHandTool(toolId) {
+        if (!els.handToolDock || !toolId) return;
+        els.handToolDock.querySelectorAll('.hand-tool-btn.tool-pulse').forEach((b) => b.classList.remove('tool-pulse'));
+        const btn = els.handToolDock.querySelector(`[data-hand-tool="${toolId}"]`);
+        if (!btn) return;
+        // Force reflow so rapid clicks re-trigger the pulse animation
+        void btn.offsetWidth;
+        btn.classList.add('tool-pulse');
+        if (ui.toolPulseTimer) {
+            shell.clearTimer(ui.toolPulseTimer);
+            ui.toolPulseTimer = null;
+        }
+        ui.toolPulseTimer = shell.setTimeout(() => {
+            ui.toolPulseTimer = null;
+            btn.classList.remove('tool-pulse');
+        }, 1100);
+    }
+
+    function setActiveHandTool(toolId) {
+        ui.activeHandTool = toolId || null;
+        if (isoYard && typeof isoYard.setActiveTool === 'function') {
+            isoYard.setActiveTool(ui.activeHandTool);
+        }
+        renderAll();
+    }
+
+    function openPlotPopover(plotIdx, nowMs) {
+        ui.activePopover = { type: 'plot', id: plotIdx };
+        MODALS.renderActionPopover(getCtx(), nowMs);
+        els.actionPopover.classList.remove('hidden');
+        sound.playClick();
+    }
+
+    function getNeededToolForPlot(plot, nowMs) {
+        if (!plot || !plot.unlocked) return null;
+        if (!plot.cropId) {
+            if (plot.soilState === 'stubble') return { tool: 'hoe', hint: 'Equip Hoe (1) to clear stubble!' };
+            if (plot.soilState !== 'tilled') return { tool: 'hoe', hint: 'Equip Hoe (1) to till soil first!' };
+            return { tool: 'seeds', hint: 'Equip Seeds (2) to plant!' };
+        }
+        if (nowMs >= plot.readyAt) {
+            return { tool: 'sickle', hint: 'Equip Sickle (4) to harvest!' };
+        }
+        if (!plot.watered) {
+            return { tool: 'water', hint: 'Equip Watering Can (3) to water (-10% time)!' };
+        }
+        return null;
+    }
+
+    function handlePlotClick(plotIdx, btnEl, opts = {}) {
+        const isDrag = Boolean(opts && opts.isDrag);
         const nowMs = Date.now();
         LOGIC.tickFarm(farm, nowMs, CAT);
         const plot = farm.plots[plotIdx];
         if (!plot) return;
 
         if (!plot.unlocked) {
+            if (isDrag) return;
             ui.upgradesTab = 'plots';
             MODALS.renderUpgradesModal(getCtx());
             els.upgradesModal.classList.remove('hidden');
@@ -464,70 +521,152 @@
             return;
         }
 
-        if (!plot.cropId) {
-            const res = LOGIC.plantCrop(farm, plotIdx, ui.quickSeedId, nowMs, CAT);
-            if (res.ok) {
-                commitFarm();
-                sound.playAction('farm_plant');
-                const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
-                if (FX && pt) {
-                    FX.burst(pt.x, pt.y, 'plant');
-                    FX.floatText(pt.x, pt.y - 12, `-${res.costCoins} 🪙`, { color: '#fef08a' });
-                } else {
-                    spawnFloat(btnEl, `-${res.costCoins} Farm Coins`, 'coin');
-                }
-                if (isoYard) isoYard.bouncePlot(plotIdx);
-                renderAll();
-            } else {
-                ui.seedTargetPlotIdx = plotIdx;
-                MODALS.renderSeedModal(getCtx());
-                els.seedPopover.classList.remove('hidden');
+        const isEmpty = !plot.cropId;
+        const soilState = plot.soilState || 'untilled';
+        const isReady = !isEmpty && nowMs >= plot.readyAt;
+        const isGrowing = !isEmpty && nowMs < plot.readyAt;
+        const tool = ui.activeHandTool;
+
+        // Inspect mode (no Hand Tool equipped)
+        if (!tool) {
+            if (isDrag) return;
+            if (isGrowing) {
+                openPlotPopover(plotIdx, nowMs);
+                return;
+            }
+            const need = getNeededToolForPlot(plot, nowMs);
+            if (need) {
                 sound.playClick();
+                showToast(need.hint);
+                pulseHandTool(need.tool);
             }
             return;
         }
 
-        if (nowMs >= plot.readyAt) {
-            const res = LOGIC.harvestPlot(farm, plotIdx, nowMs, CAT);
-            if (res.ok) {
-                commitFarm();
-                sound.playAction('farm_harvest');
-                const crop = CAT.CROP_MAP[res.cropId];
-                const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
-                if (FX && pt) {
-                    FX.burst(pt.x, pt.y, 'harvest');
-                    FX.floatText(
-                        pt.x,
-                        pt.y - 16,
-                        res.soilBonusCoins > 0 ? `+${res.soilBonusCoins} 🪙` : `+1 ${crop.name} (+${res.xpEarned} XP)`,
-                        { color: res.soilBonusCoins > 0 ? '#fef08a' : '#86efac' }
-                    );
-                    if (res.soilBonusCoins > 0 && els.coinsPill) {
-                        FX.flyToTarget(pt, els.coinsPill, {
-                            iconSrc: VIEWS.assetUrl('icon-coin.png'),
-                            count: 3
-                        });
+        // Tool 1: Hoe (clears stubble + tills untilled soil)
+        if (tool === 'hoe') {
+            if (isEmpty && soilState !== 'tilled') {
+                const res = LOGIC.tillPlot(farm, plotIdx, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_plant');
+                    const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
+                    const label = res.fromState === 'stubble' ? 'Cleared & Tilled!' : 'Tilled!';
+                    if (FX && pt) {
+                        FX.burst(pt.x, pt.y, 'dust', { count: 10 });
+                        FX.floatText(pt.x, pt.y - 12, label, { color: '#fde68a' });
+                    } else {
+                        spawnFloat(btnEl, label, 'xp');
                     }
-                } else {
-                    spawnFloat(
-                        btnEl,
-                        res.soilBonusCoins > 0
-                            ? `+${res.soilBonusCoins} Farm Coins Soil Bonus!`
-                            : `+1 ${crop.name} (+${res.xpEarned} XP)`,
-                        res.soilBonusCoins > 0 ? 'coin' : 'xp'
-                    );
+                    if (isoYard) isoYard.bouncePlot(plotIdx);
+                    renderAll();
                 }
-                if (isoYard) isoYard.bouncePlot(plotIdx);
-                announceLevelUp(res);
-                renderAll();
+                return;
             }
+        }
+
+        // Tool 2: Seeds (plants active seed on tilled plot)
+        if (tool === 'seeds') {
+            if (isEmpty && soilState === 'tilled') {
+                const res = LOGIC.plantCrop(farm, plotIdx, ui.quickSeedId, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_plant');
+                    const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
+                    if (FX && pt) {
+                        FX.burst(pt.x, pt.y, 'plant');
+                        FX.floatText(pt.x, pt.y - 12, `-${res.costCoins} 🪙`, { color: '#fef08a' });
+                    } else {
+                        spawnFloat(btnEl, `-${res.costCoins} Farm Coins`, 'coin');
+                    }
+                    if (isoYard) isoYard.bouncePlot(plotIdx);
+                    renderAll();
+                } else if (!isDrag) {
+                    ui.seedTargetPlotIdx = plotIdx;
+                    MODALS.renderSeedModal(getCtx());
+                    els.seedPopover.classList.remove('hidden');
+                    sound.playClick();
+                }
+                return;
+            }
+        }
+
+        // Tool 3: Watering Can (waters unwatered growing crop)
+        if (tool === 'water') {
+            if (isGrowing && !plot.watered) {
+                const res = LOGIC.waterPlot(farm, plotIdx, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_water');
+                    const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
+                    if (FX && pt) {
+                        FX.burst(pt.x, pt.y, 'water', { count: 12 });
+                        FX.floatText(pt.x, pt.y - 12, '💧 -10% Time', { color: '#bae6fd' });
+                    } else {
+                        spawnWaterSplash(btnEl);
+                    }
+                    if (isoYard) isoYard.bouncePlot(plotIdx);
+                    renderAll();
+                }
+                return;
+            }
+        }
+
+        // Tool 4: Sickle (harvests ready crop)
+        if (tool === 'sickle') {
+            if (isReady) {
+                const res = LOGIC.harvestPlot(farm, plotIdx, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_harvest');
+                    const crop = CAT.CROP_MAP[res.cropId];
+                    const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
+                    if (FX && pt) {
+                        FX.burst(pt.x, pt.y, 'harvest');
+                        FX.floatText(
+                            pt.x,
+                            pt.y - 16,
+                            res.soilBonusCoins > 0 ? `+${res.soilBonusCoins} 🪙` : `+1 ${crop.name} (+${res.xpEarned} XP)`,
+                            { color: res.soilBonusCoins > 0 ? '#fef08a' : '#86efac' }
+                        );
+                        if (res.soilBonusCoins > 0 && els.coinsPill) {
+                            FX.flyToTarget(pt, els.coinsPill, {
+                                iconSrc: VIEWS.assetUrl('icon-coin.png'),
+                                count: 3
+                            });
+                        }
+                    } else {
+                        spawnFloat(
+                            btnEl,
+                            res.soilBonusCoins > 0
+                                ? `+${res.soilBonusCoins} Farm Coins Soil Bonus!`
+                                : `+1 ${crop.name} (+${res.xpEarned} XP)`,
+                            res.soilBonusCoins > 0 ? 'coin' : 'xp'
+                        );
+                    }
+                    if (isoYard) isoYard.bouncePlot(plotIdx);
+                    announceLevelUp(res);
+                    renderAll();
+                }
+                return;
+            }
+        }
+
+        // Mismatch during drag-sweep -> silently skip (no toast spam)
+        if (isDrag) return;
+
+        // Clicking an already-watered growing plot opens Action Popover (Fertilizer / Star Instant / Science Note)
+        if (isGrowing && plot.watered) {
+            openPlotPopover(plotIdx, nowMs);
             return;
         }
 
-        ui.activePopover = { type: 'plot', id: plotIdx };
-        MODALS.renderActionPopover(getCtx(), nowMs);
-        els.actionPopover.classList.remove('hidden');
-        sound.playClick();
+        const need = getNeededToolForPlot(plot, nowMs);
+        if (need) {
+            sound.playClick();
+            showToast(need.hint);
+            pulseHandTool(need.tool);
+        }
     }
 
     function handleHarvestAll() {
@@ -578,12 +717,33 @@
 
     // ---- Event Wiring ----
 
-    els.btnQuickSeed.addEventListener('click', () => {
-        ui.seedTargetPlotIdx = null;
-        MODALS.renderSeedModal(getCtx());
-        els.seedPopover.classList.remove('hidden');
-        sound.playClick();
-    });
+    if (els.handToolDock) {
+        els.handToolDock.addEventListener('click', (e) => {
+            const swapBtn = e.target.closest('[data-open-seed-picker]');
+            if (swapBtn) {
+                ui.seedTargetPlotIdx = null;
+                MODALS.renderSeedModal(getCtx());
+                els.seedPopover.classList.remove('hidden');
+                sound.playClick();
+                return;
+            }
+            const toolBtn = e.target.closest('[data-hand-tool]');
+            if (!toolBtn) return;
+            const nextTool = toolBtn.dataset.handTool;
+            sound.playClick();
+            if (nextTool === 'seeds') {
+                if (ui.activeHandTool === 'seeds') {
+                    ui.seedTargetPlotIdx = null;
+                    MODALS.renderSeedModal(getCtx());
+                    els.seedPopover.classList.remove('hidden');
+                } else {
+                    setActiveHandTool('seeds');
+                }
+                return;
+            }
+            setActiveHandTool(ui.activeHandTool === nextTool ? null : nextTool);
+        });
+    }
 
     els.btnHarvestAll.addEventListener('click', handleHarvestAll);
     els.btnWaterAll.addEventListener('click', handleWaterAll);
@@ -953,6 +1113,13 @@
             if (roomRouter.handleEscape()) {
                 e.preventDefault();
                 e.stopPropagation();
+                return;
+            }
+            if (ui.activeHandTool) {
+                e.preventDefault();
+                e.stopPropagation();
+                setActiveHandTool(null);
+                sound.playClick();
             }
             return;
         }
@@ -1003,6 +1170,17 @@
         }
 
         if (hasOpenModal() || ui.activeRoom) return;
+
+        if (!ui.visitingNeighborId && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const keyToolMap = { '1': 'hoe', '2': 'seeds', '3': 'water', '4': 'sickle' };
+            if (keyToolMap[e.key]) {
+                e.preventDefault();
+                const targetTool = keyToolMap[e.key];
+                sound.playClick();
+                setActiveHandTool(ui.activeHandTool === targetTool ? null : targetTool);
+                return;
+            }
+        }
 
         if (active.dataset && active.dataset.plotIdx !== undefined) {
             const idx = Number(active.dataset.plotIdx);
@@ -1066,6 +1244,10 @@
             shell.clearTimer(ui.toastTimer);
             ui.toastTimer = null;
         }
+        if (ui.toolPulseTimer) {
+            shell.clearTimer(ui.toolPulseTimer);
+            ui.toolPulseTimer = null;
+        }
         if (sound.bgmController) sound.bgmController.stop();
         sound.stopSpeech();
         if (isoYard) isoYard.pause();
@@ -1105,8 +1287,8 @@
             CAT,
             VIEWS,
             ROUTER,
-            onPlotActivate(idx) {
-                handlePlotClick(idx, els.isoCanvas);
+            onPlotActivate(idx, opts) {
+                handlePlotClick(idx, els.isoCanvas, opts);
             },
             onLandmarkActivate(hit) {
                 roomRouter.activateLandmark(hit.kind, hit.targetId, { isReadyBubble: hit.isReadyBubble });
@@ -1134,17 +1316,24 @@
             onPlotHover(idx) {
                 if (idx < 0 || !farm || !farm.plots[idx]) return;
                 const p = farm.plots[idx];
+                const tier = CAT.SOIL_TIERS[p.soilTier] || CAT.SOIL_TIERS[0];
                 if (!p.unlocked) {
                     els.yardStatus.textContent = `Plot ${idx + 1} locked — click to open Upgrades`;
                 } else if (!p.cropId) {
-                    const seed = CAT.CROP_MAP[ui.quickSeedId] || CAT.CROPS[0];
-                    els.yardStatus.textContent = `Empty ${p.soilTier} soil — click to plant ${seed.name}`;
+                    if (p.soilState === 'stubble') {
+                        els.yardStatus.textContent = `Crop stubble (${tier.name}) — use Hoe (1) to clear & till`;
+                    } else if (p.soilState !== 'tilled') {
+                        els.yardStatus.textContent = `Untilled ${tier.name} — use Hoe (1) to till`;
+                    } else {
+                        const seed = CAT.CROP_MAP[ui.quickSeedId] || CAT.CROPS[0];
+                        els.yardStatus.textContent = `Tilled ${tier.name} — use Seeds (2) to plant ${seed.name}`;
+                    }
                 } else {
                     const crop = CAT.CROP_MAP[p.cropId];
                     const rem = Math.max(0, p.readyAt - Date.now());
                     els.yardStatus.textContent = rem === 0
-                        ? `${crop.name} Ready! Click to harvest`
-                        : `${crop.name} (${VIEWS.formatDuration(rem)}) — click for Water/Fertilizer`;
+                        ? `${crop.name} Ready! Use Sickle (4) to harvest`
+                        : `${crop.name} (${VIEWS.formatDuration(rem)}${p.watered ? ', watered' : ', dry'}) — ${p.watered ? 'click for Fertilizer / Instant' : 'use Watering Can (3) or inspect'}`;
                 }
             }
         });

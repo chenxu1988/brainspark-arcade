@@ -156,6 +156,10 @@ _Avoid_: Inventory tab, animal barn, warehouse
 Permanent **Stars**-unlocked automation upgrades in **Arcade Farm** (Irrigation Sprinkler for Water All, Harvest Helper for Harvest All, and Ranch Bell for exterior one-tap collection) that reward learning-game progression after a hands-on early game.
 _Avoid_: Fast harvest, auto-farm, free bulk buttons
 
+**Hand Tools**:
+The free manual plot tools in **Arcade Farm** (Hoe, Seeds, Watering Can, and Sickle) used directly on **Farm Yard** plots to clear stubble, till soil, plant, water, and harvest crops.
+_Avoid_: Farm tools (for manual tools), plot buttons, cursor modes
+
 **Field-as-Answer**:
 An arcade interaction pattern where candidate answers appear as live, interactive entities in the playfield so performing the core game mechanic directly submits an answer, without pausing for modal multiple-choice popups.
 _Avoid_: In-arena quiz, live choices, action multiple-choice

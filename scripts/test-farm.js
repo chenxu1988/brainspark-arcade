@@ -256,7 +256,9 @@ test('FarmLogic crop cycle: plant, Soil Tier speed & instant Coin bonus, Water -
     assert.strictEqual(farm.plots.filter((p) => p.unlocked).length, 3);
     assert.strictEqual(farm.barn.wheat, 3);
 
-    // Plant Wheat on plot 0 (Normal soil, 5m = 300,000 ms, seed 4 coins)
+    // Till plot 0 & plot 1, then plant Wheat on plot 0 (Normal soil, 5m = 300,000 ms, seed 4 coins)
+    FarmLogic.tillPlot(farm, 0, T0);
+    FarmLogic.tillPlot(farm, 1, T0);
     const plantRes = FarmLogic.plantCrop(farm, 0, 'wheat', T0);
     assert.strictEqual(plantRes.ok, true);
     assert.strictEqual(farm.coins, 96);
@@ -340,6 +342,7 @@ test('FarmLogic backward clock-jump clamping [0, durationMs]', () => {
     const MIN = 60 * 1000;
     const farm = FarmLogic.createInitialFarm(T0);
 
+    FarmLogic.tillPlot(farm, 0, T0);
     FarmLogic.plantCrop(farm, 0, 'carrot', T0); // 10m
     // Clock jumps backward 2 hours
     const T_BACK = T0 - 120 * MIN;
@@ -556,6 +559,7 @@ test('FarmLogic Neighbor Farms, Decor/Themes, and Ready Summary', () => {
     assert.strictEqual(farm.decor.theme, 'coast');
 
     // Ready summary detects ready crops & neighbor chores
+    FarmLogic.tillPlot(farm, 0, T0);
     FarmLogic.plantCrop(farm, 0, 'wheat', T0);
     const summary = FarmLogic.getFarmReadySummary(farm, T0 + 10 * 60 * 1000, '2026-12-22');
     assert.strictEqual(summary.readyCrops, 1);
@@ -903,6 +907,8 @@ test('FarmLogic & ArcadeProfile Farm Tools: Lv1 defaults, Star unlocks, gated bu
     assert.strictEqual(FarmLogic.hasTool(farm, 'ranchBell'), false);
 
     // 2. Plant 2 wheat plots -> bulk Water All & Harvest All rejected while locked
+    FarmLogic.tillPlot(farm, 0, T0);
+    FarmLogic.tillPlot(farm, 1, T0);
     FarmLogic.plantCrop(farm, 0, 'wheat', T0);
     FarmLogic.plantCrop(farm, 1, 'wheat', T0);
     const lockedWater = FarmLogic.waterAllPlots(farm, T0);
@@ -1266,6 +1272,15 @@ test('Arcade Farm index.html static parity: Living Ranch single-screen stage, Ro
     assert.ok(/data-upg-tab=["']tools["']/.test(farmHtml), 'Farm Tools tab present in Upgrades modal');
     assert.ok(/id=["']yard-landmarks-a11y["']/.test(farmHtml), 'Accessible landmark controls container present');
     assert.ok(/src=["']\.\/room-router\.js["']/.test(farmHtml), 'room-router.js script included');
+
+    // FARM-5 Hand Tool Dock present and duplicate Quick-Plant removed from top toolbar
+    assert.strictEqual(/id=["']btn-quick-seed["']/.test(farmHtml), false, 'Duplicate top Quick-Plant button removed');
+    assert.ok(/id=["']hand-tool-dock["']/.test(farmHtml), 'Hand Tool Dock present');
+    for (const toolId of ['hoe', 'seeds', 'water', 'sickle']) {
+        assert.ok(new RegExp(`data-hand-tool=["']${toolId}["']`).test(farmHtml), `Hand Tool ${toolId} button present`);
+    }
+    assert.ok(farmHtml.includes('icon-hoe.png'), 'icon-hoe.png referenced in Tool Dock');
+    assert.ok(farmHtml.includes('icon-sickle.png'), 'icon-sickle.png referenced in Tool Dock');
 });
 
 test('FARM-4 Storage Barn view-model seam: order-need aggregation, spare qty, Sell All guard, live tab counts, empty hints, auto-selection & stepper clamping', () => {
@@ -1404,6 +1419,104 @@ test('FARM-4 renderRoomView DOM seam: Storage Barn Master-Detail, order-safe sel
         assert.strictEqual(els.roomView.getAttribute('data-room-archetype'), expectedArchetype, `${sceneId} sets data-room-archetype`);
         assert.ok(els.roomBody.innerHTML.includes('room-stage-frame'), `${sceneId} wraps content in .room-stage-frame`);
     }
+});
+
+test('FARM-5 Soil Lifecycle: untilled -> tillPlot -> plant -> water -> harvest (stubble) -> tillPlot, regrow skip, harvestAll tilled, legacy migration & merge', () => {
+    const { ArcadeProfile, FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const MIN = 60 * 1000;
+
+    // 1. Brand-new plots start untilled; planting on untilled plot is rejected
+    const farm = FarmLogic.createInitialFarm(T0);
+    assert.strictEqual(farm.plots[0].soilState, 'untilled', 'new unlocked plot starts untilled');
+    assert.strictEqual(farm.plots[3].soilState, 'untilled', 'new locked plot starts untilled');
+    const blockedPlant = FarmLogic.plantCrop(farm, 0, 'wheat', T0);
+    assert.strictEqual(blockedPlant.ok, false, 'plantCrop rejects untilled plot');
+
+    // Newly unlocked plot also starts untilled
+    farm.level = 2;
+    farm.coins = 500;
+    const unlockRes = FarmLogic.unlockPlot(farm, 3, 0, T0);
+    assert.strictEqual(unlockRes.ok, true);
+    assert.strictEqual(farm.plots[3].soilState, 'untilled', 'newly unlocked plot starts untilled');
+
+    // 2. tillPlot transitions untilled -> tilled; rejects already tilled, locked, or planted
+    const tillRes = FarmLogic.tillPlot(farm, 0, T0);
+    assert.strictEqual(tillRes.ok, true);
+    assert.strictEqual(tillRes.fromState, 'untilled');
+    assert.strictEqual(farm.plots[0].soilState, 'tilled');
+    assert.strictEqual(FarmLogic.tillPlot(farm, 0, T0).ok, false, 'tillPlot rejects already tilled plot');
+    assert.strictEqual(FarmLogic.tillPlot(farm, 4, T0).ok, false, 'tillPlot rejects locked plot');
+
+    // 3. Single-harvest cycle: plant -> water -> manual harvest -> stubble -> plant rejected -> tillPlot clears stubble
+    assert.strictEqual(FarmLogic.plantCrop(farm, 0, 'wheat', T0).ok, true);
+    assert.strictEqual(FarmLogic.tillPlot(farm, 0, T0).ok, false, 'tillPlot rejects planted plot');
+    assert.strictEqual(FarmLogic.waterPlot(farm, 0, T0).ok, true);
+    const hSingle = FarmLogic.harvestPlot(farm, 0, T0 + 10 * MIN);
+    assert.strictEqual(hSingle.ok, true);
+    assert.strictEqual(farm.plots[0].cropId, null);
+    assert.strictEqual(farm.plots[0].soilState, 'stubble', 'final manual harvest leaves stubble');
+    assert.strictEqual(FarmLogic.plantCrop(farm, 0, 'wheat', T0 + 10 * MIN).ok, false, 'plantCrop rejects stubble plot');
+
+    const clearStubble = FarmLogic.tillPlot(farm, 0, T0 + 10 * MIN);
+    assert.strictEqual(clearStubble.ok, true);
+    assert.strictEqual(clearStubble.fromState, 'stubble');
+    assert.strictEqual(farm.plots[0].soilState, 'tilled', 'Hoe clears stubble directly to tilled');
+
+    // 4. Multi-harvest regrow (Tomato, 3 harvests) skips stubble until final harvest
+    farm.level = 6;
+    assert.strictEqual(FarmLogic.tillPlot(farm, 1, T0).ok, true);
+    assert.strictEqual(FarmLogic.plantCrop(farm, 1, 'tomato', T0).ok, true);
+    const h1 = FarmLogic.harvestPlot(farm, 1, farm.plots[1].readyAt);
+    assert.strictEqual(h1.ok, true);
+    assert.strictEqual(h1.regrowing, true);
+    assert.strictEqual(farm.plots[1].soilState, 'tilled', 'regrow harvest 1 stays tilled (no stubble)');
+    const h2 = FarmLogic.harvestPlot(farm, 1, farm.plots[1].readyAt);
+    assert.strictEqual(h2.ok, true);
+    assert.strictEqual(h2.regrowing, true);
+    assert.strictEqual(farm.plots[1].soilState, 'tilled', 'regrow harvest 2 stays tilled (no stubble)');
+    const h3 = FarmLogic.harvestPlot(farm, 1, farm.plots[1].readyAt);
+    assert.strictEqual(h3.ok, true);
+    assert.strictEqual(h3.regrowing, false);
+    assert.strictEqual(farm.plots[1].soilState, 'stubble', 'final harvest 3 leaves stubble');
+
+    // 5. Harvest All (Harvest Helper) leaves final-harvested plots cleanly tilled (not stubble)
+    assert.strictEqual(FarmLogic.buyFarmTool(farm, 'harvester', 60, T0).ok, true);
+    assert.strictEqual(FarmLogic.plantCrop(farm, 0, 'wheat', T0 + 20 * MIN).ok, true);
+    const hAll = FarmLogic.harvestAllPlots(farm, T0 + 30 * MIN);
+    assert.strictEqual(hAll.ok, true);
+    assert.strictEqual(farm.plots[0].cropId, null);
+    assert.strictEqual(farm.plots[0].soilState, 'tilled', 'Harvest All leaves final-harvested plot cleanly tilled');
+
+    // 6. Legacy save migration & hybrid merge in ArcadeProfile
+    const legacyFarm = {
+        schemaVersion: 1,
+        updatedAt: '2026-12-20T10:00:00.000Z',
+        starterGranted: true,
+        coins: 120,
+        xp: 10,
+        level: 1,
+        plots: [
+            { unlocked: true, soilTier: 0, cropId: null, startedAt: 0, readyAt: 0, durationMs: 0, watered: false, fertilized: false, harvestsLeft: 0 },
+            { unlocked: true, soilTier: 0, cropId: 'wheat', startedAt: T0, readyAt: T0 + 5 * MIN, durationMs: 5 * MIN, watered: false, fertilized: false, harvestsLeft: 1 },
+            { unlocked: true, soilTier: 0, cropId: null, soilState: 'stubble', startedAt: 0, readyAt: 0, durationMs: 0, watered: false, fertilized: false, harvestsLeft: 0 }
+        ]
+    };
+    const norm = ArcadeProfile.saveFarmState(legacyFarm);
+    assert.strictEqual(norm.plots[0].soilState, 'tilled', 'legacy empty plot without soilState migrates to tilled');
+    assert.strictEqual(norm.plots[1].soilState, 'tilled', 'legacy planted plot migrates to tilled');
+    assert.strictEqual(norm.plots[2].soilState, 'stubble', 'explicit stubble soilState preserved');
+    assert.strictEqual(norm.plots[3].soilState, 'untilled', 'missing locked plot defaults to untilled');
+
+    // Hybrid merge preserves soilState from newer farm.updatedAt
+    const pLocal = ArcadeProfile.loadProfile();
+    pLocal.farm.updatedAt = '2026-12-21T12:00:00.000Z';
+    pLocal.farm.plots[0].soilState = 'tilled';
+    const pRemote = JSON.parse(JSON.stringify(pLocal));
+    pRemote.farm.updatedAt = '2026-12-21T13:00:00.000Z';
+    pRemote.farm.plots[0].soilState = 'stubble';
+    const merged = ArcadeProfile.mergeProfiles(pLocal, pRemote);
+    assert.strictEqual(merged.farm.plots[0].soilState, 'stubble', 'newer farm.updatedAt soilState wins in mergeProfiles');
 });
 
 (async () => {

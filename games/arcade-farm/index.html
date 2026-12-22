@@ -68,15 +68,6 @@
         <!-- Exterior Living Ranch Farm Yard -->
         <section class="farm-yard-view" id="farm-yard-view" aria-label="Living Ranch Farm Yard">
             <div class="yard-toolbar" role="toolbar" aria-label="Quick Farm Actions">
-                <button type="button" id="btn-quick-seed" class="toolbar-btn quick-seed-btn" aria-haspopup="dialog">
-                    <img id="quick-seed-img" src="../../assets/farm/crop-wheat.png" alt="" class="toolbar-sprite">
-                    <span class="quick-seed-meta">
-                        <span class="quick-seed-kicker">Quick-Plant</span>
-                        <strong id="quick-seed-name">Wheat (4)</strong>
-                    </span>
-                    <span class="quick-seed-caret" aria-hidden="true">▾</span>
-                </button>
-
                 <button type="button" id="btn-water-all" class="toolbar-btn water-btn locked-tool">
                     <img src="../../assets/farm/icon-water-can.png" alt="" class="toolbar-sprite">
                     <span>Water All</span>
@@ -92,7 +83,7 @@
                 <div class="toolbar-spacer"></div>
 
                 <div id="yard-status-chip" class="yard-status-chip" aria-live="polite">
-                    Click an empty plot to plant, or step into any building!
+                    Pick a Hand Tool (1–4) below to tend plots, or step into any building!
                 </div>
             </div>
 
@@ -108,6 +99,36 @@
 
             <div class="yard-canvas-wrap">
                 <canvas id="farm-iso-canvas" class="farm-iso-canvas" tabindex="0" role="application" aria-label="Interactive Living Ranch Farm Yard. Click or use Tab and arrow keys to tend 18 plots, visit 4 Animal Pens, 4 Workshops, Storage Barn, Order Board, or 8 Scenic Decor spots."></canvas>
+
+                <!-- Hand Tool Dock (4 Free Manual Tools, Keys 1-4, Click + Drag Sweep) -->
+                <div id="hand-tool-dock" class="hand-tool-dock" role="toolbar" aria-label="Hand Tools">
+                    <button type="button" class="hand-tool-btn" data-hand-tool="hoe" aria-pressed="false" title="Hoe (1) — Till soil or clear stubble">
+                        <span class="tool-key-badge" aria-hidden="true">1</span>
+                        <img src="../../assets/farm/icon-hoe.png" alt="" class="hand-tool-sprite">
+                        <span class="hand-tool-label">Hoe</span>
+                    </button>
+
+                    <div class="hand-tool-seed-wrap">
+                        <button type="button" class="hand-tool-btn hand-tool-seeds" data-hand-tool="seeds" aria-pressed="false" title="Seeds (2) — Plant active seed on tilled soil (click again to change seed)">
+                            <span class="tool-key-badge" aria-hidden="true">2</span>
+                            <img id="dock-seed-img" src="../../assets/farm/crop-wheat.png" alt="" class="hand-tool-sprite">
+                            <span id="dock-seed-name" class="hand-tool-label">Wheat (4)</span>
+                        </button>
+                        <button type="button" id="btn-swap-seed" class="seed-swap-badge" data-open-seed-picker="1" aria-haspopup="dialog" aria-label="Change active seed" title="Change Seed">▾</button>
+                    </div>
+
+                    <button type="button" class="hand-tool-btn" data-hand-tool="water" aria-pressed="false" title="Watering Can (3) — Water growing crops (-10% time)">
+                        <span class="tool-key-badge" aria-hidden="true">3</span>
+                        <img src="../../assets/farm/icon-water-can.png" alt="" class="hand-tool-sprite">
+                        <span class="hand-tool-label">Water</span>
+                    </button>
+
+                    <button type="button" class="hand-tool-btn" data-hand-tool="sickle" aria-pressed="false" title="Sickle (4) — Harvest ripe crops">
+                        <span class="tool-key-badge" aria-hidden="true">4</span>
+                        <img src="../../assets/farm/icon-sickle.png" alt="" class="hand-tool-sprite">
+                        <span class="hand-tool-label">Sickle</span>
+                    </button>
+                </div>
             </div>
 
             <!-- Screen-Reader & Keyboard-Accessible Mirror of All 18 Plots + 10 Landmarks + 8 Decor Spots -->

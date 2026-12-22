@@ -188,10 +188,10 @@
         const tier = targetPlot ? (CAT.SOIL_TIERS[targetPlot.soilTier] || CAT.SOIL_TIERS[0]) : CAT.SOIL_TIERS[0];
         els.seedPopoverTitle.textContent = targetPlot
             ? `Plant on Plot #${ui.seedTargetPlotIdx + 1} (${tier.name})`
-            : 'Choose Quick-Plant Seed';
+            : 'Choose Active Seed';
         els.seedPopoverSubtitle.textContent = targetPlot
             ? `Growth times reflect ${tier.name}. Click a crop to plant immediately.`
-            : 'Pick your active seed for 1-click Quick-Plant on empty plots.';
+            : 'Pick your active seed for the Seeds tool (key 2).';
 
         const unlockedExotics = new Set((farm.unlocks && farm.unlocks.crops) || []);
         els.seedGrid.innerHTML = CAT.CROPS.map((crop) => {
@@ -651,6 +651,7 @@
             if (!pickBtn) return;
             const cropId = pickBtn.dataset.pickSeed;
             ui.quickSeedId = cropId;
+            ui.activeHandTool = 'seeds';
             if (ui.seedTargetPlotIdx !== null) {
                 const res = LOGIC.plantCrop(farm, ui.seedTargetPlotIdx, cropId, Date.now(), CAT);
                 if (res.ok) {

@@ -158,6 +158,30 @@ Resolved using recommended options for remaining post-review cleanup and merge-g
 5. **Glossary & ADR Coverage (`GLOSSARY.md`, ADR `0006`):** All 11 canonical **Arcade Farm** terms are already present in `GLOSSARY.md` (internal constant deduplication is an implementation detail and stays out of `GLOSSARY.md`); recorded [ADR 0006](../../docs/adr/0006-arcade-farm-profile-boundary-and-hybrid-sync.md) for the storage boundary and hybrid sync trade-off.
 6. **Branch Integration Boundary:** Keep `FARM-2` scoped as a standalone `P2` cleanup commit on `feat/FEN-103-arcade-farm`, and merge `feat/FEN-103-arcade-farm` into `master` only after `FARM-2` (optional) and the manual `1280×720` smoke check, preserving uncommitted `MATH-1` spec files on `master`.
 
+---
+
+## Follow-Up Design — Hand Tools & Tactile Soil Lifecycle (`FARM-5`, ADR `0011`)
+
+- **State & Migration (`shared/profile.js`, `games/arcade-farm/logic.js`):**
+  - Add `soilState: 'untilled' | 'tilled' | 'stubble'` to each plot in `profile.farm.plots`.
+  - New/unlocked plots initialize `soilState: 'untilled'`. Normalization migrates legacy saved empty plots (`cropId === null` and missing `soilState`) to `'tilled'`, and active planted plots to `'tilled'`.
+  - Add pure `tillPlot(farm, plotIdx, nowMs, catalog)` in `games/arcade-farm/logic.js` transitioning `untilled` or `stubble` → `tilled`.
+  - Update `plantCrop()` to require `plot.soilState === 'tilled'`.
+  - Update `harvestPlot()` to set `plot.soilState = 'stubble'` on final harvest (`nextHarvestsLeft === 0`), while `harvestAllPlots()` (`Harvest Helper`) sets `plot.soilState = 'tilled'`.
+  - Hybrid `mergeProfiles()` preserves `soilState` under the newer `farm.updatedAt` plot state alongside active timers.
+- **Tool Dock & Interaction (`games/arcade-farm/index.html`, `views.js`, `game.js`, `iso-yard.js`, `style.css`):**
+  - Replace the top toolbar's `Quick-Plant` button with a compact illustrated **Tool Dock** anchored below/beside the 3×6 crop field containing 4 **Hand Tools**: `1` **Hoe** (`icon-hoe.png`), `2` **Seeds** (active crop sprite + swap badge), `3` **Watering Can** (`icon-water-can.png`), `4` **Sickle** (`icon-sickle.png`), plus click-again-to-deselect (Inspect mode, `Esc` also deselects).
+  - Start with `ui.activeHandTool = null` (no smart-select on load).
+  - Add pointer-down + pointer-move drag-sweep handling in `iso-yard.js` so holding mouse/touch over plots repeatedly invokes the active **Hand Tool** on valid plots once per plot per drag gesture, silently skipping mismatched plots.
+  - On single-click mismatch, show a short toast/status hint and add a CSS pulse class to the needed **Hand Tool** button in the **Tool Dock**.
+  - On clicking an already-watered growing plot (or any growing plot in Inspect mode), open `actionPopover` for **Fertilizer**, **Star Instant-Finish**, and the Science Note.
+- **Canvas Soil & Stubble Visuals (`games/arcade-farm/iso-yard.js`):**
+  - Extend `SOIL_STYLES` across all 4 **Soil Tiers** (`normal`, `red`, `black`, `gold`) with distinct dry (lighter) vs. wet (darker, richer) palettes when `plot.watered` is true.
+  - Draw `untilled` plots as smooth packed/grass-flecked earth (no deep furrows), `tilled` plots with crisp plowed furrows, and `stubble` plots with procedural dried crop stems/roots matching the isometric diamond.
+- **Assets & Verification (`assets/farm/`, `scripts/validate-farm-assets.js`, `scripts/test-farm.js`):**
+  - Generate illustrated transparent PNG sprites `assets/farm/icon-hoe.png` and `assets/farm/icon-sickle.png` (`<= 150 KB` each) and register them in `scripts/validate-farm-assets.js`.
+  - Add unit tests in `scripts/test-farm.js` covering `untilled` → `tillPlot` → `plantCrop` → `waterPlot` → `harvestPlot` (`stubble`) → `tillPlot`, multi-harvest regrow skipping `stubble`, `harvestAllPlots()` leaving `tilled`, and legacy save migration to `tilled`.
+
 ## Room View UI & Storage Barn UX Overhaul (`FARM-4` — Grill-with-Docs Decisions)
 
 Agreed design for upgrading **Room Views** (`games/arcade-farm/views.js`, `games/arcade-farm/game.js`, `games/arcade-farm/style.css`) after reviewing the initial **Storage Barn** layout:

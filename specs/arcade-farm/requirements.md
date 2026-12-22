@@ -77,3 +77,26 @@ Deliver **Arcade Farm**, a persistent, 100% quiz-free QQ Farm / Happy Farm-inspi
 ## Open Questions
 
 - None (all decisions locked across `FEN-88`–`FEN-92`, `FEN-99`–`FEN-101`).
+
+---
+
+## Follow-Up Requirements — Hand Tools & Tactile Soil Lifecycle (`FARM-5`, ADR `0011`)
+
+- **REQ-12 (Four Free Manual Hand Tools & Tool Dock):**
+  - Provide four free manual **Hand Tools** in a compact illustrated **Tool Dock** anchored next to the 3×6 crop field (DOM overlay with sprites, keyboard shortcuts `1–4`, touch/click support, and full keyboard/screen-reader parity): **Hoe**, **Seeds**, **Watering Can**, and **Sickle**.
+  - Do not auto-select ("smart-select") a tool on load; start with no **Hand Tool** active (Inspect mode) so players explicitly choose a tool.
+  - Support both single-click and **click-and-drag sweep** across multiple plots with the active **Hand Tool** (quietly skipping mismatched plots during a drag sweep without toast spam).
+  - Unify active seed picking into the **Tool Dock**'s **Seeds** slot (click once to equip **Seeds**; click again or click its swap badge to open the Seed Picker modal) and remove the duplicate `Quick-Plant` button from the top toolbar.
+  - Keep **Stars**-unlocked **Farm Tools** (`Water All` / `Irrigation Sprinkler` at `40 ⭐`, `Harvest All` / `Harvest Helper` at `60 ⭐`, and `Ranch Bell` at `80 ⭐`) in the top toolbar / yard as permanent automation upgrades.
+- **REQ-13 (Plot Soil Lifecycle, Stubble & Regrow Rules):**
+  - Track per-plot `soilState` (`untilled`, `tilled`, `stubble`) in `profile.farm.plots`:
+    - Brand-new and newly unlocked plots start `untilled` and require **Hoe** before planting.
+    - Existing saved empty plots (`cropId: null` with no `soilState`) migrate as `tilled` so returning players are not blocked.
+    - Manual **Sickle** harvest on a single-harvest crop or the final harvest of a multi-harvest crop (`harvestsLeft === 0`) leaves `stubble`; **Hoe** clears `stubble` and tills the plot into `tilled` in one step.
+    - Multi-harvest crops (`harvestsLeft > 1`) regrow immediately with no `stubble` until their final harvest.
+    - `Harvest All` (**Harvest Helper**, `60 ⭐`) leaves final-harvested plots cleanly `tilled`.
+- **REQ-14 (Dry vs. Wet Soil Visuals, Wrong-Tool Guidance & Popover Access):**
+  - Render unwatered plots in lighter dry-soil tones and watered plots in noticeably darker, richer wet-soil tones (keeping the subtle `💧` cue) across all four **Soil Tiers** (`Normal`, `Red`, `Black`, `Gold`).
+  - Render `untilled` soil, fresh furrowed `tilled` soil, and dried `stubble` procedurally on the isometric canvas so every plot state is readable at a glance.
+  - Clicking a plot with no tool or the wrong **Hand Tool** displays a short hint and pulses the matching **Hand Tool** in the **Tool Dock**.
+  - Clicking an already-watered growing plot (or clicking any growing plot while no **Hand Tool** is active / in Inspect mode) opens the plot Action Popover for **Fertilizer**, **Star Instant-Finish**, and the Science Note.

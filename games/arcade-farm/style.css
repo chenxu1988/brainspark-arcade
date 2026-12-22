@@ -3205,3 +3205,170 @@ html[data-graphics="performance"] .workshop-queue-item.active {
     overflow-y: auto;
     max-height: 56vh;
 }
+
+/* ---- FARM-5 Hand Tool Dock (Anchored Below 3x6 Field) ---- */
+.hand-tool-dock {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    z-index: 8;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255, 250, 238, 0.96) 0%, rgba(243, 224, 190, 0.96) 100%);
+    border: 2.5px solid var(--farm-wood);
+    box-shadow: 0 8px 22px rgba(56, 30, 10, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.hand-tool-seed-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.hand-tool-btn {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 68px;
+    height: 60px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    border: 2px solid #c9ad82;
+    background: linear-gradient(180deg, #fffdf8 0%, #f6e7cb 100%);
+    color: var(--farm-wood-dark);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    white-space: nowrap;
+}
+
+.hand-tool-seeds {
+    min-width: 86px;
+    padding-right: 22px;
+}
+
+.hand-tool-btn:hover,
+.hand-tool-btn:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--farm-gold);
+    background: #fffbeb;
+    outline: 2px solid var(--farm-gold);
+    outline-offset: 1px;
+}
+
+.hand-tool-btn.active {
+    transform: translateY(-3px);
+    border-color: #16a34a;
+    background: linear-gradient(180deg, #ecfdf5 0%, #bbf7d0 100%);
+    color: #14532d;
+    box-shadow: 0 6px 14px rgba(22, 163, 74, 0.34), 0 0 0 2px rgba(22, 163, 74, 0.28);
+}
+
+.hand-tool-sprite {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 2px rgba(45, 25, 8, 0.22));
+    pointer-events: none;
+}
+
+.hand-tool-label {
+    line-height: 1.05;
+    max-width: 82px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tool-key-badge {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 3px;
+    border-radius: 5px;
+    background: rgba(88, 50, 20, 0.82);
+    color: #fffbeb;
+    font-size: 0.64rem;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.hand-tool-btn.active .tool-key-badge {
+    background: #15803d;
+}
+
+.seed-swap-badge {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 1.5px solid #b45309;
+    background: #fef3c7;
+    color: #78350f;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.seed-swap-badge:hover,
+.seed-swap-badge:focus-visible {
+    background: #fde68a;
+    outline: 2px solid var(--farm-gold);
+    outline-offset: 1px;
+}
+
+@keyframes hand-tool-nudge {
+    0%, 100% {
+        transform: translateY(0) scale(1);
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.65);
+    }
+    30% {
+        transform: translateY(-4px) scale(1.07);
+        box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
+        border-color: #ea580c;
+        background: #fef3c7;
+    }
+    65% {
+        transform: translateY(-2px) scale(1.04);
+        box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.35);
+    }
+}
+
+.hand-tool-btn.tool-pulse {
+    animation: hand-tool-nudge 0.55s ease-in-out 2;
+    border-color: #ea580c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hand-tool-btn,
+    .hand-tool-btn:hover,
+    .hand-tool-btn.active {
+        transform: none;
+        transition: none;
+    }
+    .hand-tool-btn.tool-pulse {
+        animation: none;
+        outline: 3px solid #ea580c;
+        outline-offset: 1px;
+    }
+}

@@ -104,10 +104,12 @@ const MANIFEST = [
     { file: 'npc-leo.png', type: 'png', width: 256, height: 256, category: 'portrait' },
     { file: 'farm-hero.png', type: 'png', width: 256, height: 256, category: 'portrait' },
 
-    // 5 UI & FX Icons (128x128 PNG)
+    // 7 UI & FX Icons (128x128 PNG)
     { file: 'icon-coin.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'icon-fertilizer.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'icon-water-can.png', type: 'png', width: 128, height: 128, category: 'ui' },
+    { file: 'icon-hoe.png', type: 'png', width: 128, height: 128, category: 'ui' },
+    { file: 'icon-sickle.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'icon-crow.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'fx-water-drop.png', type: 'png', width: 128, height: 128, category: 'ui' },
 

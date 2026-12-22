@@ -88,16 +88,30 @@
     function renderToolbar(ctx, nowMs) {
         const { farm, ui, els, CAT, LOGIC } = ctx;
         const seed = CAT.CROP_MAP[ui.quickSeedId] || CAT.CROPS[0];
-        els.quickSeedImg.src = assetUrl(seed.sprite);
-        els.quickSeedName.textContent = `${seed.name} (${seed.seedCost})`;
+        if (els.dockSeedImg) els.dockSeedImg.src = assetUrl(seed.sprite);
+        if (els.dockSeedName) els.dockSeedName.textContent = `${seed.name} (${seed.seedCost})`;
+
+        if (els.handToolDock) {
+            els.handToolDock.classList.toggle('hidden', Boolean(ui.visitingNeighborId));
+            const toolBtns = els.handToolDock.querySelectorAll('[data-hand-tool]');
+            toolBtns.forEach((btn) => {
+                const isActive = ui.activeHandTool === btn.dataset.handTool;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
+        }
 
         let readyCount = 0;
         let unwateredCount = 0;
-        let emptyCount = 0;
+        let untilledCount = 0;
+        let stubbleCount = 0;
+        let tilledCount = 0;
         farm.plots.forEach((p) => {
             if (!p || !p.unlocked) return;
             if (!p.cropId) {
-                emptyCount++;
+                if (p.soilState === 'tilled') tilledCount++;
+                else if (p.soilState === 'stubble') stubbleCount++;
+                else untilledCount++;
             } else if (nowMs >= p.readyAt) {
                 readyCount++;
             } else if (!p.watered) {
@@ -138,12 +152,24 @@
             els.btnHarvestAll.title = `Locked: Unlock Harvest Helper (${harvesterCost} ⭐) in Upgrades -> Farm Tools`;
         }
 
-        if (readyCount > 0) {
-            els.yardStatus.textContent = `${readyCount} crop${readyCount === 1 ? '' : 's'} ready to harvest!`;
-        } else if (emptyCount > 0) {
-            els.yardStatus.textContent = `Click an empty plot to plant ${seed.name}, or click any building to enter.`;
+        if (ui.activeHandTool === 'hoe') {
+            els.yardStatus.textContent = 'Hoe active — click or drag over untilled soil or stubble to till.';
+        } else if (ui.activeHandTool === 'seeds') {
+            els.yardStatus.textContent = `Seeds (${seed.name}) active — click or drag over tilled plots to plant.`;
+        } else if (ui.activeHandTool === 'water') {
+            els.yardStatus.textContent = 'Watering Can active — click or drag over dry growing crops (-10% time).';
+        } else if (ui.activeHandTool === 'sickle') {
+            els.yardStatus.textContent = 'Sickle active — click or drag over ripe crops to harvest.';
+        } else if (readyCount > 0) {
+            els.yardStatus.textContent = `${readyCount} crop${readyCount === 1 ? '' : 's'} ready! Equip Sickle (4) to harvest.`;
+        } else if (stubbleCount > 0 || untilledCount > 0) {
+            els.yardStatus.textContent = 'Equip Hoe (1) to till soil or clear stubble, or click any building to enter.';
+        } else if (tilledCount > 0) {
+            els.yardStatus.textContent = `Equip Seeds (2) to plant ${seed.name}, or click any building to enter.`;
+        } else if (unwateredCount > 0) {
+            els.yardStatus.textContent = 'Equip Watering Can (3) to water crops (-10% time), or click a crop to inspect.';
         } else {
-            els.yardStatus.textContent = 'All plots growing! Click any Animal Pen, Workshop, Barn, or Order Board.';
+            els.yardStatus.textContent = 'All plots growing! Click any crop to inspect, or visit a building.';
         }
     }
 
@@ -167,10 +193,14 @@
                 const crop = CAT.CROP_MAP[plot.cropId];
                 const isReady = nowMs >= plot.readyAt;
                 ariaLabel = isReady
-                    ? `Plot ${idx + 1}, ${crop.name} ready to harvest`
-                    : `Plot ${idx + 1}, ${crop.name} growing, ${formatDuration(Math.max(0, plot.readyAt - nowMs))} remaining`;
+                    ? `Plot ${idx + 1}, ${crop.name} ready to harvest with Sickle`
+                    : `Plot ${idx + 1}, ${crop.name} growing (${plot.watered ? 'watered' : 'dry'}), ${formatDuration(Math.max(0, plot.readyAt - nowMs))} remaining`;
+            } else if (plot.soilState === 'stubble') {
+                ariaLabel = `Plot ${idx + 1}, ${tier.name}, crop stubble. Use Hoe to clear and till.`;
+            } else if (plot.soilState === 'tilled') {
+                ariaLabel = `Plot ${idx + 1}, ${tier.name}, tilled soil. Use Seeds to plant.`;
             } else {
-                ariaLabel = `Plot ${idx + 1}, ${tier.name}, empty. Activate to plant.`;
+                ariaLabel = `Plot ${idx + 1}, ${tier.name}, untilled soil. Use Hoe to till.`;
             }
 
             btn.setAttribute('aria-label', ariaLabel);

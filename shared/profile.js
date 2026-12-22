@@ -558,6 +558,15 @@
         return Array.from(seen).sort((a, b) => a - b);
     }
 
+    const VALID_SOIL_STATES = new Set(['untilled', 'tilled', 'stubble']);
+
+    function normalizePlotSoilState(rawPlot, unlocked, hasLegacyEntry) {
+        if (rawPlot && rawPlot.cropId) return 'tilled';
+        if (rawPlot && VALID_SOIL_STATES.has(rawPlot.soilState)) return rawPlot.soilState;
+        if (hasLegacyEntry && unlocked) return 'tilled';
+        return 'untilled';
+    }
+
     function createDefaultFarm(now = new Date()) {
         const today = getLocalDateKey(now);
         const plots = [];
@@ -565,6 +574,7 @@
             plots.push({
                 unlocked: i < 3,
                 soilTier: 0,
+                soilState: 'untilled',
                 cropId: null,
                 startedAt: 0,
                 readyAt: 0,
@@ -658,10 +668,13 @@
         const plots = [];
         const rawPlots = Array.isArray(raw.plots) ? raw.plots : [];
         for (let i = 0; i < 18; i++) {
-            const rp = rawPlots[i] && typeof rawPlots[i] === 'object' ? rawPlots[i] : {};
+            const hasEntry = Boolean(rawPlots[i] && typeof rawPlots[i] === 'object');
+            const rp = hasEntry ? rawPlots[i] : {};
+            const unlocked = i < 3 ? true : Boolean(rp.unlocked);
             plots.push({
-                unlocked: i < 3 ? true : Boolean(rp.unlocked),
+                unlocked,
                 soilTier: Math.max(0, Math.min(3, Math.floor(Number(rp.soilTier) || 0))),
+                soilState: normalizePlotSoilState(rp, unlocked, hasEntry),
                 cropId: rp.cropId ? String(rp.cropId) : null,
                 startedAt: Math.max(0, Number(rp.startedAt) || 0),
                 readyAt: Math.max(0, Number(rp.readyAt) || 0),
@@ -2315,9 +2328,11 @@
             const lp = (lf.plots && lf.plots[i]) || {};
             const rp = (rf.plots && rf.plots[i]) || {};
             const pp = remoteNewer ? rp : lp;
+            const unlocked = Boolean(lp.unlocked || rp.unlocked);
             plots.push({
-                unlocked: Boolean(lp.unlocked || rp.unlocked),
+                unlocked,
                 soilTier: Math.max(Number(lp.soilTier) || 0, Number(rp.soilTier) || 0),
+                soilState: normalizePlotSoilState(pp, unlocked, Boolean(pp && Object.keys(pp).length > 0)),
                 cropId: pp.cropId || null,
                 startedAt: Number(pp.startedAt) || 0,
                 readyAt: Number(pp.readyAt) || 0,
