@@ -1,7 +1,7 @@
 # Requirements — Math Tanks (Loop B: Pure Battle City Wave + Armory Blast Doors)
 
 - **Slug:** `math-tanks`
-- **Status:** `Approved` *(Loop B Redesign — v1 Pilot shipped under `FEN-113`)*
+- **Status:** `Done` *(Loop B Redesign — v1 Pilot shipped under `FEN-113`)*
 - **Tracking:** `TASKS.md` (`MATH-2`) | Linear `FEN-137` *(Wayfinder `FEN-121` / `FEN-133`)* | ADR `0010` (supersedes Field-as-Answer combat in ADR `0009`)
 
 ## Goal

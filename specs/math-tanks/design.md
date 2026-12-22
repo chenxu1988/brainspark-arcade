@@ -1,7 +1,7 @@
 # Design — Math Tanks (Loop B: Pure Battle City Wave + Armory Blast Doors)
 
 - **Spec:** `./requirements.md`
-- **Status:** `Approved` *(Loop B Redesign — supersedes v1 Field-as-Answer combat per ADR `0010`)*
+- **Status:** `Done` *(Loop B Redesign — supersedes v1 Field-as-Answer combat per ADR `0010`)*
 
 ## Architecture Overview
 
