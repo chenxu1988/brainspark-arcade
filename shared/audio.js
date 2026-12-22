@@ -1352,6 +1352,12 @@
                         this._playNote({ freq: f, duration: 0.12, type: 'triangle', volume: 0.07, delay: idx * 0.05, filterFreq: 3400 });
                     });
                     break;
+                case 'tank_door_open':
+                    // Metallic Armory blast-door slide + bright hydraulic unlock chime
+                    this._playNoiseBurst({ duration: 0.16, filterType: 'bandpass', startFreq: 420, endFreq: 1180, q: 1.8, volume: 0.055 });
+                    this._playNote({ freq: 392, endFreq: 587.33, duration: 0.13, type: 'triangle', volume: 0.07, delay: 0.03, filterFreq: 2600 });
+                    this._playNote({ freq: 783.99, endFreq: 1046.5, duration: 0.14, type: 'sine', volume: 0.065, delay: 0.09 });
+                    break;
                 default:
                     this.playClick();
             }

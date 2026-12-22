@@ -289,7 +289,8 @@ async function runTests() {
             'tank_steel',
             'tank_ricochet',
             'tank_pop',
-            'tank_powerup'
+            'tank_powerup',
+            'tank_door_open'
         ];
         tankCues.forEach((cue) => {
             const before = stats();
