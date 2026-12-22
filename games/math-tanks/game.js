@@ -45,6 +45,7 @@
         hudWave: document.getElementById('hud-wave'),
         hudStreak: document.getElementById('hud-streak'),
         hudPowerup: document.getElementById('hud-powerup'),
+        missionBanner: document.getElementById('mission-banner'),
         stageBadge: document.getElementById('stage-badge'),
         missionPrompt: document.getElementById('mission-prompt'),
         targetsLeft: document.getElementById('targets-left'),
@@ -348,6 +349,26 @@
 
     window.MathTanksRenderGlyph = drawGeometryGlyph;
 
+    function formatArmoryPrompt(text) {
+        return String(text || '').replace(/^SHOOT:/i, 'ENTER:');
+    }
+
+    function formatArmorySpeech(text) {
+        return String(text || '').replace(/^Shoot all\b/i, 'Drive into all');
+    }
+
+    window.MathTanksFormatPrompt = formatArmoryPrompt;
+    window.MathTanksFormatSpeech = formatArmorySpeech;
+    window.MathTanksDebugState = () => state;
+
+    const POWERUP_LABELS = {
+        dual_shot: '🔫 Dual Shot',
+        turbo: '⚡ Turbo Bolt',
+        shield: '🛡️ Star Shield',
+        freeze: '⏱️ Freeze Clock',
+        overcharge: '🔥 Overcharge'
+    };
+
     const MATH_TANKS_SKILL_IDS = ['math_multiplication', 'math_logic_patterns', 'math_geometry', 'math_order_of_ops', 'math_place_value', 'math_area_perimeter'];
     const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 
@@ -430,7 +451,7 @@
         els.coachText.textContent = msg;
         state.coachTimerId = shell.setTimeout(() => {
             els.coachStrip.classList.remove('good', 'warn');
-            els.coachText.textContent = 'Move with WASD or Arrow keys. Press Space to fire!';
+            els.coachText.textContent = 'Blast all enemy tanks, then drive into the matching Armory Blast Door!';
             state.coachTimerId = null;
         }, C.coachStripMs);
     }
@@ -445,11 +466,20 @@
         els.hudStreak.textContent = String(g.stats.streak);
 
         const activePu = [];
+        if (g.activePowerUp && POWERUP_LABELS[g.activePowerUp]) {
+            activePu.push(POWERUP_LABELS[g.activePowerUp]);
+        }
         if (g.timers.freeze > 0) activePu.push(`⏱️ ${Math.ceil(g.timers.freeze)}s`);
-        if (g.timers.fortress > 0) activePu.push(`🧱 ${Math.ceil(g.timers.fortress)}s`);
-        if (g.timers.turbo > 0) activePu.push(`⚡ ${Math.ceil(g.timers.turbo)}s`);
+        if (g.timers.turbo > 0 && g.activePowerUp !== 'turbo' && g.activePowerUp !== 'overcharge') {
+            activePu.push(`⚡ ${Math.ceil(g.timers.turbo)}s`);
+        }
+        if (g.baseSteelActive) {
+            activePu.push('🧱 Base Steel');
+        } else if (g.timers.fortress > 0) {
+            activePu.push(`🧱 Steel ${Math.ceil(g.timers.fortress)}s`);
+        }
         if (activePu.length > 0) {
-            els.hudPowerup.textContent = activePu.join(' ');
+            els.hudPowerup.textContent = activePu.join(' | ');
             els.hudPowerup.classList.remove('hidden');
         } else {
             els.hudPowerup.classList.add('hidden');
@@ -459,9 +489,37 @@
         if (ws) {
             const stage = Logic.STAGES[g.stageIndex];
             els.stageBadge.textContent = `STAGE ${g.stageIndex + 1}: ${stage ? stage.name.toUpperCase() : ''}`;
-            const promptText = String(ws.prompt || '').slice(0, 44);
-            els.missionPrompt.textContent = promptText;
-            els.targetsLeft.textContent = `Targets Left: ${ws.targetsLeft}/${ws.targetsNeeded}`;
+
+            if (els.missionBanner) {
+                els.missionBanner.classList.remove('phase-combat', 'phase-armory', 'phase-boss');
+            }
+
+            if (g.phase === 'armory_doors') {
+                if (els.missionBanner) els.missionBanner.classList.add('phase-armory');
+                const mappedPrompt = formatArmoryPrompt(ws.prompt).slice(0, 44);
+                els.missionPrompt.textContent = `ARMORY DOORS: ${mappedPrompt}`;
+                if (ws.waveType === 'sweep' || ws.targetsNeeded > 1) {
+                    els.targetsLeft.textContent = `Targets Left: ${ws.targetsLeft}/${ws.targetsNeeded}`;
+                    els.targetsLeft.classList.remove('hidden');
+                } else {
+                    els.targetsLeft.textContent = `Targets Left: ${ws.targetsLeft}/${ws.targetsNeeded}`;
+                    els.targetsLeft.classList.remove('hidden');
+                }
+            } else if (g.phase === 'boss_phase_1' || g.phase === 'boss_phase_2') {
+                if (els.missionBanner) els.missionBanner.classList.add('phase-boss');
+                const aliveCount = g.enemies.filter((e) => e.alive).length;
+                els.missionPrompt.textContent = g.phase === 'boss_phase_1'
+                    ? `BOSS PHASE 1: ${aliveCount} TANKS LEFT`
+                    : `BOSS PHASE 2: ENRAGED COMMANDER (${aliveCount} LEFT)`;
+                els.targetsLeft.classList.add('hidden');
+            } else {
+                if (els.missionBanner) els.missionBanner.classList.add('phase-combat');
+                const aliveCount = g.enemies.filter((e) => e.alive).length;
+                els.missionPrompt.textContent = g.phase === 'wave_transition'
+                    ? 'WAVE CLEAR!'
+                    : `COMBAT: ${aliveCount} TANKS LEFT`;
+                els.targetsLeft.classList.add('hidden');
+            }
         }
     }
 
@@ -474,7 +532,7 @@
         Logic.loadWave(g, waveData, {
             stageIndex: stageIdx,
             isBossWave: isBoss,
-            bossPhase2Wave: isBoss ? state.waves.bossPhase2 : null
+            practiceDrill: state.isPracticeDrill
         });
 
         if (isBoss) {
@@ -491,8 +549,8 @@
         }
 
         updateHud();
-        if (sound.voiceEnabled && g.waveState && g.waveState.speechText) {
-            sound.speak(g.waveState.speechText, false);
+        if (sound.voiceEnabled && g.phase === 'armory_doors' && g.waveState && (g.waveState.speechText || g.waveState.prompt)) {
+            sound.speak(formatArmorySpeech(g.waveState.speechText || g.waveState.prompt), false);
         }
     }
 
@@ -569,14 +627,39 @@
     function handleEvents(events) {
         for (let i = 0; i < events.length; i++) {
             const ev = events[i];
-            if (ev.type === 'tank_fire' || ev.type === 'tank_brick' || ev.type === 'tank_steel' || ev.type === 'tank_ricochet' || ev.type === 'tank_pop' || ev.type === 'tank_powerup') {
+            if (ev.type === 'tank_fire' || ev.type === 'tank_brick' || ev.type === 'tank_steel' || ev.type === 'tank_ricochet' || ev.type === 'tank_pop' || ev.type === 'tank_powerup' || ev.type === 'tank_door_open') {
                 sound.playAction(ev.type);
+            }
+            if (ev.type === 'tank_armor_hit') {
+                sound.playAction('tank_steel');
+                state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.22, color: '#93c5fd' });
             }
             if (ev.type === 'tank_pop' || ev.type === 'tank_ricochet') {
                 state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.25, color: ev.type === 'tank_pop' ? '#fde047' : '#f87171' });
             }
-            if (ev.type === 'tank_pop' && state.game.stats.streak >= 2) {
-                sound.playStreak(state.game.stats.streak);
+            if (ev.type === 'armory_doors_open') {
+                updateHud();
+                if (sound.voiceEnabled && state.game && state.game.waveState) {
+                    const speech = formatArmorySpeech(state.game.waveState.speechText || state.game.waveState.prompt);
+                    if (speech) sound.speak(speech, false);
+                }
+            }
+            if (ev.type === 'armory_door_correct') {
+                sound.playAction('tank_pop');
+                state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.28, color: '#34d399' });
+                if (state.game && state.game.stats.streak >= 2) {
+                    sound.playStreak(state.game.stats.streak);
+                }
+            }
+            if (ev.type === 'armory_door_wrong') {
+                state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.25, color: '#f87171' });
+            }
+            if (ev.type === 'armory_reward') {
+                updateHud();
+            }
+            if (ev.type === 'boss_defeated') {
+                sound.playAction('tank_pop');
+                state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.35, color: '#fde047' });
             }
             if (ev.type === 'ready_next_wave') {
                 sound.stopSpeech();
@@ -596,6 +679,7 @@
                 finishGame(false);
                 return;
             } else if (ev.type === 'boss_phase_2') {
+                sound.playBossAlert();
                 updateHud();
             }
         }
@@ -750,7 +834,7 @@
             drawRotatedSprite(sprites.player, g.player.x, g.player.y, 44, g.player.dir, '#22c55e');
         }
 
-        // 4. Enemy tanks
+        // 4. Enemy tanks (100% text-free: standard, scout, heavy, 2-phase boss)
         for (let i = 0; i < g.enemies.length; i++) {
             const e = g.enemies[i];
             if (!e.alive) continue;
@@ -771,8 +855,63 @@
                 ctx.restore();
             } else {
                 const spr = e.isBoss ? sprites.boss : sprites.enemy;
-                const sz = e.isBoss ? 50 : 44;
-                drawRotatedSprite(spr, e.x, e.y, sz, e.dir, e.isBoss ? '#f43f5e' : '#ef4444');
+                const sz = e.isBoss ? 50 : (e.type === 'scout' ? 38 : (e.type === 'heavy' ? 46 : 44));
+
+                if (e.isBoss && e.enraged) {
+                    ctx.save();
+                    ctx.strokeStyle = '#f43f5e';
+                    ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, 29, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                } else if (e.type === 'scout') {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, 21, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                } else if (e.type === 'heavy') {
+                    ctx.save();
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.fillStyle = 'rgba(148, 163, 184, 0.2)';
+                    ctx.lineWidth = 2.5;
+                    ctx.fillRect(e.x - 23, e.y - 23, 46, 46);
+                    ctx.strokeRect(e.x - 23, e.y - 23, 46, 46);
+                    ctx.restore();
+                }
+
+                const fallbackColor = e.isBoss ? '#f43f5e' : (e.type === 'scout' ? '#38bdf8' : (e.type === 'heavy' ? '#64748b' : '#ef4444'));
+                drawRotatedSprite(spr, e.x, e.y, sz, e.dir, fallbackColor);
+
+                // Visual-only HP indicators (zero text) for Heavy (2-HP) & Commander Boss
+                if (e.isBoss) {
+                    const barW = 44;
+                    const barH = 6;
+                    const bx = e.x - barW / 2;
+                    const by = Math.max(4, e.y - 31);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+                    const segW = (barW - 2) / Math.max(1, e.maxHp || 2);
+                    for (let hpIdx = 0; hpIdx < (e.maxHp || 2); hpIdx++) {
+                        ctx.fillStyle = hpIdx < e.hp ? (e.enraged ? '#f43f5e' : '#fbbf24') : '#334155';
+                        ctx.fillRect(bx + hpIdx * (segW + 2), by, segW, barH);
+                    }
+                } else if (e.type === 'heavy' && (e.maxHp || 2) > 1) {
+                    const py = Math.max(4, e.y - 27);
+                    for (let hpIdx = 0; hpIdx < e.maxHp; hpIdx++) {
+                        ctx.fillStyle = hpIdx < e.hp ? '#38bdf8' : '#334155';
+                        ctx.strokeStyle = '#0f172a';
+                        ctx.lineWidth = 1;
+                        const px = e.x - 10 + hpIdx * 11;
+                        ctx.fillRect(px, py, 9, 5);
+                        ctx.strokeRect(px, py, 9, 5);
+                    }
+                }
             }
         }
 
@@ -801,35 +940,92 @@
             }
         }
 
-        // 7. Overhead Answer Tank Badges (above bush cover, flip below tank if near top edge)
-        for (let i = 0; i < g.enemies.length; i++) {
-            const e = g.enemies[i];
-            if (!e.alive) continue;
-            const halfW = e.glyph ? 20 : 24;
-            const halfH = e.glyph ? 20 : 12;
-            const offset = (e.isBoss ? 26 : 23) + halfH;
-            const bx = Math.max(halfW + 4, Math.min(w - halfW - 4, e.x));
-            const by = (e.y - offset < halfH + 2)
-                ? Math.min(h - halfH - 2, e.y + offset)
-                : (e.y - offset);
-            const fill = e.wrongMarked ? '#cbd5e1' : '#f8fafc';
-            if (e.glyph) {
-                drawRoundedPill(bx - 20, by - 20, 40, 40, 8, fill, '#0f172a');
-                drawGeometryGlyph(ctx, e.glyph, bx, by, 28);
-            } else {
-                drawRoundedPill(bx - 24, by - 12, 48, 24, 7, fill, '#0f172a');
-                ctx.fillStyle = '#0f172a';
-                ctx.font = 'bold 16px system-ui, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(String(e.label || '').slice(0, 4), bx, by + 1);
-            }
-            if (e.wrongMarked) {
-                ctx.fillStyle = '#dc2626';
-                ctx.font = 'bold 16px system-ui, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('✗', bx + halfW - 4, by - halfH + 8);
+        // 7. Procedural Top-Wall Armory Blast Doors (open / claimed / shuttered + 0.25s lock-in ring)
+        if ((g.phase === 'armory_doors' || g.phase === 'wave_transition') && Array.isArray(g.armoryDoors) && g.armoryDoors.length > 0) {
+            for (let i = 0; i < g.armoryDoors.length; i++) {
+                const door = g.armoryDoors[i];
+                const dx = door.x;
+                const dy = door.y;
+
+                // Glowing bay along top wall
+                const bayFill = door.state === 'claimed'
+                    ? '#064e3b'
+                    : (door.state === 'shuttered' ? '#1e293b' : '#0c4a6e');
+                const bayStroke = door.state === 'claimed'
+                    ? '#10b981'
+                    : (door.state === 'shuttered' ? '#64748b' : '#38bdf8');
+                drawRoundedPill(dx - 22, dy - 22, 44, 44, 7, bayFill, bayStroke);
+
+                if (door.state === 'open') {
+                    // Inner glowing bay chevron
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(dx - 8, dy + 4);
+                    ctx.lineTo(dx, dy - 6);
+                    ctx.lineTo(dx + 8, dy + 4);
+                    ctx.stroke();
+                    ctx.restore();
+                } else if (door.state === 'shuttered') {
+                    // Diagonal shutter bars
+                    ctx.save();
+                    ctx.strokeStyle = '#475569';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(dx - 16, dy - 10);
+                    ctx.lineTo(dx + 16, dy - 10);
+                    ctx.moveTo(dx - 16, dy);
+                    ctx.lineTo(dx + 16, dy);
+                    ctx.moveTo(dx - 16, dy + 10);
+                    ctx.lineTo(dx + 16, dy + 10);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 0.25s lock-in progress ring
+                if (door.state === 'open' && door.lockProgress > 0) {
+                    ctx.save();
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.arc(dx, dy, 21, -Math.PI / 2, -Math.PI / 2 + Math.min(1, door.lockProgress) * Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Uniform neutral high-contrast answer pill below bay
+                const bx = Math.max(28, Math.min(w - 28, dx));
+                const by = dy + 32;
+                const pillFill = door.state === 'claimed'
+                    ? '#d1fae5'
+                    : (door.state === 'shuttered' ? '#cbd5e1' : '#f8fafc');
+                if (door.glyph) {
+                    drawRoundedPill(bx - 20, by - 20, 40, 40, 8, pillFill, '#0f172a');
+                    drawGeometryGlyph(ctx, door.glyph, bx, by, 28);
+                } else {
+                    drawRoundedPill(bx - 24, by - 12, 48, 24, 7, pillFill, '#0f172a');
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 16px system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(String(door.label || '').slice(0, 4), bx, by + 1);
+                }
+
+                // Claimed ✓ or Shuttered ✗ indicator
+                if (door.state === 'claimed') {
+                    ctx.fillStyle = '#34d399';
+                    ctx.font = 'bold 20px system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('✓', dx, dy + 1);
+                } else if (door.state === 'shuttered') {
+                    ctx.fillStyle = '#dc2626';
+                    ctx.font = 'bold 20px system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('✗', dx, dy + 1);
+                }
             }
         }
 
@@ -979,7 +1175,8 @@
 
     els.speakBtn.addEventListener('click', () => {
         if (state.game && state.game.waveState) {
-            sound.speak(state.game.waveState.speechText || state.game.waveState.prompt, true);
+            const raw = state.game.waveState.speechText || state.game.waveState.prompt;
+            sound.speak(formatArmorySpeech(raw), true);
         }
     });
 
