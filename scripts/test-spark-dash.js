@@ -949,6 +949,171 @@ test('Wrong fork tier never scatters rings even when rings >= 1', () => {
     assert.strictEqual(Engine.getState(run).goldenAura, true, 'Golden Aura remains when rings stay >= 25');
 });
 
+// --- FEN-178 Fork Controls Tests ---
+
+test('Fork tier jump up and drop down move selectedTier within dynamic 3- or 4-tier bounds', () => {
+    assert.strictEqual(typeof Engine.moveTierUp, 'function', 'Engine.moveTierUp must be exported');
+    assert.strictEqual(typeof Engine.moveTierDown, 'function', 'Engine.moveTierDown must be exported');
+
+    const prompts4 = [{
+        id: 'fk_4', key: 'math:test:4', subject: 'math', grade: 4,
+        skillId: 'math_add_sub', standard: '4.NBT.4',
+        prompt: 'What is 5 + 5?', choices: ['8', '9', '10', '11'],
+        answerIndex: 2, explain: '5 + 5 = 10.', sourceBank: 'test',
+        meta: { subject: 'math', bank: 'test', grade: 4, seed: '4' }
+    }];
+    const run = Engine.createRun({ prompts: prompts4, mode: 'relaxed', grade: 4 });
+    // Before focus_cruise, tier controls are no-ops
+    assert.strictEqual(Engine.moveTierUp(run), false);
+    assert.strictEqual(Engine.moveTierDown(run), false);
+
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    assert.strictEqual(run.phase, 'focus_cruise');
+    assert.strictEqual(run.activeTiers.length, 4);
+    assert.strictEqual(run.player.selectedTier, 3, 'should default to bottom tier on fork entry');
+
+    // Bottom boundary clamp
+    assert.strictEqual(Engine.moveTierDown(run), false);
+    assert.strictEqual(run.player.selectedTier, 3);
+
+    // Move up one tier at a time to top (0)
+    assert.strictEqual(Engine.moveTierUp(run), true);
+    assert.strictEqual(run.player.selectedTier, 2);
+    assert.strictEqual(run.player.targetY, run.activeTiers[2].centerY);
+
+    assert.strictEqual(Engine.moveTierUp(run), true);
+    assert.strictEqual(run.player.selectedTier, 1);
+    assert.strictEqual(Engine.moveTierUp(run), true);
+    assert.strictEqual(run.player.selectedTier, 0);
+
+    // Top boundary clamp
+    assert.strictEqual(Engine.moveTierUp(run), false);
+    assert.strictEqual(run.player.selectedTier, 0);
+
+    // Drop down one tier
+    assert.strictEqual(Engine.moveTierDown(run), true);
+    assert.strictEqual(run.player.selectedTier, 1);
+    assert.strictEqual(run.player.targetY, run.activeTiers[1].centerY);
+    assert.strictEqual(Engine.getState(run).selectedTier, 1);
+
+    // 3-tier dynamic layout check inside 504px band below 96px prompt band
+    const prompts3 = [{
+        id: 'fk_3', key: 'math:test:3', subject: 'math', grade: 3,
+        skillId: 'math_add_sub', standard: '3.NBT.2',
+        prompt: 'What is 2 + 2?', choices: ['3', '4', '5'],
+        answerIndex: 1, explain: '2 + 2 = 4.', sourceBank: 'test',
+        meta: { subject: 'math', bank: 'test', grade: 3, seed: '3' }
+    }];
+    const run3 = Engine.createRun({ prompts: prompts3, mode: 'relaxed', grade: 3 });
+    while (run3.phase === 'running') Engine.step(run3, 1 / 60);
+    assert.strictEqual(run3.activeTiers.length, 3);
+    assert.strictEqual(run3.player.selectedTier, 2);
+    assert.ok(run3.activeTiers[0].top >= Engine.ENGINE_CONSTANTS.promptBandHeight);
+    assert.ok(run3.activeTiers[2].bottom <= Engine.ENGINE_CONSTANTS.canvasHeight);
+});
+
+test('startHomingDash snaps Bolt onto target tier over 0.14s eased arc and auto-commits', () => {
+    assert.strictEqual(typeof Engine.startHomingDash, 'function', 'Engine.startHomingDash must be exported');
+
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 610, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+
+    const targetIdx = run.activePrompt.answerIndex;
+    const startY = run.player.y;
+    const targetY = run.activeTiers[targetIdx].centerY;
+
+    // Invalid tier indices rejected
+    assert.strictEqual(Engine.startHomingDash(run, -1), false);
+    assert.strictEqual(Engine.startHomingDash(run, run.activePrompt.choices.length), false);
+
+    const started = Engine.startHomingDash(run, targetIdx);
+    assert.strictEqual(started, true);
+    assert.strictEqual(run.player.selectedTier, targetIdx);
+    assert.strictEqual(run.player.homingTimer, Engine.ENGINE_CONSTANTS.homingDashSec);
+    assert.strictEqual(run.phase, 'focus_cruise', 'should dash for 0.14s before committing');
+
+    // Step halfway (~0.07s = 4 ticks at 1/60) -> should be strictly eased ahead of linear midpoint
+    for (let i = 0; i < 4; i++) Engine.step(run, 1 / 60);
+    const linearMid = startY + (targetY - startY) * (4 / 60 / Engine.ENGINE_CONSTANTS.homingDashSec);
+    if (Math.abs(targetY - startY) > 10) {
+        const distFromTargetActual = Math.abs(run.player.y - targetY);
+        const distFromTargetLinear = Math.abs(linearMid - targetY);
+        assert.ok(distFromTargetActual < distFromTargetLinear || run.player.y < linearMid,
+            'Homing Dash must follow an eased arc toward target tier');
+    }
+
+    // Complete 0.14s dash -> commits into mach_boost
+    for (let i = 0; i < 10 && run.phase === 'focus_cruise'; i++) Engine.step(run, 1 / 60);
+    assert.strictEqual(run.phase, 'mach_boost', 'Homing Dash completion must commit target tier');
+    assert.strictEqual(run.correct, 1);
+    assert.strictEqual(run.attempts, 1);
+});
+
+test('Enter / commitCurrentTier locks in current selectedTier immediately', () => {
+    assert.strictEqual(typeof Engine.commitCurrentTier, 'function', 'Engine.commitCurrentTier must be exported');
+
+    const prompts = [{
+        id: 'fk_enter', key: 'math:test:enter', subject: 'math', grade: 4,
+        skillId: 'math_add_sub', standard: '4.NBT.4',
+        prompt: 'What is 3 × 4?', choices: ['10', '12', '14', '16'],
+        answerIndex: 1, explain: '3 × 4 = 12.', sourceBank: 'test',
+        meta: { subject: 'math', bank: 'test', grade: 4, seed: 'enter' }
+    }];
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+
+    // Move from tier 3 -> tier 2 -> tier 1 (correct answer: '12')
+    Engine.moveTierUp(run);
+    Engine.moveTierUp(run);
+    assert.strictEqual(run.player.selectedTier, 1);
+
+    const committed = Engine.commitCurrentTier(run);
+    assert.strictEqual(committed, true);
+    assert.strictEqual(run.phase, 'mach_boost');
+    assert.strictEqual(run.correct, 1);
+    assert.strictEqual(run.streak, 1);
+});
+
+test('Reaching Decision Gate in timed mode auto-commits selectedTier', () => {
+    const prompts = [{
+        id: 'fk_gate', key: 'math:test:gate', subject: 'math', grade: 4,
+        skillId: 'math_add_sub', standard: '4.NBT.4',
+        prompt: 'What is 8 + 7?', choices: ['14', '15', '16', '17'],
+        answerIndex: 1, explain: '8 + 7 = 15.', sourceBank: 'test',
+        meta: { subject: 'math', bank: 'test', grade: 4, seed: 'gate' }
+    }];
+    const run = Engine.createRun({ prompts, mode: 'timed', grade: 4 });
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    assert.strictEqual(run.phase, 'focus_cruise');
+
+    // Select tier 1 ('15') via manual jump up twice
+    Engine.moveTierUp(run);
+    Engine.moveTierUp(run);
+    assert.strictEqual(run.player.selectedTier, 1);
+
+    // Cruise all the way to the Decision Gate without pressing Enter or 1-4
+    let ticks = 0;
+    while (run.phase === 'focus_cruise' && ticks < 600) {
+        Engine.step(run, 1 / 60);
+        ticks++;
+    }
+    assert.strictEqual(run.phase, 'mach_boost', 'Decision Gate must auto-commit selectedTier');
+    assert.strictEqual(run.correct, 1);
+    assert.strictEqual(run.attempts, 1);
+});
+
+test('Relaxed mode hovers before Decision Gate instead of auto-committing', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 615, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    assert.strictEqual(run.phase, 'focus_cruise');
+
+    for (let i = 0; i < 400; i++) Engine.step(run, 1 / 60);
+    assert.strictEqual(run.phase, 'focus_cruise', 'relaxed mode must hover cleanly awaiting input');
+    assert.strictEqual(run.attempts, 0);
+});
+
 // --- Runner ---
 let failed = 0;
 for (const t of tests) {
