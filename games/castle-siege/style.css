@@ -146,13 +146,6 @@ body {
     animation: castleShake 0.45s ease;
 }
 
-html[data-graphics="performance"] .unit-img,
-html[data-graphics="performance"] .unit-icon,
-html[data-graphics="performance"] .castle-sprite-img,
-html[data-graphics="performance"] .castle-sprite-img.hit {
-    animation: none !important;
-}
-
 .castle-crest-badge {
     font-size: 0.78rem;
     font-weight: 800;

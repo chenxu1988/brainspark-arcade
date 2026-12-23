@@ -468,13 +468,10 @@
     }
 
     function syncAmbientPause() {
-        const shouldHide = isPaused() || getMode() !== 'rich';
+        const mode = getMode();
         for (const handle of ambientHandles) {
-            if (handle && handle.layer) {
-                handle.layer.style.animationPlayState = isPaused() ? 'paused' : '';
-            }
             if (handle && typeof handle.sync === 'function') {
-                handle.sync(getMode(), shouldHide);
+                handle.sync(mode);
             }
         }
     }

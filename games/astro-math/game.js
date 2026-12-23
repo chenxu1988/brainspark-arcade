@@ -879,7 +879,9 @@ function submitAnswer() {
         spawnFloatingText(pos.x, pos.y, `+${pts}`);
         if (FX) {
             const areaRect = gameArea.getBoundingClientRect();
-            FX.burst(areaRect.left + pos.x, areaRect.top + pos.y, 'sparkle');
+            FX.burst(areaRect.left + pos.x, areaRect.top + pos.y, 'sparkle', {
+                colors: ['#38bdf8', '#fbbf24', '#f472b6', '#ffffff']
+            });
             if ((combo === 4 || combo === 8 || combo === 15) && multiplier > prevMult) {
                 FX.burstAtElement(comboHud, 'star');
                 FX.floatAtElement(comboHud, `🔥 ${combo}x!`);

@@ -542,7 +542,7 @@
                 meta: order.meta
             });
             if (sound.playError) sound.playError();
-        if (FX && els.marketStage) FX.react(els.marketStage, 'shake');
+            if (FX && els.marketStage) FX.react(els.marketStage, 'shake');
         }
         renderShiftMeter();
         updateHud();

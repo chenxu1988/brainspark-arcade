@@ -242,23 +242,25 @@
             cancelLoop();
             stopSpeech();
             hideAllSubModals();
-            state.particles = [];
-            state.floatingTexts = [];
-            state.shakeTimer = 0;
+            clearFxPools();
             startExpedition(false);
         },
         onReturnToMenu: () => {
             cancelLoop();
             stopSpeech();
             hideAllSubModals();
-            state.particles = [];
-            state.floatingTexts = [];
-            state.shakeTimer = 0;
+            clearFxPools();
             if (sounds && sounds.bgmController) sounds.bgmController.stop();
             state.subState = 'MENU';
             refreshPracticeBanner();
         }
     });
+
+    function clearFxPools() {
+        state.particles = [];
+        state.floatingTexts = [];
+        state.shakeTimer = 0;
+    }
 
     function getProfileMissed() {
         if (!Profile) return [];

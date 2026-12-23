@@ -585,10 +585,14 @@ function handleKeyPress(e) {
         recordMissedWordAt(targetSentence, charIndex);
         if (wrongStreak >= 3) {
             mashLockUntil = Date.now() + 400;
-            sentenceDisplay.classList.remove('shake');
-            void sentenceDisplay.offsetWidth;
-            sentenceDisplay.classList.add('shake');
-            setTimeout(() => sentenceDisplay.classList.remove('shake'), 350);
+            if (FX) {
+                FX.react(sentenceDisplay, 'shake');
+            } else {
+                sentenceDisplay.classList.remove('shake');
+                void sentenceDisplay.offsetWidth;
+                sentenceDisplay.classList.add('shake');
+                setTimeout(() => sentenceDisplay.classList.remove('shake'), 350);
+            }
         }
     }
 
