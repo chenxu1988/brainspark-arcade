@@ -47,6 +47,7 @@
     const elEndScore = document.getElementById('end-score');
     const elEndAcc = document.getElementById('end-acc');
     const elEndRings = document.getElementById('end-rings');
+    const elEndStreak = document.getElementById('end-streak');
     const elEndStars = document.getElementById('end-stars');
     const elEndMissedWrap = document.getElementById('end-missed-wrap');
     const elEndMissedList = document.getElementById('end-missed-list');
@@ -1359,6 +1360,7 @@
         elEndScore.textContent = String(summary.score);
         elEndAcc.textContent = `${summary.accuracy}%`;
         elEndRings.textContent = String(summary.rings);
+        if (elEndStreak) elEndStreak.textContent = String(summary.maxStreak || 0);
 
         const serializedMissed = summary.missedItems.map((m) => ({
             key: m.key,
@@ -1757,8 +1759,13 @@
         }
     });
 
+    function handleBeforeUnload() {
+        stopSpeechSafe();
+        if (typeof unsubscribeMode === 'function') unsubscribeMode();
+    }
+
     window.addEventListener('pagehide', stopSpeechSafe);
-    window.addEventListener('beforeunload', stopSpeechSafe);
+    window.addEventListener('beforeunload', handleBeforeUnload);
 
     const shell = window.ArcadeShell.create({
         gameId: GAME_ID,
@@ -1841,10 +1848,6 @@
     if (elModeSelect) {
         elModeSelect.addEventListener('change', syncModeBadgeFromSelect);
     }
-
-    window.addEventListener('beforeunload', () => {
-        if (typeof unsubscribeMode === 'function') unsubscribeMode();
-    });
 
     refreshZoneLabels();
     syncModeBadgeFromSelect();
