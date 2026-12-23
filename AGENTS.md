@@ -6,5 +6,6 @@
   - Read `requirements.md` and `design.md` when planning features, touching `shared/` or `index.html`, or changing game lifecycle, scoring, or curriculum structure.
   - Follow `.agents/skills/spec-driven/SKILL.md` (`specs/<slug>/`) only for items marked `*use spec-driven*`, new games, cross-game systems, or refactors; skip for bugfixes and standalone `db/*.js` additions.
 - **Audit & Backlog Discipline:** After any audit, review, or improvement suggestion, proactively ask whether to log findings into `TASKS.md` (with an appropriate release version rather than overloading the current milestone), `requirements.md`, and `design.md` before starting implementation.
+- **Wayfinder Handoff:** Never close a `wayfinder:map` without confirming an open `Feature` build ticket exists in Linear (create one in `Backlog` linked to the map if missing) and updating `TASKS.md` so unbuilt features stay visible on the **Feature Build Board**.
 - **Core Boundaries:** Zero-build vanilla HTML/CSS/JS (`file://` safe), IIFE-wrapped `games/<slug>/`, persistent state only via `shared/profile.js`, Grade 3/4/5 isolated in `db/*.js` (`window.ArcadeDB`), and clean timer/`stopSpeech()` teardown on pause, restart, and `returnToMenu()`.
 - **Verify:** Run `node scripts/check-all.js` after any JS, HTML, or `db/*.js` edit.
