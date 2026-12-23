@@ -5,7 +5,7 @@
     const HOUR = 60 * MIN;
 
     const CONSTANTS = Object.freeze({
-        SCHEMA_VERSION: 1,
+        SCHEMA_VERSION: 2,
         STARTER_COINS: 100,
         STARTER_PLOTS: 3,
         STARTER_SEED_CROP: 'wheat',

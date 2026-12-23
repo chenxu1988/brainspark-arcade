@@ -56,6 +56,10 @@
     }
 
     function createInitialFarm(nowMs = Date.now(), catalog = null) {
+        const defaultCatalog = global.ArcadeDB && global.ArcadeDB.FARM_CATALOG;
+        if ((!catalog || catalog === defaultCatalog) && global.ArcadeProfile && typeof global.ArcadeProfile.createDefaultFarm === 'function') {
+            return global.ArcadeProfile.createDefaultFarm(nowMs);
+        }
         const cat = getCatalog(catalog);
         const today = getLocalDateKey(nowMs);
         const plots = [];
@@ -1816,6 +1820,10 @@
     // ---- On-Demand Ready Summary (Read-Only, Zero Mutation) ----
 
     function getFarmReadySummary(farm, nowMs = Date.now(), localDateKey = null, catalog = null) {
+        const defaultCatalog = global.ArcadeDB && global.ArcadeDB.FARM_CATALOG;
+        if ((!catalog || catalog === defaultCatalog) && global.ArcadeProfile && typeof global.ArcadeProfile.computeFarmReadySummary === 'function') {
+            return global.ArcadeProfile.computeFarmReadySummary(farm, nowMs, localDateKey);
+        }
         const cat = getCatalog(catalog);
         const today = localDateKey || getLocalDateKey(nowMs);
         if (!farm || typeof farm !== 'object') {
