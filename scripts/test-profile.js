@@ -568,9 +568,9 @@ test('Milestone badges: BADGE_CATALOG and recordSession unlock all_rounder, stre
     assert.ok(catalogIds.includes('mastery_8'), 'BADGE_CATALOG must include mastery_8');
     assert.ok(catalogIds.includes('daily_hero'), 'BADGE_CATALOG must include daily_hero');
 
-    // 1. all_rounder: requires valid runs in all 15 games (defeat / 0-attempt runs do not count)
+    // 1. all_rounder: requires valid runs in all 16 games (defeat / 0-attempt runs do not count)
     ArcadeProfile.switchUser('AllRounder');
-    const allGames = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'fossil_miner', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee', 'math_tanks'];
+    const allGames = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'fossil_miner', 'life_math', 'castle_siege', 'logic_patterns', 'star_market', 'story_detective', 'us_states', 'spelling_bee', 'math_tanks', 'spark_dash'];
     for (let i = 0; i < allGames.length - 1; i++) {
         const res = ArcadeProfile.recordSession({
             gameId: allGames[i],

@@ -2149,9 +2149,9 @@
             syncGrade6EntitlementUI();
             document.querySelectorAll('#games-grid .card').forEach(card => {
                 const grades = (card.dataset.grades || '').split(',');
-                const subject = card.dataset.subject || 'all';
+                const subjects = (card.dataset.subject || 'all').split(',').map(s => s.trim()).filter(Boolean);
                 const gradeOk = activeGrade === 'all' || grades.includes(activeGrade);
-                const subjectOk = activeSubject === 'all' || subject === activeSubject;
+                const subjectOk = activeSubject === 'all' || subjects.includes(activeSubject);
                 card.classList.toggle('hidden', !(gradeOk && subjectOk));
                 const baseHref = card.dataset.baseHref || card.getAttribute('href').split('?')[0];
                 card.setAttribute('href', buildGameHref(baseHref, false));
