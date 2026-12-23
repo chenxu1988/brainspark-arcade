@@ -175,6 +175,9 @@
     function preloadImage(fileName, targetMap, key) {
         const img = new Image();
         img.decoding = 'async';
+        img.onload = function () {
+            if (!run && typeof render === 'function') render();
+        };
         img.src = ASSET_BASE + fileName;
         targetMap[key] = img;
     }
