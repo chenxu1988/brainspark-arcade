@@ -110,6 +110,12 @@ const challengePrompt = document.getElementById('challenge-prompt');
 const visualWorkspace = document.getElementById('visual-workspace');
 const inputWorkspace = document.getElementById('input-workspace');
 const feedbackBar = document.getElementById('feedback-bar');
+const scoreValEl = document.getElementById('score-val');
+const streakValEl = document.getElementById('streak-val');
+const FX = window.ArcadeFX || null;
+if (FX) {
+    FX.bindToggle('graphics-toggle');
+}
 
 function shuffle(arr) {
     const copy = [...arr];
@@ -678,6 +684,7 @@ function renderAreaGrid(interactive, highlightW = 0, highlightH = 0) {
                     else selectedCells.add(idx);
                     sounds.playClick();
                     renderAreaWorkspace();
+                    if (FX) FX.react(visualWorkspace, 'squish');
                 });
             }
             grid.appendChild(cell);
@@ -784,6 +791,7 @@ function loadNextChallenge() {
                 if (sounds.playAction) sounds.playAction('coin');
                 else sounds.playClick();
                 renderMoneyWorkspace();
+                if (FX) FX.react(visualWorkspace, 'squish');
             });
             coinsRow.appendChild(b);
         });
@@ -885,10 +893,22 @@ function finishRound(isCorrect, hint) {
         clearMissedMatch(currentChallenge);
         sounds.playSuccess();
         streak++;
-        score += 100 + streak * 15;
+        const earned = 100 + streak * 15;
+        score += earned;
         feedbackBar.innerText = '✅ Spot on!';
+        if (FX) {
+            FX.react(visualWorkspace, 'pop');
+            FX.burstAtElement(visualWorkspace, 'sparkle');
+            FX.floatAtElement(visualWorkspace, `+${earned}`);
+            FX.flyToTarget(visualWorkspace, scoreValEl, { icon: '⭐', count: 2 });
+            if (streak >= 3) {
+                FX.burstAtElement(streakValEl, 'star');
+                FX.floatAtElement(streakValEl, `🔥 ${streak}x!`);
+            }
+        }
     } else {
         sounds.playError();
+        if (FX) FX.react(visualWorkspace, 'shake');
         wrongAttempts++;
         streak = 0;
         const ser = serializeMissedChallenge(currentChallenge);
@@ -1043,6 +1063,7 @@ function finishDash(completed = true) {
     sounds.bgmController.stop();
     if (completed) {
         sounds.playVictory();
+        if (FX) FX.burstAtElement(visualWorkspace, 'confetti');
     } else {
         sounds.playDefeat();
     }

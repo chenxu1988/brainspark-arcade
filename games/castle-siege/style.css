@@ -87,6 +87,11 @@ body {
     position: relative;
 }
 
+.battlefield > :not(.fx-ambient-layer) {
+    position: relative;
+    z-index: 1;
+}
+
 .castle-side {
     display: flex;
     flex-direction: column;
@@ -139,6 +144,13 @@ body {
 
 .castle-sprite-img.hit {
     animation: castleShake 0.45s ease;
+}
+
+html[data-graphics="performance"] .unit-img,
+html[data-graphics="performance"] .unit-icon,
+html[data-graphics="performance"] .castle-sprite-img,
+html[data-graphics="performance"] .castle-sprite-img.hit {
+    animation: none !important;
 }
 
 .castle-crest-badge {
@@ -522,4 +534,11 @@ body {
 
 .castle-sprite-img.hit {
     animation: castleShake 0.45s ease;
+}
+
+html[data-graphics="performance"] .unit-img,
+html[data-graphics="performance"] .unit-icon,
+html[data-graphics="performance"] .castle-sprite-img,
+html[data-graphics="performance"] .castle-sprite-img.hit {
+    animation: none !important;
 }

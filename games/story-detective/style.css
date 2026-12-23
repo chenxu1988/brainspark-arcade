@@ -674,3 +674,8 @@ body {
         font-size: 1.04rem;
     }
 }
+
+html[data-graphics="performance"] .passage-sentence,
+html[data-graphics="performance"] .choice-btn {
+    transition: none !important;
+}

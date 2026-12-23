@@ -524,3 +524,18 @@ body {
 #math-boss.active .boss-body {
     animation: arcade-patrol 2.8s ease-in-out infinite;
 }
+
+#game-area {
+    position: relative;
+}
+
+#game-area > :not(.fx-ambient-layer) {
+    position: relative;
+    z-index: 1;
+}
+
+html[data-graphics="performance"] .starfield,
+html[data-graphics="performance"] .floating-text,
+html[data-graphics="performance"] .boss-body {
+    animation: none !important;
+}

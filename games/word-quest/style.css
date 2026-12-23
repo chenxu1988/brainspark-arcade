@@ -73,6 +73,7 @@ body {
 }
 
 #quest-stage {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -80,6 +81,12 @@ body {
     padding: 18px 24px 24px;
     background: linear-gradient(rgba(18, 9, 41, 0.56), rgba(18, 9, 41, 0.74)), url('../../assets/quest-bg.jpg') center/cover no-repeat;
     overflow-y: auto;
+}
+
+#quest-stage > #bridge-scene,
+#quest-stage > .question-card {
+    position: relative;
+    z-index: 1;
 }
 
 /* Bridge Scene */
@@ -349,4 +356,8 @@ body {
 /* T6.14 Explorer Idle Bobbing */
 #explorer {
     animation: arcade-bob 2.1s ease-in-out infinite;
+}
+
+html[data-graphics="performance"] #explorer {
+    animation: none !important;
 }

@@ -377,3 +377,8 @@ body {
 .coin-chip {
     animation: arcade-react 0.22s ease-out;
 }
+
+html[data-graphics="performance"] #visual-workspace svg,
+html[data-graphics="performance"] .coin-chip {
+    animation: none !important;
+}

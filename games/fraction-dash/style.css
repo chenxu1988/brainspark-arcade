@@ -391,3 +391,8 @@ body {
 .pizza-panel svg {
     animation: arcade-breathe 4.2s ease-in-out infinite;
 }
+
+html[data-graphics="performance"] .customer-avatar,
+html[data-graphics="performance"] .pizza-panel svg {
+    animation: none !important;
+}

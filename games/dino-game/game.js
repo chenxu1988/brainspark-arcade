@@ -171,8 +171,17 @@ function updateBestBanner() {
 
 // --- Animations & Scenery ---
 let walkingTimeout = null;
+const FX = window.ArcadeFX || null;
+if (FX) {
+    FX.bindToggle('graphics-toggle', { compact: true });
+}
 
 function spawnDustPuff() {
+    if (FX) {
+        if (FX.getMode() !== 'rich') return;
+        FX.burstAtElement(dinoSprite, 'dust', { count: 4 });
+        return;
+    }
     const puff = document.createElement('div');
     puff.className = 'dust-puff';
     puff.style.left = dinoSprite.style.left || '8%';
@@ -193,6 +202,11 @@ function triggerWalking() {
 }
 
 function spawnConfetti() {
+    if (FX) {
+        FX.burstAtElement(goalItem, 'confetti');
+        FX.flyToTarget(goalItem, document.getElementById('level-val'), { icon: '⭐', count: 2 });
+        return;
+    }
     const colors = ['#ffeb3b', '#ff5722', '#4caf50', '#00bcd4', '#e91e63'];
     const rect = goalItem.getBoundingClientRect();
     const envRect = document.getElementById('environment').getBoundingClientRect();
@@ -310,6 +324,12 @@ function clearStreakToasts() {
 }
 
 function showStreakToast(count) {
+    if (FX) {
+        FX.burstAtElement(dinoSprite, 'star');
+        FX.floatAtElement(dinoSprite, `🔥 ${count}!`);
+        if (sounds.playTone) sounds.playTone(880, 0.09, 'triangle', 0.07, 1320);
+        return;
+    }
     if (!confettiContainer) return;
     const toast = document.createElement('div');
     toast.className = 'streak-toast';

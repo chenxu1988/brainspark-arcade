@@ -24,8 +24,13 @@
     let ctx = null;
     let rafId = null;
     let lastTime = 0;
-    let paused = false;
+    let pausedByCaller = false;
+    let pausedByVisibility = false;
     let fallbackMode = null;
+
+    function isPaused() {
+        return pausedByCaller || pausedByVisibility;
+    }
 
     const particles = [];
     const floats = [];
@@ -205,7 +210,7 @@
     }
 
     function ensureLoop() {
-        if (paused || rafId !== null || typeof requestAnimationFrame !== 'function') return;
+        if (isPaused() || rafId !== null || typeof requestAnimationFrame !== 'function') return;
         if (particles.length === 0 && floats.length === 0 && flights.length === 0) return;
         lastTime = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         rafId = requestAnimationFrame(tick);
@@ -220,7 +225,7 @@
 
     function tick(now) {
         rafId = null;
-        if (paused) return;
+        if (isPaused()) return;
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
 
@@ -443,8 +448,14 @@
         }
         container.appendChild(layer);
         const handle = {
+            layer,
             sync(mode) {
                 layer.hidden = mode !== 'rich';
+                layer.style.animationPlayState = isPaused() ? 'paused' : '';
+                const items = layer.querySelectorAll ? layer.querySelectorAll('.fx-ambient-item') : [];
+                for (let i = 0; i < items.length; i++) {
+                    items[i].style.animationPlayState = isPaused() ? 'paused' : '';
+                }
             },
             destroy() {
                 ambientHandles.delete(handle);
@@ -456,14 +467,28 @@
         return handle;
     }
 
+    function syncAmbientPause() {
+        const shouldHide = isPaused() || getMode() !== 'rich';
+        for (const handle of ambientHandles) {
+            if (handle && handle.layer) {
+                handle.layer.style.animationPlayState = isPaused() ? 'paused' : '';
+            }
+            if (handle && typeof handle.sync === 'function') {
+                handle.sync(getMode(), shouldHide);
+            }
+        }
+    }
+
     function pause() {
-        paused = true;
+        pausedByCaller = true;
         stopLoop();
+        syncAmbientPause();
     }
 
     function resume() {
-        if (!paused) return;
-        paused = false;
+        pausedByCaller = false;
+        if (isPaused()) return;
+        syncAmbientPause();
         ensureLoop();
     }
 
@@ -495,8 +520,14 @@
     }
     if (hasDom()) {
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden) pause();
-            else resume();
+            pausedByVisibility = Boolean(document.hidden);
+            if (isPaused()) {
+                stopLoop();
+                syncAmbientPause();
+            } else {
+                syncAmbientPause();
+                ensureLoop();
+            }
         });
         syncDocument();
     }

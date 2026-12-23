@@ -107,6 +107,7 @@ body {
 }
 
 .factory-stage {
+    position: relative;
     background: rgba(14, 10, 40, 0.9);
     border: 2px solid rgba(0, 240, 255, 0.45);
     border-radius: 18px;
@@ -115,6 +116,11 @@ body {
     display: flex;
     flex-direction: column;
     gap: 16px;
+}
+
+.factory-stage > :not(.fx-ambient-layer) {
+    position: relative;
+    z-index: 1;
 }
 
 .station-header {
@@ -641,4 +647,9 @@ body {
         height: 54px;
         font-size: 1.15rem;
     }
+}
+
+html[data-graphics="performance"] .delta-arc,
+html[data-graphics="performance"] .hint-banner {
+    animation: none !important;
 }

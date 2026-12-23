@@ -590,6 +590,10 @@ body {
     100% { transform: scale(1.7); opacity: 0; }
 }
 
+html[data-graphics="performance"] .pin-pulse {
+    animation: none !important;
+}
+
 /* Bottom-Left Clickable PiP Full-US Mini-Map */
 .pip-mini-map {
     position: absolute;

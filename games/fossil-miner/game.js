@@ -35,6 +35,10 @@
     const hudTimerLabel = document.getElementById('hud-timer-label');
     const hudTimer = document.getElementById('hud-timer');
     const hudStreak = document.getElementById('hud-streak');
+    const FX = window.ArcadeFX || null;
+    if (FX) {
+        FX.bindToggle('graphics-toggle', { compact: true });
+    }
     const hudDynamite = document.getElementById('hud-dynamite');
     const timerPill = hudTimer.closest('.timer-pill');
 
@@ -238,12 +242,18 @@
             cancelLoop();
             stopSpeech();
             hideAllSubModals();
+            state.particles = [];
+            state.floatingTexts = [];
+            state.shakeTimer = 0;
             startExpedition(false);
         },
         onReturnToMenu: () => {
             cancelLoop();
             stopSpeech();
             hideAllSubModals();
+            state.particles = [];
+            state.floatingTexts = [];
+            state.shakeTimer = 0;
             if (sounds && sounds.bgmController) sounds.bgmController.stop();
             state.subState = 'MENU';
             refreshPracticeBanner();
@@ -461,12 +471,15 @@
     }
 
     function addFloatText(x, y, text, color) {
+        if (state.floatingTexts.length >= 12) state.floatingTexts.shift();
         state.floatingTexts.push({ x, y, text, color: color || '#4ade80', life: 1.2 });
     }
 
     function spawnBurst(x, y, color, count) {
-        const n = count || 18;
+        if (FX && FX.getMode() !== 'rich') return;
+        const n = Math.min(count || 18, 24);
         for (let i = 0; i < n; i++) {
+            if (state.particles.length >= 48) state.particles.shift();
             const ang = (Math.PI * 2 * i) / n + Math.random() * 0.4;
             const spd = 70 + Math.random() * 190;
             state.particles.push({
@@ -504,7 +517,7 @@
         const tip = getClawTip();
         spawnBurst(tip.x, tip.y, '#fb923c', 22);
         addFloatText(tip.x, tip.y - 12, '🧨 BLASTED!', '#fb923c');
-        state.shakeTimer = 0.25;
+        state.shakeTimer = (FX && FX.getMode() !== 'rich') ? 0 : 0.25;
         state.claw.hooked = null;
         if (sounds) sounds.playAction('blast');
         updateHud();
@@ -595,6 +608,14 @@
             if (sounds) {
                 if (state.streak >= 3) sounds.playStreak(state.streak);
                 else sounds.playSuccess();
+            }
+            if (FX) {
+                FX.flyToTarget(canvas, hudCash, { icon: '🦴', count: 2 });
+                FX.react(hudCash, 'hud-bump');
+                if (state.streak >= 3) {
+                    FX.floatAtElement(hudStreak, `🔥 ${state.streak}x!`);
+                    FX.burstAtElement(hudStreak, 'star');
+                }
             }
         } else {
             addFloatText(ANCHOR_X, ANCHOR_Y + 34, `+$${res.earned}`, '#e2e8f0');
@@ -792,6 +813,10 @@
                 const res = L.buyShopTool(state, tool);
                 if (res.ok) {
                     if (sounds) sounds.playAction('shop');
+                    if (FX) {
+                        FX.react(btn, 'pop');
+                        FX.burstAtElement(btn, 'sparkle');
+                    }
                     updateHud();
                     renderGearShop();
                 }
@@ -830,11 +855,13 @@
         if (outcome === 'STAGE_CLEAR') {
             state.stagesCleared = state.stage;
             if (sounds) sounds.playAction('stamp');
+            if (FX) FX.burstAtElement(hudStage, 'confetti');
             openGearShop();
             return;
         }
         if (outcome === 'VICTORY') {
             state.stagesCleared = L.TOTAL_STAGES;
+            if (FX) FX.burstAtElement(hudStage, 'confetti');
             endRun(true);
             return;
         }
@@ -999,7 +1026,7 @@
                             state.items = remaining;
                             spawnBurst(it.x, it.y, '#ef4444', 32);
                             addFloatText(it.x, it.y - 16, `💥 TNT BOOM! (${destroyed.length})`, '#fca5a5');
-                            state.shakeTimer = 0.35;
+                            state.shakeTimer = (FX && FX.getMode() !== 'rich') ? 0 : 0.35;
                             if (sounds) sounds.playAction('blast');
                             claw.phase = 'REELING';
                             claw.hooked = null;

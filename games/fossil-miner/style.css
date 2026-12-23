@@ -552,3 +552,7 @@ body {
         transition: none;
     }
 }
+
+html[data-graphics="performance"] .fx-ambient-layer {
+    display: none !important;
+}

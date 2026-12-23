@@ -755,3 +755,8 @@ html, body {
         font-size: 1.15rem;
     }
 }
+
+html[data-graphics="performance"] .bee-mascot,
+html[data-graphics="performance"] .fx-ambient-layer {
+    animation: none !important;
+}

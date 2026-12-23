@@ -267,6 +267,13 @@ const qFeedback = document.getElementById('q-feedback');
 const journalModal = document.getElementById('journal-modal');
 const journalCount = document.getElementById('journal-count');
 const journalList = document.getElementById('journal-list');
+const scoreValEl = document.getElementById('score-val');
+const discValEl = document.getElementById('disc-val');
+const FX = window.ArcadeFX || null;
+if (FX) {
+    FX.bindToggle('graphics-toggle', { compact: true });
+    FX.ambientLayer('lab-stage', 'stars');
+}
 let journalOpen = false;
 let pausedByJournal = false;
 
@@ -572,6 +579,17 @@ function handleAnswer(btn, choice) {
             note = ' 🔬 +1 DISCOVERY (+50)!';
         }
         score += pts;
+        if (FX) {
+            FX.react(btn, 'pop');
+            FX.burstAtElement(btn, 'sparkle');
+            FX.floatAtElement(btn, `+${pts}`);
+            FX.flyToTarget(btn, scoreValEl, { icon: '⭐', count: 2 });
+            if (streak > 0 && streak % 3 === 0) {
+                FX.flyToTarget(rover, discValEl, { icon: '🔬', count: 2 });
+                FX.burstAtElement(rover, 'star', { colors: ['#00e5ff', '#76ff03', '#ffffff'] });
+                FX.floatAtElement(discValEl, `🔥 ${streak}x!`);
+            }
+        }
         awaitingNext = false;
         qFeedback.innerText = `✅ ${currentQ.explain}${note}`;
         renderTrail();
@@ -583,6 +601,7 @@ function handleAnswer(btn, choice) {
             if (b.dataset.choice === currentQ.answer) b.classList.add('correct');
         });
         sounds.playError();
+        if (FX && diagramBox) FX.react(diagramBox, 'shake');
         wrongAttempts++;
         recordSciOutcome(currentQ, false);
         if (!practiceMissedMode) {
@@ -798,6 +817,7 @@ function finishExpedition(completed = true) {
     sounds.bgmController.stop();
     if (completed) {
         sounds.playVictory();
+        if (FX) FX.burstAtElement(rover, 'confetti');
     } else {
         sounds.playDefeat();
     }

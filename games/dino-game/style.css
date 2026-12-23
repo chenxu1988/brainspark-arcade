@@ -633,3 +633,15 @@ body {
 #goal-item {
     animation: dino-goal-bob 2s ease-in-out infinite;
 }
+
+html[data-graphics="performance"] .cloud,
+html[data-graphics="performance"] .dust-puff,
+html[data-graphics="performance"] .confetti-dot,
+html[data-graphics="performance"] .dino-idle,
+html[data-graphics="performance"] .dino-walking,
+html[data-graphics="performance"] .dino-jump,
+html[data-graphics="performance"] .dino-shake,
+html[data-graphics="performance"] #goal-item,
+html[data-graphics="performance"] #goal-item img {
+    animation: none !important;
+}

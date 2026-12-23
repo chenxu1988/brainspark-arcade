@@ -67,8 +67,16 @@
         endAcc: document.getElementById('end-acc'),
         endStars: document.getElementById('end-stars'),
         endMissedWrap: document.getElementById('end-missed-wrap'),
-        endMissedList: document.getElementById('end-missed-list')
+        endMissedList: document.getElementById('end-missed-list'),
+        battlefield: document.querySelector('.battlefield'),
+        commandPanel: document.querySelector('.command-panel')
     };
+
+    const FX = window.ArcadeFX || null;
+    if (FX) {
+        FX.bindToggle('graphics-toggle');
+        if (els.battlefield) FX.ambientLayer(els.battlefield, 'stars');
+    }
 
     const state = {
         running: false,
@@ -432,6 +440,12 @@
                 window.ArcadeProfile.clearMissedItem('castle_siege', q.answer);
             }
             btnEl.classList.add('correct');
+            if (FX) {
+                FX.react(btnEl, 'pop');
+                FX.burstAtElement(btnEl, 'sparkle');
+                FX.floatAtElement(btnEl, '+100');
+                FX.flyToTarget(btnEl, els.scoreVal, { icon: '⭐', count: 2 });
+            }
             els.qFeedback.className = 'q-feedback ok';
             els.qFeedback.innerText = `⚔️ Knight summoned! ${q.explain}`;
             appendKnight();
@@ -452,6 +466,7 @@
                 state.skillBreakdown[sid].total += 1;
             }
             btnEl.classList.add('wrong');
+            if (FX && els.commandPanel) FX.react(els.commandPanel, 'shake');
             els.qFeedback.className = 'q-feedback err';
             els.qFeedback.innerText = `❌ Answer: ${q.answer} — ${q.explain}`;
             sound.playError();
@@ -514,12 +529,19 @@
             else sound.playTone(180, 0.18, 'sawtooth', 0.2, 70);
 
             const diff = state.knights - state.raiders;
+            if (FX && els.clashSpark) {
+                FX.burstAtElement(els.clashSpark, 'dust');
+            }
             if (diff > 0) {
                 const dmg = diff * DAMAGE_PER_UNIT;
                 state.enemyHp = Math.max(0, state.enemyHp - dmg);
                 state.score += diff * 50;
                 els.waveBanner.innerText = `⚔️ VICTORY! +${dmg} DMG TO RAIDER KEEP!`;
                 els.enemyCastle.classList.add('hit');
+                if (FX) {
+                    FX.burstAtElement(els.enemyCastle, 'sparkle', { colors: ['#f97316', '#fbbf24', '#ef4444'] });
+                    FX.react(els.enemyHpBar, 'hud-bump');
+                }
                 if (sound.playAction) sound.playAction('castle_hit');
                 sound.playFanfare([523.25, 659.25, 783.99], 0.09);
             } else if (diff < 0) {
@@ -527,6 +549,10 @@
                 state.playerHp = Math.max(0, state.playerHp - dmg);
                 els.waveBanner.innerText = `🐉 RAIDERS BREACH! -${dmg} HP TO YOUR CASTLE!`;
                 els.playerCastle.classList.add('hit');
+                if (FX) {
+                    FX.burstAtElement(els.playerCastle, 'sparkle', { colors: ['#f97316', '#fbbf24', '#ef4444'] });
+                    FX.react(els.playerHpBar, 'hud-bump');
+                }
                 if (sound.playAction) sound.playAction('castle_hit');
                 sound.playError();
             } else {
@@ -572,6 +598,7 @@
         if (victory) {
             state.score += 300;
             sound.playVictory();
+            if (FX) FX.burstAtElement(els.playerCastle || els.scoreVal, 'confetti');
         } else {
             sound.playDefeat();
         }
