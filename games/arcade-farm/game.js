@@ -1783,6 +1783,12 @@
     });
 
     // ---- Boot ----
+    if (window.ArcadeDiagnostics && typeof window.ArcadeDiagnostics.logEvent === 'function') {
+        window.ArcadeDiagnostics.logEvent('funnel', 'farm_visit', {
+            level: Number(farm && farm.level) || 1,
+            coins: Number(farm && farm.coins) || 0
+        }, { gameId: 'arcade-farm' });
+    }
     if (FX && els.graphicsToggle) {
         FX.bindToggle(els.graphicsToggle, { compact: true });
     }

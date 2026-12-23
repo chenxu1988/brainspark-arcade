@@ -313,7 +313,7 @@ async function runTests() {
         assert.strictEqual(rlRes.status, 429, 'rate limits excessive bug reports');
     }
 
-    // 6. CLI SQL generator check
+    // 6. CLI SQL generator & ranking table check
     {
         const cli = require('./fetch-logs.js');
         assert.strictEqual(cli.parseSinceModifier('24h'), '-24 hours');
@@ -323,6 +323,26 @@ async function runTests() {
         assert.ok(sql.includes("game_id = 'arcade-farm'"));
         assert.ok(sql.includes('-24 hours'));
         assert.ok(sql.includes('LIMIT 10'));
+
+        const rankSql = cli.buildSql(cli.parseArgs(['--type', 'ranking', '--since', '30d']));
+        assert.ok(rankSql.includes('farm_visit'), 'ranking SQL includes farm_visit');
+        assert.ok(rankSql.includes('COUNT(DISTINCT'), 'ranking SQL computes unique sessions');
+
+        const ranked = cli.buildRankingTable([
+            { game_id: 'math_tanks', starts: 10, completes: 8, abandons: 1, unique_sessions: 4 },
+            { game_id: 'plane', starts: 6, completes: 1, abandons: 4, unique_sessions: 5 },
+            { game_id: 'arcade-farm', starts: 7, completes: 0, abandons: 0, unique_sessions: 3 }
+        ]);
+        assert.strictEqual(ranked.length, cli.ALL_GAMES.length, 'includes all 16 games including 0-play');
+        assert.strictEqual(ranked[0].gameId, 'math_tanks');
+        assert.strictEqual(ranked[0].completePct, 80);
+        assert.strictEqual(ranked[0].signal, 'strong replay');
+        assert.strictEqual(ranked[1].gameId, 'arcade-farm');
+        assert.strictEqual(ranked[1].completePct, null, 'sanctuary has n/a completion %');
+        assert.strictEqual(ranked[2].gameId, 'plane');
+        assert.strictEqual(ranked[2].abandonPct, 67);
+        assert.strictEqual(ranked[2].signal, 'high abandon');
+        assert.strictEqual(ranked[ranked.length - 1].starts, 0, '0-play games sort to bottom');
     }
 
     console.log('test-diagnostics OK: all client, shell, API, PII, rate-limit, and CLI assertions passed.');
