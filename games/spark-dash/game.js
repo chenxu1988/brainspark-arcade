@@ -50,6 +50,10 @@
     const elEndStars = document.getElementById('end-stars');
     const elEndMissedWrap = document.getElementById('end-missed-wrap');
     const elEndMissedList = document.getElementById('end-missed-list');
+    const elPracticeDrillBtn = document.getElementById('practice-drill-btn');
+    const elPracticeBanner = document.getElementById('practice-banner');
+    const elEndScreen = document.getElementById('end-screen');
+    const elFarmRewardBar = document.getElementById('farm-reward-bar');
 
     // Acts 1-2 use upbeat ChiptuneSequencer loop; Act 3 Boss Chase switches to bgm-boss.mp3.
     const BGM_TRACKS = {
@@ -221,6 +225,63 @@
     let unsubscribeMode = null;
     let lastBurstEventId = 0;
     let bossRetreatTimer = 0;
+    let lastMissedItems = [];
+    let pendingPracticeDrillPrompts = null;
+    let smartReviewActive = false;
+
+    function isSmartReviewParam() {
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            return params.get('practice') === 'missed';
+        } catch (_err) {
+            return false;
+        }
+    }
+
+    function getAdaptiveOptions(grade, isPractice) {
+        const opts = {
+            grade,
+            db: window.ArcadeDB,
+            shell: window.ArcadeShell,
+            practiceMode: Boolean(isPractice)
+        };
+        if (window.ArcadeSkills && typeof window.ArcadeSkills.getSkillsForGame === 'function') {
+            const skillList = window.ArcadeSkills.getSkillsForGame(GAME_ID);
+            const skillIds = Array.isArray(skillList)
+                ? skillList.map((s) => (typeof s === 'string' ? s : s && s.id)).filter(Boolean)
+                : [];
+            if (skillIds.length > 0) {
+                opts.skillIds = skillIds;
+                if (window.ArcadeProfile && typeof window.ArcadeProfile.getSkillWeights === 'function') {
+                    opts.skillWeights = window.ArcadeProfile.getSkillWeights(skillIds);
+                    if (typeof window.ArcadeProfile.getSkillPerformance === 'function') {
+                        opts.weakSkills = skillIds.filter((id) => {
+                            const perf = window.ArcadeProfile.getSkillPerformance(id, grade);
+                            return perf && perf.status === 'weak';
+                        });
+                    }
+                }
+            }
+        }
+        if (window.ArcadeShell && typeof window.ArcadeShell.isSkillFastTracked === 'function') {
+            opts.isSkillFastTracked = (skillId, g) => window.ArcadeShell.isSkillFastTracked(skillId, g);
+        }
+        if (
+            !isPractice &&
+            grade === 5 &&
+            window.ArcadeShell &&
+            typeof window.ArcadeShell.shouldLoadGrade6Bank === 'function'
+        ) {
+            opts.allowGrade6 = window.ArcadeShell.shouldLoadGrade6Bank({
+                grade: 5,
+                skillIds: opts.skillIds || [],
+                practiceMode: false
+            });
+        } else {
+            opts.allowGrade6 = false;
+        }
+        return opts;
+    }
 
     function applyCanvasResolution(mode) {
         const isRich = mode === 'rich';
@@ -449,22 +510,33 @@
         elRings.textContent = String(run.rings);
         elRings.style.color = run.goldenAura ? '#fde047' : '';
         if (elHudAct) {
-            const act = run.act || 1;
-            elHudAct.textContent = act === 3 ? 'ACT 3 BOSS' : `ACT ${act}`;
-            elHudAct.classList.toggle('boss', act === 3);
+            if (run.isPracticeDrill) {
+                elHudAct.textContent = 'DRILL';
+                elHudAct.classList.remove('boss');
+            } else {
+                const act = run.act || 1;
+                elHudAct.textContent = act === 3 ? 'ACT 3 BOSS' : `ACT ${act}`;
+                elHudAct.classList.toggle('boss', act === 3);
+            }
         }
         if (elHudModeBadge) {
-            if (run.mode === 'timed') {
+            if (run.isPracticeDrill) {
+                elHudModeBadge.textContent = 'PRACTICE DRILL';
+                elHudModeBadge.classList.add('drill');
+                elHudModeBadge.classList.remove('timed', 'paused', 'urgent');
+                elHudModeBadge.title = 'Uncredited flat-track Practice Drill (No Timer)';
+            } else if (run.mode === 'timed') {
                 const paused = run.phase === 'detour';
                 const clock = formatClock(run.timeRemainingSec);
                 elHudModeBadge.textContent = paused ? `⏸ ${clock}` : `⏱ ${clock}`;
                 elHudModeBadge.classList.add('timed');
                 elHudModeBadge.classList.toggle('paused', paused);
                 elHudModeBadge.classList.toggle('urgent', !paused && run.timeRemainingSec <= 30);
+                elHudModeBadge.classList.remove('drill');
                 elHudModeBadge.title = paused ? 'Timer paused during Detour' : 'Timed Dash countdown';
             } else {
                 elHudModeBadge.textContent = 'RELAXED';
-                elHudModeBadge.classList.remove('timed', 'paused', 'urgent');
+                elHudModeBadge.classList.remove('timed', 'paused', 'urgent', 'drill');
                 elHudModeBadge.title = 'Relaxed mode (No Timer)';
             }
         }
@@ -1212,10 +1284,16 @@
 
         const summary = Engine.getState(run);
         const zoneMeta = getZoneMeta(getActiveZone());
-        const isTimeoutDefeat = summary.endReason === 'timeout' || summary.defeat;
-        const isVictory = !isTimeoutDefeat && (summary.endReason === 'victory' || (summary.bossDefeated && summary.victory));
+        const isDrill = Boolean(summary.isPracticeDrill);
+        const isTimeoutDefeat = !isDrill && (summary.endReason === 'timeout' || summary.defeat);
+        const isVictory = !isDrill && !isTimeoutDefeat && (summary.endReason === 'victory' || (summary.bossDefeated && summary.victory));
+        lastMissedItems = Array.isArray(summary.missedItems) ? summary.missedItems.slice() : [];
 
-        if (isTimeoutDefeat) {
+        if (isDrill) {
+            elEndTitle.textContent = '🎯 PRACTICE DRILL COMPLETE!';
+            elEndTitle.classList.remove('defeat');
+            elEndSubtitle.textContent = `Great review! ${summary.correct}/${summary.attempts} missed forks nailed (uncredited practice).`;
+        } else if (isTimeoutDefeat) {
             elEndTitle.textContent = "TIME'S UP — Dr. Static Escaped!";
             elEndTitle.classList.add('defeat');
             elEndSubtitle.textContent = `Out of time in ${zoneMeta.name}. Dr. Static escaped — review missed forks and try again!`;
@@ -1232,27 +1310,39 @@
         elEndAcc.textContent = `${summary.accuracy}%`;
         elEndRings.textContent = String(summary.rings);
 
+        const serializedMissed = summary.missedItems.map((m) => ({
+            key: m.key,
+            item: `${m.key} — ${m.correctChoice}`,
+            answer: m.correctChoice,
+            prompt: m.prompt,
+            rule: m.explain,
+            meta: m.meta
+        }));
+
         let reward = null;
         if (window.ArcadeProfile && typeof window.ArcadeProfile.recordSession === 'function') {
             reward = window.ArcadeProfile.recordSession({
                 gameId: GAME_ID,
                 grade: summary.grade,
                 accuracy: summary.accuracy,
-                score: summary.score,
-                completed: isTimeoutDefeat ? false : summary.completed,
-                bossDefeated: isTimeoutDefeat ? false : summary.bossDefeated,
+                score: isDrill ? 0 : summary.score,
+                completed: isDrill ? true : (isTimeoutDefeat ? false : summary.completed),
+                bossDefeated: isDrill ? false : (isTimeoutDefeat ? false : summary.bossDefeated),
+                isPracticeDrill: isDrill,
                 attempts: summary.attempts,
-                missedItems: summary.missedItems,
+                missedItems: isDrill ? [] : serializedMissed,
                 skillBreakdown: summary.skillBreakdown,
                 standardBreakdown: summary.standardBreakdown,
                 scheduleUpdates: summary.scheduleUpdates
             });
         }
 
-        const starsEarned = reward ? (reward.starsEarned + (reward.questStarsEarned || 0)) : 0;
+        const starsEarned = isDrill ? 0 : (reward ? (reward.starsEarned + (reward.questStarsEarned || 0)) : 0);
         elEndStars.textContent = `+${starsEarned} ⭐`;
 
-        if (reward && typeof shell.renderFarmRewardBar === 'function') {
+        if (isDrill) {
+            if (elFarmRewardBar) elFarmRewardBar.classList.add('hidden');
+        } else if (reward && typeof shell.renderFarmRewardBar === 'function') {
             shell.renderFarmRewardBar(reward);
         }
 
@@ -1262,11 +1352,30 @@
             summary.missedItems.forEach((m) => {
                 const div = document.createElement('div');
                 div.className = 'missed-pill';
-                div.textContent = `${m.prompt} → ${m.correctChoice} (${m.explain})`;
+
+                const pEl = document.createElement('div');
+                pEl.className = 'missed-pill-prompt';
+                pEl.textContent = m.prompt;
+                div.appendChild(pEl);
+
+                const aEl = document.createElement('div');
+                aEl.className = 'missed-pill-answer';
+                aEl.textContent = `Correct: ${m.correctChoice}`;
+                div.appendChild(aEl);
+
+                if (m.explain) {
+                    const eEl = document.createElement('div');
+                    eEl.className = 'missed-pill-explain';
+                    eEl.textContent = m.explain;
+                    div.appendChild(eEl);
+                }
+
                 elEndMissedList.appendChild(div);
             });
+            if (elPracticeDrillBtn) elPracticeDrillBtn.classList.remove('hidden');
         } else {
             elEndMissedWrap.classList.add('hidden');
+            if (elPracticeDrillBtn) elPracticeDrillBtn.classList.add('hidden');
         }
 
         refreshBestBanner();
@@ -1372,7 +1481,7 @@
         rafId = window.requestAnimationFrame(loop);
     }
 
-    function startNewRun() {
+    function startNewRun(overrideOpts) {
         cancelLoop();
         stopSpeechSafe();
         stopBgmSafe();
@@ -1389,17 +1498,39 @@
         const zoneId = getActiveZone();
         const zoneMeta = getZoneMeta(zoneId);
         const mode = elModeSelect ? elModeSelect.value : 'timed';
+        const isPracticeDrill = Boolean(
+            (overrideOpts && overrideOpts.isPracticeDrill) ||
+            pendingPracticeDrillPrompts
+        );
+        const drillPrompts = pendingPracticeDrillPrompts;
+        pendingPracticeDrillPrompts = null;
+
         refreshZoneLabels();
-        const prompts = Curriculum.buildZoneQueue(zoneId, {
-            grade,
-            count: FORKS_PER_RUN,
-            db: window.ArcadeDB,
-            shell: window.ArcadeShell
-        });
+        let prompts = [];
+        if (isPracticeDrill && Array.isArray(drillPrompts) && drillPrompts.length > 0) {
+            prompts = drillPrompts;
+        } else if (smartReviewActive && window.ArcadeProfile && typeof window.ArcadeProfile.getMissedItems === 'function') {
+            const missed = window.ArcadeProfile.getMissedItems(GAME_ID);
+            const rebuilt = Curriculum.reconstructFromMissed(missed, {
+                db: window.ArcadeDB,
+                grade
+            });
+            prompts = rebuilt.length > 0 ? rebuilt : Curriculum.buildZoneQueue(
+                zoneId,
+                Object.assign({ count: FORKS_PER_RUN }, getAdaptiveOptions(grade, true))
+            );
+        } else {
+            prompts = Curriculum.buildZoneQueue(
+                zoneId,
+                Object.assign({ count: FORKS_PER_RUN }, getAdaptiveOptions(grade, false))
+            );
+        }
+
         activeBgmTrack = 'zone';
         run = Engine.createRun({
             prompts,
-            mode,
+            mode: isPracticeDrill ? 'relaxed' : mode,
+            isPracticeDrill,
             grade,
             zone: zoneMeta.slug
         });
@@ -1409,6 +1540,38 @@
         updateHud();
         render();
         rafId = window.requestAnimationFrame(loop);
+    }
+
+    function launchPracticeDrill() {
+        if (!lastMissedItems || lastMissedItems.length === 0) return;
+        const grade = getActiveGrade();
+        let drillPrompts = Curriculum.reconstructFromMissed(lastMissedItems, {
+            db: window.ArcadeDB,
+            grade
+        });
+        // Fallback: preserve direct missed prompt objects if any bank item could not reconstruct
+        if (drillPrompts.length === 0) {
+            drillPrompts = lastMissedItems
+                .filter((m) => m && m.prompt && m.correctChoice)
+                .map((m, i) => ({
+                    id: m.id || `drill_${i}`,
+                    key: m.key || `drill:${i}`,
+                    subject: m.subject || 'math',
+                    grade: m.grade || grade,
+                    skillId: m.skillId || 'math_add_sub',
+                    standard: m.standard || `${grade}.OA.1`,
+                    prompt: m.prompt,
+                    choices: [m.correctChoice, m.chosenChoice || 'Try again', 'Skip'].slice(0, 3),
+                    answerIndex: 0,
+                    explain: m.explain || `The correct answer is ${m.correctChoice}.`,
+                    sourceBank: m.sourceBank || 'practiceDrill',
+                    meta: m.meta || { subject: m.subject || 'math', bank: m.sourceBank || 'practiceDrill', grade }
+                }));
+        }
+        if (drillPrompts.length === 0) return;
+        pendingPracticeDrillPrompts = drillPrompts;
+        if (elEndScreen) elEndScreen.classList.add('hidden');
+        shell.restart();
     }
 
     function getCanvasCoords(ev) {
@@ -1449,6 +1612,10 @@
 
     if (elDetourNextBtn) {
         elDetourNextBtn.addEventListener('click', handleDismissDetour);
+    }
+
+    if (elPracticeDrillBtn) {
+        elPracticeDrillBtn.addEventListener('click', launchPracticeDrill);
     }
 
     if (elSpeakBtn) {
@@ -1632,5 +1799,15 @@
     syncModeBadgeFromSelect();
     syncAudioButtons();
     refreshBestBanner();
+    smartReviewActive = isSmartReviewParam();
+    if (smartReviewActive && elPracticeBanner) {
+        const missed = (window.ArcadeProfile && typeof window.ArcadeProfile.getMissedItems === 'function')
+            ? window.ArcadeProfile.getMissedItems(GAME_ID)
+            : [];
+        elPracticeBanner.textContent = missed.length > 0
+            ? `Smart Review: ${missed.length} missed fork(s) ready to replay`
+            : 'Smart Review: No missed forks saved yet — playing fresh run';
+        elPracticeBanner.classList.remove('hidden');
+    }
     render();
 })();

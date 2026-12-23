@@ -1441,6 +1441,236 @@ test('Victory sets endReason victory, defeat false, completed true, and bossDefe
     assert.strictEqual(snap.victory, true);
 });
 
+// --- FEN-182: Missed items, Smart Review, Practice Drill, Weakness Focus, Fast Track ---
+
+test('reconstructFromMissed deterministically rebuilds exact prompts across Math, ELA, Science, and History', () => {
+    assert.strictEqual(typeof Curriculum.reconstructFromMissed, 'function', 'reconstructFromMissed must be exported');
+
+    const mathItems = Curriculum.buildZoneQueue('math', { grade: 4, count: 9, seed: 1201, db: sb.ArcadeDB });
+    const elaItems = Curriculum.buildZoneQueue('ela', { grade: 4, count: 9, seed: 1202, db: sb.ArcadeDB });
+    const sciItems = Curriculum.buildZoneQueue('science', { grade: 4, count: 9, seed: 1203, db: sb.ArcadeDB });
+    const histItems = Curriculum.buildZoneQueue('history', { grade: 4, count: 9, seed: 1204, db: sb.ArcadeDB });
+
+    // Pick representatives from each subject and bank type
+    const pickFirst = (arr, bank) => arr.find((it) => it.sourceBank === bank);
+    const originals = [
+        pickFirst(mathItems, 'MATH_TANKS_BANK'),
+        pickFirst(mathItems, 'fractionBank'),
+        pickFirst(mathItems, 'proceduralArithmetic'),
+        pickFirst(elaItems, 'wordQuestBank'),
+        pickFirst(elaItems, 'wordQuestTemplates'),
+        pickFirst(elaItems, 'elaWords'),
+        pickFirst(sciItems, 'scienceBank'),
+        pickFirst(sciItems, 'scienceTemplates'),
+        pickFirst(histItems, 'historyBank'),
+        pickFirst(histItems, 'historyTemplates'),
+        pickFirst(histItems, 'usStatesBank'),
+        pickFirst(histItems, 'usStatesTemplates')
+    ].filter(Boolean);
+
+    assert.ok(originals.length >= 10, `expected >= 10 bank representatives, got ${originals.length}`);
+
+    // Simulate serialized missedLog entries (as persisted by ArcadeProfile.recordSession)
+    const missedLog = originals.map((it) => ({
+        key: it.key,
+        item: `${it.key} — ${it.choices[it.answerIndex]}`,
+        answer: it.choices[it.answerIndex],
+        prompt: it.prompt,
+        rule: it.explain,
+        meta: Object.assign({}, it.meta)
+    }));
+
+    const rebuilt = Curriculum.reconstructFromMissed(missedLog, { db: sb.ArcadeDB, grade: 4 });
+    assert.strictEqual(rebuilt.length, originals.length, `expected ${originals.length} rebuilt items, got ${rebuilt.length}`);
+
+    for (let i = 0; i < originals.length; i++) {
+        const orig = originals[i];
+        const rec = rebuilt.find((r) => r.key === orig.key);
+        assert.ok(rec, `missing reconstructed item for key=${orig.key} (${orig.sourceBank})`);
+        assertNormalizedItem(rec, orig.grade, orig.subject);
+        assert.strictEqual(rec.prompt, orig.prompt, `prompt mismatch for ${orig.key}`);
+        assert.strictEqual(
+            rec.choices[rec.answerIndex],
+            orig.choices[orig.answerIndex],
+            `answer mismatch for ${orig.key}`
+        );
+    }
+
+    // Round-trip stability: second call produces identical output
+    const rebuiltAgain = Curriculum.reconstructFromMissed(missedLog, { db: sb.ArcadeDB, grade: 4 });
+    assert.deepStrictEqual(
+        rebuilt.map((r) => ({ key: r.key, prompt: r.prompt, answer: r.choices[r.answerIndex] })),
+        rebuiltAgain.map((r) => ({ key: r.key, prompt: r.prompt, answer: r.choices[r.answerIndex] }))
+    );
+
+    // Grade 3 history (usStatesBank region question) also round-trips deterministically
+    const g3Hist = Curriculum.buildZoneQueue('history', { grade: 3, count: 8, seed: 1205, db: sb.ArcadeDB });
+    const g3Us = g3Hist.find((it) => it.sourceBank === 'usStatesBank');
+    assert.ok(g3Us, 'expected G3 usStatesBank item');
+    const g3Rebuilt = Curriculum.reconstructFromMissed([{ key: g3Us.key, meta: g3Us.meta }], { db: sb.ArcadeDB, grade: 3 });
+    assert.strictEqual(g3Rebuilt.length, 1);
+    assert.strictEqual(g3Rebuilt[0].prompt, g3Us.prompt);
+    assert.strictEqual(g3Rebuilt[0].choices[g3Rebuilt[0].answerIndex], g3Us.choices[g3Us.answerIndex]);
+});
+
+test('Practice Drill mode generates flat-only fork segments with zero hills, loops, Clankbots, timer, or boss', () => {
+    const prompts = Curriculum.buildZoneQueue('mixed', { grade: 4, count: 4, seed: 1301, db: sb.ArcadeDB });
+    const run = Engine.createRun({
+        prompts,
+        mode: 'timed', // must still disable timer in Practice Drill
+        grade: 4,
+        zone: 'starlight_speedway',
+        isPracticeDrill: true
+    });
+
+    assert.strictEqual(run.isPracticeDrill, true);
+    assert.strictEqual(run.timeRemainingSec, null, 'Practice Drill must have zero timer even if mode=timed');
+    assert.strictEqual(run.clankbots.length, 0, 'Practice Drill must have zero Clankbots');
+    assert.strictEqual(run.bossActive, false, 'Practice Drill must never activate Dr. Static boss');
+    assert.strictEqual(run.segments.every((s) => s.type === 'fork'), true, 'Practice Drill must generate flat-only fork segments');
+    assert.strictEqual(run.segments.some((s) => s.type === 'hill' || s.type === 'loop'), false);
+
+    // Run through all 4 drill forks (1 wrong to verify Detour has no timer)
+    for (let i = 0; i < prompts.length; i++) {
+        while (run.phase === 'running') Engine.step(run, 1 / 60);
+        assert.strictEqual(run.phase, 'focus_cruise');
+        assert.strictEqual(Engine.getState(run).timeRemainingSec, null);
+        assert.strictEqual(Engine.getState(run).bossActive, false);
+
+        if (i === 1) {
+            const wrongIdx = (run.activePrompt.answerIndex + 1) % run.activePrompt.choices.length;
+            Engine.commitTier(run, wrongIdx);
+            assert.strictEqual(run.phase, 'detour');
+            assert.strictEqual(Engine.getState(run).detourTimer, 0, 'Practice Drill Detour must have no countdown');
+            for (let t = 0; t < 180; t++) Engine.step(run, 1 / 60);
+            assert.strictEqual(run.phase, 'detour');
+            Engine.dismissDetour(run);
+        } else {
+            Engine.commitTier(run, run.activePrompt.answerIndex);
+            while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+        }
+    }
+
+    const done = Engine.getState(run);
+    assert.strictEqual(done.phase, 'ended');
+    assert.strictEqual(done.isPracticeDrill, true);
+    assert.strictEqual(done.completed, true);
+    assert.strictEqual(done.bossDefeated, false, 'Practice Drill must never award boss defeat');
+    assert.strictEqual(done.endReason, 'practice_drill');
+    assert.strictEqual(done.correct, 3);
+    assert.strictEqual(done.attempts, 4);
+});
+
+test('Weakness Focus weighting caps weak skills at 65% and keeps >= 35% floor for non-weak skills', () => {
+    // Provide extreme skillWeights where weak skill tries to dominate at 95%
+    const seed = 1401;
+    const rawItems = Curriculum.buildZoneQueue('mixed', { grade: 4, count: 40, seed, db: sb.ArcadeDB });
+    const allSkills = Array.from(new Set(rawItems.map((it) => it.skillId)));
+    assert.ok(allSkills.length >= 4, 'need >= 4 distinct skills in Mixed pool');
+
+    const weakSkill = 'math_fractions';
+    const extremeWeights = {};
+    for (const sk of allSkills) {
+        extremeWeights[sk] = sk === weakSkill ? 0.95 : (0.05 / Math.max(1, allSkills.length - 1));
+    }
+
+    // Verify normalized cap helper
+    assert.strictEqual(typeof Curriculum.normalizeSkillWeights, 'function', 'normalizeSkillWeights must be exported');
+    const capped = Curriculum.normalizeSkillWeights(extremeWeights, [weakSkill]);
+    assert.ok(capped[weakSkill] <= 0.6501, `weak weight must be capped at <= 65%, got ${capped[weakSkill]}`);
+    const nonWeakSum = Object.keys(capped)
+        .filter((k) => k !== weakSkill)
+        .reduce((acc, k) => acc + capped[k], 0);
+    assert.ok(nonWeakSum >= 0.3499, `non-weak share must have >= 35% floor, got ${nonWeakSum}`);
+
+    // Sample queue using Weakness Focus weighting over multiple seeds
+    let weakCount = 0;
+    let totalCount = 0;
+    for (let s = 0; s < 12; s++) {
+        const q = Curriculum.buildZoneQueue('mixed', {
+            grade: 4,
+            count: 20,
+            seed: 1500 + s * 17,
+            db: sb.ArcadeDB,
+            skillWeights: extremeWeights,
+            weakSkills: [weakSkill]
+        });
+        assert.strictEqual(q.length, 20);
+        for (const it of q) {
+            totalCount++;
+            if (it.skillId === weakSkill) weakCount++;
+        }
+    }
+    const weakShare = weakCount / totalCount;
+    assert.ok(weakShare > 0.25 && weakShare <= 0.68, `expected boosted weakShare within 65% cap, got ${weakShare.toFixed(3)}`);
+});
+
+test('Fast Track de-prioritizes mastered skills and Grade 6+ entitlement gates Grade 6 items strictly to entitled Grade 5', () => {
+    // Fast Track de-prioritizes fastTrackedSkills behind non-fast-tracked skills
+    const normalQueue = Curriculum.buildZoneQueue('math', {
+        grade: 4,
+        count: 10,
+        seed: 1601,
+        db: sb.ArcadeDB
+    });
+    assert.ok(normalQueue.some((it) => it.skillId === 'math_fractions'), 'expected math_fractions in baseline math queue');
+
+    const fastTrackedQueue = Curriculum.buildZoneQueue('math', {
+        grade: 4,
+        count: 10,
+        seed: 1601,
+        db: sb.ArcadeDB,
+        fastTrackedSkills: ['math_fractions']
+    });
+    const normalFracCount = normalQueue.filter((it) => it.skillId === 'math_fractions').length;
+    const ftFracCount = fastTrackedQueue.filter((it) => it.skillId === 'math_fractions').length;
+    assert.ok(ftFracCount <= normalFracCount, `fast-tracked skill should be de-prioritized (${ftFracCount} vs ${normalFracCount})`);
+
+    // isSkillFastTracked hook works identically
+    const hookQueue = Curriculum.buildZoneQueue('math', {
+        grade: 4,
+        count: 10,
+        seed: 1601,
+        db: sb.ArcadeDB,
+        isSkillFastTracked: (skillId) => skillId === 'math_fractions'
+    });
+    const hookFracCount = hookQueue.filter((it) => it.skillId === 'math_fractions').length;
+    assert.strictEqual(hookFracCount, ftFracCount);
+
+    // Grade 6+ gating: unentitled Grade 5 NEVER receives grade 6 items
+    const g5NoEntitle = Curriculum.buildZoneQueue('math', {
+        grade: 5,
+        count: 12,
+        seed: 1701,
+        db: sb.ArcadeDB,
+        allowGrade6: false
+    });
+    assert.strictEqual(g5NoEntitle.every((it) => it.grade === 5), true, 'unentitled Grade 5 must never receive grade 6 items');
+
+    // Grade 6+ gating: Grade 3/4 NEVER receive grade 6 items even if allowGrade6 is true
+    for (const g of [3, 4]) {
+        const lowerQueue = Curriculum.buildZoneQueue('math', {
+            grade: g,
+            count: 12,
+            seed: 1702 + g,
+            db: sb.ArcadeDB,
+            allowGrade6: true
+        });
+        assert.strictEqual(lowerQueue.every((it) => it.grade === g), true, `Grade ${g} must never receive grade 6 items`);
+    }
+
+    // Grade 6+ gating: entitled Grade 5 with allowGrade6=true receives Grade 6 stretch items
+    const g5Entitled = Curriculum.buildZoneQueue('math', {
+        grade: 5,
+        count: 12,
+        seed: 1705,
+        db: sb.ArcadeDB,
+        allowGrade6: true
+    });
+    assert.ok(g5Entitled.some((it) => it.grade === 6), 'entitled Grade 5 with allowGrade6=true should include Grade 6 stretch items');
+    assert.ok(g5Entitled.every((it) => it.grade === 5 || it.grade === 6), 'entitled Grade 5 must only include Grade 5 or 6 items');
+});
+
 // --- Runner ---
 let failed = 0;
 for (const t of tests) {

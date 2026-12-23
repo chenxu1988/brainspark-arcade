@@ -290,12 +290,33 @@
         return x;
     }
 
-    function buildSegments(prompts) {
+    function buildSegments(prompts, isPracticeDrill) {
         const segments = [];
         const rings = [];
         const clankbots = [];
         let x = 0;
         const botSeqRef = { val: 0 };
+
+        if (isPracticeDrill) {
+            const forkLen = ENGINE_CONSTANTS.forkSegmentLength;
+            for (let i = 0; i < prompts.length; i++) {
+                const startX = x;
+                segments.push({
+                    type: 'fork',
+                    forkIndex: i,
+                    act: 1,
+                    startX,
+                    length: forkLen,
+                    focusStartX: startX,
+                    gateX: startX + forkLen - 60,
+                    endX: startX + forkLen,
+                    promptItem: prompts[i],
+                    tiers: getTierLayout(prompts[i].choices.length)
+                });
+                x += forkLen;
+            }
+            return { segments, rings, clankbots, totalLength: x, botSeq: 0 };
+        }
 
         for (let i = 0; i < prompts.length; i++) {
             x = appendSegmentPair(segments, rings, clankbots, prompts[i], i, x, botSeqRef);
@@ -307,8 +328,9 @@
     function createRun(options) {
         const opts = options && typeof options === 'object' ? options : {};
         const prompts = Array.isArray(opts.prompts) ? opts.prompts.slice() : [];
-        const reserveQueue = Array.isArray(opts.reservePrompts) ? opts.reservePrompts.slice() : [];
-        const mode = opts.mode === 'relaxed' ? 'relaxed' : 'timed';
+        const isPracticeDrill = Boolean(opts.isPracticeDrill);
+        const reserveQueue = isPracticeDrill ? [] : (Array.isArray(opts.reservePrompts) ? opts.reservePrompts.slice() : []);
+        const mode = isPracticeDrill ? 'relaxed' : (opts.mode === 'relaxed' ? 'relaxed' : 'timed');
         const grade = (Number(opts.grade) === 3 || Number(opts.grade) === 4 || Number(opts.grade) === 5)
             ? Number(opts.grade)
             : 4;
@@ -319,16 +341,17 @@
             if (prompts[i] && prompts[i].key) promptByKey[prompts[i].key] = prompts[i];
         }
 
-        const built = buildSegments(prompts);
+        const built = buildSegments(prompts, isPracticeDrill);
         const startTierLayout = prompts.length > 0 ? getTierLayout(prompts[0].choices.length) : getTierLayout(4);
-        const startX = 120;
+        const startX = isPracticeDrill ? 0 : 120;
         const initialY = groundY(built.segments, startX) - ENGINE_CONSTANTS.boltHalfHeight;
-        const initialAct = getActForFork(0);
-        const initialMult = getActCruiseMultiplier(initialAct);
+        const initialAct = isPracticeDrill ? 1 : getActForFork(0);
+        const initialMult = isPracticeDrill ? 1.0 : getActCruiseMultiplier(initialAct);
 
         return {
             phase: prompts.length > 0 ? 'running' : 'ended',
             mode,
+            isPracticeDrill,
             grade,
             zone,
             prompts,
@@ -349,13 +372,13 @@
             act: initialAct,
             actCruiseMultiplier: initialMult,
             bossActive: false,
-            bossHp: ENGINE_CONSTANTS.bossMaxHp,
-            bossMaxHp: ENGINE_CONSTANTS.bossMaxHp,
+            bossHp: isPracticeDrill ? 0 : ENGINE_CONSTANTS.bossMaxHp,
+            bossMaxHp: isPracticeDrill ? 0 : ENGINE_CONSTANTS.bossMaxHp,
             bossDefeated: false,
             bossHitFlashTimer: 0,
             victory: false,
             defeat: false,
-            endReason: prompts.length === 0 ? 'completed' : null,
+            endReason: prompts.length === 0 ? (isPracticeDrill ? 'practice_drill' : 'completed') : null,
             activePrompt: prompts[0] || null,
             activeTiers: startTierLayout,
             player: {
@@ -500,7 +523,14 @@
             state.phase = 'ended';
             state.completed = true;
             state.defeat = false;
-            state.endReason = state.victory ? 'victory' : 'completed';
+            if (state.isPracticeDrill) {
+                state.bossDefeated = false;
+                state.bossActive = false;
+                state.victory = false;
+                state.endReason = 'practice_drill';
+            } else {
+                state.endReason = state.victory ? 'victory' : 'completed';
+            }
             state.activePrompt = null;
             state.detour = null;
             state.detourTimer = 0;
@@ -508,9 +538,9 @@
             return;
         }
         state.currentForkIndex = nextIdx;
-        state.act = getActForFork(nextIdx);
-        state.actCruiseMultiplier = getActCruiseMultiplier(state.act);
-        if (state.act === 3 && !state.bossDefeated) {
+        state.act = state.isPracticeDrill ? 1 : getActForFork(nextIdx);
+        state.actCruiseMultiplier = state.isPracticeDrill ? 1.0 : getActCruiseMultiplier(state.act);
+        if (!state.isPracticeDrill && state.act === 3 && !state.bossDefeated) {
             state.bossActive = true;
         }
         state.activePrompt = state.prompts[nextIdx];
@@ -1108,6 +1138,7 @@
         return {
             phase: state.phase,
             mode: state.mode,
+            isPracticeDrill: Boolean(state.isPracticeDrill),
             grade: state.grade,
             zone: state.zone,
             currentForkIndex: state.currentForkIndex,

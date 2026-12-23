@@ -3,6 +3,8 @@
 
     const MAX_PROMPT_CHARS = 140;
     const MAX_CHOICE_CHARS = 28;
+    const WEAK_SKILL_CAP = 0.65;
+    const NON_WEAK_FLOOR = 0.35;
     const EXCLUDED_BANKS = Object.freeze([
         'starMarket',
         'logic',
@@ -59,9 +61,166 @@
         return Object.prototype.hasOwnProperty.call(ZONES, key) ? key : 'math';
     }
 
-    function normalizeGrade(grade) {
+    function normalizeGrade(grade, allowGrade6) {
         const n = Number(grade);
+        if (n === 6 && allowGrade6) return 6;
         return (n === 3 || n === 4 || n === 5) ? n : 4;
+    }
+
+    function hashString(str) {
+        const s = String(str || '');
+        let h = 2166136261;
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0) || 1;
+    }
+
+    function isGrade6Allowed(grade, opts) {
+        if (Number(grade) !== 5) return false;
+        if (opts && opts.practiceMode) return false;
+        if (opts && typeof opts.allowGrade6 === 'boolean') return opts.allowGrade6;
+        const shell = (opts && opts.shell) || global.ArcadeShell || null;
+        if (shell && typeof shell.shouldLoadGrade6Bank === 'function') {
+            try {
+                return Boolean(shell.shouldLoadGrade6Bank({
+                    grade: 5,
+                    skillIds: Array.isArray(opts && opts.skillIds) ? opts.skillIds : [],
+                    practiceMode: Boolean(opts && opts.practiceMode)
+                }));
+            } catch (_err) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    function getFastTrackChecker(opts, grade) {
+        const ftRaw = opts && opts.fastTrackedSkills;
+        const ftSet = new Set();
+        if (ftRaw instanceof Set) {
+            ftRaw.forEach((s) => ftSet.add(String(s)));
+        } else if (Array.isArray(ftRaw)) {
+            ftRaw.forEach((s) => ftSet.add(String(s)));
+        } else if (ftRaw && typeof ftRaw === 'object') {
+            Object.keys(ftRaw).forEach((k) => { if (ftRaw[k]) ftSet.add(k); });
+        }
+        const hook = (opts && typeof opts.isSkillFastTracked === 'function')
+            ? opts.isSkillFastTracked
+            : null;
+        const shell = (opts && opts.shell) || global.ArcadeShell || null;
+        const shellHook = (!hook && shell && typeof shell.isSkillFastTracked === 'function')
+            ? shell.isSkillFastTracked
+            : null;
+
+        return function isFastTracked(skillId) {
+            if (!skillId) return false;
+            if (ftSet.has(skillId)) return true;
+            if (hook) return Boolean(hook(skillId, grade));
+            if (shellHook) {
+                try { return Boolean(shellHook(skillId, grade)); } catch (_err) { return false; }
+            }
+            return false;
+        };
+    }
+
+    function normalizeSkillWeights(rawWeights, weakSkills) {
+        if (!rawWeights || typeof rawWeights !== 'object') return null;
+        const keys = Object.keys(rawWeights).filter((k) => Number(rawWeights[k]) > 0);
+        if (keys.length === 0) return null;
+
+        const weakSet = new Set(Array.isArray(weakSkills) ? weakSkills : []);
+        const totalRaw = keys.reduce((acc, k) => acc + Number(rawWeights[k]), 0);
+        if (totalRaw <= 0) return null;
+
+        const out = {};
+        let weakSum = 0;
+        let nonWeakSum = 0;
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            const w = Number(rawWeights[k]) / totalRaw;
+            out[k] = w;
+            if (weakSet.has(k)) weakSum += w;
+            else nonWeakSum += w;
+        }
+
+        // Enforce 65% weak cap / 35% non-weak floor when both groups are present
+        if (weakSum > WEAK_SKILL_CAP && nonWeakSum > 0) {
+            const weakScale = WEAK_SKILL_CAP / weakSum;
+            const nonWeakScale = NON_WEAK_FLOOR / nonWeakSum;
+            for (let i = 0; i < keys.length; i++) {
+                const k = keys[i];
+                out[k] = weakSet.has(k) ? out[k] * weakScale : out[k] * nonWeakScale;
+            }
+        }
+        return out;
+    }
+
+    function pickWeightedKey(keys, weights, rng) {
+        if (!keys.length) return null;
+        if (!weights) return keys[Math.floor(rng() * keys.length)];
+        let sum = 0;
+        for (let i = 0; i < keys.length; i++) sum += Number(weights[keys[i]]) || 0;
+        if (sum <= 0) return keys[Math.floor(rng() * keys.length)];
+        const r = rng() * sum;
+        let acc = 0;
+        for (let i = 0; i < keys.length; i++) {
+            acc += Number(weights[keys[i]]) || 0;
+            if (r < acc) return keys[i];
+        }
+        return keys[keys.length - 1];
+    }
+
+    function applyAdaptiveSelection(pool, count, opts, rng, grade) {
+        if (!Array.isArray(pool) || pool.length === 0) return [];
+        const hasFastTrack = Boolean(
+            (opts && opts.fastTrackedSkills) ||
+            (opts && typeof opts.isSkillFastTracked === 'function')
+        );
+        const hasWeights = Boolean(opts && opts.skillWeights && typeof opts.skillWeights === 'object');
+        if (!hasFastTrack && !hasWeights) {
+            return pool.slice(0, count);
+        }
+
+        const isFt = getFastTrackChecker(opts, grade);
+        const weights = hasWeights ? normalizeSkillWeights(opts.skillWeights, opts.weakSkills) : null;
+
+        const nonFt = [];
+        const ft = [];
+        for (let i = 0; i < pool.length; i++) {
+            const it = pool[i];
+            if (!it) continue;
+            if (isFt(it.skillId)) ft.push(it);
+            else nonFt.push(it);
+        }
+
+        const selectFromBucket = (bucket, needed) => {
+            if (needed <= 0 || bucket.length === 0) return [];
+            if (!weights) return bucket.slice(0, needed);
+
+            const bySkill = {};
+            for (let i = 0; i < bucket.length; i++) {
+                const it = bucket[i];
+                if (!bySkill[it.skillId]) bySkill[it.skillId] = [];
+                bySkill[it.skillId].push(it);
+            }
+            const picked = [];
+            while (picked.length < needed) {
+                const availSkills = Object.keys(bySkill).filter((sk) => bySkill[sk].length > 0);
+                if (availSkills.length === 0) break;
+                const chosenSkill = pickWeightedKey(availSkills, weights, rng);
+                const list = bySkill[chosenSkill];
+                picked.push(list.shift());
+            }
+            return picked;
+        };
+
+        const out = selectFromBucket(nonFt, count);
+        if (out.length < count) {
+            out.push(...selectFromBucket(ft, count - out.length));
+        }
+        return out;
     }
 
     function createRng(seedOrRng) {
@@ -110,9 +269,9 @@
         return true;
     }
 
-    function normalizeItem(raw) {
+    function normalizeItem(raw, allowGrade6) {
         if (!raw || typeof raw !== 'object') return null;
-        const grade = normalizeGrade(raw.grade);
+        const grade = normalizeGrade(raw.grade, allowGrade6);
         const prompt = String(raw.prompt || '').trim();
         const choices = Array.isArray(raw.choices) ? raw.choices.map((c) => String(c).trim()) : [];
         const answerIndex = Number(raw.answerIndex);
@@ -426,21 +585,90 @@
         });
     }
 
+    function generateGrade6StretchItem(seed) {
+        const numericSeed = (Number(seed) >>> 0) || 1;
+        const rng = createRng(numericSeed);
+        const roll = rng();
+        let prompt, answer, skillId, standard, explain, offsets;
+
+        if (roll < 0.4) {
+            const base = randInt(rng, 2, 7);
+            const exp = roll < 0.2 ? 2 : 3;
+            const addend = randInt(rng, 4, 25);
+            const pow = Math.pow(base, exp);
+            answer = pow + addend;
+            prompt = `Grade 6+ Challenge: ${base}^${exp} + ${addend}`;
+            explain = `${base}^${exp} = ${pow}, and ${pow} + ${addend} = ${answer}.`;
+            skillId = 'math_order_of_ops';
+            standard = '6.EE.1';
+            offsets = [-base, -2, 2, base, addend];
+        } else if (roll < 0.75) {
+            const pcts = [10, 20, 25, 50, 75];
+            const pct = pcts[randInt(rng, 0, pcts.length - 1)];
+            const mult = randInt(rng, 2, 12);
+            const whole = mult * (pct === 25 || pct === 75 ? 4 : pct === 20 ? 5 : pct === 10 ? 10 : 2);
+            answer = Math.round((pct / 100) * whole);
+            prompt = `Grade 6+ Challenge: What is ${pct}% of ${whole}?`;
+            explain = `${pct}% of ${whole} is (${pct} / 100) × ${whole} = ${answer}.`;
+            skillId = 'math_multiplication';
+            standard = '6.RP.3';
+            offsets = [-4, -2, 2, 4, 5, 10];
+        } else {
+            const a = randInt(rng, 12, 36);
+            const b = randInt(rng, 3, 9);
+            const c = randInt(rng, 2, 6);
+            answer = a * b - c * c;
+            prompt = `Grade 6+ Challenge: ${a} × ${b} − ${c}^2`;
+            explain = `${a} × ${b} = ${a * b} and ${c}^2 = ${c * c}. Subtract to get ${answer}.`;
+            skillId = 'math_order_of_ops';
+            standard = '6.EE.1';
+            offsets = [-c, -2, 2, c, 10];
+        }
+
+        const picked = makeNumericChoices(rng, answer, offsets);
+        return normalizeItem({
+            id: `sd_g6stretch_${numericSeed}`,
+            key: `math:grade6Stretch:g6:${numericSeed}`,
+            subject: 'math',
+            grade: 6,
+            skillId,
+            standard,
+            prompt,
+            choices: picked.choices,
+            answerIndex: picked.answerIndex,
+            explain,
+            sourceBank: 'grade6Stretch',
+            meta: { subject: 'math', bank: 'grade6Stretch', grade: 6, seed: numericSeed }
+        }, true);
+    }
+
     function buildMathQueue(options) {
         const opts = options && typeof options === 'object' ? options : {};
         const grade = normalizeGrade(opts.grade);
+        const allowG6 = isGrade6Allowed(grade, opts);
         const count = Math.max(1, Number(opts.count) || 10);
         const seed = (opts.seed === undefined || opts.seed === null)
             ? Math.floor(Math.random() * 1000000) + 1
             : (Number(opts.seed) >>> 0) || 1;
         const rng = typeof opts.rng === 'function' ? opts.rng : createRng(seed);
         const db = opts.db || global.ArcadeDB || {};
+        const hasAdaptive = Boolean(
+            opts.fastTrackedSkills ||
+            typeof opts.isSkillFastTracked === 'function' ||
+            (opts.skillWeights && typeof opts.skillWeights === 'object')
+        );
+        const targetPoolSize = hasAdaptive ? Math.max(count * 3, 24) : count;
 
         const tankItems = [];
         if (db.MATH_TANKS_BANK && typeof db.MATH_TANKS_BANK.generateWave === 'function') {
-            for (let i = 0; i < count * 3 && tankItems.length < count; i++) {
+            for (let i = 0; i < targetPoolSize * 2 && tankItems.length < targetPoolSize; i++) {
                 const waveSeed = seed + 17 + i * 13;
-                const wave = db.MATH_TANKS_BANK.generateWave(grade, 'number', waveSeed);
+                let wave = db.MATH_TANKS_BANK.generateWave(grade, 'number', waveSeed);
+                // Re-generate through reconstruct() so the emitted wave matches fresh-RNG missed-item reconstruction
+                if (wave && wave.reconstructMeta && typeof db.MATH_TANKS_BANK.reconstruct === 'function') {
+                    const canon = db.MATH_TANKS_BANK.reconstruct(wave.reconstructMeta);
+                    if (canon) wave = canon;
+                }
                 const adapted = adaptMathTanksWave(wave);
                 if (adapted) tankItems.push(adapted);
             }
@@ -454,7 +682,7 @@
         let fi = 0;
         let ai = 0;
 
-        while (queue.length < count) {
+        while (queue.length < targetPoolSize) {
             const slot = queue.length % 3;
             let item = null;
 
@@ -478,10 +706,24 @@
             }
         }
 
-        return queue;
+        const selected = hasAdaptive
+            ? applyAdaptiveSelection(queue, count, opts, rng, grade)
+            : queue.slice(0, count);
+
+        // Inject Grade 6+ stretch items strictly when entitled on Grade 5
+        if (allowG6 && grade === 5) {
+            const stretchCount = Math.max(1, Math.min(3, Math.floor(selected.length / 4)));
+            for (let i = 0; i < stretchCount; i++) {
+                const replaceIdx = Math.min(selected.length - 1, (i + 1) * 3 - 1);
+                const g6Item = generateGrade6StretchItem(seed + 1301 + i * 41);
+                if (g6Item) selected[replaceIdx] = g6Item;
+            }
+        }
+
+        return selected;
     }
 
-    function normalizeBankMcq(raw, subject, sourceBank, skillId, standard, keyPrefix, index, rng) {
+    function normalizeBankMcq(raw, subject, sourceBank, skillId, standard, keyPrefix, index, rng, extraMeta) {
         if (!raw || typeof raw !== 'object') return null;
         if (EXCLUDED_BANKS.indexOf(sourceBank) !== -1) return null;
         const grade = normalizeGrade(raw.grade);
@@ -494,6 +736,12 @@
         if (answerIndex < 0) return null;
         const itemKey = String(raw.key || raw.id || index);
         const explain = String(raw.explain || raw.explanation || `The correct answer is ${answerText}.`).trim();
+        const meta = Object.assign({
+            subject,
+            bank: sourceBank,
+            grade,
+            seed: itemKey
+        }, extraMeta && typeof extraMeta === 'object' ? extraMeta : null);
         return normalizeItem({
             id: `sd_${keyPrefix}_g${grade}_${index}`,
             key: `${subject}:${sourceBank}:g${grade}:${itemKey}`,
@@ -506,12 +754,7 @@
             answerIndex,
             explain,
             sourceBank,
-            meta: {
-                subject,
-                bank: sourceBank,
-                grade,
-                seed: itemKey
-            }
+            meta
         });
     }
 
@@ -606,12 +849,14 @@
 
         const tplPool = [];
         if (typeof db.expandWordQuestTemplates === 'function' && db.templateUtils) {
-            const expanded = db.expandWordQuestTemplates(grade, count * 2, seed + 11);
+            const tplSeed = seed + 11;
+            const tplCount = count * 2;
+            const expanded = db.expandWordQuestTemplates(grade, tplCount, tplSeed);
             for (let i = 0; i < expanded.length; i++) {
                 const raw = expanded[i];
                 if (Number(raw && raw.grade) !== grade) continue;
                 const meta = mapElaSkillAndStandard(raw, grade);
-                const item = normalizeBankMcq(raw, 'ela', 'wordQuestTemplates', meta.skillId, meta.standard, 'wqt', i, rng);
+                const item = normalizeBankMcq(raw, 'ela', 'wordQuestTemplates', meta.skillId, meta.standard, 'wqt', i, rng, { tplSeed, tplCount });
                 if (item) tplPool.push(item);
             }
         }
@@ -692,12 +937,14 @@
 
         const tplPool = [];
         if (typeof db.expandScienceTemplates === 'function' && db.templateUtils) {
-            const expanded = db.expandScienceTemplates(grade, count * 2, seed + 23);
+            const tplSeed = seed + 23;
+            const tplCount = count * 2;
+            const expanded = db.expandScienceTemplates(grade, tplCount, tplSeed);
             for (let i = 0; i < expanded.length; i++) {
                 const raw = expanded[i];
                 if (Number(raw && raw.grade) !== grade) continue;
                 const meta = mapScienceSkillAndStandard(raw, grade);
-                const item = normalizeBankMcq(raw, 'science', 'scienceTemplates', meta.skillId, meta.standard, 'scit', i, rng);
+                const item = normalizeBankMcq(raw, 'science', 'scienceTemplates', meta.skillId, meta.standard, 'scit', i, rng, { tplSeed, tplCount });
                 if (item) tplPool.push(item);
             }
         }
@@ -836,12 +1083,14 @@
 
         const histTplPool = [];
         if (typeof db.expandHistoryTemplates === 'function' && db.templateUtils) {
-            const expanded = db.expandHistoryTemplates(grade, count * 2, seed + 31);
+            const tplSeed = seed + 31;
+            const tplCount = count * 2;
+            const expanded = db.expandHistoryTemplates(grade, tplCount, tplSeed);
             for (let i = 0; i < expanded.length; i++) {
                 const raw = expanded[i];
                 if (Number(raw && raw.grade) !== grade) continue;
                 const meta = mapHistorySkillAndStandard(raw, grade);
-                const item = normalizeBankMcq(raw, 'history', 'historyTemplates', meta.skillId, meta.standard, 'histt', i, rng);
+                const item = normalizeBankMcq(raw, 'history', 'historyTemplates', meta.skillId, meta.standard, 'histt', i, rng, { tplSeed, tplCount });
                 if (item) histTplPool.push(item);
             }
         }
@@ -850,7 +1099,9 @@
 
         const usTplPool = [];
         if (typeof db.expandUsStatesTemplates === 'function' && db.templateUtils) {
-            const expanded = db.expandUsStatesTemplates(grade, count * 2, seed + 47);
+            const tplSeed = seed + 47;
+            const tplCount = count * 2;
+            const expanded = db.expandUsStatesTemplates(grade, tplCount, tplSeed);
             for (let i = 0; i < expanded.length; i++) {
                 const raw = expanded[i];
                 if (Number(raw && raw.grade) !== grade) continue;
@@ -862,7 +1113,8 @@
                     raw.standard || `HSS.${grade}.1`,
                     'ust',
                     i,
-                    rng
+                    rng,
+                    { tplSeed, tplCount }
                 );
                 if (item) usTplPool.push(item);
             }
@@ -912,9 +1164,20 @@
         const db = opts.db || global.ArcadeDB || {};
         const shell = opts.shell || global.ArcadeShell || null;
 
-        const perSubjectCount = Math.max(4, Math.ceil(count / 2) + 2);
+        const hasExplicitWeights = Boolean(opts.skillWeights && typeof opts.skillWeights === 'object');
+        const perSubjectCount = hasExplicitWeights
+            ? Math.max(count * 2, 24)
+            : Math.max(4, Math.ceil(count / 2) + 2);
         const bySubject = {
-            math: buildMathQueue({ grade, count: perSubjectCount, seed: seed + 101, db, rng }),
+            math: buildMathQueue({
+                grade,
+                count: perSubjectCount,
+                seed: seed + 101,
+                db,
+                rng,
+                skillWeights: hasExplicitWeights ? opts.skillWeights : undefined,
+                weakSkills: hasExplicitWeights ? opts.weakSkills : undefined
+            }),
             ela: buildElaQueue({ grade, count: perSubjectCount, seed: seed + 211, db, rng }),
             science: buildScienceQueue({ grade, count: perSubjectCount, seed: seed + 307, db, rng }),
             history: buildHistoryQueue({ grade, count: perSubjectCount, seed: seed + 401, db, rng })
@@ -927,8 +1190,47 @@
         const usedKeys = new Set();
         let rawCandidates = null;
 
+        const hasFastTrack = Boolean(opts.fastTrackedSkills || typeof opts.isSkillFastTracked === 'function');
+        const normalizedWeights = hasExplicitWeights
+            ? normalizeSkillWeights(opts.skillWeights, opts.weakSkills)
+            : null;
+
+        // If caller provides explicit skillWeights / fastTrackedSkills, build a weighted candidate list directly
+        if (hasExplicitWeights || hasFastTrack) {
+            const combined = [];
+            for (let i = 0; i < activeSubjects.length; i++) {
+                combined.push(...bySubject[activeSubjects[i]]);
+            }
+            if (hasExplicitWeights && normalizedWeights) {
+                const isFt = getFastTrackChecker(opts, grade);
+                const poolNonFt = combined.filter((it) => !isFt(it.skillId));
+                const poolFt = combined.filter((it) => isFt(it.skillId));
+                const bySkill = {};
+                const addToMap = (arr) => {
+                    for (let i = 0; i < arr.length; i++) {
+                        const it = arr[i];
+                        if (!bySkill[it.skillId]) bySkill[it.skillId] = [];
+                        bySkill[it.skillId].push(it);
+                    }
+                };
+                addToMap(poolNonFt);
+                const weightedQueue = [];
+                while (weightedQueue.length < count) {
+                    const availSkills = Object.keys(bySkill).filter((sk) => bySkill[sk].length > 0);
+                    if (availSkills.length === 0) break;
+                    const chosenSkill = pickWeightedKey(availSkills, normalizedWeights, rng);
+                    weightedQueue.push(bySkill[chosenSkill].shift());
+                }
+                if (weightedQueue.length < count && poolFt.length > 0) {
+                    weightedQueue.push(...poolFt.slice(0, count - weightedQueue.length));
+                }
+                return weightedQueue;
+            }
+            rawCandidates = applyAdaptiveSelection(combined, combined.length, opts, rng, grade);
+        }
+
         // Use ArcadeShell.buildPacedQueue when available to honor Weakness Focus / Fast Track
-        if (shell && typeof shell.buildPacedQueue === 'function') {
+        if (!rawCandidates && shell && typeof shell.buildPacedQueue === 'function') {
             const combined = [];
             for (let i = 0; i < activeSubjects.length; i++) {
                 combined.push(...bySubject[activeSubjects[i]]);
@@ -1010,6 +1312,309 @@
         return queue;
     }
 
+    function reconstructSingleItem(entry, db, fallbackGrade) {
+        if (!entry) return null;
+        const rawKey = String(entry.key || (typeof entry.item === 'string' ? entry.item.split(' — ')[0] : '') || '').trim();
+        const meta = (entry.meta && typeof entry.meta === 'object') ? entry.meta : {};
+        const keyParts = rawKey.split(':');
+        const subject = String(meta.subject || keyParts[0] || '').toLowerCase();
+        const bank = String(meta.bank || keyParts[1] || '');
+        const gradeToken = keyParts[2] && keyParts[2].startsWith('g') ? Number(keyParts[2].slice(1)) : NaN;
+        const allowG6 = Number(meta.grade) === 6 || gradeToken === 6;
+        const grade = normalizeGrade(meta.grade || gradeToken || fallbackGrade, allowG6);
+        const seedToken = meta.seed !== undefined ? meta.seed : keyParts.slice(3).join(':');
+        const detRng = createRng(hashString(rawKey || `${subject}:${bank}:${grade}:${seedToken}`));
+
+        // 1. Math banks
+        if (bank === 'MATH_TANKS_BANK' && db.MATH_TANKS_BANK) {
+            let wave = null;
+            if (typeof db.MATH_TANKS_BANK.reconstruct === 'function' && meta.generator) {
+                wave = db.MATH_TANKS_BANK.reconstruct({
+                    grade,
+                    generator: meta.generator,
+                    seed: Number(meta.seed) || 1
+                });
+            }
+            if (!wave && typeof db.MATH_TANKS_BANK.generateWave === 'function') {
+                wave = db.MATH_TANKS_BANK.generateWave(grade, 'number', Number(meta.seed) || 1);
+            }
+            return adaptMathTanksWave(wave);
+        }
+
+        if (bank === 'proceduralArithmetic') {
+            return generateArithmeticItem(grade, Number(seedToken) || 1);
+        }
+
+        if (bank === 'grade6Stretch') {
+            return generateGrade6StretchItem(Number(seedToken) || 1);
+        }
+
+        if (bank === 'fractionBank' && db.fractionBank) {
+            const kind = meta.kind || keyParts[3];
+            const index = meta.index !== undefined ? Number(meta.index) : Number(keyParts[4]);
+            const cfg = (db.fractionBank.gradeConfig && (db.fractionBank.gradeConfig[grade] || db.fractionBank.gradeConfig[4])) || {};
+            if (kind === 'equiv' && Array.isArray(db.fractionBank.equiv) && Number.isInteger(index) && db.fractionBank.equiv[index]) {
+                const p = db.fractionBank.equiv[index];
+                const factor = p.targetDenom / p.denom;
+                const targetNum = p.num * factor;
+                const correctLabel = `${targetNum}/${p.targetDenom}`;
+                const distractorNums = new Set([targetNum]);
+                const candidates = [targetNum + 1, targetNum - 1, targetNum + 2, p.num + 1, p.num];
+                const choiceList = [correctLabel];
+                for (let c = 0; c < candidates.length && choiceList.length < 4; c++) {
+                    const n = candidates[c];
+                    if (n > 0 && n < p.targetDenom && !distractorNums.has(n)) {
+                        distractorNums.add(n);
+                        choiceList.push(`${n}/${p.targetDenom}`);
+                    }
+                }
+                let step = 1;
+                while (choiceList.length < 4) {
+                    const n = targetNum + step;
+                    if (n > 0 && !distractorNums.has(n)) {
+                        distractorNums.add(n);
+                        choiceList.push(`${n}/${p.targetDenom}`);
+                    }
+                    step++;
+                }
+                const shuffled = shuffle(detRng, choiceList);
+                return normalizeItem({
+                    id: `sd_frac_g${grade}_eq_${index}`,
+                    key: `math:fractionBank:g${grade}:equiv:${index}`,
+                    subject: 'math',
+                    grade,
+                    skillId: 'math_fractions',
+                    standard: grade === 3 ? '3.NF.3' : grade === 4 ? '4.NF.1' : '5.NF.1',
+                    prompt: `Which fraction equals ${p.num}/${p.denom}?`,
+                    choices: shuffled,
+                    answerIndex: shuffled.indexOf(correctLabel),
+                    explain: `Multiply top and bottom of ${p.num}/${p.denom} by ${factor} to get ${correctLabel}.`,
+                    sourceBank: 'fractionBank',
+                    meta: { subject: 'math', bank: 'fractionBank', grade, kind: 'equiv', index }
+                });
+            }
+            if (kind === 'compare' && Array.isArray(db.fractionBank.compare) && Number.isInteger(index) && db.fractionBank.compare[index]) {
+                const p = db.fractionBank.compare[index];
+                const a = p.a;
+                const b = p.b;
+                const choices = ['<', '>', '='];
+                const answerIndex = choices.indexOf(p.op);
+                if (answerIndex >= 0 && cfg) {
+                    return normalizeItem({
+                        id: `sd_frac_g${grade}_cmp_${index}`,
+                        key: `math:fractionBank:g${grade}:compare:${index}`,
+                        subject: 'math',
+                        grade,
+                        skillId: 'math_fractions',
+                        standard: grade === 3 ? '3.NF.3' : grade === 4 ? '4.NF.2' : '5.NF.1',
+                        prompt: `Compare: ${a[0]}/${a[1]}  ?  ${b[0]}/${b[1]}`,
+                        choices,
+                        answerIndex,
+                        explain: `${a[0]}/${a[1]} is ${p.op === '<' ? 'less than' : p.op === '>' ? 'greater than' : 'equal to'} ${b[0]}/${b[1]}.`,
+                        sourceBank: 'fractionBank',
+                        meta: { subject: 'math', bank: 'fractionBank', grade, kind: 'compare', index }
+                    });
+                }
+            }
+        }
+
+        // 2. ELA banks
+        if (bank === 'wordQuestBank' && Array.isArray(db.wordQuestBank)) {
+            const target = String(seedToken);
+            const idx = db.wordQuestBank.findIndex((r) => Number(r && r.grade) === grade && String(r.key || r.id || '') === target);
+            const found = idx >= 0 ? db.wordQuestBank[idx] : db.wordQuestBank.find((r) => Number(r && r.grade) === grade && entry.prompt && r.prompt === entry.prompt);
+            if (found) {
+                const sk = mapElaSkillAndStandard(found, grade);
+                return normalizeBankMcq(found, 'ela', 'wordQuestBank', sk.skillId, sk.standard, 'wq', idx >= 0 ? idx : 0, detRng);
+            }
+        }
+
+        if (bank === 'wordQuestTemplates' && typeof db.expandWordQuestTemplates === 'function' && db.templateUtils) {
+            const tplSeed = Number(meta.tplSeed) || 11;
+            const tplCount = Number(meta.tplCount) || 40;
+            const expanded = db.expandWordQuestTemplates(grade, tplCount, tplSeed);
+            const target = String(seedToken);
+            const idx = expanded.findIndex((r) => String(r.key || r.id || '') === target || (entry.prompt && r.prompt === entry.prompt));
+            if (idx >= 0) {
+                const found = expanded[idx];
+                const sk = mapElaSkillAndStandard(found, grade);
+                return normalizeBankMcq(found, 'ela', 'wordQuestTemplates', sk.skillId, sk.standard, 'wqt', idx, detRng, { tplSeed, tplCount });
+            }
+        }
+
+        if (bank === 'elaWords' && db.elaWords && db.elaWords.definitions) {
+            const targetWord = String(seedToken || '').toLowerCase();
+            const gradeList = Array.isArray(db.elaWords[`grade${grade}`]) ? db.elaWords[`grade${grade}`] : [];
+            const match = gradeList.find((w) => String(w || '').toLowerCase() === targetWord);
+            if (match) {
+                const def = db.elaWords.definitions[match] || db.elaWords.definitions[targetWord];
+                if (typeof def === 'string' && def.trim()) {
+                    const usable = gradeList.filter((w) => w && String(w).length <= MAX_CHOICE_CHARS && String(w).toLowerCase() !== targetWord);
+                    const distractors = shuffle(detRng, usable).slice(0, 3);
+                    const choices = shuffle(detRng, [match, ...distractors]);
+                    return normalizeItem({
+                        id: `sd_elaword_g${grade}_${targetWord}`,
+                        key: `ela:elaWords:g${grade}:${targetWord}`,
+                        subject: 'ela',
+                        grade,
+                        skillId: 'ela_vocabulary',
+                        standard: `${grade}.L.4`,
+                        prompt: `Which word matches: "${def.trim()}"?`,
+                        choices,
+                        answerIndex: choices.indexOf(match),
+                        explain: `"${match}" means: ${def.trim()}`,
+                        sourceBank: 'elaWords',
+                        meta: { subject: 'ela', bank: 'elaWords', grade, seed: targetWord }
+                    });
+                }
+            }
+        }
+
+        // 3. Science banks
+        if (bank === 'scienceBank' && Array.isArray(db.scienceBank)) {
+            const target = String(seedToken);
+            const idx = db.scienceBank.findIndex((r) => Number(r && r.grade) === grade && String(r.key || r.id || '') === target);
+            const found = idx >= 0 ? db.scienceBank[idx] : db.scienceBank.find((r) => Number(r && r.grade) === grade && entry.prompt && r.prompt === entry.prompt);
+            if (found) {
+                const sk = mapScienceSkillAndStandard(found, grade);
+                return normalizeBankMcq(found, 'science', 'scienceBank', sk.skillId, sk.standard, 'sci', idx >= 0 ? idx : 0, detRng);
+            }
+        }
+
+        if (bank === 'scienceTemplates' && typeof db.expandScienceTemplates === 'function' && db.templateUtils) {
+            const tplSeed = Number(meta.tplSeed) || 23;
+            const tplCount = Number(meta.tplCount) || 40;
+            const expanded = db.expandScienceTemplates(grade, tplCount, tplSeed);
+            const target = String(seedToken);
+            const idx = expanded.findIndex((r) => String(r.key || r.id || '') === target || (entry.prompt && r.prompt === entry.prompt));
+            if (idx >= 0) {
+                const found = expanded[idx];
+                const sk = mapScienceSkillAndStandard(found, grade);
+                return normalizeBankMcq(found, 'science', 'scienceTemplates', sk.skillId, sk.standard, 'scit', idx, detRng, { tplSeed, tplCount });
+            }
+        }
+
+        // 4. History banks
+        if (bank === 'historyBank' && Array.isArray(db.historyBank)) {
+            const target = String(seedToken);
+            const filtered = db.historyBank.filter((r) => Number(r && r.grade) === grade);
+            const idxByKey = filtered.findIndex((r, i) => String(r.key || r.id || i) === target);
+            const found = idxByKey >= 0 ? filtered[idxByKey] : filtered.find((r) => entry.prompt && r.prompt === entry.prompt);
+            if (found) {
+                const sk = mapHistorySkillAndStandard(found, grade);
+                return normalizeBankMcq(found, 'history', 'historyBank', sk.skillId, sk.standard, 'hist', idxByKey >= 0 ? idxByKey : 0, detRng);
+            }
+        }
+
+        if (bank === 'historyTemplates' && typeof db.expandHistoryTemplates === 'function' && db.templateUtils) {
+            const tplSeed = Number(meta.tplSeed) || 31;
+            const tplCount = Number(meta.tplCount) || 40;
+            const expanded = db.expandHistoryTemplates(grade, tplCount, tplSeed);
+            const target = String(seedToken);
+            const idx = expanded.findIndex((r) => String(r.key || r.id || '') === target || (entry.prompt && r.prompt === entry.prompt));
+            if (idx >= 0) {
+                const found = expanded[idx];
+                const sk = mapHistorySkillAndStandard(found, grade);
+                return normalizeBankMcq(found, 'history', 'historyTemplates', sk.skillId, sk.standard, 'histt', idx, detRng, { tplSeed, tplCount });
+            }
+        }
+
+        if (bank === 'usStatesBank' && db.usStatesBank && Array.isArray(db.usStatesBank.states)) {
+            const stateId = String(meta.seed || keyParts[4] || keyParts[3] || '');
+            const st = db.usStatesBank.states.find((s) => s.id === stateId);
+            if (st) {
+                const allStates = db.usStatesBank.states;
+                const regionNames = Array.isArray(db.usStatesBank.regions)
+                    ? db.usStatesBank.regions.map((r) => r.name)
+                    : ['West', 'Southwest', 'Midwest', 'Southeast', 'Northeast'];
+                const regionById = {};
+                if (Array.isArray(db.usStatesBank.regions)) {
+                    for (let i = 0; i < db.usStatesBank.regions.length; i++) {
+                        regionById[db.usStatesBank.regions[i].id] = db.usStatesBank.regions[i].name;
+                    }
+                }
+                const std = (db.usStatesBank.meta && db.usStatesBank.meta.standards && db.usStatesBank.meta.standards[grade]) || `HSS.${grade}.1`;
+                if (grade === 3) {
+                    const correctRegion = regionById[st.region] || st.region;
+                    const others = shuffle(detRng, regionNames.filter((n) => n !== correctRegion)).slice(0, 3);
+                    const choices = shuffle(detRng, [correctRegion, ...others]);
+                    return normalizeItem({
+                        id: `sd_us_g${grade}_${st.id}`,
+                        key: `history:usStatesBank:g${grade}:region:${st.id}`,
+                        subject: 'history',
+                        grade,
+                        skillId: 'social_geography',
+                        standard: std,
+                        prompt: `Which U.S. region is ${st.name} in?`,
+                        choices,
+                        answerIndex: choices.indexOf(correctRegion),
+                        explain: `${st.name} is located in the ${correctRegion} region of the United States.`,
+                        sourceBank: 'usStatesBank',
+                        meta: { subject: 'history', bank: 'usStatesBank', grade, seed: st.id }
+                    });
+                }
+                const others = shuffle(detRng, allStates.filter((s) => s.id !== st.id).map((s) => s.capital)).slice(0, 3);
+                const choices = shuffle(detRng, [st.capital, ...others]);
+                return normalizeItem({
+                    id: `sd_us_g${grade}_${st.id}`,
+                    key: `history:usStatesBank:g${grade}:capital:${st.id}`,
+                    subject: 'history',
+                    grade,
+                    skillId: 'social_geography',
+                    standard: std,
+                    prompt: `What is the state capital of ${st.name}?`,
+                    choices,
+                    answerIndex: choices.indexOf(st.capital),
+                    explain: `${st.capital} is the capital of ${st.name}.`,
+                    sourceBank: 'usStatesBank',
+                    meta: { subject: 'history', bank: 'usStatesBank', grade, seed: st.id }
+                });
+            }
+        }
+
+        if (bank === 'usStatesTemplates' && typeof db.expandUsStatesTemplates === 'function' && db.templateUtils) {
+            const tplSeed = Number(meta.tplSeed) || 47;
+            const tplCount = Number(meta.tplCount) || 40;
+            const expanded = db.expandUsStatesTemplates(grade, tplCount, tplSeed);
+            const target = String(seedToken);
+            const idx = expanded.findIndex((r) => String(r.key || r.id || '') === target || (entry.prompt && r.prompt === entry.prompt));
+            if (idx >= 0) {
+                const found = expanded[idx];
+                return normalizeBankMcq(
+                    found,
+                    'history',
+                    'usStatesTemplates',
+                    found.skillId || 'social_geography',
+                    found.standard || `HSS.${grade}.1`,
+                    'ust',
+                    idx,
+                    detRng,
+                    { tplSeed, tplCount }
+                );
+            }
+        }
+
+        return null;
+    }
+
+    function reconstructFromMissed(missedItems, options) {
+        if (!Array.isArray(missedItems) || missedItems.length === 0) return [];
+        const opts = options && typeof options === 'object' ? options : {};
+        const db = opts.db || global.ArcadeDB || {};
+        const fallbackGrade = normalizeGrade(opts.grade);
+        const out = [];
+        const seen = new Set();
+
+        for (let i = 0; i < missedItems.length; i++) {
+            const rebuilt = reconstructSingleItem(missedItems[i], db, fallbackGrade);
+            if (rebuilt && !seen.has(rebuilt.key)) {
+                seen.add(rebuilt.key);
+                out.push(rebuilt);
+            }
+        }
+        return out;
+    }
+
     function buildZoneQueue(zone, options) {
         const z = normalizeZone(zone);
         if (z === 'ela') return buildElaQueue(options);
@@ -1022,13 +1627,19 @@
     global.SparkDashCurriculum = Object.freeze({
         MAX_PROMPT_CHARS,
         MAX_CHOICE_CHARS,
+        WEAK_SKILL_CAP,
+        NON_WEAK_FLOOR,
         EXCLUDED_BANKS,
         ZONES,
         normalizeGrade,
         normalizeZone,
+        normalizeSkillWeights,
+        isGrade6Allowed,
         isReadableItem,
         adaptMathTanksWave,
         generateArithmeticItem,
+        generateGrade6StretchItem,
+        reconstructFromMissed,
         buildMathQueue,
         buildElaQueue,
         buildScienceQueue,
