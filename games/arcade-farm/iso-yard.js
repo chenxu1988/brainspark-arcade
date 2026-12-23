@@ -1144,8 +1144,8 @@
                             const remMs = Math.max(0, Number(plot.plotEvent.remainingMs) || 0);
                             const frac = Math.max(0, Math.min(1, remMs / totalMs));
                             const urgent = remMs <= 30000;
-                            const bob = rich ? Math.sin(now * 0.007 + idx) * 2.5 : 0;
-                            const pulse = rich ? 1 + Math.sin(now * 0.009 + idx) * 0.06 : 1;
+                            const bob = rich ? Math.sin(now * 0.007 + cell.idx) * 2.5 : 0;
+                            const pulse = rich ? 1 + Math.sin(now * 0.009 + cell.idx) * 0.06 : 1;
                             const bx = pt.x + tileW * 0.24;
                             const by = pt.y - size * 0.58 + bob;
                             const badgeR = Math.max(14, Math.min(18, tileW * 0.16)) * pulse;

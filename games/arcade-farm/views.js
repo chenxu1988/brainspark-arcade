@@ -215,7 +215,7 @@
     }
 
     function renderPlots(ctx, nowMs) {
-        const { farm, els, CAT, hasOpenModal } = ctx;
+        const { farm, els, CAT, LOGIC, hasOpenModal } = ctx;
         if (!els.plotsGrid) return;
         const frag = document.createDocumentFragment();
         farm.plots.forEach((plot, idx) => {
@@ -237,8 +237,8 @@
                     ? `Plot ${idx + 1}, ${crop.name} ready to harvest with Sickle`
                     : `Plot ${idx + 1}, ${crop.name} growing (${plot.watered ? 'watered' : 'dry'}), ${formatDuration(Math.max(0, plot.readyAt - nowMs))} remaining`;
                 if (plot.plotEvent && plot.plotEvent.type) {
-                    const evSpec = (global.FarmLogic && typeof global.FarmLogic.getPlotEventSpec === 'function')
-                        ? global.FarmLogic.getPlotEventSpec(plot.plotEvent.type, CAT)
+                    const evSpec = (LOGIC && typeof LOGIC.getPlotEventSpec === 'function')
+                        ? LOGIC.getPlotEventSpec(plot.plotEvent.type, CAT)
                         : (CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP && CAT.PLOT_EVENT_CONFIG.TYPE_MAP[plot.plotEvent.type]);
                     const evRem = formatDuration(Math.max(0, Number(plot.plotEvent.remainingMs) || 0));
                     ariaLabel += `. Active ${evSpec ? evSpec.name : 'Plot Event'} (${evRem} left). Press Enter to clear.`;

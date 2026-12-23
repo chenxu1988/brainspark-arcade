@@ -154,7 +154,7 @@
             makeLandmark({
                 id: 'order_board', kind: 'orders', targetId: 'order_board',
                 label: 'Order Board', zone: 'top-left',
-                nx: 0.130, ny: 0.428, nw: 0.084, nh: 0.146
+                nx: 0.134, ny: 0.428, nw: 0.084, nh: 0.146
             }),
 
             // Left / bottom-left meadow: 4 Animal Pens (grounded below horizon)
