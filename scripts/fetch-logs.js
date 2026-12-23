@@ -121,16 +121,27 @@ function buildSql(opts) {
 }
 
 function runWrangler(sql, isLocal) {
-    const bin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-    const args = ['wrangler', 'd1', 'execute', DB_NAME, isLocal ? '--local' : '--remote', '--json', '--command', sql];
-    const res = spawnSync(bin, args, { encoding: 'utf8', shell: process.platform === 'win32' });
+    const isWin = process.platform === 'win32';
+    const targetFlag = isLocal ? '--local' : '--remote';
+    const res = isWin
+        ? spawnSync(
+            `npx.cmd --yes wrangler d1 execute ${DB_NAME} ${targetFlag} --json --command "${sql.replace(/"/g, '\\"')}"`,
+            { encoding: 'utf8', shell: true }
+        )
+        : spawnSync(
+            'npx',
+            ['--yes', 'wrangler', 'd1', 'execute', DB_NAME, targetFlag, '--json', '--command', sql],
+            { encoding: 'utf8', shell: false }
+        );
     if (res.status !== 0) {
         console.error('Wrangler D1 command failed:');
         console.error(res.stderr || res.stdout);
         process.exit(res.status || 1);
     }
     try {
-        const parsed = JSON.parse(res.stdout);
+        const raw = String(res.stdout || '');
+        const jsonStart = raw.indexOf('[');
+        const parsed = JSON.parse(jsonStart >= 0 ? raw.slice(jsonStart) : raw);
         const first = Array.isArray(parsed) ? parsed[0] : parsed;
         return (first && Array.isArray(first.results)) ? first.results : [];
     } catch (err) {
