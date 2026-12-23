@@ -2022,7 +2022,7 @@ html[data-graphics="performance"] .workshop-queue-item.active {
 
 .toast-banner {
     position: fixed;
-    bottom: 16px;
+    bottom: 12px;
     left: 50%;
     transform: translateX(-50%);
     padding: 9px 18px;
@@ -3464,7 +3464,7 @@ html[data-graphics="performance"] .workshop-queue-item.active {
 .hand-tool-dock {
     position: absolute;
     left: 50%;
-    bottom: 24px;
+    bottom: 12px;
     transform: translateX(-50%);
     z-index: 8;
     display: inline-flex;

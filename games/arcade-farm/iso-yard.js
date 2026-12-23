@@ -4,6 +4,32 @@
     const ROWS = 3;
     const COLS = 6;
     const ASSET_BASE = '../../assets/farm/';
+    const HAND_TOOL_DOCK_GAP_PX = 20;
+    const HAND_TOOL_DOCK_MIN_BOTTOM_PX = 12;
+    const HAND_TOOL_DOCK_DEFAULT_HEIGHT_PX = 77;
+
+    function computeLivingRanchField(w, h) {
+        const safeW = Math.max(1, Number(w) || 1);
+        const safeH = Math.max(1, Number(h) || 1);
+        const maxTileWByWidth = (safeW * 0.48) / 4.5;
+        const maxTileWByHeight = (safeH * 0.42) / 2.25;
+        const tileW = Math.max(84, Math.min(168, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+        const tileH = Math.round(tileW * 0.5);
+        const originX = safeW * 0.495 - ((COLS - ROWS) * tileW) / 4;
+        const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
+        const originY = Math.max(safeH * 0.48, (safeH - gridHeight) * 0.62 + tileH * 0.55);
+        const bottomCenterY = originY + (ROWS - 1 + COLS - 1) * (tileH / 2);
+        const bottomTipY = bottomCenterY + tileH * 0.58;
+        return { tileW, tileH, originX, originY, bottomTipY };
+    }
+
+    function computeHandToolDockBottom(w, h, dockHeight) {
+        const safeH = Math.max(1, Number(h) || 1);
+        const safeDockH = (Number(dockHeight) > 0) ? Number(dockHeight) : HAND_TOOL_DOCK_DEFAULT_HEIGHT_PX;
+        const field = computeLivingRanchField(w, safeH);
+        const desiredBottom = safeH - (field.bottomTipY + HAND_TOOL_DOCK_GAP_PX + safeDockH);
+        return Math.max(HAND_TOOL_DOCK_MIN_BOTTOM_PX, Math.round(desiredBottom));
+    }
 
     const SOIL_TIER_KEYS = ['normal', 'red', 'black', 'gold'];
 
@@ -64,6 +90,7 @@
         const cursorEl = opts && opts.cursorEl;
         const cursorImgEl = cursorEl ? cursorEl.querySelector('img') : null;
         const cursorBadgeEl = cursorEl ? cursorEl.querySelector('.hand-tool-cursor-badge') : null;
+        const dockEl = (opts && opts.dockEl) || (canvas && canvas.parentElement && canvas.parentElement.querySelector('#hand-tool-dock')) || null;
         const hasOpenModal = opts && opts.hasOpenModal;
         const onUnequipTool = opts && opts.onUnequipTool;
 
@@ -169,13 +196,15 @@
                 originY = Math.max(tileH * 1.3, (h - gridHeight) * 0.52 + tileH * 0.65);
             } else {
                 // Living Ranch (FARM-6/FARM-8): grounded 3x6 central crop field below barn fence line
-                const maxTileWByWidth = (w * 0.48) / 4.5;
-                const maxTileWByHeight = (h * 0.42) / 2.25;
-                tileW = Math.max(84, Math.min(168, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
-                tileH = Math.round(tileW * 0.5);
-                originX = w * 0.495 - ((COLS - ROWS) * tileW) / 4;
-                const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
-                originY = Math.max(h * 0.48, (h - gridHeight) * 0.62 + tileH * 0.55);
+                const field = computeLivingRanchField(w, h);
+                tileW = field.tileW;
+                tileH = field.tileH;
+                originX = field.originX;
+                originY = field.originY;
+                if (dockEl) {
+                    const dockH = dockEl.offsetHeight || HAND_TOOL_DOCK_DEFAULT_HEIGHT_PX;
+                    dockEl.style.bottom = `${computeHandToolDockBottom(w, h, dockH)}px`;
+                }
             }
         }
 
@@ -1575,5 +1604,5 @@
         };
     }
 
-    global.ArcadeFarmIsoYard = { create };
+    global.ArcadeFarmIsoYard = { create, computeHandToolDockBottom };
 })(typeof window !== 'undefined' ? window : globalThis);

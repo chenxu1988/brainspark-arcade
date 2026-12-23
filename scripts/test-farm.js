@@ -2141,6 +2141,30 @@ test('FARM-2 (FEN-134): ArcadeProfile exports frozen FARM_DEFAULTS, createDefaul
     assert.strictEqual(standaloneSummary.starterOnly, true);
 });
 
+test('Hand Tool Dock dynamic field-anchor positioning & bottom toast clearance', () => {
+    const isoPath = path.join(rootDir, 'games', 'arcade-farm', 'iso-yard.js');
+    const sandbox = { window: null, globalThis: null, Math, Number, Map, Set, Float32Array };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(isoPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/iso-yard.js' });
+
+    const { ArcadeFarmIsoYard } = sandbox;
+    assert.strictEqual(typeof ArcadeFarmIsoYard.computeHandToolDockBottom, 'function', 'computeHandToolDockBottom exported');
+
+    // Short Chromebook/1280x720 stages clamp cleanly to >= 12px from bottom
+    assert.strictEqual(ArcadeFarmIsoYard.computeHandToolDockBottom(1280, 610, 77), 12, '1280x610 clamps to 12px bottom');
+    assert.strictEqual(ArcadeFarmIsoYard.computeHandToolDockBottom(1280, 666, 77), 12, '1280x666 (1280x720 stage) clamps to 12px bottom');
+
+    // Tall screens raise dock to hug 20px below the 3x6 plot diamond bottom tip
+    assert.strictEqual(ArcadeFarmIsoYard.computeHandToolDockBottom(1920, 1026, 77), 94, '1920x1026 raises dock to 94px bottom');
+    assert.strictEqual(ArcadeFarmIsoYard.computeHandToolDockBottom(2560, 1386, 77), 275, '2560x1386 raises dock to 275px bottom');
+
+    // Toast banner sits at bottom: 12px so it clears raised dock on tall screens
+    const farmCss = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'style.css'), 'utf8');
+    assert.ok(/\.toast-banner\s*\{[^}]*bottom:\s*12px/.test(farmCss), '.toast-banner positioned at bottom: 12px');
+});
+
 (async () => {
     let passed = 0;
     for (const t of tests) {
