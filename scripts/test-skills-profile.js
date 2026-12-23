@@ -428,8 +428,8 @@ test('spark_dash prefactor: profile registry, 20 canonical skills coverage, and 
         assert.ok(!ArcadeSkills.getSkill(id).games.includes('spark_dash'), `Skill ${id} must not include spark_dash`);
     }
 
-    assert.ok(!ArcadeProfile.BADGE_CATALOG.some((b) => b.id === 'spark_dash'), 'spark_dash badge belongs to FEN-183, not FEN-172');
-    assert.ok(!ArcadeProfile.SHOP_ITEMS.some((i) => i.category === 'spark_dash'), 'spark_dash shop trails belong to FEN-183, not FEN-172');
+    assert.ok(ArcadeProfile.BADGE_CATALOG.some((b) => b.id === 'spark_dash'), 'spark_dash badge must be registered (FEN-183)');
+    assert.strictEqual(ArcadeProfile.SHOP_ITEMS.filter((i) => i.category === 'spark_dash').length, 2, 'spark_dash shop trails must be registered (FEN-183)');
 
     const rootDir = path.join(__dirname, '..');
     const profileSrc = fs.readFileSync(path.join(rootDir, 'shared', 'profile.js'), 'utf8');
