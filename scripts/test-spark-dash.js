@@ -328,6 +328,190 @@ test('Relaxed run completes after final fork with accuracy and breakdown summary
     assert.ok(Object.keys(summary.skillBreakdown).length > 0);
 });
 
+// --- FEN-174 Platforming Tests ---
+
+test('Jump launches Bolt upward with gravity and lands back onto rolling ground', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 3, count: 2, seed: 101, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 3 });
+
+    assert.strictEqual(typeof Engine.jump, 'function', 'Engine.jump must be exported');
+    assert.strictEqual(run.player.onGround, true);
+    const groundBefore = Engine.groundY(run, run.player.x) - Engine.ENGINE_CONSTANTS.boltHalfHeight;
+    assert.ok(Math.abs(run.player.y - groundBefore) < 2, 'Bolt should start on ground');
+
+    const jumped = Engine.jump(run);
+    assert.strictEqual(jumped, true);
+    assert.strictEqual(run.player.onGround, false);
+    assert.ok(run.player.vy < 0, 'jump must set upward negative vy');
+
+    // Double jump while airborne must be rejected
+    assert.strictEqual(Engine.jump(run), false);
+
+    // Peak height should rise noticeably above ground
+    let minY = run.player.y;
+    for (let i = 0; i < 120 && !run.player.onGround; i++) {
+        Engine.step(run, 1 / 60);
+        if (run.player.y < minY) minY = run.player.y;
+    }
+    assert.ok(minY < groundBefore - 60, `expected jump arc apex above ground, minY=${minY} ground=${groundBefore}`);
+    assert.strictEqual(run.player.onGround, true, 'Bolt should land cleanly back on ground');
+    assert.strictEqual(run.player.vy, 0);
+});
+
+test('Hill slope applies uphill drag with zero stall, downhill speed boost, and atan tilt', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 202, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    const hillSeg = run.segments.find((s) => s.type === 'hill');
+    assert.ok(hillSeg, 'expected at least one hill segment');
+
+    // Check continuity at hill boundaries
+    assert.strictEqual(Engine.groundY(run, hillSeg.startX), Engine.ENGINE_CONSTANTS.groundY);
+    assert.ok(Math.abs(Engine.groundY(run, hillSeg.endX) - Engine.ENGINE_CONSTANTS.groundY) < 0.01);
+    assert.ok(Math.abs(Engine.groundSlope(run, hillSeg.startX)) < 0.001);
+    assert.ok(Math.abs(Engine.groundSlope(run, hillSeg.endX)) < 0.001);
+
+    // Peak should be higher (smaller Y) than base ground
+    const peakY = Engine.groundY(run, hillSeg.startX + hillSeg.length * 0.5);
+    assert.ok(peakY < Engine.ENGINE_CONSTANTS.groundY - 30, `expected hill crest above ground, got ${peakY}`);
+
+    // Sample uphill speed (0 -> 0.5 of hill) and downhill speed (0.5 -> 1.0 of hill)
+    run.player.x = hillSeg.startX + 40;
+    run.player.y = Engine.groundY(run, run.player.x) - Engine.ENGINE_CONSTANTS.boltHalfHeight;
+    run.player.onGround = true;
+    run.player.speed = Engine.ENGINE_CONSTANTS.baseSpeed;
+    run.player.springs = undefined;
+
+    // Disable spring on this segment for isolated slope measurement
+    const savedSprings = hillSeg.springs;
+    hillSeg.springs = [];
+
+    let minUphillSpeed = Infinity;
+    let sawUphillTilt = false;
+    let maxDownhillSpeed = 0;
+    let sawDownhillTilt = false;
+
+    for (let i = 0; i < 200 && run.player.x < hillSeg.endX - 10; i++) {
+        Engine.step(run, 1 / 60);
+        const rel = (run.player.x - hillSeg.startX) / hillSeg.length;
+        if (rel > 0.15 && rel < 0.4) {
+            minUphillSpeed = Math.min(minUphillSpeed, run.player.speed);
+            if (run.player.tilt < -0.05) sawUphillTilt = true;
+        }
+        if (rel > 0.6 && rel < 0.9) {
+            maxDownhillSpeed = Math.max(maxDownhillSpeed, run.player.speed);
+            if (run.player.tilt > 0.05) sawDownhillTilt = true;
+        }
+    }
+    hillSeg.springs = savedSprings;
+
+    assert.ok(minUphillSpeed >= Engine.ENGINE_CONSTANTS.minPlatformSpeed, `uphill stalled: ${minUphillSpeed}`);
+    assert.ok(minUphillSpeed < Engine.ENGINE_CONSTANTS.baseSpeed, `expected gentle uphill drag, got ${minUphillSpeed}`);
+    assert.ok(maxDownhillSpeed > Engine.ENGINE_CONSTANTS.baseSpeed, `expected mild downhill boost, got ${maxDownhillSpeed}`);
+    assert.ok(sawUphillTilt, 'expected negative tilt angle while climbing uphill');
+    assert.ok(sawDownhillTilt, 'expected positive tilt angle while descending downhill');
+});
+
+test('Spring at segment-local dx launches Bolt upward with vy boost', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 3, count: 2, seed: 303, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 3 });
+    const segWithSpring = run.segments.find((s) => Array.isArray(s.springs) && s.springs.length > 0);
+    assert.ok(segWithSpring, 'expected segment with spring');
+
+    const spring = segWithSpring.springs[0];
+    const wx = segWithSpring.startX + spring.dx;
+    run.player.x = wx - 12;
+    run.player.y = Engine.groundY(run, run.player.x) - Engine.ENGINE_CONSTANTS.boltHalfHeight;
+    run.player.onGround = true;
+    run.player.vy = 0;
+
+    let launched = false;
+    for (let i = 0; i < 15; i++) {
+        Engine.step(run, 1 / 60);
+        if (run.player.vy <= Engine.ENGINE_CONSTANTS.springVy + 40) {
+            launched = true;
+            break;
+        }
+    }
+    assert.strictEqual(launched, true, `expected spring to launch Bolt with ~${Engine.ENGINE_CONSTANTS.springVy} vy`);
+    assert.strictEqual(run.player.onGround, false);
+});
+
+test('Speed Pad guarantees loopMinSpeed and full 0 -> 2pi parametric loop traversal', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 3, seed: 404, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    const loopSeg = run.segments.find((s) => s.type === 'loop');
+    assert.ok(loopSeg, 'expected at least one loop segment');
+    assert.ok(loopSeg.speedPad, 'loop segment must have a speedPad before entry');
+    assert.ok(loopSeg.loopCenter, 'loop segment must have a loopCenter');
+
+    // Start Bolt slow right before the Speed Pad to verify guarantee
+    run.currentForkIndex = loopSeg.forkIndex;
+    run.phase = 'running';
+    run.player.x = loopSeg.startX + 10;
+    run.player.y = Engine.groundY(run, run.player.x) - Engine.ENGINE_CONSTANTS.boltHalfHeight;
+    run.player.onGround = true;
+    run.player.speed = Engine.ENGINE_CONSTANTS.minPlatformSpeed;
+
+    let sawSpeedPadBoost = false;
+    let enteredLoop = false;
+    let maxTheta = 0;
+    let sawInverted = false;
+    const baseY = Engine.ENGINE_CONSTANTS.groundY;
+
+    for (let i = 0; i < 240; i++) {
+        Engine.step(run, 1 / 60);
+        if (run.player.speed >= Engine.ENGINE_CONSTANTS.loopMinSpeed) sawSpeedPadBoost = true;
+        if (run.loop) {
+            enteredLoop = true;
+            if (run.loop.theta > maxTheta) maxTheta = run.loop.theta;
+            if (run.player.y < baseY - loopSeg.loopCenter.radius) sawInverted = true;
+        }
+        if (loopSeg.loopCompleted && !run.loop) break;
+    }
+
+    assert.strictEqual(sawSpeedPadBoost, true, 'Speed Pad must boost speed to at least loopMinSpeed');
+    assert.strictEqual(enteredLoop, true, 'Bolt must enter parametric loop traversal');
+    assert.strictEqual(sawInverted, true, 'Bolt must traverse upper half of loop');
+    assert.ok(maxTheta > Math.PI * 1.5, `expected near-full 2pi traversal, maxTheta=${maxTheta}`);
+    assert.strictEqual(loopSeg.loopCompleted, true, 'loop segment must complete without soft-lock');
+    assert.strictEqual(run.loop, null, 'loop state must clear after exit');
+    assert.strictEqual(run.loopsCompleted, 1);
+    assert.strictEqual(run.player.onGround, true);
+    assert.strictEqual(run.player.tilt, 0);
+});
+
+test('Fixed-step platforming is deterministic across identical dt streams', () => {
+    const promptsA = Curriculum.buildMathQueue({ grade: 5, count: 3, seed: 777, db: sb.ArcadeDB });
+    const promptsB = Curriculum.buildMathQueue({ grade: 5, count: 3, seed: 777, db: sb.ArcadeDB });
+    const runA = Engine.createRun({ prompts: promptsA, mode: 'relaxed', grade: 5 });
+    const runB = Engine.createRun({ prompts: promptsB, mode: 'relaxed', grade: 5 });
+
+    // Apply identical inputs with chunked vs single maxFrameDt steps
+    for (let i = 0; i < 60; i++) {
+        if (i === 5) {
+            Engine.jump(runA);
+            Engine.jump(runB);
+        }
+        Engine.step(runA, 1 / 60);
+        Engine.step(runB, 1 / 60);
+    }
+
+    assert.strictEqual(runA.player.x, runB.player.x);
+    assert.strictEqual(runA.player.y, runB.player.y);
+    assert.strictEqual(runA.player.speed, runB.player.speed);
+    assert.strictEqual(runA.player.tilt, runB.player.tilt);
+    assert.strictEqual(runA.score, runB.score);
+    assert.strictEqual(runA.rings, runB.rings);
+
+    // Oversized dt clamp check (maxFrameDt = 0.05s)
+    const runC = Engine.createRun({ prompts: promptsA, mode: 'relaxed', grade: 5 });
+    const runD = Engine.createRun({ prompts: promptsB, mode: 'relaxed', grade: 5 });
+    Engine.step(runC, 2.5);
+    Engine.step(runD, Engine.ENGINE_CONSTANTS.maxFrameDt);
+    assert.strictEqual(runC.player.x, runD.player.x);
+    assert.strictEqual(runC.player.y, runD.player.y);
+});
+
 // --- Runner ---
 let failed = 0;
 for (const t of tests) {
