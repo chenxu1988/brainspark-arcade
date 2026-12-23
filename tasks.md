@@ -45,3 +45,20 @@
 | `SCI-2` | `FEN-192` | `P2` | `TODO` | New Science Game — **Science Data & CER Lab**: build the game scoped in wayfinder `FEN-164` (related prototype `FEN-165`); assemble spec first | *Wayfinder `FEN-164` -> use spec-driven, `specs/<slug>/` TBD* |
 | `PLAT-9-AUDIT` | `FEN-190` | `P2` | `BLOCKED` | **PLAT-9 Emoji Placeholder Audit** — audit older games (`games/*`) & Hub for remaining emoji placeholders and replace with transparent `.png` sprites/overlays *(read-only audit unblocked; image-gen held until ~2026-12-26 22:38 UTC)* | `requirements.md` (`PLAT-9`) |
 | `PLAT-2-AUDIT` | `FEN-191` | `P2` | `TODO` | **PLAT-2 Year-Long Content Depth Audit** — audit `db/*.js` counts/coverage for active **Grades 3–5** core against `requirements.md` targets (within expandable **Grades 1–12** vision, **Grades 6–8** next) | `requirements.md` (`PLAT-2`) |
+
+---
+
+## v2.3 / v2.4 Game Review Audit Backlog *(Change & Optimize)*
+
+*Source: 2026-12-23 full-arcade audit across all 16 learning games + `arcade-farm`. Policy decision: keep all 16 learning games (no deletions); freeze new `arcade-farm` feature scope (14,069 lines / 7.03 MB assets) until `FX-2`, `AUDIT-1`, `AUDIT-3`, and `AUDIT-5` ship.*
+
+| ID | Linear | Category | Priority | Status | Task |
+|----|--------|----------|----------|--------|------|
+| `AUDIT-1` | `FEN-193` | `audit:change` | `P1` (High) | `TODO` | Refactor `plane-game` timers (23 raw `setTimeout` + 7 raw `setInterval` -> `ArcadeShell`), wire canonical ELA `skillId` telemetry, and add `scripts/test-plane-game.js` smoke test |
+| `AUDIT-2` | `FEN-194` | `audit:change` | `P1` (Medium) | `TODO` | Add canonical `skillId` telemetry to `dino-game` and `spelling-bee` (`0` refs currently) |
+| `AUDIT-3` | `FEN-195` | `audit:change`, `curriculum` | `P1` (High) | `TODO` | Fix 48 distractor length-skew lint warnings in `db/*.js` (`wordQuestBank` 19, `scienceBank` 16, `historyBank` 12, `readingBank` 1) so `scripts/validate-db.js` hits 0 warnings |
+| `AUDIT-4` | `FEN-196` | `audit:change`, `curriculum` | `P2` (Medium) | `TODO` | Backfill `standard` and `source` provenance tags in `db/*.js` (`scienceBank` 0/350, `historyBank` 0/240, `wordQuestBank` 9/289, `fractionBank` 0/46, `logic.templates` 0/24; related to `FEN-191`) |
+| `AUDIT-5` | `FEN-197` | `audit:optimize`, `assets` | `P1` (High) | `TODO` | Compress 5 oversized `.jpg` backgrounds (`quest-bg.jpg` 955 KB, `life-bg.jpg` 872 KB, `pizza-bg.jpg` 856 KB, `science-bg.jpg` 767 KB, `astro-bg.jpg` 699 KB) under `< 400 KB` target (~3 MB saved) |
+| `AUDIT-6` | `FEN-198` | `audit:optimize` | `P2` (Medium) | `TODO` | Migrate raw timers to `ArcadeShell` managed timers in `dino-game` (7/1), `astro-math` (4/4), and `star-market` (3/1) |
+| `AUDIT-7` | `FEN-199` | `audit:optimize`, `testing` | `P2` (Medium) | `TODO` | Add automated smoke tests (`scripts/test-<slug>.js`) for 8 remaining untested games (`dino-game`, `astro-math`, `fraction-dash`, `life-math`, `word-quest`, `science-explorer`, `castle-siege`, `story-detective`) |
+| `AUDIT-8` | `FEN-200` | `audit:optimize` | `P2` (Low) | `TODO` | Split `index.html` inline script (3,335 lines / 177 KB) into `shared/hub.js` (matching `PERF-2B` extraction of `shared/parent-portal.js`) |
