@@ -439,7 +439,8 @@ test('spark_dash prefactor: profile registry, 20 canonical skills coverage, and 
     const fnMatch = indexHtml.match(/function applyHubFilters\(\)\s*\{[\s\S]*?\n        \}/);
     assert.ok(fnMatch, 'index.html must define applyHubFilters()');
     assert.ok(/\.split\(','\)/.test(fnMatch[0]), 'applyHubFilters() must split dataset.subject on comma');
-    assert.ok(!/data-game-id="spark_dash"/.test(indexHtml), 'Hub card belongs to FEN-173, not FEN-172');
+    assert.ok(/data-game-id="spark_dash"/.test(indexHtml), 'Spark Dash Hub card must be present (FEN-173)');
+    assert.ok(/data-game-id="spark_dash"[^>]*data-subject="ela,math,stem"/.test(indexHtml), 'Spark Dash Hub card must use data-subject="ela,math,stem"');
 });
 
 let passed = 0;
