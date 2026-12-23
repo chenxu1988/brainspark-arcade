@@ -1796,6 +1796,7 @@
         isoYard = ISO_YARD.create({
             canvas: els.isoCanvas,
             cursorEl: $('#hand-tool-cursor'),
+            dockEl: els.handToolDock,
             hasOpenModal,
             onUnequipTool() {
                 if (ui.activeHandTool) {

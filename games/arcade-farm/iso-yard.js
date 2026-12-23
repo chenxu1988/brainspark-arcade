@@ -23,12 +23,17 @@
         return { tileW, tileH, originX, originY, bottomTipY };
     }
 
-    function computeHandToolDockBottom(w, h, dockHeight) {
+    function computeDockBottomFromField(h, bottomTipY, dockHeight) {
         const safeH = Math.max(1, Number(h) || 1);
         const safeDockH = (Number(dockHeight) > 0) ? Number(dockHeight) : HAND_TOOL_DOCK_DEFAULT_HEIGHT_PX;
-        const field = computeLivingRanchField(w, safeH);
-        const desiredBottom = safeH - (field.bottomTipY + HAND_TOOL_DOCK_GAP_PX + safeDockH);
+        const desiredBottom = safeH - (bottomTipY + HAND_TOOL_DOCK_GAP_PX + safeDockH);
         return Math.max(HAND_TOOL_DOCK_MIN_BOTTOM_PX, Math.round(desiredBottom));
+    }
+
+    function computeHandToolDockBottom(w, h, dockHeight) {
+        const safeH = Math.max(1, Number(h) || 1);
+        const field = computeLivingRanchField(w, safeH);
+        return computeDockBottomFromField(safeH, field.bottomTipY, dockHeight);
     }
 
     const SOIL_TIER_KEYS = ['normal', 'red', 'black', 'gold'];
@@ -90,7 +95,7 @@
         const cursorEl = opts && opts.cursorEl;
         const cursorImgEl = cursorEl ? cursorEl.querySelector('img') : null;
         const cursorBadgeEl = cursorEl ? cursorEl.querySelector('.hand-tool-cursor-badge') : null;
-        const dockEl = (opts && opts.dockEl) || (canvas && canvas.parentElement && canvas.parentElement.querySelector('#hand-tool-dock')) || null;
+        const dockEl = (opts && opts.dockEl) || null;
         const hasOpenModal = opts && opts.hasOpenModal;
         const onUnequipTool = opts && opts.onUnequipTool;
 
@@ -203,7 +208,7 @@
                 originY = field.originY;
                 if (dockEl) {
                     const dockH = dockEl.offsetHeight || HAND_TOOL_DOCK_DEFAULT_HEIGHT_PX;
-                    dockEl.style.bottom = `${computeHandToolDockBottom(w, h, dockH)}px`;
+                    dockEl.style.bottom = `${computeDockBottomFromField(h, field.bottomTipY, dockH)}px`;
                 }
             }
         }

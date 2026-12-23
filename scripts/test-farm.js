@@ -2163,6 +2163,12 @@ test('Hand Tool Dock dynamic field-anchor positioning & bottom toast clearance',
     // Toast banner sits at bottom: 12px so it clears raised dock on tall screens
     const farmCss = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'style.css'), 'utf8');
     assert.ok(/\.toast-banner\s*\{[^}]*bottom:\s*12px/.test(farmCss), '.toast-banner positioned at bottom: 12px');
+
+    // dockEl injected from game.js (matching cursorEl); no parentElement DOM crawl in iso-yard.js
+    const isoJs = fs.readFileSync(isoPath, 'utf8');
+    const gameJs = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'game.js'), 'utf8');
+    assert.ok(gameJs.includes('dockEl: els.handToolDock'), 'game.js injects dockEl: els.handToolDock into ISO_YARD.create');
+    assert.strictEqual(isoJs.includes("querySelector('#hand-tool-dock')"), false, 'iso-yard.js avoids parentElement.querySelector DOM crawl');
 });
 
 (async () => {
