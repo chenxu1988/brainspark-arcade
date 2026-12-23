@@ -202,6 +202,12 @@
         .card-preview[data-stage="warm"] {
             background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
         }
+        .card-preview[data-stage="speed"] {
+            background:
+                linear-gradient(125deg, rgba(52, 211, 153, 0.25) 0%, transparent 45%),
+                linear-gradient(135deg, #064e3b 0%, #0e7490 55%, #06b6d4 100%);
+            border-color: rgba(16, 185, 129, 0.45);
+        }
         .card-preview img {
             max-height: 92px;
             object-fit: contain;
@@ -607,6 +613,29 @@
     </div>
 
     <div class="grid" id="games-grid">
+        <a href="games/spark-dash/index.html" data-base-href="games/spark-dash/index.html" data-game-id="spark_dash" class="card" data-grades="3,4,5" data-subject="ela,math,stem">
+            <div class="card-preview" data-stage="speed">
+                <svg viewBox="0 0 120 80" width="120" height="80" aria-label="Spark Dash Bolt placeholder" role="img">
+                    <path d="M10 46 L42 36" stroke="#fde047" stroke-width="5" stroke-linecap="round" opacity="0.8"/>
+                    <path d="M4 58 L38 50" stroke="#34d399" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+                    <ellipse cx="64" cy="44" rx="28" ry="19" fill="#22d3ee" stroke="#ecfeff" stroke-width="2.5"/>
+                    <rect x="69" y="33" width="17" height="9" rx="4" fill="#0f172a"/>
+                    <polygon points="94,28 110,16 102,32 114,32 96,46 102,34" fill="#fde047"/>
+                </svg>
+            </div>
+            <div class="card-tags">
+                <span class="grade-tag">Grade 3–5</span>
+                <span class="grade-tag">All Subjects</span>
+                <span class="grade-tag">Speed Runner</span>
+            </div>
+            <div class="card-adaptive-row" data-adaptive-for="spark_dash"></div>
+            <h2>⚡ Spark Dash</h2>
+            <p>Sprint emerald speed zones as Bolt, slow into Focus Cruise at Answer Forks, and trigger Mach-Boost streaks across Grade 3–5 subjects.</p>
+            <div id="spark-dash-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="spark-dash-mastery" class="mastery-row"></div>
+            <div class="play-cta">RUN ZONES →</div>
+        </a>
+
         <a href="games/plane-game/index.html" data-base-href="games/plane-game/index.html" data-game-id="plane" class="card" data-grades="3,4,5" data-subject="ela">
             <div class="card-preview" data-stage="space">
                 <img src="assets/player-plane.png" alt="Neon Plane">
@@ -1332,7 +1361,11 @@
             const mathTanksStats = profile.games.math_tanks || { bestScore: 0, bestAcc: 0 };
             document.getElementById('math-tanks-best').innerText = `TOP SCORE: ${mathTanksStats.bestScore} PTS | ${mathTanksStats.bestAcc}% ACC`;
 
+            const sparkDashStats = profile.games.spark_dash || { bestScore: 0, bestAcc: 0 };
+            document.getElementById('spark-dash-best').innerText = `TOP SCORE: ${sparkDashStats.bestScore} PTS`;
+
             const MASTERY_CARDS = [
+                ['spark_dash', 'spark-dash-mastery'],
                 ['plane', 'plane-mastery'],
                 ['dino', 'dino-mastery'],
                 ['astro_math', 'math-mastery'],
@@ -1372,7 +1405,8 @@
             story_detective: { name: 'Story Detective', icon: '🔍', href: 'games/story-detective/index.html' },
             us_states: { name: 'US 50 States & Capitals', icon: '🗺️', href: 'games/us-states/index.html' },
             spelling_bee: { name: 'Spelling Bee', icon: '🐝', href: 'games/spelling-bee/index.html' },
-            math_tanks: { name: 'Math Tanks', icon: '🛡️', href: 'games/math-tanks/index.html' }
+            math_tanks: { name: 'Math Tanks', icon: '🛡️', href: 'games/math-tanks/index.html' },
+            spark_dash: { name: 'Spark Dash', icon: '⚡', href: 'games/spark-dash/index.html' }
         };
 
         const QUEST_SLOT_LABELS = ['ELA & Typing', 'Math', 'STEM / Accuracy'];
@@ -1648,7 +1682,8 @@
             story_detective: { name: 'Story Detective', icon: '🔍', href: 'games/story-detective/index.html?practice=missed' },
             us_states: { name: 'US 50 States & Capitals', icon: '🗺️', href: 'games/us-states/index.html?practice=missed' },
             spelling_bee: { name: 'Spelling Bee', icon: '🐝', href: 'games/spelling-bee/index.html?practice=missed' },
-            math_tanks: { name: 'Math Tanks', icon: '🛡️', href: 'games/math-tanks/index.html?practice=missed' }
+            math_tanks: { name: 'Math Tanks', icon: '🛡️', href: 'games/math-tanks/index.html?practice=missed' },
+            spark_dash: { name: 'Spark Dash', icon: '⚡', href: 'games/spark-dash/index.html?practice=missed' }
         };
 
         function renderPracticeLauncher(container, missedLog, isBanner) {

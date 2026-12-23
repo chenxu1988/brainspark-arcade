@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spark Dash — BrainSpark Arcade</title>
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <header id="hud">
+            <div class="hud-left">
+                <div class="hud-pill hud-zone" id="hud-zone">EMERALD CIRCUIT</div>
+                <div class="hud-pill" title="Score">SCORE <span id="hud-score">0</span></div>
+                <div class="hud-pill hud-rings" title="Rings">◎ <span id="hud-rings">0</span></div>
+                <div class="hud-pill" title="Fork Progress">FORK <span id="hud-fork">1/10</span></div>
+                <div class="hud-pill" title="Mach Streak">⚡ <span id="hud-streak">0</span></div>
+                <span id="hud-mode-badge" class="hud-mode-badge">RELAXED</span>
+            </div>
+            <div class="hud-controls">
+                <button id="bgm-toggle" class="control-btn active" type="button" aria-pressed="true" title="Toggle Music">🎵 Music</button>
+                <button id="sound-toggle" class="control-btn active" type="button" aria-pressed="true" title="Toggle Sound">🔊 Sound</button>
+                <button id="speak-btn" class="control-btn" type="button" title="Read Prompt Aloud">🗣️</button>
+                <button id="hud-pause-btn" class="control-btn" type="button" title="Pause (Esc)">⏸️</button>
+                <a href="../../index.html" class="arcade-btn secondary hud-hub-btn" title="Arcade Hub">🏠 Hub</a>
+            </div>
+        </header>
+
+        <main id="stage-wrap">
+            <canvas id="game-canvas" width="1280" height="600" aria-label="Spark Dash Emerald Circuit Track"></canvas>
+
+            <div id="detour-banner" class="detour-banner hidden" role="alert" aria-live="assertive">
+                <div class="detour-content">
+                    <div class="detour-label">DETOUR — CHECK THE ANSWER</div>
+                    <div id="detour-answer" class="detour-answer">Correct: —</div>
+                    <div id="detour-explain" class="detour-explain"></div>
+                </div>
+                <button id="detour-next-btn" class="arcade-btn" type="button">Next →</button>
+            </div>
+        </main>
+
+        <footer class="controls-strip">
+            <span><kbd>1</kbd>–<kbd>4</kbd> or Click Tier to Commit</span>
+            <span><kbd>Space</kbd> / <kbd>Enter</kbd> Dismiss Detour</span>
+            <span><kbd>Esc</kbd> Pause</span>
+        </footer>
+
+        <!-- Start Menu Modal -->
+        <div id="start-screen" class="arcade-modal">
+            <div class="arcade-modal-card dash-modal-card">
+                <div class="dash-badge">MATH ZONE • EMERALD CIRCUIT</div>
+                <h1 class="dash-title">SPARK DASH</h1>
+                <p class="dash-subtitle">Sprint flat emerald tracks as <strong>Bolt</strong>, slow into <strong>Focus Cruise</strong> at each Fork Zone, and lock your answer with <kbd>1</kbd>–<kbd>4</kbd> to trigger a <strong>Mach-Boost</strong>!</p>
+
+                <div class="menu-grid">
+                    <label class="menu-field">
+                        <span>GRADE</span>
+                        <select id="grade-select" class="dash-select">
+                            <option value="3">Grade 3</option>
+                            <option value="4" selected>Grade 4</option>
+                            <option value="5">Grade 5</option>
+                        </select>
+                    </label>
+                    <label class="menu-field">
+                        <span>MODE</span>
+                        <select id="mode-select" class="dash-select">
+                            <option value="relaxed" selected>Relaxed (No Timer)</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div id="best-banner" class="best-banner">BEST: 0 PTS | 0% ACC</div>
+
+                <div class="modal-actions">
+                    <button id="start-btn" class="arcade-btn" type="button">START SPRINT →</button>
+                    <a href="../../index.html" class="arcade-btn secondary">🏠 Back to Arcade Hub</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pause Modal -->
+        <div id="pause-screen" class="arcade-modal hidden">
+            <div class="arcade-modal-card dash-modal-card">
+                <h2 class="dash-title">⏸️ PAUSED</h2>
+                <p class="dash-subtitle">Bolt is holding position on Emerald Circuit.</p>
+                <div class="modal-actions">
+                    <button id="resume-btn" class="arcade-btn" type="button">RESUME</button>
+                    <button id="pause-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- End Modal -->
+        <div id="end-screen" class="arcade-modal hidden">
+            <div class="arcade-modal-card dash-modal-card">
+                <h2 id="end-title" class="dash-title">🏁 ZONE COMPLETE!</h2>
+                <p id="end-subtitle" class="dash-subtitle">Nice run through Emerald Circuit.</p>
+                <div class="end-stats">
+                    <div class="end-stat"><span>SCORE</span><strong id="end-score">0</strong></div>
+                    <div class="end-stat"><span>ACCURACY</span><strong id="end-acc">0%</strong></div>
+                    <div class="end-stat"><span>RINGS</span><strong id="end-rings">0</strong></div>
+                    <div class="end-stat"><span>STARS</span><strong id="end-stars">+0 ⭐</strong></div>
+                </div>
+                <div id="farm-reward-bar" class="farm-reward-bar hidden"></div>
+                <div id="end-missed-wrap" class="end-missed-wrap hidden">
+                    <div class="end-missed-title">Missed Forks to Review:</div>
+                    <div id="end-missed-list" class="end-missed-list"></div>
+                </div>
+                <div class="modal-actions">
+                    <button id="restart-btn" class="arcade-btn" type="button">RUN AGAIN</button>
+                    <button id="end-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                    <a href="../../index.html" class="arcade-btn secondary">🏠 Back to Arcade Hub</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../../shared/profile.js"></script>
+    <script src="../../shared/skills.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/fx.js"></script>
+    <script src="../../shared/diagnostics.js"></script>
+    <script src="../../shared/game-shell.js"></script>
+    <script src="../../db/math-tanks-bank.js"></script>
+    <script src="../../db/fraction-bank.js"></script>
+    <script src="curriculum-adapter.js"></script>
+    <script src="engine.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
