@@ -302,6 +302,8 @@
                 speed: ENGINE_CONSTANTS.baseSpeed,
                 speedPadBoostTimer: 0,
                 tierIndex: -1,
+                selectedTier: -1,
+                pendingCommitTier: null,
                 homingTimer: 0,
                 runCycle: 0
             },
@@ -367,6 +369,8 @@
         state.activeTiers = getTierLayout(state.activePrompt.choices.length);
         state.detour = null;
         state.player.tierIndex = -1;
+        state.player.selectedTier = -1;
+        state.player.pendingCommitTier = null;
         state.player.targetY = ENGINE_CONSTANTS.groundY - ENGINE_CONSTANTS.boltHalfHeight;
         state.player.y = groundY(state, state.player.x) - ENGINE_CONSTANTS.boltHalfHeight;
         state.player.vy = 0;
@@ -547,11 +551,21 @@
             state.player.stumbleTimer = Math.max(0, state.player.stumbleTimer - dt);
         }
 
-        // Smooth vertical homing snap toward selected tier or ground (only outside active platforming)
+        // Smooth eased arc homing snap toward selected tier or ground
         if (state.player.homingTimer > 0) {
             state.player.homingTimer = Math.max(0, state.player.homingTimer - dt);
-            const t = 1 - (state.player.homingTimer / ENGINE_CONSTANTS.homingDashSec);
-            state.player.y = state.player.startY + (state.player.targetY - state.player.startY) * t;
+            const rawT = 1 - (state.player.homingTimer / ENGINE_CONSTANTS.homingDashSec);
+            const easedT = 1 - Math.pow(1 - rawT, 3);
+            const arcLift = Math.sin(rawT * Math.PI) * 18;
+            state.player.y = state.player.startY + (state.player.targetY - state.player.startY) * easedT - arcLift;
+            if (state.player.homingTimer <= 0) {
+                state.player.y = state.player.targetY;
+                if (state.player.pendingCommitTier !== null && state.player.pendingCommitTier !== undefined) {
+                    const pendingIdx = state.player.pendingCommitTier;
+                    state.player.pendingCommitTier = null;
+                    commitTier(state, pendingIdx, { skipHomingReset: true });
+                }
+            }
         } else if (state.phase !== 'running') {
             state.player.y += (state.player.targetY - state.player.y) * Math.min(1, dt * 10);
         }
@@ -662,25 +676,49 @@
                     state.phase = 'focus_cruise';
                     state.activePrompt = forkSeg.promptItem;
                     state.activeTiers = forkSeg.tiers;
+                    const defaultTier = Math.max(0, forkSeg.tiers.length - 1);
+                    state.player.selectedTier = defaultTier;
+                    state.player.tierIndex = defaultTier;
+                    state.player.pendingCommitTier = null;
                     state.player.speed = ENGINE_CONSTANTS.focusCruiseSpeed;
                     state.player.vy = 0;
                     state.player.onGround = true;
                     state.player.tilt = 0;
-                    state.player.targetY = ENGINE_CONSTANTS.groundY - ENGINE_CONSTANTS.boltHalfHeight;
+                    state.player.targetY = forkSeg.tiers[defaultTier]
+                        ? forkSeg.tiers[defaultTier].centerY
+                        : ENGINE_CONSTANTS.groundY - ENGINE_CONSTANTS.boltHalfHeight;
                 }
             }
         } else if (state.phase === 'focus_cruise') {
             state.player.tilt = 0;
-            if (forkSeg) {
-                const hoverX = forkSeg.gateX - 110;
-                if (state.player.x < hoverX) {
+            if (forkSeg && state.player.pendingCommitTier === null) {
+                if (state.mode === 'timed') {
+                    // Timed Dash cruises steadily to the Decision Gate and auto-commits selectedTier
                     state.player.speed = ENGINE_CONSTANTS.focusCruiseSpeed;
-                    state.player.x = Math.min(hoverX, state.player.x + state.player.speed * dt);
+                    state.player.x = Math.min(forkSeg.gateX, state.player.x + state.player.speed * dt);
                     state.player.runCycle += dt * 5;
+                    if (state.player.x >= forkSeg.gateX) {
+                        const autoIdx = state.player.selectedTier >= 0
+                            ? state.player.selectedTier
+                            : Math.max(0, state.activeTiers.length - 1);
+                        commitTier(state, autoIdx);
+                    }
                 } else {
-                    // Relaxed mode hovers cleanly before the Decision Gate awaiting input
-                    state.player.speed = 0;
-                    state.player.runCycle += dt * 2.5;
+                    const hoverX = forkSeg.gateX - 110;
+                    if (state.player.x < hoverX) {
+                        state.player.speed = ENGINE_CONSTANTS.focusCruiseSpeed;
+                        state.player.x = Math.min(hoverX, state.player.x + state.player.speed * dt);
+                        state.player.runCycle += dt * 5;
+                    } else if (state.player.x >= forkSeg.gateX) {
+                        const autoIdx = state.player.selectedTier >= 0
+                            ? state.player.selectedTier
+                            : Math.max(0, state.activeTiers.length - 1);
+                        commitTier(state, autoIdx);
+                    } else {
+                        // Relaxed mode hovers cleanly before the Decision Gate awaiting input
+                        state.player.speed = 0;
+                        state.player.runCycle += dt * 2.5;
+                    }
                 }
             }
         } else if (state.phase === 'mach_boost') {
@@ -730,7 +768,59 @@
         return state;
     }
 
-    function commitTier(state, tierIndex) {
+    function moveTierUp(state) {
+        if (!state || state.phase !== 'focus_cruise' || !state.activeTiers || state.activeTiers.length === 0) {
+            return false;
+        }
+        if (state.player.pendingCommitTier !== null) return false;
+        const cur = state.player.selectedTier >= 0 ? state.player.selectedTier : state.activeTiers.length - 1;
+        if (cur <= 0) return false;
+        const next = cur - 1;
+        state.player.selectedTier = next;
+        state.player.tierIndex = next;
+        state.player.targetY = state.activeTiers[next].centerY;
+        return true;
+    }
+
+    function moveTierDown(state) {
+        if (!state || state.phase !== 'focus_cruise' || !state.activeTiers || state.activeTiers.length === 0) {
+            return false;
+        }
+        if (state.player.pendingCommitTier !== null) return false;
+        const maxIdx = state.activeTiers.length - 1;
+        const cur = state.player.selectedTier >= 0 ? state.player.selectedTier : maxIdx;
+        if (cur >= maxIdx) return false;
+        const next = cur + 1;
+        state.player.selectedTier = next;
+        state.player.tierIndex = next;
+        state.player.targetY = state.activeTiers[next].centerY;
+        return true;
+    }
+
+    function startHomingDash(state, tierIndex) {
+        if (!state || state.phase !== 'focus_cruise' || !state.activePrompt) return false;
+        const idx = Number(tierIndex);
+        const choices = state.activePrompt.choices;
+        if (!Number.isInteger(idx) || idx < 0 || idx >= choices.length) return false;
+        const tier = state.activeTiers[idx];
+        state.player.selectedTier = idx;
+        state.player.tierIndex = idx;
+        state.player.startY = state.player.y;
+        state.player.targetY = tier ? tier.centerY : ENGINE_CONSTANTS.groundY - ENGINE_CONSTANTS.boltHalfHeight;
+        state.player.homingTimer = ENGINE_CONSTANTS.homingDashSec;
+        state.player.pendingCommitTier = idx;
+        return true;
+    }
+
+    function commitCurrentTier(state) {
+        if (!state || state.phase !== 'focus_cruise' || !state.activePrompt) return false;
+        const idx = state.player.selectedTier >= 0
+            ? state.player.selectedTier
+            : Math.max(0, state.activeTiers.length - 1);
+        return commitTier(state, idx);
+    }
+
+    function commitTier(state, tierIndex, options) {
         if (!state || state.phase !== 'focus_cruise' || !state.activePrompt) return false;
         const idx = Number(tierIndex);
         const choices = state.activePrompt.choices;
@@ -739,12 +829,20 @@
         const item = state.activePrompt;
         const isCorrect = idx === item.answerIndex;
         const tier = state.activeTiers[idx];
+        const skipHomingReset = Boolean(options && options.skipHomingReset);
 
         state.attempts += 1;
+        state.player.selectedTier = idx;
         state.player.tierIndex = idx;
-        state.player.startY = state.player.y;
-        state.player.targetY = tier ? tier.centerY : ENGINE_CONSTANTS.groundY - 28;
-        state.player.homingTimer = ENGINE_CONSTANTS.homingDashSec;
+        state.player.pendingCommitTier = null;
+        if (!skipHomingReset) {
+            state.player.startY = state.player.y;
+            state.player.targetY = tier ? tier.centerY : ENGINE_CONSTANTS.groundY - 28;
+            state.player.homingTimer = ENGINE_CONSTANTS.homingDashSec;
+        } else if (tier) {
+            state.player.y = tier.centerY;
+            state.player.targetY = tier.centerY;
+        }
 
         recordBreakdown(state.skillBreakdown, item.skillId, isCorrect);
         recordBreakdown(state.standardBreakdown, item.standard, isCorrect);
@@ -826,6 +924,9 @@
             invulnTimer: state.player.invulnTimer || 0,
             stumbleTimer: state.player.stumbleTimer || 0,
             spinning: Boolean(state.player.spinning),
+            selectedTier: state.player.selectedTier,
+            activeTier: state.player.selectedTier,
+            homingActive: state.player.homingTimer > 0,
             burstEvents: Array.isArray(state.burstEvents) ? state.burstEvents.slice() : [],
             correct: state.correct,
             attempts: state.attempts,
@@ -854,6 +955,10 @@
         step,
         jump,
         setSpinning,
+        moveTierUp,
+        moveTierDown,
+        startHomingDash,
+        commitCurrentTier,
         commitTier,
         dismissDetour,
         getState

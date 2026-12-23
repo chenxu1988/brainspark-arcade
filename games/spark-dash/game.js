@@ -812,36 +812,56 @@
             const tier = tiers[i];
             const choice = prompt.choices[i];
             const isHovered = isInteractive && hoveredTier === i;
+            const isSelected = isInteractive && run.player && run.player.selectedTier === i;
             const isCorrectReveal = run.phase === 'detour' && i === prompt.answerIndex;
             const isWrongReveal = run.phase === 'detour' && run.detour && i === run.detour.tierIndex;
 
             ctx.save();
+            // Full-width clickable tier band highlight
+            if (isInteractive) {
+                ctx.fillStyle = isHovered
+                    ? 'rgba(253, 224, 71, 0.14)'
+                    : isSelected
+                        ? 'rgba(45, 212, 191, 0.16)'
+                        : 'rgba(15, 41, 61, 0.12)';
+                ctx.fillRect(0, tier.top, gateX, tier.height);
+                if (isSelected || isHovered) {
+                    ctx.strokeStyle = isHovered ? 'rgba(253, 224, 71, 0.55)' : 'rgba(45, 212, 191, 0.55)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(0, tier.top, gateX, tier.height);
+                }
+            }
+
             ctx.fillStyle = isCorrectReveal
                 ? 'rgba(6, 95, 70, 0.92)'
                 : isWrongReveal
                     ? 'rgba(127, 29, 29, 0.92)'
                     : isHovered
                         ? 'rgba(14, 116, 144, 0.95)'
-                        : isInteractive
-                            ? 'rgba(15, 41, 61, 0.88)'
-                            : 'rgba(15, 41, 61, 0.42)';
+                        : isSelected
+                            ? 'rgba(13, 89, 108, 0.92)'
+                            : isInteractive
+                                ? 'rgba(15, 41, 61, 0.88)'
+                                : 'rgba(15, 41, 61, 0.42)';
             ctx.strokeStyle = isCorrectReveal
                 ? '#34d399'
                 : isWrongReveal
                     ? '#f87171'
                     : isHovered
                         ? '#fde047'
-                        : isInteractive
-                            ? '#38bdf8'
-                            : 'rgba(56, 189, 248, 0.35)';
-            ctx.lineWidth = isHovered || isCorrectReveal || isWrongReveal ? 4 : 2;
+                        : isSelected
+                            ? '#2dd4bf'
+                            : isInteractive
+                                ? '#38bdf8'
+                                : 'rgba(56, 189, 248, 0.35)';
+            ctx.lineWidth = isHovered || isSelected || isCorrectReveal || isWrongReveal ? 4 : 2;
             ctx.beginPath();
             ctx.roundRect(panelLeft, tier.top, panelWidth, tier.height, 14);
             ctx.fill();
             ctx.stroke();
 
             // Key badge pill [1]-[4]
-            ctx.fillStyle = isHovered ? '#fde047' : '#0ea5e9';
+            ctx.fillStyle = isHovered ? '#fde047' : isSelected ? '#2dd4bf' : '#0ea5e9';
             ctx.beginPath();
             ctx.roundRect(panelLeft + 16, tier.centerY - 22, 44, 44, 10);
             ctx.fill();
@@ -1046,12 +1066,7 @@
         drawParticles();
     }
 
-    function handleCommit(tierIdx) {
-        if (!run || run.phase !== 'focus_cruise') return;
-        stopSpeechSafe();
-        const committed = Engine.commitTier(run, tierIdx);
-        if (!committed) return;
-        playSparkSfx('spark_homing');
+    function triggerCommitFeedback() {
         const px = Math.max(90, Math.min(300, run.player.x - run.cameraX));
         if (run.phase === 'mach_boost') {
             playSparkSfx('spark_mach');
@@ -1060,6 +1075,24 @@
             if (sound) sound.playError();
             spawnParticles(px, run.player.y, 8, ['#f87171', '#fca5a5'], { essential: true });
         }
+    }
+
+    function handleHomingDash(tierIdx) {
+        if (!run || run.phase !== 'focus_cruise') return;
+        stopSpeechSafe();
+        const started = Engine.startHomingDash(run, tierIdx);
+        if (!started) return;
+        playSparkSfx('spark_homing');
+        updateHud();
+    }
+
+    function handleEarlyCommit() {
+        if (!run || run.phase !== 'focus_cruise') return;
+        stopSpeechSafe();
+        const committed = Engine.commitCurrentTier(run);
+        if (!committed) return;
+        playSparkSfx('spark_homing');
+        triggerCommitFeedback();
         updateHud();
     }
 
@@ -1166,6 +1199,9 @@
         }
 
         if (run.phase !== prevPhase || run.rings !== prevRings || run.score !== prevScore) {
+            if (prevPhase === 'focus_cruise' && (run.phase === 'mach_boost' || run.phase === 'detour')) {
+                triggerCommitFeedback();
+            }
             updateHud();
             if (run.phase === 'ended') {
                 render();
@@ -1232,7 +1268,7 @@
 
     function hitTestTier(x, y) {
         if (!run || run.phase !== 'focus_cruise') return -1;
-        if (x < 340 || x > 1150) return -1;
+        if (x < 0 || x > C.canvasWidth) return -1;
         for (let i = 0; i < run.activeTiers.length; i++) {
             const t = run.activeTiers[i];
             if (y >= t.top && y <= t.bottom) return i;
@@ -1254,7 +1290,7 @@
         const pt = getCanvasCoords(ev);
         const idx = hitTestTier(pt.x, pt.y);
         if (idx >= 0) {
-            handleCommit(idx);
+            handleHomingDash(idx);
         }
     });
 
@@ -1311,6 +1347,18 @@
         if (ev.code === 'Space' && run.phase === 'detour') {
             ev.preventDefault();
             handleDismissDetour();
+        } else if (
+            run.phase === 'focus_cruise' &&
+            (ev.code === 'Space' || ev.code === 'KeyW' || ev.code === 'ArrowUp')
+        ) {
+            ev.preventDefault();
+            Engine.moveTierUp(run);
+        } else if (
+            run.phase === 'focus_cruise' &&
+            (ev.code === 'KeyS' || ev.code === 'ArrowDown')
+        ) {
+            ev.preventDefault();
+            Engine.moveTierDown(run);
         } else if (
             run.phase === 'running' &&
             (ev.code === 'Space' || ev.code === 'KeyW' || ev.code === 'ArrowUp')
@@ -1395,12 +1443,14 @@
         onChoiceKey(digit) {
             if (!run) return;
             if (run.phase === 'focus_cruise') {
-                handleCommit(digit - 1);
+                handleHomingDash(digit - 1);
             }
         },
         onEnterKey() {
             if (!run) return;
-            if (run.phase === 'detour') {
+            if (run.phase === 'focus_cruise') {
+                handleEarlyCommit();
+            } else if (run.phase === 'detour') {
                 handleDismissDetour();
             }
         }
