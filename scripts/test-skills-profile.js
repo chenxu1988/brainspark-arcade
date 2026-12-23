@@ -74,8 +74,8 @@ test('ArcadeSkills exposes 20 canonical Skill Areas with subject counts and stan
     assert.strictEqual(ArcadeSkills.getSkillsBySubject('Science').length, 3);
     assert.strictEqual(ArcadeSkills.getSkillsBySubject('Social Studies').length, 2);
 
-    assert.deepStrictEqual(Array.from(ArcadeSkills.getSkill('social_geography').games), ['us_states', 'castle_siege']);
-    assert.deepStrictEqual(Array.from(ArcadeSkills.getSkill('ela_typing_spelling').games), ['plane', 'dino', 'spelling_bee']);
+    assert.deepStrictEqual(Array.from(ArcadeSkills.getSkill('social_geography').games), ['us_states', 'castle_siege', 'spark_dash']);
+    assert.deepStrictEqual(Array.from(ArcadeSkills.getSkill('ela_typing_spelling').games), ['plane', 'dino', 'spelling_bee', 'spark_dash']);
     assert.strictEqual(ArcadeSkills.getSkill('nonexistent_skill'), null);
     assert.strictEqual(ArcadeSkills.getSkillForStandard('CA.CCSS.3.OA.A.1'), null);
 });
@@ -376,18 +376,18 @@ test('mergeProfiles dedupes skill history, trims FIFO-20, takes max counters, an
     assert.deepStrictEqual(merged2.skillStats, merged1.skillStats);
 });
 
-test('math_tanks registered in profile: SMART_REVIEW_GAMES, BADGE_CATALOG, all_rounder (15), and recordSession', () => {
+test('math_tanks registered in profile: SMART_REVIEW_GAMES, BADGE_CATALOG, all_rounder (16), and recordSession', () => {
     const { ArcadeProfile } = createHarness();
     assert.ok(Array.isArray(ArcadeProfile.SMART_REVIEW_GAMES), 'SMART_REVIEW_GAMES must be an array');
     assert.ok(ArcadeProfile.SMART_REVIEW_GAMES.includes('math_tanks'), 'SMART_REVIEW_GAMES must include math_tanks');
-    assert.strictEqual(ArcadeProfile.SMART_REVIEW_GAMES.length, 15, 'SMART_REVIEW_GAMES must have 15 games');
+    assert.strictEqual(ArcadeProfile.SMART_REVIEW_GAMES.length, 16, 'SMART_REVIEW_GAMES must have 16 games');
 
     const tankBadge = ArcadeProfile.BADGE_CATALOG.find((b) => b.id === 'math_tanks');
     assert.ok(tankBadge, 'BADGE_CATALOG must include math_tanks');
     assert.strictEqual(tankBadge.name, 'Tank Commander');
 
     const allRounder = ArcadeProfile.BADGE_CATALOG.find((b) => b.id === 'all_rounder');
-    assert.ok(allRounder && /15/.test(allRounder.desc), 'all_rounder desc must reference 15 games');
+    assert.ok(allRounder && /16/.test(allRounder.desc), 'all_rounder desc must reference 16 games');
 
     const res = ArcadeProfile.recordSession({
         gameId: 'math_tanks',
@@ -405,6 +405,41 @@ test('math_tanks registered in profile: SMART_REVIEW_GAMES, BADGE_CATALOG, all_r
     assert.ok(res.newlyUnlocked.includes('math_tanks'), 'Valid math_tanks run must unlock Tank Commander badge');
     assert.ok(res.profile.games.math_tanks && res.profile.games.math_tanks.plays === 1, 'recordSession must record math_tanks stats');
     assert.ok(res.profile.missedLog.some((m) => m.game === 'math_tanks'), 'missedLog must support math_tanks');
+});
+
+test('spark_dash prefactor: profile registry, 20 canonical skills coverage, and comma-separated applyHubFilters', () => {
+    const { ArcadeProfile, ArcadeSkills } = createHarness();
+    assert.ok(ArcadeProfile.SMART_REVIEW_GAMES.includes('spark_dash'), 'SMART_REVIEW_GAMES must include spark_dash');
+    assert.strictEqual(ArcadeProfile.hasEntitlement('spark_dash'), true, 'spark_dash must be in CORE_FREE_FEATURES via ALL_GAME_IDS');
+    assert.strictEqual(ArcadeSkills.SKILLS.length, 20, 'Canonical skill count must remain 20');
+
+    const covered = [
+        'math_add_sub', 'math_multiplication', 'math_division', 'math_order_of_ops',
+        'math_fractions', 'math_place_value', 'math_area_perimeter', 'math_logic_patterns', 'math_geometry',
+        'ela_vocabulary', 'ela_grammar', 'ela_typing_spelling',
+        'science_earth_space', 'science_life', 'science_physical',
+        'social_history_civics', 'social_geography'
+    ];
+    for (const id of covered) {
+        assert.ok(ArcadeSkills.getSkill(id).games.includes('spark_dash'), `Skill ${id} must include spark_dash`);
+    }
+    const excluded = ['math_word_problems', 'math_time_money', 'ela_reading'];
+    for (const id of excluded) {
+        assert.ok(!ArcadeSkills.getSkill(id).games.includes('spark_dash'), `Skill ${id} must not include spark_dash`);
+    }
+
+    assert.ok(!ArcadeProfile.BADGE_CATALOG.some((b) => b.id === 'spark_dash'), 'spark_dash badge belongs to FEN-183, not FEN-172');
+    assert.ok(!ArcadeProfile.SHOP_ITEMS.some((i) => i.category === 'spark_dash'), 'spark_dash shop trails belong to FEN-183, not FEN-172');
+
+    const rootDir = path.join(__dirname, '..');
+    const profileSrc = fs.readFileSync(path.join(rootDir, 'shared', 'profile.js'), 'utf8');
+    assert.ok(/DAILY_QUEST_POOLS[\s\S]*targetGame:\s*'spark_dash'/.test(profileSrc), 'DAILY_QUEST_POOLS must include spark_dash');
+
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const fnMatch = indexHtml.match(/function applyHubFilters\(\)\s*\{[\s\S]*?\n        \}/);
+    assert.ok(fnMatch, 'index.html must define applyHubFilters()');
+    assert.ok(/\.split\(','\)/.test(fnMatch[0]), 'applyHubFilters() must split dataset.subject on comma');
+    assert.ok(!/data-game-id="spark_dash"/.test(indexHtml), 'Hub card belongs to FEN-173, not FEN-172');
 });
 
 let passed = 0;
