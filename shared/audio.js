@@ -1358,6 +1358,42 @@
                     this._playNote({ freq: 392, endFreq: 587.33, duration: 0.13, type: 'triangle', volume: 0.07, delay: 0.03, filterFreq: 2600 });
                     this._playNote({ freq: 783.99, endFreq: 1046.5, duration: 0.14, type: 'sine', volume: 0.065, delay: 0.09 });
                     break;
+                case 'spark_ring':
+                    // Bright crisp two-note golden ring chime
+                    this._playNote({ freq: this._jitter(987.77, 0.015), duration: 0.065, type: 'sine', volume: 0.07 });
+                    this._playNote({ freq: this._jitter(1318.51, 0.015), duration: 0.18, type: 'triangle', volume: 0.065, delay: 0.05, filterFreq: 4200 });
+                    this._playNote({ freq: 2637.02, duration: 0.12, type: 'sine', volume: 0.022, delay: 0.055 });
+                    break;
+                case 'spark_spring':
+                    // Bouncy upward spring boing
+                    this._playNote({ freq: 190, endFreq: 920, duration: 0.22, type: 'sine', volume: 0.09, attack: 0.006 });
+                    this._playNote({ freq: 380, endFreq: 1180, duration: 0.16, type: 'triangle', volume: 0.04, delay: 0.02, filterFreq: 3200 });
+                    break;
+                case 'spark_spin':
+                    // Fast spin-rev charge
+                    this._playNote({ freq: 160, endFreq: 680, duration: 0.18, type: 'sawtooth', volume: 0.065, filterFreq: 1600 });
+                    this._playNoiseBurst({ duration: 0.15, filterType: 'bandpass', startFreq: 450, endFreq: 2400, q: 2.2, volume: 0.045 });
+                    break;
+                case 'spark_homing':
+                    // Snappy Homing Dash whoosh + lock-on zip
+                    this._playNoiseBurst({ duration: 0.11, filterType: 'bandpass', startFreq: 900, endFreq: 3600, q: 1.6, volume: 0.065 });
+                    this._playNote({ freq: 440, endFreq: 1320, duration: 0.12, type: 'triangle', volume: 0.075, filterFreq: 3600 });
+                    break;
+                case 'spark_mach':
+                    // Mach-Boost sonic boom + electric shimmer
+                    this._playNote({ freq: 140, endFreq: 44, duration: 0.26, type: 'sine', volume: 0.12 });
+                    this._playNoiseBurst({ duration: 0.24, filterType: 'bandpass', startFreq: 620, endFreq: 3800, q: 1.1, volume: 0.095 });
+                    this._playNote({ freq: 523.25, endFreq: 1046.5, duration: 0.20, type: 'triangle', volume: 0.065, delay: 0.04, filterFreq: 3800 });
+                    this._playNote({ freq: 1567.98, duration: 0.22, type: 'sine', volume: 0.035, delay: 0.09 });
+                    break;
+                case 'spark_scatter':
+                    // Cascading non-violent Ring Scatter jingle
+                    [1567.98, 1396.91, 1174.66, 1046.5, 880.0].forEach((f, idx) => {
+                        const d = idx * 0.045;
+                        this._playNote({ freq: this._jitter(f, 0.04), duration: 0.11, type: 'sine', volume: 0.055, delay: d });
+                        this._playNote({ freq: this._jitter(f * 2, 0.04), duration: 0.07, type: 'triangle', volume: 0.02, delay: d + 0.01, filterFreq: 4400 });
+                    });
+                    break;
                 default:
                     this.playClick();
             }

@@ -256,7 +256,7 @@
     // --- Browser Runtime ---
     const TRACKS = {
         detective: {
-            src: '../../assets/audio/bgm-detective.mp3',
+            src: '../../assets/audio/bgm-plane.mp3',
             volume: 0.24,
             bpm: 92,
             lead: ['A4', '-', 'C5', 'E5', 'D5', '-', 'B4', '-', 'G4', '-', 'B4', 'D5', 'C5', '-', 'A4', '-'],

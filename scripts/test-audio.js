@@ -300,6 +300,24 @@ async function runTests() {
             assert(delta >= 2, `Expected layered Web Audio synthesis for ${cue}, got ${delta} nodes`);
         });
         assert.strictEqual(fallbackClicks, 0, `Math Tanks SFX cues must not fall through to playClick(), got ${fallbackClicks}`);
+
+        // Spark Dash procedural SFX cues (FEN-177)
+        const sparkCues = [
+            'spark_ring',
+            'spark_spring',
+            'spark_spin',
+            'spark_homing',
+            'spark_mach',
+            'spark_scatter'
+        ];
+        sparkCues.forEach((cue) => {
+            const before = stats();
+            mgr.playAction(cue);
+            const after = stats();
+            const delta = (after.oscCalls - before.oscCalls) + (after.noiseCalls - before.noiseCalls);
+            assert(delta >= 2, `Expected layered Web Audio synthesis for ${cue}, got ${delta} nodes`);
+        });
+        assert.strictEqual(fallbackClicks, 0, `Spark Dash SFX cues must not fall through to playClick(), got ${fallbackClicks}`);
     }
 
     // 4. Audio asset & provenance audit (REQ-1, REQ-2)
@@ -310,9 +328,11 @@ async function runTests() {
         const requiredFiles = [
             'bgm-hub.mp3', 'bgm-astro.mp3', 'bgm-castle.mp3', 'bgm-dino.mp3',
             'bgm-fraction.mp3', 'bgm-life.mp3', 'bgm-logic.mp3', 'bgm-plane.mp3',
-            'bgm-science.mp3', 'bgm-word.mp3', 'bgm-boss.mp3', 'bgm-us-states.mp3',
-            'bgm-farm.mp3'
+            'bgm-science.mp3', 'bgm-word.mp3', 'bgm-boss.mp3', 'bgm-farm.mp3'
         ];
+        for (const removed of ['bgm-detective.mp3', 'bgm-us-states.mp3']) {
+            assert(!fs.existsSync(path.join(audioDir, removed)), `Deduplicated audio file should stay removed: ${removed}`);
+        }
 
         assert(Array.isArray(credits.tracks), 'credits.json must contain tracks array');
         const byFile = new Map(credits.tracks.map((t) => [t.file, t]));
@@ -335,7 +355,7 @@ async function runTests() {
         assert(totalBytes <= maxBytes, `Total audio bundle exceeds 5 MB cap: ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`);
     }
 
-    console.log('test-audio OK: BgmPlayer, armAutoStart, ducking, fallback, SFX stingers, and 11 CC0/CC-BY assets verified.');
+    console.log('test-audio OK: BgmPlayer, armAutoStart, ducking, fallback, SFX stingers, Spark Dash SFX, and 12 CC0/CC-BY assets verified.');
 }
 
 runTests().catch((err) => {

@@ -438,7 +438,7 @@
     // Road-trip BGM + warm major-key ChiptuneSequencer fallback
     const BGM_TRACKS = {
         main: {
-            src: '../../assets/audio/bgm-us-states.mp3',
+            src: '../../assets/audio/bgm-fraction.mp3',
             volume: 0.26,
             bpm: 112,
             leadWave: 'triangle',

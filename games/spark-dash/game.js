@@ -19,6 +19,9 @@
     const elModeSelect = document.getElementById('mode-select');
     const elBestBanner = document.getElementById('best-banner');
     const elSpeakBtn = document.getElementById('speak-btn');
+    const elAutoReadToggle = document.getElementById('auto-read-toggle');
+    const elBgmToggle = document.getElementById('bgm-toggle');
+    const elSoundToggle = document.getElementById('sound-toggle');
 
     const elDetourBanner = document.getElementById('detour-banner');
     const elDetourAnswer = document.getElementById('detour-answer');
@@ -34,8 +37,41 @@
     const elEndMissedWrap = document.getElementById('end-missed-wrap');
     const elEndMissedList = document.getElementById('end-missed-list');
 
+    // Acts 1-2 use upbeat ChiptuneSequencer loop; Act 3 Boss Chase switches to bgm-boss.mp3.
+    const BGM_TRACKS = {
+        zone: {
+            volume: 0.28,
+            bpm: 152,
+            drums: true,
+            leadWave: 'square',
+            bassWave: 'triangle',
+            leadVol: 0.036,
+            bassVol: 0.028,
+            lead: [
+                'E5', 'G5', 'B5', 'A5', 'G5', 'E5', 'D5', 'E5',
+                'F5', 'A5', 'C6', 'B5', 'A5', 'G5', 'F5', 'D5'
+            ],
+            bass: [
+                'C3', 'C3', 'G2', 'G2', 'A2', 'A2', 'E2', 'E2',
+                'F2', 'F2', 'C3', 'C3', 'G2', 'G2', 'G2', 'B2'
+            ]
+        },
+        boss: {
+            src: '../../assets/audio/bgm-boss.mp3',
+            volume: 0.30,
+            bpm: 148,
+            drums: true,
+            leadWave: 'sawtooth',
+            bassWave: 'triangle',
+            lead: ['E5', 'E5', 'G5', 'E5', 'A5', null, 'G5', 'Fs5', 'E5', 'D5', 'C5', 'B4', 'E5', null, 'B4', null],
+            bass: ['E2', 'E3', 'E2', 'E3', 'A2', 'A3', 'B2', 'B3']
+        }
+    };
+
+    const ACT3_START_FORK_INDEX = C.actForkCounts[0] + C.actForkCounts[1];
+
     const sound = window.ArcadeAudio && window.ArcadeAudio.BaseSoundManager
-        ? new window.ArcadeAudio.BaseSoundManager({}, null)
+        ? new window.ArcadeAudio.BaseSoundManager(BGM_TRACKS, 'zone')
         : null;
 
     let run = null;
@@ -44,10 +80,61 @@
     let hoveredTier = -1;
     let lastSpokenKey = null;
     let sessionRecorded = false;
+    // Auto-Read is OFF by default for Math/Science/History/Mixed; ELA prompts auto-read unless muted or toggled off.
+    let autoReadEnabled = false;
+    let autoReadUserDisabled = false;
+    let activeBgmTrack = 'zone';
 
     function getActiveGrade() {
         const val = elGradeSelect ? Number(elGradeSelect.value) : 4;
         return (val === 3 || val === 4 || val === 5) ? val : 4;
+    }
+
+    function syncAudioButtons() {
+        if (sound) {
+            if (elBgmToggle) {
+                elBgmToggle.classList.toggle('active', Boolean(sound.bgmEnabled));
+                elBgmToggle.setAttribute('aria-pressed', sound.bgmEnabled ? 'true' : 'false');
+            }
+            if (elSoundToggle) {
+                elSoundToggle.classList.toggle('active', Boolean(sound.soundEnabled));
+                elSoundToggle.setAttribute('aria-pressed', sound.soundEnabled ? 'true' : 'false');
+            }
+        }
+        if (elAutoReadToggle) {
+            elAutoReadToggle.classList.toggle('active', autoReadEnabled);
+            elAutoReadToggle.setAttribute('aria-pressed', autoReadEnabled ? 'true' : 'false');
+        }
+    }
+
+    function playSparkSfx(kind) {
+        if (sound && typeof sound.playAction === 'function') {
+            sound.playAction(kind);
+        }
+    }
+
+    function startBgmForRun() {
+        if (!sound || !sound.bgmEnabled || !sound.bgmController) return;
+        sound.init();
+        if (typeof sound.bgmController.setTrack === 'function') {
+            sound.bgmController.setTrack(activeBgmTrack);
+        }
+        sound.bgmController.start();
+    }
+
+    function stopBgmSafe() {
+        if (sound && sound.bgmController && typeof sound.bgmController.stop === 'function') {
+            sound.bgmController.stop();
+        }
+    }
+
+    function syncBgmForAct(forkIndex) {
+        const target = forkIndex >= ACT3_START_FORK_INDEX ? 'boss' : 'zone';
+        if (target === activeBgmTrack) return;
+        activeBgmTrack = target;
+        if (sound && sound.bgmController && typeof sound.bgmController.setTrack === 'function') {
+            sound.bgmController.setTrack(target);
+        }
     }
 
     function stopSpeechSafe() {
@@ -58,12 +145,20 @@
         }
     }
 
-    function speakPrompt(text) {
+    function speakPrompt(text, force) {
         if (!text) return;
         stopSpeechSafe();
         if (sound && typeof sound.speak === 'function') {
-            sound.speak(text, true);
+            sound.speak(text, Boolean(force));
         }
+    }
+
+    function shouldAutoReadPrompt(promptItem) {
+        if (!promptItem) return false;
+        if (sound && sound.voiceEnabled === false) return false;
+        if (autoReadEnabled) return true;
+        if (promptItem.subject === 'ela' && !autoReadUserDisabled) return true;
+        return false;
     }
 
     function refreshBestBanner() {
@@ -338,8 +433,9 @@
         stopSpeechSafe();
         const committed = Engine.commitTier(run, tierIdx);
         if (!committed) return;
-        if (run.phase === 'mach_boost' && sound) {
-            sound.playSuccess();
+        playSparkSfx('spark_homing');
+        if (run.phase === 'mach_boost') {
+            playSparkSfx('spark_mach');
         } else if (run.phase === 'detour' && sound) {
             sound.playError();
         }
@@ -358,6 +454,7 @@
         sessionRecorded = true;
         cancelLoop();
         stopSpeechSafe();
+        stopBgmSafe();
 
         const summary = Engine.getState(run);
         elEndTitle.textContent = '🏁 ZONE COMPLETE!';
@@ -416,7 +513,19 @@
         lastFrameTime = now;
 
         const prevPhase = run.phase;
+        const prevRings = run.rings;
+        const prevForkIndex = run.currentForkIndex;
         Engine.step(run, dt);
+
+        if (run.rings > prevRings) {
+            playSparkSfx('spark_ring');
+        } else if (run.rings < prevRings) {
+            playSparkSfx('spark_scatter');
+        }
+
+        if (run.currentForkIndex !== prevForkIndex) {
+            syncBgmForAct(run.currentForkIndex);
+        }
 
         if (run.phase !== prevPhase) {
             updateHud();
@@ -429,6 +538,9 @@
 
         if (run.phase === 'focus_cruise' && run.activePrompt && run.activePrompt.key !== lastSpokenKey) {
             lastSpokenKey = run.activePrompt.key;
+            if (shouldAutoReadPrompt(run.activePrompt)) {
+                speakPrompt(run.activePrompt.prompt, false);
+            }
         }
 
         render();
@@ -438,6 +550,7 @@
     function startNewRun() {
         cancelLoop();
         stopSpeechSafe();
+        stopBgmSafe();
         sessionRecorded = false;
         lastSpokenKey = null;
         hoveredTier = -1;
@@ -449,6 +562,7 @@
             count: FORKS_PER_RUN,
             db: window.ArcadeDB
         });
+        activeBgmTrack = 'zone';
         run = Engine.createRun({
             prompts,
             mode,
@@ -456,6 +570,7 @@
             zone: 'emerald_circuit'
         });
 
+        startBgmForRun();
         updateHud();
         render();
         rafId = window.requestAnimationFrame(loop);
@@ -503,17 +618,63 @@
 
     if (elSpeakBtn) {
         elSpeakBtn.addEventListener('click', () => {
-            if (run && run.activePrompt) speakPrompt(run.activePrompt.prompt);
+            if (run && run.activePrompt) speakPrompt(run.activePrompt.prompt, true);
+        });
+    }
+
+    if (elAutoReadToggle) {
+        elAutoReadToggle.addEventListener('click', () => {
+            autoReadEnabled = !autoReadEnabled;
+            autoReadUserDisabled = !autoReadEnabled;
+            syncAudioButtons();
+            if (!autoReadEnabled) {
+                stopSpeechSafe();
+            } else if (run && run.phase === 'focus_cruise' && run.activePrompt) {
+                speakPrompt(run.activePrompt.prompt, true);
+            }
+        });
+    }
+
+    if (elBgmToggle) {
+        elBgmToggle.addEventListener('click', () => {
+            if (!sound) return;
+            sound.bgmEnabled = !sound.bgmEnabled;
+            if (typeof sound.saveAudioPrefs === 'function') sound.saveAudioPrefs();
+            if (sound.bgmEnabled && shell.getState() === window.ArcadeShell.STATES.PLAYING) {
+                startBgmForRun();
+            } else {
+                stopBgmSafe();
+            }
+            syncAudioButtons();
+        });
+    }
+
+    if (elSoundToggle) {
+        elSoundToggle.addEventListener('click', () => {
+            if (!sound) return;
+            sound.soundEnabled = !sound.soundEnabled;
+            if (typeof sound.saveAudioPrefs === 'function') sound.saveAudioPrefs();
+            syncAudioButtons();
         });
     }
 
     window.addEventListener('keydown', (ev) => {
         if (shell.getState() !== window.ArcadeShell.STATES.PLAYING || !run) return;
+        const tag = ev.target && ev.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         if (ev.code === 'Space' && run.phase === 'detour') {
             ev.preventDefault();
             handleDismissDetour();
+        } else if (ev.key === 'r' || ev.key === 'R') {
+            if (run.activePrompt) {
+                ev.preventDefault();
+                speakPrompt(run.activePrompt.prompt, true);
+            }
         }
     });
+
+    window.addEventListener('pagehide', stopSpeechSafe);
+    window.addEventListener('beforeunload', stopSpeechSafe);
 
     const shell = window.ArcadeShell.create({
         gameId: GAME_ID,
@@ -537,14 +698,18 @@
         onPause() {
             cancelLoop();
             stopSpeechSafe();
+            stopBgmSafe();
         },
         onResume() {
             lastFrameTime = null;
             if (run && run.phase !== 'ended') {
+                startBgmForRun();
                 rafId = window.requestAnimationFrame(loop);
             }
         },
         onRestart() {
+            stopSpeechSafe();
+            stopBgmSafe();
             startNewRun();
         },
         onEnd() {
@@ -553,6 +718,8 @@
         onReturnToMenu() {
             cancelLoop();
             stopSpeechSafe();
+            stopBgmSafe();
+            activeBgmTrack = 'zone';
             run = null;
             elDetourBanner.classList.add('hidden');
             refreshBestBanner();
@@ -572,6 +739,7 @@
         }
     });
 
+    syncAudioButtons();
     refreshBestBanner();
     render();
 })();

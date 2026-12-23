@@ -1,6 +1,6 @@
 {
   "licensePolicy": "Commercial-safe only (CC0 1.0, Public Domain, CC BY 4.0)",
-  "totalBytes": 5082272,
+  "totalBytes": 4444469,
   "tracks": [
     {
       "file": "bgm-hub.mp3",
@@ -100,24 +100,6 @@
       "sourceUrl": "https://opengameart.org/content/cc0-scraps",
       "downloadUrl": "https://opengameart.org/sites/default/files/age.mp3",
       "bytes": 146355
-    },
-    {
-      "file": "bgm-detective.mp3",
-      "title": "Mysterious Ambience (song21)",
-      "author": "Yword",
-      "license": "CC0 1.0",
-      "sourceUrl": "https://opengameart.org/content/mysterious-ambience-song21",
-      "downloadUrl": "https://opengameart.org/sites/default/files/song21_0.mp3",
-      "bytes": 466283
-    },
-    {
-      "file": "bgm-us-states.mp3",
-      "title": "Gone Fishin'",
-      "author": "LSH",
-      "license": "CC0 1.0",
-      "sourceUrl": "https://opengameart.org/content/gone-fishin",
-      "downloadUrl": "https://opengameart.org/sites/default/files/the_reel_winner_by_memoraphile_CC0.mp3",
-      "bytes": 171520
     },
     {
       "file": "bgm-farm.mp3",
