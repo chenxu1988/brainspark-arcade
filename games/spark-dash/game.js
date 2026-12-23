@@ -221,6 +221,7 @@
     let unsubscribeMode = null;
     let lastBurstEventId = 0;
     let bossRetreatTimer = 0;
+    let equippedTrailId = null;
 
     function applyCanvasResolution(mode) {
         const isRich = mode === 'rich';
@@ -263,12 +264,18 @@
         return { key, theme: ZONE_THEMES[key] };
     }
 
-    function getEquippedTrailId() {
-        if (!window.ArcadeProfile || typeof window.ArcadeProfile.getProfile !== 'function') {
+    function refreshEquippedTrail() {
+        if (!window.ArcadeProfile || typeof window.ArcadeProfile.loadProfile !== 'function') {
+            equippedTrailId = null;
             return null;
         }
-        const profile = window.ArcadeProfile.getProfile();
-        return (profile && profile.equipped && profile.equipped[GAME_ID]) || null;
+        const profile = window.ArcadeProfile.loadProfile();
+        equippedTrailId = (profile && profile.equipped && profile.equipped[GAME_ID]) || null;
+        return equippedTrailId;
+    }
+
+    function getEquippedTrailId() {
+        return equippedTrailId;
     }
 
     function spawnParticles(x, y, count, colors, opts) {
@@ -415,8 +422,8 @@
     }
 
     function refreshBestBanner() {
-        if (!window.ArcadeProfile || !elBestBanner) return;
-        const profile = window.ArcadeProfile.getProfile();
+        if (!window.ArcadeProfile || typeof window.ArcadeProfile.loadProfile !== 'function' || !elBestBanner) return;
+        const profile = window.ArcadeProfile.loadProfile();
         const stats = (profile && profile.games && profile.games[GAME_ID]) || { bestScore: 0, bestAcc: 0 };
         elBestBanner.textContent = `BEST: ${stats.bestScore} PTS | ${stats.bestAcc}% ACC`;
     }
@@ -949,16 +956,59 @@
         if (graphicsMode !== 'rich' || !run) return;
         const trailId = getEquippedTrailId();
         if (!trailId) return;
-        const color = trailId.indexOf('starlight') >= 0 ? '#e879f9' : '#38bdf8';
+        const t = run.elapsedSec || 0;
         ctx.save();
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = 0.55;
-        ctx.lineWidth = 8;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(px - 20, py + 4);
-        ctx.lineTo(px - 84, py + 8);
-        ctx.stroke();
+        if (trailId === 'sd_starlight_aura') {
+            // Hyper Starlight Aura: radiant magenta/cyan halo + trailing star sparkles
+            const pulse = 1 + 0.08 * Math.sin(t * 9);
+            const aura = ctx.createRadialGradient(px, py, 10, px, py, 50 * pulse);
+            aura.addColorStop(0, 'rgba(232, 121, 249, 0.42)');
+            aura.addColorStop(0.55, 'rgba(56, 189, 248, 0.22)');
+            aura.addColorStop(1, 'rgba(232, 121, 249, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(px, py, 50 * pulse, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(232, 121, 249, 0.65)';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(px - 22, py + 2);
+            ctx.lineTo(px - 92, py + 6);
+            ctx.stroke();
+
+            for (let i = 0; i < 4; i++) {
+                const ox = px - 28 - i * 18 - ((t * 40 + i * 7) % 14);
+                const oy = py - 8 + Math.sin(t * 10 + i * 1.9) * 14;
+                const r = 3.5 + (i % 2) * 1.5;
+                ctx.fillStyle = i % 2 === 0 ? '#fdf4ff' : '#67e8f9';
+                ctx.beginPath();
+                ctx.arc(ox, oy, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        } else if (trailId === 'sd_neon_trail') {
+            // Electric Neon Trail: dual cyan & yellow lightning ribbons
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(px - 18, py + 2);
+            ctx.lineTo(px - 44, py - 5 + Math.sin(t * 24) * 3);
+            ctx.lineTo(px - 68, py + 6 + Math.cos(t * 20) * 3);
+            ctx.lineTo(px - 92, py + 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(px - 18, py + 2);
+            ctx.lineTo(px - 42, py - 4 + Math.sin(t * 24) * 3);
+            ctx.lineTo(px - 66, py + 5 + Math.cos(t * 20) * 3);
+            ctx.lineTo(px - 88, py + 2);
+            ctx.stroke();
+        }
         ctx.restore();
     }
 
@@ -1405,6 +1455,7 @@
         });
 
         applyCanvasResolution(graphicsMode);
+        refreshEquippedTrail();
         startBgmForRun();
         updateHud();
         render();

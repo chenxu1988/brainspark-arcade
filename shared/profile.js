@@ -27,6 +27,7 @@
         { id: 'spelling_bee', icon: '🐝', name: 'Spelling Bee Champ', desc: 'Complete a Spelling Bee run' },
         { id: 'fossil_miner', icon: '⛏️', name: 'Master Excavator', desc: 'Complete a Fossil Miner 5-stage expedition' },
         { id: 'math_tanks', icon: '🛡️', name: 'Tank Commander', desc: 'Complete a Math Tanks mission' },
+        { id: 'spark_dash', icon: '⚡', name: 'Spark Sprinter', desc: 'Complete a Spark Dash Zone run' },
         { id: 'streak_3', icon: '🔥', name: '3-Day Streak', desc: 'Play on 3 consecutive days' },
         { id: 'streak_7', icon: '⚡', name: '7-Day Streak', desc: 'Play on 7 consecutive days' },
         { id: 'daily_hero', icon: '🌟', name: 'Daily Hero', desc: 'Complete all 3 Daily Quests in one day' },
@@ -67,6 +68,8 @@
         { id: 'detective_lantern', category: 'story_detective', icon: '🏮', name: 'Archive Lantern', cost: 18, tier: 'mid' },
         { id: 'states_compass', category: 'us_states', icon: '🧭', name: 'Brass Passport', cost: 6, tier: 'starter' },
         { id: 'states_eagle', category: 'us_states', icon: '🦅', name: 'Eagle Atlas Cover', cost: 22, tier: 'mid' },
+        { id: 'sd_neon_trail', category: 'spark_dash', icon: '⚡', name: 'Electric Neon Trail', cost: 6, tier: 'starter' },
+        { id: 'sd_starlight_aura', category: 'spark_dash', icon: '🌠', name: 'Hyper Starlight Aura', cost: 18, tier: 'mid' },
         { id: 'plane_supernova', category: 'plane', icon: '🌠', name: 'Supernova Wings', cost: 35, tier: 'prestige' },
         { id: 'dino_meteor', category: 'dino', icon: '☄️', name: 'Starlight Rex Armor', cost: 40, tier: 'prestige' },
         { id: 'astro_celestial', category: 'astro', icon: '🌌', name: 'Celestial Star Cannon', cost: 50, tier: 'prestige' },
@@ -231,7 +234,7 @@
         };
     }
 
-    const DEFAULT_EQUIPPED = { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null, logic_patterns: null, star_market: null, story_detective: null, us_states: null };
+    const DEFAULT_EQUIPPED = { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null, logic_patterns: null, star_market: null, story_detective: null, us_states: null, spark_dash: null };
     const CORE_FREE_FEATURES = new Set([
         'core_games',
         'grade_3',
@@ -2341,9 +2344,10 @@
         const newlyUnlocked = [];
         streakBadgesUnlocked.forEach(id => newlyUnlocked.push(id));
         if (questResult.dailyHeroUnlocked) newlyUnlocked.push('daily_hero');
-        if (validRun && badgeId && unlockBadgeInProfile(profile, badgeId)) newlyUnlocked.push(badgeId);
-        if (validRun && effectiveAcc >= 95 && unlockBadgeInProfile(profile, 'sharp_shooter')) newlyUnlocked.push('sharp_shooter');
-        if (bossDefeated && hasAttempts && unlockBadgeInProfile(profile, 'boss_slayer')) newlyUnlocked.push('boss_slayer');
+        if (validRun && !isPracticeDrill && badgeId && unlockBadgeInProfile(profile, badgeId)) newlyUnlocked.push(badgeId);
+        if (gameId === 'spark_dash' && validRun && !isPracticeDrill && unlockBadgeInProfile(profile, 'spark_dash')) newlyUnlocked.push('spark_dash');
+        if (validRun && !isPracticeDrill && effectiveAcc >= 95 && unlockBadgeInProfile(profile, 'sharp_shooter')) newlyUnlocked.push('sharp_shooter');
+        if (bossDefeated && hasAttempts && !isPracticeDrill && unlockBadgeInProfile(profile, 'boss_slayer')) newlyUnlocked.push('boss_slayer');
         if (validRun && hasValidRunInAllGames(profile) && unlockBadgeInProfile(profile, 'all_rounder')) newlyUnlocked.push('all_rounder');
         if (validRun && summarizeMastery(profile).count >= 8 && unlockBadgeInProfile(profile, 'mastery_8')) newlyUnlocked.push('mastery_8');
 

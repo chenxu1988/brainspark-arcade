@@ -1230,6 +1230,99 @@ test('logic_patterns registered in SMART_REVIEW_GAMES and routed by getSmartRevi
     assert.strictEqual(ArcadeProfile.getMasteryRanks('logic_patterns')['3'], 'gold');
 });
 
+test('spark_dash progression: Spark Sprinter badge, boss_slayer/sharp_shooter guardrails, and Star Shop trails', () => {
+    const { ArcadeProfile } = createHarness();
+    ArcadeProfile.switchUser('SparkRunner');
+
+    // Badge catalog includes spark_dash
+    const badge = ArcadeProfile.BADGE_CATALOG.find(b => b.id === 'spark_dash');
+    assert.ok(badge, 'BADGE_CATALOG must include spark_dash');
+    assert.strictEqual(badge.icon, '⚡');
+    assert.strictEqual(badge.name, 'Spark Sprinter');
+    assert.strictEqual(badge.desc, 'Complete a Spark Dash Zone run');
+
+    // Shop items include 2 spark_dash cosmetics at 6 and 18 Stars
+    const sdItems = ArcadeProfile.SHOP_ITEMS.filter(i => i.category === 'spark_dash');
+    assert.strictEqual(sdItems.length, 2, 'Expected 2 spark_dash Star Shop cosmetics');
+    const neonTrail = sdItems.find(i => i.id === 'sd_neon_trail');
+    const starlightAura = sdItems.find(i => i.id === 'sd_starlight_aura');
+    assert.ok(neonTrail, 'Expected sd_neon_trail in SHOP_ITEMS');
+    assert.strictEqual(neonTrail.name, 'Electric Neon Trail');
+    assert.strictEqual(neonTrail.cost, 6);
+    assert.ok(starlightAura, 'Expected sd_starlight_aura in SHOP_ITEMS');
+    assert.strictEqual(starlightAura.name, 'Hyper Starlight Aura');
+    assert.strictEqual(starlightAura.cost, 18);
+
+    // Default equipped.spark_dash is null
+    assert.strictEqual(ArcadeProfile.loadProfile().equipped.spark_dash, null);
+
+    // 1. Time's Up defeat (completed: false) must NOT unlock spark_dash, boss_slayer, or sharp_shooter
+    const timeoutRes = ArcadeProfile.recordSession({
+        gameId: 'spark_dash',
+        grade: '4',
+        accuracy: 100,
+        score: 500,
+        completed: false,
+        bossDefeated: false,
+        attempts: 10
+    });
+    assert.ok(!timeoutRes.profile.badges.includes('spark_dash'), 'Time\'s Up must not unlock spark_dash');
+    assert.ok(!timeoutRes.profile.badges.includes('sharp_shooter'), 'Time\'s Up must not unlock sharp_shooter');
+    assert.ok(!timeoutRes.profile.badges.includes('boss_slayer'), 'Time\'s Up must not unlock boss_slayer');
+
+    // 2. Practice Drill (isPracticeDrill: true) must NOT unlock spark_dash, boss_slayer, or sharp_shooter
+    const drillRes = ArcadeProfile.recordSession({
+        gameId: 'spark_dash',
+        grade: '4',
+        accuracy: 100,
+        score: 400,
+        completed: true,
+        bossDefeated: true,
+        badgeId: 'spark_dash',
+        isPracticeDrill: true,
+        attempts: 5
+    });
+    assert.ok(!drillRes.profile.badges.includes('spark_dash'), 'Practice Drill must not unlock spark_dash');
+    assert.ok(!drillRes.profile.badges.includes('sharp_shooter'), 'Practice Drill must not unlock sharp_shooter');
+    assert.ok(!drillRes.profile.badges.includes('boss_slayer'), 'Practice Drill must not unlock boss_slayer');
+
+    // 3. Completed Zone run (without explicit badgeId) unlocks spark_dash, plus boss_slayer and sharp_shooter on victory/95%+
+    const winRes = ArcadeProfile.recordSession({
+        gameId: 'spark_dash',
+        grade: '4',
+        accuracy: 96,
+        score: 2400,
+        completed: true,
+        bossDefeated: true,
+        attempts: 10
+    });
+    assert.ok(winRes.newlyUnlocked.includes('spark_dash'), 'Completed Zone run must unlock spark_dash');
+    assert.ok(winRes.profile.badges.includes('spark_dash'));
+    assert.ok(winRes.newlyUnlocked.includes('boss_slayer'), 'Victory must unlock boss_slayer');
+    assert.ok(winRes.newlyUnlocked.includes('sharp_shooter'), '96% accuracy must unlock sharp_shooter');
+
+    // 4. Both Star Shop cosmetics purchasable and equippable at 6 and 18 Stars
+    ArcadeProfile.switchUser('SparkShopper');
+    assert.strictEqual(ArcadeProfile.purchaseItem('sd_neon_trail').ok, false, 'Cannot buy with 0 stars');
+    ArcadeProfile.awardStars(24);
+
+    const buyNeon = ArcadeProfile.purchaseItem('sd_neon_trail');
+    assert.strictEqual(buyNeon.ok, true);
+    assert.strictEqual(buyNeon.profile.stars, 18);
+    assert.strictEqual(buyNeon.profile.equipped.spark_dash, 'sd_neon_trail');
+
+    const buyStarlight = ArcadeProfile.purchaseItem('sd_starlight_aura');
+    assert.strictEqual(buyStarlight.ok, true);
+    assert.strictEqual(buyStarlight.profile.stars, 0);
+    assert.strictEqual(buyStarlight.profile.equipped.spark_dash, 'sd_starlight_aura');
+
+    // Toggle unequip & re-equip
+    const unequip = ArcadeProfile.equipItem('spark_dash', 'sd_starlight_aura');
+    assert.strictEqual(unequip.equipped.spark_dash, null);
+    const reequipNeon = ArcadeProfile.equipItem('spark_dash', 'sd_neon_trail');
+    assert.strictEqual(reequipNeon.equipped.spark_dash, 'sd_neon_trail');
+});
+
 (async () => {
     let passed = 0;
     for (const t of tests) {
