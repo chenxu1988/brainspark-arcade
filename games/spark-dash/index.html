@@ -49,11 +49,21 @@
         <!-- Start Menu Modal -->
         <div id="start-screen" class="arcade-modal">
             <div class="arcade-modal-card dash-modal-card">
-                <div class="dash-badge">MATH ZONE • EMERALD CIRCUIT</div>
+                <div class="dash-badge" id="menu-zone-badge">MATH ZONE • EMERALD CIRCUIT</div>
                 <h1 class="dash-title">SPARK DASH</h1>
-                <p class="dash-subtitle">Sprint flat emerald tracks as <strong>Bolt</strong>, slow into <strong>Focus Cruise</strong> at each Fork Zone, and lock your answer with <kbd>1</kbd>–<kbd>4</kbd> to trigger a <strong>Mach-Boost</strong>!</p>
+                <p class="dash-subtitle">Sprint flat tracks as <strong>Bolt</strong>, slow into <strong>Focus Cruise</strong> at each Fork Zone, and lock your answer with <kbd>1</kbd>–<kbd>4</kbd> to trigger a <strong>Mach-Boost</strong>!</p>
 
                 <div class="menu-grid">
+                    <label class="menu-field">
+                        <span>ZONE</span>
+                        <select id="zone-select" class="dash-select">
+                            <option value="math" selected>Emerald Circuit — Math</option>
+                            <option value="ela">Cloudspire Library — ELA</option>
+                            <option value="science">Volt Canyon — Science</option>
+                            <option value="history">Sunstone Ruins — History</option>
+                            <option value="mixed">Starlight Speedway — Mixed Track</option>
+                        </select>
+                    </label>
                     <label class="menu-field">
                         <span>GRADE</span>
                         <select id="grade-select" class="dash-select">
@@ -124,6 +134,11 @@
     <script src="../../shared/game-shell.js"></script>
     <script src="../../db/math-tanks-bank.js"></script>
     <script src="../../db/fraction-bank.js"></script>
+    <script src="../../db/word-quest-bank.js"></script>
+    <script src="../../db/ela-words.js"></script>
+    <script src="../../db/science-bank.js"></script>
+    <script src="../../db/history-bank.js"></script>
+    <script src="../../db/us-states-bank.js"></script>
     <script src="curriculum-adapter.js"></script>
     <script src="engine.js"></script>
     <script src="game.js"></script>

@@ -52,13 +52,90 @@ function test(name, fn) {
 
 // --- Load real banks + modules under test ---
 const sb = createSandbox();
+sb.ArcadeDB = sb.ArcadeDB || {};
+// Provide templateUtils identical to shared/profile.js so real bank templates expand in Node
+sb.ArcadeDB.templateUtils = (function () {
+    function createSeededRng(seed) {
+        let a = (Number(seed) >>> 0) || 1;
+        return function () {
+            a |= 0;
+            a = (a + 0x6D2B79F5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+    function pickOne(arr, rng) {
+        return arr[Math.floor(rng() * arr.length)];
+    }
+    function shuffleCopy(arr, rng) {
+        const out = arr.slice();
+        for (let i = out.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const tmp = out[i];
+            out[i] = out[j];
+            out[j] = tmp;
+        }
+        return out;
+    }
+    function expandTemplates(templates, grade, count, seed, gradeSalt) {
+        const g = (Number(grade) === 3 || Number(grade) === 4 || Number(grade) === 5) ? Number(grade) : 4;
+        const matching = templates.filter((t) => t.grade === g);
+        if (matching.length === 0) return [];
+        const rng = createSeededRng(seed + g * (gradeSalt || 1));
+        const out = [];
+        const seen = new Set();
+        let guard = 0;
+        while (out.length < count && guard < count * 12) {
+            const tpl = matching[guard % matching.length];
+            const item = tpl.expand(rng);
+            guard++;
+            if (item && !seen.has(item.prompt)) {
+                seen.add(item.prompt);
+                out.push(item);
+            }
+        }
+        return out;
+    }
+    return Object.freeze({ createSeededRng, pickOne, shuffleCopy, expandTemplates });
+})();
+
 loadScript('db/math-tanks-bank.js', sb);
 loadScript('db/fraction-bank.js', sb);
+loadScript('db/word-quest-bank.js', sb);
+loadScript('db/ela-words.js', sb);
+loadScript('db/science-bank.js', sb);
+loadScript('db/history-bank.js', sb);
+loadScript('db/us-states-bank.js', sb);
 loadScript('games/spark-dash/curriculum-adapter.js', sb);
 loadScript('games/spark-dash/engine.js', sb);
 
 const Curriculum = sb.SparkDashCurriculum;
 const Engine = sb.SparkDashEngine;
+
+function assertNormalizedItem(item, expectedGrade, expectedSubject) {
+    assert.strictEqual(item.grade, expectedGrade, `grade leak in grade ${expectedGrade}: got ${item.grade}`);
+    if (expectedSubject) {
+        assert.strictEqual(item.subject, expectedSubject, `expected subject ${expectedSubject}, got ${item.subject}`);
+    } else {
+        assert.ok(['math', 'ela', 'science', 'history'].includes(item.subject), `invalid subject: ${item.subject}`);
+    }
+    assert.ok(typeof item.id === 'string' && item.id.length > 0);
+    assert.ok(typeof item.key === 'string' && item.key.length > 0);
+    assert.ok(VALID_SKILL_IDS.has(item.skillId), `invalid skillId: ${item.skillId}`);
+    assert.ok(typeof item.standard === 'string' && item.standard.length > 0);
+    assert.ok(typeof item.prompt === 'string' && item.prompt.length > 0 && item.prompt.length <= 140, `prompt length invalid: ${item.prompt.length}`);
+    assert.ok(Array.isArray(item.choices) && (item.choices.length === 3 || item.choices.length === 4));
+    for (const c of item.choices) {
+        assert.ok(typeof c === 'string' && c.length > 0 && c.length <= 28, `choice length invalid: "${c}"`);
+        assert.ok(!c.includes('...'), `truncated choice forbidden: "${c}"`);
+    }
+    assert.ok(Number.isInteger(item.answerIndex) && item.answerIndex >= 0 && item.answerIndex < item.choices.length);
+    assert.ok(typeof item.explain === 'string' && item.explain.length > 0);
+    assert.ok(item.meta && typeof item.meta === 'object');
+    assert.strictEqual(item.meta.grade, expectedGrade);
+    assert.strictEqual(item.meta.subject, item.subject);
+}
 
 // --- Curriculum Adapter Tests ---
 
@@ -326,6 +403,157 @@ test('Relaxed run completes after final fork with accuracy and breakdown summary
     assert.strictEqual(summary.accuracy, 67);
     assert.strictEqual(summary.missedItems.length, 1);
     assert.ok(Object.keys(summary.skillBreakdown).length > 0);
+});
+
+// --- FEN-175: Multi-Zone & Mixed Track Tests ---
+
+test('SparkDashCurriculum exposes all 5 Zones with expected labels', () => {
+    assert.ok(Curriculum.ZONES && typeof Curriculum.ZONES === 'object');
+    assert.strictEqual(Curriculum.ZONES.math.name, 'Emerald Circuit');
+    assert.strictEqual(Curriculum.ZONES.ela.name, 'Cloudspire Library');
+    assert.strictEqual(Curriculum.ZONES.science.name, 'Volt Canyon');
+    assert.strictEqual(Curriculum.ZONES.history.name, 'Sunstone Ruins');
+    assert.strictEqual(Curriculum.ZONES.mixed.name, 'Starlight Speedway');
+    assert.ok(Curriculum.EXCLUDED_BANKS.includes('dinoSentences'));
+    assert.ok(Curriculum.EXCLUDED_BANKS.includes('readingBank'));
+    assert.ok(Curriculum.EXCLUDED_BANKS.includes('FOSSIL_MINER_BANK'));
+});
+
+test('ELA Zone enforces schema, grade 3/4/5 isolation, and excludes dinoSentences and reading-bank', () => {
+    for (const grade of [3, 4, 5]) {
+        const items = Curriculum.buildZoneQueue('ela', {
+            grade,
+            count: 24,
+            seed: 2000 + grade * 19,
+            db: sb.ArcadeDB
+        });
+        assert.strictEqual(items.length, 24, `expected 24 ELA items for grade ${grade}`);
+        const banks = new Set();
+        for (const item of items) {
+            assertNormalizedItem(item, grade, 'ela');
+            assert.ok(
+                item.sourceBank === 'wordQuestBank' ||
+                item.sourceBank === 'wordQuestTemplates' ||
+                item.sourceBank === 'elaWords',
+                `unexpected ELA sourceBank: ${item.sourceBank}`
+            );
+            banks.add(item.sourceBank);
+        }
+        assert.ok(banks.has('wordQuestBank'), `missing wordQuestBank in G${grade} ELA`);
+        assert.ok(banks.has('elaWords'), `missing elaWords in G${grade} ELA`);
+    }
+});
+
+test('Science Zone enforces schema, grade 3/4/5 isolation, and excludes FOSSIL_MINER_BANK', () => {
+    for (const grade of [3, 4, 5]) {
+        const items = Curriculum.buildZoneQueue('science', {
+            grade,
+            count: 20,
+            seed: 3000 + grade * 23,
+            db: sb.ArcadeDB
+        });
+        assert.strictEqual(items.length, 20, `expected 20 Science items for grade ${grade}`);
+        const banks = new Set();
+        for (const item of items) {
+            assertNormalizedItem(item, grade, 'science');
+            assert.ok(
+                item.sourceBank === 'scienceBank' || item.sourceBank === 'scienceTemplates',
+                `unexpected Science sourceBank: ${item.sourceBank}`
+            );
+            banks.add(item.sourceBank);
+        }
+        assert.ok(banks.has('scienceBank'), `missing scienceBank in G${grade} Science`);
+    }
+});
+
+test('History Zone enforces schema, grade 3/4/5 isolation, and uses historyBank and usStatesBank', () => {
+    for (const grade of [3, 4, 5]) {
+        const items = Curriculum.buildZoneQueue('history', {
+            grade,
+            count: 24,
+            seed: 4000 + grade * 29,
+            db: sb.ArcadeDB
+        });
+        assert.strictEqual(items.length, 24, `expected 24 History items for grade ${grade}`);
+        const banks = new Set();
+        for (const item of items) {
+            assertNormalizedItem(item, grade, 'history');
+            assert.ok(
+                item.sourceBank === 'historyBank' ||
+                item.sourceBank === 'historyTemplates' ||
+                item.sourceBank === 'usStatesBank' ||
+                item.sourceBank === 'usStatesTemplates',
+                `unexpected History sourceBank: ${item.sourceBank}`
+            );
+            banks.add(item.sourceBank);
+        }
+        assert.ok(banks.has('historyBank'), `missing historyBank in G${grade} History`);
+        assert.ok(banks.has('usStatesBank') || banks.has('usStatesTemplates'), `missing usStates bank in G${grade} History`);
+    }
+});
+
+test('Mixed Track interleaves all 4 subjects with no back-to-back identical subjects', () => {
+    for (const grade of [3, 4, 5]) {
+        const items = Curriculum.buildZoneQueue('mixed', {
+            grade,
+            count: 20,
+            seed: 5000 + grade * 31,
+            db: sb.ArcadeDB
+        });
+        assert.strictEqual(items.length, 20, `expected 20 Mixed items for grade ${grade}`);
+        const subjects = new Set();
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            assertNormalizedItem(item, grade, null);
+            subjects.add(item.subject);
+            if (i > 0) {
+                assert.notStrictEqual(
+                    item.subject,
+                    items[i - 1].subject,
+                    `back-to-back identical subject "${item.subject}" at index ${i} in G${grade}`
+                );
+            }
+        }
+        assert.strictEqual(subjects.size, 4, `expected all 4 subjects in G${grade} Mixed Track, got ${Array.from(subjects).join(',')}`);
+    }
+});
+
+test('Engine emits canonical skillBreakdown, standardBreakdown, and scheduleUpdates per answered fork', () => {
+    const prompts = Curriculum.buildZoneQueue('mixed', { grade: 4, count: 3, seed: 88, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4, zone: 'starlight_speedway' });
+
+    // Fork 1: correct
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    Engine.commitTier(run, run.activePrompt.answerIndex);
+    while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+
+    // Fork 2: wrong -> dismiss
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    Engine.commitTier(run, (run.activePrompt.answerIndex + 1) % run.activePrompt.choices.length);
+    Engine.dismissDetour(run);
+
+    // Fork 3: correct
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    Engine.commitTier(run, run.activePrompt.answerIndex);
+    while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+
+    const summary = Engine.getState(run);
+    assert.ok(Array.isArray(summary.scheduleUpdates), 'missing scheduleUpdates array');
+    assert.strictEqual(summary.scheduleUpdates.length, 3);
+    assert.strictEqual(summary.scheduleUpdates[0].correct, true);
+    assert.strictEqual(summary.scheduleUpdates[1].correct, false);
+    assert.strictEqual(summary.scheduleUpdates[2].correct, true);
+    for (let i = 0; i < 3; i++) {
+        const su = summary.scheduleUpdates[i];
+        assert.strictEqual(su.key, prompts[i].key);
+        assert.strictEqual(su.grade, 4);
+        assert.ok(VALID_SKILL_IDS.has(su.skillId), `invalid scheduleUpdates skillId: ${su.skillId}`);
+        assert.ok(typeof su.standard === 'string' && su.standard.length > 0);
+    }
+    assert.ok(Object.keys(summary.standardBreakdown).length >= 1);
+    for (const sk of Object.keys(summary.skillBreakdown)) {
+        assert.ok(VALID_SKILL_IDS.has(sk), `invalid skillBreakdown key: ${sk}`);
+    }
 });
 
 // --- Runner ---
