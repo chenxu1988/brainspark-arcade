@@ -308,7 +308,7 @@
         const opts = options && typeof options === 'object' ? options : {};
         const prompts = Array.isArray(opts.prompts) ? opts.prompts.slice() : [];
         const reserveQueue = Array.isArray(opts.reservePrompts) ? opts.reservePrompts.slice() : [];
-        const mode = opts.mode === 'timed' ? 'timed' : 'relaxed';
+        const mode = opts.mode === 'relaxed' ? 'relaxed' : 'timed';
         const grade = (Number(opts.grade) === 3 || Number(opts.grade) === 4 || Number(opts.grade) === 5)
             ? Number(opts.grade)
             : 4;
@@ -354,6 +354,8 @@
             bossDefeated: false,
             bossHitFlashTimer: 0,
             victory: false,
+            defeat: false,
+            endReason: prompts.length === 0 ? 'completed' : null,
             activePrompt: prompts[0] || null,
             activeTiers: startTierLayout,
             player: {
@@ -380,6 +382,8 @@
             cameraX: 0,
             accumulator: 0,
             elapsedSec: 0,
+            timeRemainingSec: mode === 'timed' ? ENGINE_CONSTANTS.timedDashSec : null,
+            detourTimer: 0,
             machBoostTimer: 0,
             detour: null,
             score: 0,
@@ -457,14 +461,37 @@
         return nextPrompt;
     }
 
+    function triggerTimeoutDefeat(state) {
+        state.phase = 'ended';
+        state.timeRemainingSec = 0;
+        state.completed = false;
+        state.bossDefeated = false;
+        state.bossActive = false;
+        state.victory = false;
+        state.defeat = true;
+        state.endReason = 'timeout';
+        state.activePrompt = null;
+        state.detour = null;
+        state.detourTimer = 0;
+        state.player.speed = 0;
+        state.player.vy = 0;
+        state.player.pendingCommitTier = null;
+        state.player.homingTimer = 0;
+        state.loop = null;
+    }
+
     function advanceAfterFork(state) {
         if (state.bossDefeated) {
             state.phase = 'ended';
             state.completed = true;
+            state.bossDefeated = true;
             state.victory = true;
+            state.defeat = false;
+            state.endReason = 'victory';
             state.bossActive = false;
             state.activePrompt = null;
             state.detour = null;
+            state.detourTimer = 0;
             state.player.speed = 0;
             return;
         }
@@ -472,8 +499,11 @@
         if (nextIdx >= state.prompts.length) {
             state.phase = 'ended';
             state.completed = true;
+            state.defeat = false;
+            state.endReason = state.victory ? 'victory' : 'completed';
             state.activePrompt = null;
             state.detour = null;
+            state.detourTimer = 0;
             state.player.speed = 0;
             return;
         }
@@ -486,6 +516,7 @@
         state.activePrompt = state.prompts[nextIdx];
         state.activeTiers = getTierLayout(state.activePrompt.choices.length);
         state.detour = null;
+        state.detourTimer = 0;
         state.player.tierIndex = -1;
         state.player.selectedTier = -1;
         state.player.pendingCommitTier = null;
@@ -661,6 +692,18 @@
     function tickFixed(state, dt) {
         if (state.phase === 'ended') return;
         state.elapsedSec += dt;
+
+        // Timed Dash countdown ticks during active play and pauses during Detour
+        if (
+            state.mode === 'timed' &&
+            (state.phase === 'running' || state.phase === 'focus_cruise' || state.phase === 'mach_boost')
+        ) {
+            state.timeRemainingSec = Math.max(0, state.timeRemainingSec - dt);
+            if (state.timeRemainingSec <= 0) {
+                triggerTimeoutDefeat(state);
+                return;
+            }
+        }
 
         if (state.player.invulnTimer > 0) {
             state.player.invulnTimer = Math.max(0, state.player.invulnTimer - dt);
@@ -858,6 +901,12 @@
             state.player.tilt = 0;
             state.player.speed = 0;
             state.player.runCycle += dt * 1.5;
+            if (state.mode === 'timed') {
+                state.detourTimer = Math.max(0, state.detourTimer - dt);
+                if (state.detourTimer <= 0) {
+                    advanceAfterFork(state);
+                }
+            }
         }
 
         // Clankbot patrol & collision (after motion so bounce vy=-340 is preserved)
@@ -1042,6 +1091,7 @@
             if (state.bossActive && !state.bossDefeated) {
                 spliceBossPursuitFork(state);
             }
+            state.detourTimer = state.mode === 'timed' ? ENGINE_CONSTANTS.detourBannerSec : 0;
             state.phase = 'detour';
         }
         return true;
@@ -1070,6 +1120,8 @@
             bossDefeated: Boolean(state.bossDefeated),
             bossHitFlashTimer: state.bossHitFlashTimer || 0,
             victory: Boolean(state.victory),
+            defeat: Boolean(state.defeat),
+            endReason: state.endReason || null,
             splicedBossForks: state.splicedBossForks || 0,
             score: state.score,
             rings: state.rings,
@@ -1089,7 +1141,9 @@
             streak: state.streak,
             maxStreak: state.maxStreak,
             completed: state.completed,
-            bossDefeated: state.bossDefeated,
+            timeRemainingSec: state.mode === 'timed' ? state.timeRemainingSec : null,
+            timerPaused: state.mode === 'timed' && state.phase === 'detour',
+            detourTimer: state.mode === 'timed' && state.phase === 'detour' ? state.detourTimer : 0,
             missedItems: state.missedItems.slice(),
             skillBreakdown: Object.assign({}, state.skillBreakdown),
             standardBreakdown: Object.assign({}, state.standardBreakdown),

@@ -17,7 +17,7 @@
                 <div class="hud-pill hud-rings" title="Rings">◎ <span id="hud-rings">0</span></div>
                 <div class="hud-pill" title="Fork Progress">FORK <span id="hud-fork">1/10</span></div>
                 <div class="hud-pill" title="Mach Streak">⚡ <span id="hud-streak">0</span></div>
-                <span id="hud-mode-badge" class="hud-mode-badge">RELAXED</span>
+                <span id="hud-mode-badge" class="hud-mode-badge timed" title="Timed Dash countdown">⏱ 2:30</span>
             </div>
             <div class="hud-controls">
                 <button id="bgm-toggle" class="control-btn active" type="button" aria-pressed="true" title="Toggle Music">🎵 Music</button>
@@ -79,7 +79,8 @@
                     <label class="menu-field">
                         <span>MODE</span>
                         <select id="mode-select" class="dash-select">
-                            <option value="relaxed" selected>Relaxed (No Timer)</option>
+                            <option value="timed" selected>Timed Dash (2:30)</option>
+                            <option value="relaxed">Relaxed (No Timer)</option>
                         </select>
                     </label>
                 </div>

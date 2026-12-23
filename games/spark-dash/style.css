@@ -96,8 +96,27 @@ body {
     color: #a7f3d0;
     font-size: 11px;
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
     letter-spacing: 0.5px;
     white-space: nowrap;
+}
+
+.hud-mode-badge.timed {
+    background: #0c4a6e;
+    border-color: #38bdf8;
+    color: #e0f2fe;
+}
+
+.hud-mode-badge.paused {
+    background: #78350f;
+    border-color: #fbbf24;
+    color: #fef3c7;
+}
+
+.hud-mode-badge.urgent {
+    background: #7f1d1d;
+    border-color: #f87171;
+    color: #fee2e2;
 }
 
 .control-btn {
@@ -250,6 +269,12 @@ body {
     font-weight: 900;
     letter-spacing: 0.8px;
     background: linear-gradient(90deg, #34d399, #38bdf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.dash-title.defeat {
+    background: linear-gradient(90deg, #f87171, #fbbf24);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
 }

@@ -18,6 +18,7 @@
     const elStreak = document.getElementById('hud-streak');
     const elHudZone = document.getElementById('hud-zone');
     const elHudAct = document.getElementById('hud-act');
+    const elHudModeBadge = document.getElementById('hud-mode-badge');
     const elMenuZoneBadge = document.getElementById('menu-zone-badge');
     const elZoneSelect = document.getElementById('zone-select');
     const elGradeSelect = document.getElementById('grade-select');
@@ -420,6 +421,28 @@
         elBestBanner.textContent = `BEST: ${stats.bestScore} PTS | ${stats.bestAcc}% ACC`;
     }
 
+    function formatClock(sec) {
+        const clamped = Math.max(0, Math.ceil(Number(sec) || 0));
+        const m = Math.floor(clamped / 60);
+        const s = clamped % 60;
+        return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function syncModeBadgeFromSelect() {
+        if (!elHudModeBadge) return;
+        const mode = elModeSelect ? elModeSelect.value : 'timed';
+        if (mode === 'timed') {
+            elHudModeBadge.textContent = `⏱ ${formatClock(C.timedDashSec)}`;
+            elHudModeBadge.classList.add('timed');
+            elHudModeBadge.classList.remove('paused', 'urgent');
+            elHudModeBadge.title = 'Timed Dash countdown';
+        } else {
+            elHudModeBadge.textContent = 'RELAXED';
+            elHudModeBadge.classList.remove('timed', 'paused', 'urgent');
+            elHudModeBadge.title = 'Relaxed mode (No Timer)';
+        }
+    }
+
     function updateHud() {
         if (!run) return;
         elScore.textContent = String(run.score);
@@ -430,6 +453,21 @@
             elHudAct.textContent = act === 3 ? 'ACT 3 BOSS' : `ACT ${act}`;
             elHudAct.classList.toggle('boss', act === 3);
         }
+        if (elHudModeBadge) {
+            if (run.mode === 'timed') {
+                const paused = run.phase === 'detour';
+                const clock = formatClock(run.timeRemainingSec);
+                elHudModeBadge.textContent = paused ? `⏸ ${clock}` : `⏱ ${clock}`;
+                elHudModeBadge.classList.add('timed');
+                elHudModeBadge.classList.toggle('paused', paused);
+                elHudModeBadge.classList.toggle('urgent', !paused && run.timeRemainingSec <= 30);
+                elHudModeBadge.title = paused ? 'Timer paused during Detour' : 'Timed Dash countdown';
+            } else {
+                elHudModeBadge.textContent = 'RELAXED';
+                elHudModeBadge.classList.remove('timed', 'paused', 'urgent');
+                elHudModeBadge.title = 'Relaxed mode (No Timer)';
+            }
+        }
         const shownFork = Math.min(run.currentForkIndex + 1, run.prompts.length);
         elFork.textContent = `${shownFork}/${run.prompts.length}`;
         elStreak.textContent = String(run.streak);
@@ -437,8 +475,14 @@
         if (run.phase === 'detour' && run.detour) {
             elDetourAnswer.textContent = `Correct Answer: ${run.detour.correctChoice}`;
             elDetourExplain.textContent = run.detour.explain;
+            if (elDetourNextBtn) {
+                elDetourNextBtn.textContent = run.mode === 'timed'
+                    ? `Next (${Math.max(1, Math.ceil(run.detourTimer))}s) →`
+                    : 'Next →';
+            }
             elDetourBanner.classList.remove('hidden');
         } else {
+            if (elDetourNextBtn) elDetourNextBtn.textContent = 'Next →';
             elDetourBanner.classList.add('hidden');
         }
     }
@@ -1168,11 +1212,20 @@
 
         const summary = Engine.getState(run);
         const zoneMeta = getZoneMeta(getActiveZone());
-        if (summary.bossDefeated && summary.victory) {
+        const isTimeoutDefeat = summary.endReason === 'timeout' || summary.defeat;
+        const isVictory = !isTimeoutDefeat && (summary.endReason === 'victory' || (summary.bossDefeated && summary.victory));
+
+        if (isTimeoutDefeat) {
+            elEndTitle.textContent = "TIME'S UP — Dr. Static Escaped!";
+            elEndTitle.classList.add('defeat');
+            elEndSubtitle.textContent = `Out of time in ${zoneMeta.name}. Dr. Static escaped — review missed forks and try again!`;
+        } else if (isVictory) {
             elEndTitle.textContent = '🏆 VICTORY — DR. STATIC DEFEATED!';
+            elEndTitle.classList.remove('defeat');
             elEndSubtitle.textContent = `${zoneMeta.name} saved! You beat Dr. Static with ${summary.correct}/${summary.attempts} forks nailed.`;
         } else {
             elEndTitle.textContent = '🏁 ZONE COMPLETE!';
+            elEndTitle.classList.remove('defeat');
             elEndSubtitle.textContent = `${zoneMeta.name} cleared — ${summary.correct}/${summary.attempts} forks nailed.`;
         }
         elEndScore.textContent = String(summary.score);
@@ -1186,8 +1239,8 @@
                 grade: summary.grade,
                 accuracy: summary.accuracy,
                 score: summary.score,
-                completed: summary.completed,
-                bossDefeated: summary.bossDefeated,
+                completed: isTimeoutDefeat ? false : summary.completed,
+                bossDefeated: isTimeoutDefeat ? false : summary.bossDefeated,
                 attempts: summary.attempts,
                 missedItems: summary.missedItems,
                 skillBreakdown: summary.skillBreakdown,
@@ -1217,7 +1270,15 @@
         }
 
         refreshBestBanner();
-        if (sound) sound.playVictory();
+        if (isTimeoutDefeat) {
+            if (sound && typeof sound.playDefeat === 'function') {
+                sound.playDefeat();
+            } else if (sound && typeof sound.playError === 'function') {
+                sound.playError();
+            }
+        } else if (sound) {
+            sound.playVictory();
+        }
     }
 
     function loop(now) {
@@ -1233,6 +1294,8 @@
         const prevRings = run.rings;
         const prevForkIndex = run.currentForkIndex;
         const prevScore = run.score;
+        const prevDisplaySec = run.mode === 'timed' ? Math.ceil(run.timeRemainingSec) : null;
+        const prevDetourSec = run.mode === 'timed' && run.phase === 'detour' ? Math.ceil(run.detourTimer) : null;
         Engine.step(run, dt);
         updateParticles(dt);
 
@@ -1278,7 +1341,15 @@
             syncBgmForAct(run.currentForkIndex);
         }
 
-        if (run.phase !== prevPhase || run.rings !== prevRings || run.score !== prevScore) {
+        const curDisplaySec = run.mode === 'timed' ? Math.ceil(run.timeRemainingSec) : null;
+        const curDetourSec = run.mode === 'timed' && run.phase === 'detour' ? Math.ceil(run.detourTimer) : null;
+        if (
+            run.phase !== prevPhase ||
+            run.rings !== prevRings ||
+            run.score !== prevScore ||
+            curDisplaySec !== prevDisplaySec ||
+            curDetourSec !== prevDetourSec
+        ) {
             if (prevPhase === 'focus_cruise' && (run.phase === 'mach_boost' || run.phase === 'detour')) {
                 triggerCommitFeedback();
             }
@@ -1317,7 +1388,7 @@
         const grade = getActiveGrade();
         const zoneId = getActiveZone();
         const zoneMeta = getZoneMeta(zoneId);
-        const mode = elModeSelect ? elModeSelect.value : 'relaxed';
+        const mode = elModeSelect ? elModeSelect.value : 'timed';
         refreshZoneLabels();
         const prompts = Curriculum.buildZoneQueue(zoneId, {
             grade,
@@ -1524,6 +1595,8 @@
                 elHudAct.textContent = 'ACT 1';
                 elHudAct.classList.remove('boss');
             }
+            if (elEndTitle) elEndTitle.classList.remove('defeat');
+            syncModeBadgeFromSelect();
             elDetourBanner.classList.add('hidden');
             refreshBestBanner();
             render();
@@ -1547,12 +1620,16 @@
     if (elZoneSelect) {
         elZoneSelect.addEventListener('change', refreshZoneLabels);
     }
+    if (elModeSelect) {
+        elModeSelect.addEventListener('change', syncModeBadgeFromSelect);
+    }
 
     window.addEventListener('beforeunload', () => {
         if (typeof unsubscribeMode === 'function') unsubscribeMode();
     });
 
     refreshZoneLabels();
+    syncModeBadgeFromSelect();
     syncAudioButtons();
     refreshBestBanner();
     render();
