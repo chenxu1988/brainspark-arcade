@@ -328,7 +328,7 @@ async function runTests() {
         const requiredFiles = [
             'bgm-hub.mp3', 'bgm-astro.mp3', 'bgm-castle.mp3', 'bgm-dino.mp3',
             'bgm-fraction.mp3', 'bgm-life.mp3', 'bgm-logic.mp3', 'bgm-plane.mp3',
-            'bgm-science.mp3', 'bgm-word.mp3', 'bgm-boss.mp3', 'bgm-farm.mp3'
+            'bgm-science.mp3', 'bgm-word.mp3', 'bgm-boss.mp3', 'bgm-farm.mp3', 'bgm-spark-dash.mp3'
         ];
         for (const removed of ['bgm-detective.mp3', 'bgm-us-states.mp3']) {
             assert(!fs.existsSync(path.join(audioDir, removed)), `Deduplicated audio file should stay removed: ${removed}`);
@@ -355,7 +355,7 @@ async function runTests() {
         assert(totalBytes <= maxBytes, `Total audio bundle exceeds 5 MB cap: ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`);
     }
 
-    console.log('test-audio OK: BgmPlayer, armAutoStart, ducking, fallback, SFX stingers, Spark Dash SFX, and 12 CC0/CC-BY assets verified.');
+    console.log('test-audio OK: BgmPlayer, armAutoStart, ducking, fallback, SFX stingers, Spark Dash SFX, and 13 CC0/CC-BY assets verified.');
 }
 
 runTests().catch((err) => {
