@@ -28,7 +28,8 @@
             durationMs: 0,
             watered: false,
             fertilized: false,
-            harvestsLeft: 0
+            harvestsLeft: 0,
+            plotEvent: null
         };
     }
 
@@ -112,6 +113,7 @@
                 slots: Array(cat.CONSTANTS.DECOR_SLOTS).fill(null)
             },
             dailyCoinRuns: { date: today, count: 0 },
+            plotEvents: { lastRollAt: 0 },
             neighbors: {
                 date: today,
                 done: {
@@ -250,7 +252,7 @@
             LEARNING_RUN_RECHARGE: (cfg && cfg.LEARNING_RUN_RECHARGE) || 15,
             DAILY_MEAL_LIMIT: (cfg && cfg.DAILY_MEAL_LIMIT) || 3,
             DAILY_DRINK_LIMIT: (cfg && cfg.DAILY_DRINK_LIMIT) || 2,
-            COSTS: (cfg && cfg.COSTS) || { till: 1, plant: 1, water: 1, feed: 2, craft: 2 }
+            COSTS: (cfg && cfg.COSTS) || { till: 1, plant: 1, water: 1, feed: 2, craft: 2, clearEvent: 1 }
         };
     }
 
@@ -504,6 +506,7 @@
         const energyRes = spendEnergy(farm, getEnergyConfig(cat).COSTS.till, nowMs, cat);
         if (!energyRes.ok) return energyRes;
         plot.soilState = 'tilled';
+        plot.plotEvent = null;
         farm.updatedAt = new Date(nowMs).toISOString();
         return { ok: true, fromState, energySpent: energyRes.spent };
     }
@@ -551,6 +554,7 @@
         plot.watered = false;
         plot.fertilized = false;
         plot.harvestsLeft = crop.harvests;
+        plot.plotEvent = null;
         farm.updatedAt = new Date(nowMs).toISOString();
 
         return {
@@ -636,6 +640,9 @@
         tickFarm(farm, nowMs, cat);
         const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
         if (!plot || !plot.cropId) return { ok: false, reason: 'Plot is empty' };
+        if (plot.plotEvent && plot.plotEvent.type) {
+            return { ok: false, blockedByEvent: plot.plotEvent.type, reason: 'Clear the Plot Event before harvesting!' };
+        }
         if (nowMs < plot.readyAt) return { ok: false, reason: 'Crop is still growing' };
 
         const crop = cat.CROP_MAP[plot.cropId];
@@ -1494,6 +1501,7 @@
         }
         tickFarm(farm, nowMs, cat);
         const harvestedIndices = [];
+        let skippedEventsCount = 0;
         let totalXp = 0;
         let totalBonusCoins = 0;
         let leveledUp = false;
@@ -1502,6 +1510,10 @@
         for (let i = 0; i < farm.plots.length; i++) {
             const p = farm.plots[i];
             if (p && p.unlocked && p.cropId && nowMs >= p.readyAt) {
+                if (p.plotEvent && p.plotEvent.type) {
+                    skippedEventsCount += 1;
+                    continue;
+                }
                 const res = harvestPlot(farm, i, nowMs, cat);
                 if (res.ok) {
                     if (!p.cropId) p.soilState = 'tilled';
@@ -1517,12 +1529,21 @@
             }
         }
         if (harvestedIndices.length === 0) {
-            return { ok: false, harvestedCount: 0, harvestedIndices, reason: 'No ready crops to harvest right now.' };
+            return {
+                ok: false,
+                harvestedCount: 0,
+                harvestedIndices,
+                skippedEventsCount,
+                reason: skippedEventsCount > 0
+                    ? 'Clear active Plot Events before using Harvest All!'
+                    : 'No ready crops to harvest right now.'
+            };
         }
         return {
             ok: true,
             harvestedCount: harvestedIndices.length,
             harvestedIndices,
+            skippedEventsCount,
             xpEarned: totalXp,
             soilBonusCoins: totalBonusCoins,
             leveledUp,
@@ -1581,6 +1602,206 @@
             ? cat.ALMANAC_FACTS.find((e) => e.id === itemId)
             : null;
         return almanac ? { ...almanac } : null;
+    }
+
+    // ---- Plot Events & Active-Play Withering (FARM-11 / ADR 0013) ----
+
+    function getPlotEventConfig(cat) {
+        const cfg = cat && cat.PLOT_EVENT_CONFIG;
+        return {
+            UNLOCK_LV: (cfg && cfg.UNLOCK_LV) || 2,
+            MAX_ACTIVE: (cfg && cfg.MAX_ACTIVE) || 2,
+            ROLL_COOLDOWN_MS: (cfg && cfg.ROLL_COOLDOWN_MS) || (15 * 60 * 1000),
+            DURATION_MS: (cfg && cfg.DURATION_MS) || (3 * 60 * 1000),
+            CLEAR_XP: (cfg && cfg.CLEAR_XP) || 5,
+            SPAWN_CHANCE: (cfg && typeof cfg.SPAWN_CHANCE === 'number') ? cfg.SPAWN_CHANCE : 0.45,
+            TYPE_MAP: (cfg && cfg.TYPE_MAP) || {
+                bugs: { id: 'bugs', name: 'Garden Bugs', actionLabel: 'Shoo Bugs', sprite: 'icon-garden-bug.png', targetsReady: false },
+                weeds: { id: 'weeds', name: 'Wild Weeds', actionLabel: 'Pull Weeds', sprite: 'icon-wild-weed.png', targetsReady: false },
+                crow: { id: 'crow', name: 'Curious Crow', actionLabel: 'Shoo Crow', sprite: 'icon-crow.png', targetsReady: true }
+            }
+        };
+    }
+
+    function hasScarecrowPlaced(farm) {
+        const slots = farm && farm.decor && Array.isArray(farm.decor.slots) ? farm.decor.slots : [];
+        return slots.includes('scarecrow');
+    }
+
+    function rollPlotEvents(farm, nowMs = Date.now(), rng = Math.random, catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getPlotEventConfig(cat);
+        if (!farm || !Array.isArray(farm.plots)) return { ok: false, spawned: [] };
+        if ((Number(farm.level) || 1) < cfg.UNLOCK_LV) return { ok: true, spawned: [], reason: 'Level locked' };
+        if (!farm.plotEvents || typeof farm.plotEvents !== 'object') {
+            farm.plotEvents = { lastRollAt: 0 };
+        }
+        const lastRoll = Number(farm.plotEvents.lastRollAt) || 0;
+        if (lastRoll > 0 && nowMs - lastRoll < cfg.ROLL_COOLDOWN_MS) {
+            return { ok: true, spawned: [], reason: 'Cooldown active' };
+        }
+
+        let activeCount = 0;
+        const candidates = [];
+        const crowBlocked = hasScarecrowPlaced(farm);
+        for (let i = 0; i < farm.plots.length; i++) {
+            const p = farm.plots[i];
+            if (!p || !p.unlocked || !p.cropId) continue;
+            if (p.plotEvent && p.plotEvent.type) {
+                activeCount += 1;
+                continue;
+            }
+            const isReady = p.readyAt > 0 && nowMs >= p.readyAt;
+            const allowedTypes = isReady
+                ? (crowBlocked ? [] : ['crow'])
+                : (crowBlocked ? ['bugs', 'weeds'] : ['bugs', 'weeds', 'crow']);
+            if (allowedTypes.length > 0) {
+                candidates.push({ index: i, allowedTypes });
+            }
+        }
+
+        farm.plotEvents.lastRollAt = nowMs;
+        if (activeCount >= cfg.MAX_ACTIVE || candidates.length === 0) {
+            return { ok: true, spawned: [] };
+        }
+
+        const randFn = typeof rng === 'function' ? rng : Math.random;
+        const spawned = [];
+        let remainingSlots = cfg.MAX_ACTIVE - activeCount;
+
+        // Deterministic Fisher-Yates shuffle copy of candidates
+        const pool = candidates.slice();
+        for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.max(0, Math.min(0.999999, randFn())) * (i + 1));
+            const tmp = pool[i];
+            pool[i] = pool[j];
+            pool[j] = tmp;
+        }
+
+        for (let i = 0; i < pool.length && remainingSlots > 0; i++) {
+            if (randFn() >= cfg.SPAWN_CHANCE) continue;
+            const cand = pool[i];
+            const typeIdx = Math.floor(Math.max(0, Math.min(0.999999, randFn())) * cand.allowedTypes.length);
+            const type = cand.allowedTypes[typeIdx];
+            farm.plots[cand.index].plotEvent = {
+                type,
+                remainingMs: cfg.DURATION_MS
+            };
+            spawned.push({ plotIndex: cand.index, type, remainingMs: cfg.DURATION_MS });
+            remainingSlots -= 1;
+        }
+
+        if (spawned.length > 0) {
+            farm.updatedAt = new Date(nowMs).toISOString();
+        }
+        return { ok: true, spawned };
+    }
+
+    function clearPlotEvent(farm, plotIdx, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getPlotEventConfig(cat);
+        const plot = farm && Array.isArray(farm.plots) ? farm.plots[plotIdx] : null;
+        if (!plot || !plot.unlocked) return { ok: false, reason: 'Plot is locked' };
+        if (!plot.plotEvent || !plot.plotEvent.type) return { ok: false, reason: 'No active Plot Event on this plot' };
+
+        const eventType = plot.plotEvent.type;
+        const energyCost = getEnergyConfig(cat).COSTS.clearEvent || 1;
+        const energyState = ensureEnergyDay(farm, nowMs, cat);
+        let energySpent = 0;
+        let xpEarned = 0;
+        let emergencyFree = false;
+        let xpRes = { leveledUp: false, newLevel: farm.level, bonusCoins: 0 };
+
+        if (energyState.current >= energyCost) {
+            energyState.current -= energyCost;
+            energySpent = energyCost;
+            xpEarned = cfg.CLEAR_XP;
+            xpRes = addFarmXp(farm, xpEarned, cat);
+        } else {
+            emergencyFree = true;
+        }
+
+        plot.plotEvent = null;
+        farm.updatedAt = new Date(nowMs).toISOString();
+
+        return {
+            ok: true,
+            plotIndex: plotIdx,
+            eventType,
+            energySpent,
+            xpEarned,
+            emergencyFree,
+            leveledUp: xpRes.leveledUp,
+            newLevel: xpRes.newLevel,
+            levelBonusCoins: xpRes.bonusCoins
+        };
+    }
+
+    function tickActivePlotEvents(farm, deltaMs, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const clampedDelta = Math.max(0, Math.min(5000, Math.round(Number(deltaMs) || 0)));
+        const withered = [];
+        const degraded = [];
+        const exoticBlocked = [];
+        if (!farm || !Array.isArray(farm.plots) || clampedDelta <= 0) {
+            return { ok: true, withered, degraded, exoticBlocked };
+        }
+
+        let mutated = false;
+        for (let i = 0; i < farm.plots.length; i++) {
+            const p = farm.plots[i];
+            if (!p || !p.unlocked || !p.plotEvent || !p.plotEvent.type) continue;
+            if (!p.cropId) {
+                p.plotEvent = null;
+                continue;
+            }
+            const crop = cat.CROP_MAP && cat.CROP_MAP[p.cropId];
+            const evType = p.plotEvent.type;
+            const prevRem = Math.max(0, Number(p.plotEvent.remainingMs) || 0);
+            const nextRem = Math.max(0, prevRem - clampedDelta);
+            p.plotEvent.remainingMs = nextRem;
+
+            if (nextRem > 0) continue;
+
+            if (crop && crop.exotic) {
+                exoticBlocked.push({ plotIndex: i, cropId: p.cropId, type: evType });
+                continue;
+            }
+
+            const harvestsLeft = Math.max(1, Number(p.harvestsLeft) || 1);
+            if (harvestsLeft > 1 && crop) {
+                const tier = cat.SOIL_TIERS[p.soilTier] || cat.SOIL_TIERS[0];
+                const regrowMs = Math.max(1000, Math.round(crop.growthMs * 0.5 * tier.timeMult));
+                p.harvestsLeft = harvestsLeft - 1;
+                p.startedAt = nowMs;
+                p.durationMs = regrowMs;
+                p.readyAt = nowMs + regrowMs;
+                p.watered = false;
+                p.fertilized = false;
+                p.soilState = 'tilled';
+                p.plotEvent = null;
+                degraded.push({ plotIndex: i, cropId: crop.id, type: evType, harvestsLeft: p.harvestsLeft });
+                mutated = true;
+            } else {
+                const lostCropId = p.cropId;
+                p.cropId = null;
+                p.startedAt = 0;
+                p.durationMs = 0;
+                p.readyAt = 0;
+                p.watered = false;
+                p.fertilized = false;
+                p.harvestsLeft = 0;
+                p.soilState = 'stubble';
+                p.plotEvent = null;
+                withered.push({ plotIndex: i, cropId: lostCropId, type: evType });
+                mutated = true;
+            }
+        }
+
+        if (mutated) {
+            farm.updatedAt = new Date(nowMs).toISOString();
+        }
+        return { ok: true, withered, degraded, exoticBlocked };
     }
 
     // ---- On-Demand Ready Summary (Read-Only, Zero Mutation) ----
@@ -1716,6 +1937,10 @@
         waterAllPlots,
         harvestAllPlots,
         collectExteriorReady,
+        hasScarecrowPlaced,
+        rollPlotEvents,
+        clearPlotEvent,
+        tickActivePlotEvents,
         getFarmReadySummary
     };
 })(typeof window !== 'undefined' ? window : globalThis);

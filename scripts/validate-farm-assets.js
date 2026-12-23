@@ -128,13 +128,15 @@ const MANIFEST = [
     { file: 'npc-nia-excited.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
     { file: 'npc-nia-thinking.png', type: 'png', width: 320, height: 384, category: 'npc-bust' },
 
-    // 7 UI & FX Icons (128x128 PNG)
+    // 9 UI & FX Icons (128x128 PNG)
     { file: 'icon-coin.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'icon-fertilizer.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'icon-water-can.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'icon-hoe.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'icon-sickle.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'icon-crow.png', type: 'png', width: 128, height: 128, category: 'ui' },
+    { file: 'icon-garden-bug.png', type: 'png', width: 128, height: 128, category: 'ui' },
+    { file: 'icon-wild-weed.png', type: 'png', width: 128, height: 128, category: 'ui' },
     { file: 'fx-water-drop.png', type: 'png', width: 128, height: 128, category: 'ui' },
 
     // 3 Living Ranch Exterior Landmark Sprites (192x192 PNG, ADR 0008 / ADR 0012)

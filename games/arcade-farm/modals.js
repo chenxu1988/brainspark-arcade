@@ -167,6 +167,7 @@
                     <img src="${assetUrl(item.sprite)}" alt="${escapeHtml(item.name)}">
                     <span class="decor-item-name">${escapeHtml(item.name)}</span>
                     <span class="decor-item-meta">${isOwned ? (placedIdx >= 0 ? `Placed in Slot ${placedIdx + 1}` : 'Owned · In Storage') : `Lv ${item.unlockLv} · ${isStar ? 'Prestige' : 'Farm Decor'}`}</span>
+                    ${item.desc ? `<span class="decor-item-meta">${escapeHtml(item.desc)}</span>` : ''}
                     ${btnHtml}
                 </div>
             `;

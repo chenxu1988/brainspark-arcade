@@ -559,6 +559,16 @@
     }
 
     const VALID_SOIL_STATES = new Set(['untilled', 'tilled', 'stubble']);
+    const VALID_PLOT_EVENT_TYPES = new Set(['bugs', 'weeds', 'crow']);
+    const PLOT_EVENT_MAX_MS = 180000;
+
+    function normalizePlotEvent(rawEvent, cropId) {
+        if (!cropId || !rawEvent || typeof rawEvent !== 'object') return null;
+        const type = String(rawEvent.type || '');
+        if (!VALID_PLOT_EVENT_TYPES.has(type)) return null;
+        const remainingMs = Math.max(0, Math.min(PLOT_EVENT_MAX_MS, Math.round(Number(rawEvent.remainingMs) || 0)));
+        return { type, remainingMs };
+    }
 
     function normalizePlotSoilState(rawPlot, unlocked, hasLegacyEntry) {
         if (rawPlot && rawPlot.cropId) return 'tilled';
@@ -567,12 +577,53 @@
         return 'untilled';
     }
 
+    const FARM_DEFAULTS = Object.freeze({
+        SCHEMA_VERSION: 2,
+        STARTER_COINS: 100,
+        STARTER_PLOTS: 3,
+        PLOT_COUNT: 18,
+        STARTER_SEED_CROP: 'wheat',
+        STARTER_SEED_QTY: 3,
+        STARTER_OWNED_SEEDS_QTY: 6,
+        RETROACTIVE_COINS_PER_RUN: 10,
+        RETROACTIVE_COINS_MAX: 200,
+        DAILY_COIN_FULL_RUN_CAP: 8,
+        DAILY_COIN_DIMINISHED_MULT: 0.5,
+        DAILY_QUEST_COINS: 30,
+        DAILY_CHEST_COINS: 60,
+        DECOR_SLOTS: 8,
+        DEFAULT_THEME: 'valley',
+        MAX_ANIMALS_PER_PEN: 3,
+        BASE_WORKSHOP_SLOTS: 2,
+        MAX_WORKSHOP_SLOTS: 5,
+        MAX_LEVEL: 25,
+        MAX_SOIL_TIER: 3,
+        ANIMAL_IDS: Object.freeze(['chicken', 'cow', 'bee', 'golden_duck']),
+        WORKSHOP_IDS: Object.freeze(['feed_mill', 'dairy', 'bakery', 'juice_press']),
+        NEIGHBORS: Object.freeze([
+            Object.freeze({ id: 'rosa', unlockLv: 1 }),
+            Object.freeze({ id: 'leo', unlockLv: 4 })
+        ]),
+        NEIGHBOR_CHORES_PER_DAY: 3,
+        ENERGY: Object.freeze({
+            BASE_MAX: 30,
+            PER_LEVEL_MAX: 2,
+            HAMMOCK_BONUS: 15,
+            LEARNING_RUN_RECHARGE: 15,
+            DAILY_MEAL_LIMIT: 3,
+            DAILY_DRINK_LIMIT: 2
+        })
+    });
+
     function createDefaultFarm(now = new Date()) {
-        const today = getLocalDateKey(now);
+        const nowDate = now instanceof Date
+            ? now
+            : (typeof now === 'number' && Number.isFinite(now) ? new Date(now) : new Date());
+        const today = getLocalDateKey(nowDate);
         const plots = [];
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < FARM_DEFAULTS.PLOT_COUNT; i++) {
             plots.push({
-                unlocked: i < 3,
+                unlocked: i < FARM_DEFAULTS.STARTER_PLOTS,
                 soilTier: 0,
                 soilState: 'untilled',
                 cropId: null,
@@ -581,32 +632,35 @@
                 durationMs: 0,
                 watered: false,
                 fertilized: false,
-                harvestsLeft: 0
+                harvestsLeft: 0,
+                plotEvent: null
             });
         }
+        const animals = {};
+        FARM_DEFAULTS.ANIMAL_IDS.forEach((id) => {
+            animals[id] = { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 };
+        });
+        const workshops = {};
+        FARM_DEFAULTS.WORKSHOP_IDS.forEach((id) => {
+            workshops[id] = { unlocked: false, slots: FARM_DEFAULTS.BASE_WORKSHOP_SLOTS, queue: [], readyTray: [], fertilized: false };
+        });
+        const neighborDone = {};
+        FARM_DEFAULTS.NEIGHBORS.forEach((n) => {
+            neighborDone[n.id] = Array(FARM_DEFAULTS.NEIGHBOR_CHORES_PER_DAY).fill(false);
+        });
         return {
-            schemaVersion: 2,
-            updatedAt: now instanceof Date ? now.toISOString() : new Date().toISOString(),
+            schemaVersion: FARM_DEFAULTS.SCHEMA_VERSION,
+            updatedAt: nowDate.toISOString(),
             starterGranted: true,
-            coins: 100,
+            coins: FARM_DEFAULTS.STARTER_COINS,
             xp: 0,
             level: 1,
             fertilizer: 0,
             plots,
-            animals: {
-                chicken: { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 },
-                cow: { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 },
-                bee: { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 },
-                golden_duck: { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 }
-            },
-            workshops: {
-                feed_mill: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false },
-                dairy: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false },
-                bakery: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false },
-                juice_press: { unlocked: false, slots: 2, queue: [], readyTray: [], fertilized: false }
-            },
-            barn: { wheat: 3 },
-            seeds: { wheat: 6 },
+            animals,
+            workshops,
+            barn: { [FARM_DEFAULTS.STARTER_SEED_CROP]: FARM_DEFAULTS.STARTER_SEED_QTY },
+            seeds: { [FARM_DEFAULTS.STARTER_SEED_CROP]: FARM_DEFAULTS.STARTER_OWNED_SEEDS_QTY },
             orders: {
                 slots: [],
                 dailySpecialDate: today,
@@ -624,23 +678,21 @@
             },
             energy: {
                 date: today,
-                current: 30,
+                current: FARM_DEFAULTS.ENERGY.BASE_MAX,
                 tempCapBonus: 0,
                 mealsUsed: 0,
                 drinksUsed: 0
             },
             decor: {
-                theme: 'valley',
-                unlockedThemes: ['valley'],
-                slots: Array(8).fill(null)
+                theme: FARM_DEFAULTS.DEFAULT_THEME,
+                unlockedThemes: [FARM_DEFAULTS.DEFAULT_THEME],
+                slots: Array(FARM_DEFAULTS.DECOR_SLOTS).fill(null)
             },
             dailyCoinRuns: { date: today, count: 0 },
+            plotEvents: { lastRollAt: 0 },
             neighbors: {
                 date: today,
-                done: {
-                    rosa: [false, false, false],
-                    leo: [false, false, false]
-                }
+                done: neighborDone
             },
             npcs: createDefaultFarmNpcs(true)
         };
@@ -880,17 +932,10 @@
         profile.farm.npcs.pendingHighlights = normalizePendingHighlights(combined, seenSet, nowMs);
     }
 
-    const FARM_ENERGY_DEFAULTS = Object.freeze({
-        BASE_MAX: 30,
-        PER_LEVEL_MAX: 2,
-        HAMMOCK_BONUS: 15,
-        LEARNING_RUN_RECHARGE: 15,
-        DAILY_MEAL_LIMIT: 3,
-        DAILY_DRINK_LIMIT: 2
-    });
+    const FARM_ENERGY_DEFAULTS = FARM_DEFAULTS.ENERGY;
 
     function computeFarmBaseMaxEnergy(level, hasHammock) {
-        const lv = Math.max(1, Math.min(25, Math.floor(Number(level) || 1)));
+        const lv = Math.max(1, Math.min(FARM_DEFAULTS.MAX_LEVEL, Math.floor(Number(level) || 1)));
         return FARM_ENERGY_DEFAULTS.BASE_MAX
             + (lv - 1) * FARM_ENERGY_DEFAULTS.PER_LEVEL_MAX
             + (hasHammock ? FARM_ENERGY_DEFAULTS.HAMMOCK_BONUS : 0);
@@ -939,8 +984,8 @@
                     priorValidRuns += getValidPlays(g);
                 });
             }
-            const retroBonus = Math.min(200, Math.max(0, priorValidRuns) * 10);
-            base.coins = 100 + retroBonus;
+            const retroBonus = Math.min(FARM_DEFAULTS.RETROACTIVE_COINS_MAX, Math.max(0, priorValidRuns) * FARM_DEFAULTS.RETROACTIVE_COINS_PER_RUN);
+            base.coins = FARM_DEFAULTS.STARTER_COINS + retroBonus;
             base.starterGranted = true;
             base.npcs = normalizeFarmNpcs(null, parsedProfile, true);
             if (parsedProfile && typeof parsedProfile.updatedAt === 'string' && parsedProfile.updatedAt) {
@@ -951,13 +996,13 @@
 
         const plots = [];
         const rawPlots = Array.isArray(raw.plots) ? raw.plots : [];
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < FARM_DEFAULTS.PLOT_COUNT; i++) {
             const hasEntry = Boolean(rawPlots[i] && typeof rawPlots[i] === 'object');
             const rp = hasEntry ? rawPlots[i] : {};
-            const unlocked = i < 3 ? true : Boolean(rp.unlocked);
+            const unlocked = i < FARM_DEFAULTS.STARTER_PLOTS ? true : Boolean(rp.unlocked);
             plots.push({
                 unlocked,
-                soilTier: Math.max(0, Math.min(3, Math.floor(Number(rp.soilTier) || 0))),
+                soilTier: Math.max(0, Math.min(FARM_DEFAULTS.MAX_SOIL_TIER, Math.floor(Number(rp.soilTier) || 0))),
                 soilState: normalizePlotSoilState(rp, unlocked, hasEntry),
                 cropId: rp.cropId ? String(rp.cropId) : null,
                 startedAt: Math.max(0, Number(rp.startedAt) || 0),
@@ -965,17 +1010,18 @@
                 durationMs: Math.max(0, Number(rp.durationMs) || 0),
                 watered: Boolean(rp.watered),
                 fertilized: Boolean(rp.fertilized),
-                harvestsLeft: Math.max(0, Math.floor(Number(rp.harvestsLeft) || 0))
+                harvestsLeft: Math.max(0, Math.floor(Number(rp.harvestsLeft) || 0)),
+                plotEvent: normalizePlotEvent(rp.plotEvent, rp.cropId ? String(rp.cropId) : null)
             });
         }
 
         const animals = {};
-        ['chicken', 'cow', 'bee', 'golden_duck'].forEach((k) => {
+        FARM_DEFAULTS.ANIMAL_IDS.forEach((k) => {
             const ra = (raw.animals && raw.animals[k] && typeof raw.animals[k] === 'object') ? raw.animals[k] : {};
             const unlocked = Boolean(ra.unlocked);
             animals[k] = {
                 unlocked,
-                count: unlocked ? Math.max(0, Math.min(3, Math.floor(Number(ra.count) || 0))) : 0,
+                count: unlocked ? Math.max(0, Math.min(FARM_DEFAULTS.MAX_ANIMALS_PER_PEN, Math.floor(Number(ra.count) || 0))) : 0,
                 startedAt: Math.max(0, Number(ra.startedAt) || 0),
                 readyAt: Math.max(0, Number(ra.readyAt) || 0),
                 durationMs: Math.max(0, Number(ra.durationMs) || 0),
@@ -985,7 +1031,7 @@
         });
 
         const workshops = {};
-        ['feed_mill', 'dairy', 'bakery', 'juice_press'].forEach((k) => {
+        FARM_DEFAULTS.WORKSHOP_IDS.forEach((k) => {
             const rw = (raw.workshops && raw.workshops[k] && typeof raw.workshops[k] === 'object') ? raw.workshops[k] : {};
             const queue = Array.isArray(rw.queue)
                 ? rw.queue.filter((q) => q && typeof q === 'object' && q.recipeId).map((q) => ({
@@ -1003,7 +1049,7 @@
                 : [];
             workshops[k] = {
                 unlocked: Boolean(rw.unlocked),
-                slots: Math.max(2, Math.min(5, Math.floor(Number(rw.slots) || 2))),
+                slots: Math.max(FARM_DEFAULTS.BASE_WORKSHOP_SLOTS, Math.min(FARM_DEFAULTS.MAX_WORKSHOP_SLOTS, Math.floor(Number(rw.slots) || FARM_DEFAULTS.BASE_WORKSHOP_SLOTS))),
                 queue,
                 readyTray,
                 fertilized: Boolean(rw.fertilized)
@@ -1030,11 +1076,11 @@
         const rawUnlocks = (raw.unlocks && typeof raw.unlocks === 'object') ? raw.unlocks : {};
         const rawTools = (raw.tools && typeof raw.tools === 'object') ? raw.tools : {};
         const rawDecor = (raw.decor && typeof raw.decor === 'object') ? raw.decor : {};
-        const unlockedThemes = Array.from(new Set(['valley', ...dedupeStrings(rawDecor.unlockedThemes)]));
-        const theme = unlockedThemes.includes(String(rawDecor.theme || '')) ? String(rawDecor.theme) : 'valley';
-        const decorSlots = Array(8).fill(null);
+        const unlockedThemes = Array.from(new Set([FARM_DEFAULTS.DEFAULT_THEME, ...dedupeStrings(rawDecor.unlockedThemes)]));
+        const theme = unlockedThemes.includes(String(rawDecor.theme || '')) ? String(rawDecor.theme) : FARM_DEFAULTS.DEFAULT_THEME;
+        const decorSlots = Array(FARM_DEFAULTS.DECOR_SLOTS).fill(null);
         if (Array.isArray(rawDecor.slots)) {
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < FARM_DEFAULTS.DECOR_SLOTS; i++) {
                 decorSlots[i] = rawDecor.slots[i] ? String(rawDecor.slots[i]) : null;
             }
         }
@@ -1042,15 +1088,15 @@
         const today = getLocalDateKey();
         const rawDaily = (raw.dailyCoinRuns && typeof raw.dailyCoinRuns === 'object') ? raw.dailyCoinRuns : {};
         const rawNeighbors = (raw.neighbors && typeof raw.neighbors === 'object') ? raw.neighbors : {};
-        const normNeighborArr = (arr) => [0, 1, 2].map((i) => Boolean(Array.isArray(arr) && arr[i]));
-        const normLevel = Math.max(1, Math.min(25, Math.floor(Number(raw.level) || 1)));
+        const normNeighborArr = (arr) => Array.from({ length: FARM_DEFAULTS.NEIGHBOR_CHORES_PER_DAY }, (_, i) => Boolean(Array.isArray(arr) && arr[i]));
+        const normLevel = Math.max(1, Math.min(FARM_DEFAULTS.MAX_LEVEL, Math.floor(Number(raw.level) || 1)));
         const hasHammock = Boolean(rawTools.cozyHammock);
         const energy = normalizeFarmEnergy(raw.energy, normLevel, hasHammock, today);
-        const isV1Upgrade = (Number(raw.schemaVersion) || 1) < 2 || !raw.npcs;
+        const isV1Upgrade = (Number(raw.schemaVersion) || 1) < FARM_DEFAULTS.SCHEMA_VERSION || !raw.npcs;
         const npcs = normalizeFarmNpcs(raw.npcs, parsedProfile, isV1Upgrade);
 
         return {
-            schemaVersion: 2,
+            schemaVersion: FARM_DEFAULTS.SCHEMA_VERSION,
             updatedAt: (typeof raw.updatedAt === 'string' && raw.updatedAt.trim()) ? raw.updatedAt.trim() : base.updatedAt,
             starterGranted: true,
             coins: Math.max(0, Math.floor(Number(raw.coins) || 0)),
@@ -1061,7 +1107,7 @@
             animals,
             workshops,
             barn: normalizeFarmBarn(raw.barn),
-            seeds: raw.seeds === undefined ? { wheat: 6 } : normalizeFarmBarn(raw.seeds),
+            seeds: raw.seeds === undefined ? { [FARM_DEFAULTS.STARTER_SEED_CROP]: FARM_DEFAULTS.STARTER_OWNED_SEEDS_QTY } : normalizeFarmBarn(raw.seeds),
             orders: {
                 slots: orderSlots,
                 dailySpecialDate: rawOrders.dailySpecialDate ? String(rawOrders.dailySpecialDate) : today,
@@ -1086,6 +1132,9 @@
             dailyCoinRuns: {
                 date: rawDaily.date ? String(rawDaily.date) : today,
                 count: Math.max(0, Math.floor(Number(rawDaily.count) || 0))
+            },
+            plotEvents: {
+                lastRollAt: Math.max(0, Number(raw.plotEvents && raw.plotEvents.lastRollAt) || 0)
             },
             neighbors: {
                 date: rawNeighbors.date ? String(rawNeighbors.date) : today,
@@ -1569,7 +1618,7 @@
                 const reward = Math.max(0, Number(q.reward) || DAILY_QUEST_REWARD);
                 profile.stars += reward;
                 questStarsEarned += reward;
-                questCoinsEarned += 30;
+                questCoinsEarned += FARM_DEFAULTS.DAILY_QUEST_COINS;
                 profile.questsCompleted = (profile.questsCompleted || 0) + 1;
                 completedQuests.push(q.id);
             }
@@ -1583,7 +1632,7 @@
             profile.dailyQuests.bonusClaimed = true;
             profile.stars += DAILY_CHEST_BONUS;
             questStarsEarned += DAILY_CHEST_BONUS;
-            dailyChestCoins = 60;
+            dailyChestCoins = FARM_DEFAULTS.DAILY_CHEST_COINS;
             dailyChestAwarded = true;
             dailyHeroUnlocked = unlockBadgeInProfile(profile, 'daily_hero');
         }
@@ -2249,8 +2298,8 @@
             }
             const priorCount = Math.max(0, Number(profile.farm.dailyCoinRuns.count) || 0);
             const baseCoins = effectiveAcc >= 95 ? 60 : (effectiveAcc >= 80 ? 40 : 25);
-            farmCoinsDiminished = priorCount >= 8;
-            farmCoinsEarned = farmCoinsDiminished ? Math.max(1, Math.floor(baseCoins * 0.5)) : baseCoins;
+            farmCoinsDiminished = priorCount >= FARM_DEFAULTS.DAILY_COIN_FULL_RUN_CAP;
+            farmCoinsEarned = farmCoinsDiminished ? Math.max(1, Math.floor(baseCoins * FARM_DEFAULTS.DAILY_COIN_DIMINISHED_MULT)) : baseCoins;
             profile.farm.dailyCoinRuns.count = priorCount + 1;
             profile.farm.coins = Math.max(0, Number(profile.farm.coins) || 0) + farmCoinsEarned;
 
@@ -2389,12 +2438,19 @@
         return { ok: true, stars: saved.stars, profile: saved };
     }
 
-    function getFarmReadySummary(nowMs = Date.now(), profileInput = null) {
-        const profile = (profileInput && typeof profileInput === 'object') ? normalizeProfile(profileInput) : loadProfile();
-        const farm = profile.farm;
-        const today = getLocalDateKey(new Date(nowMs));
+    function computeFarmReadySummary(farm, nowMs = Date.now(), localDateKey = null) {
+        const ts = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+        const today = localDateKey || getLocalDateKey(new Date(ts));
         if (!farm || typeof farm !== 'object') {
-            return { readyCrops: 0, readyAnimals: 0, readyWorkshops: 0, totalReady: 0, neighborChoresLeft: 3, unreadMailCount: 0, starterOnly: true };
+            return {
+                readyCrops: 0,
+                readyAnimals: 0,
+                readyWorkshops: 0,
+                totalReady: 0,
+                neighborChoresLeft: FARM_DEFAULTS.NEIGHBOR_CHORES_PER_DAY,
+                unreadMailCount: 0,
+                starterOnly: true
+            };
         }
 
         let readyCrops = 0;
@@ -2402,13 +2458,13 @@
         (Array.isArray(farm.plots) ? farm.plots : []).forEach((p) => {
             if (!p || !p.unlocked || !p.cropId) return;
             anyPlanted = true;
-            if (p.readyAt > 0 && p.readyAt <= nowMs) readyCrops += 1;
+            if (p.readyAt > 0 && p.readyAt <= ts) readyCrops += 1;
         });
 
         let readyAnimals = 0;
         Object.values(farm.animals || {}).forEach((pen) => {
             if (!pen || !pen.unlocked) return;
-            const ready = (Number(pen.readyCount) || 0) + ((pen.readyAt > 0 && pen.readyAt <= nowMs) ? Math.max(1, Number(pen.count) || 1) : 0);
+            const ready = (Number(pen.readyCount) || 0) + ((pen.readyAt > 0 && pen.readyAt <= ts) ? Math.max(1, Number(pen.count) || 1) : 0);
             if (ready > 0) readyAnimals += 1;
         });
 
@@ -2418,7 +2474,7 @@
             let count = Array.isArray(ws.readyTray) ? ws.readyTray.length : 0;
             if (Array.isArray(ws.queue)) {
                 ws.queue.forEach((item) => {
-                    if (item && item.readyAt > 0 && item.readyAt <= nowMs) count += 1;
+                    if (item && item.readyAt > 0 && item.readyAt <= ts) count += 1;
                 });
             }
             readyWorkshops += count;
@@ -2427,14 +2483,11 @@
         const lv = Math.max(1, Number(farm.level) || 1);
         const sameDay = farm.neighbors && farm.neighbors.date === today;
         let neighborChoresLeft = 0;
-        [
-            { id: 'rosa', unlockLv: 1 },
-            { id: 'leo', unlockLv: 4 }
-        ].forEach((n) => {
+        FARM_DEFAULTS.NEIGHBORS.forEach((n) => {
             if (lv < n.unlockLv) return;
             const doneArr = sameDay && farm.neighbors.done && Array.isArray(farm.neighbors.done[n.id])
                 ? farm.neighbors.done[n.id]
-                : [false, false, false];
+                : Array(FARM_DEFAULTS.NEIGHBOR_CHORES_PER_DAY).fill(false);
             neighborChoresLeft += doneArr.filter((d) => !d).length;
         });
 
@@ -2443,6 +2496,11 @@
         const totalReady = readyCrops + readyAnimals + readyWorkshops;
         const starterOnly = (Number(farm.xp) || 0) === 0 && !anyPlanted && totalReady === 0;
         return { readyCrops, readyAnimals, readyWorkshops, totalReady, neighborChoresLeft, unreadMailCount, starterOnly };
+    }
+
+    function getFarmReadySummary(nowMs = Date.now(), profileInput = null) {
+        const profile = (profileInput && typeof profileInput === 'object') ? normalizeProfile(profileInput) : loadProfile();
+        return computeFarmReadySummary(profile.farm, nowMs);
     }
 
     function getFarmHudSummary(nowMs = Date.now(), profileInput = null) {
@@ -2806,7 +2864,8 @@
                 durationMs: Number(pp.durationMs) || 0,
                 watered: Boolean(pp.watered),
                 fertilized: Boolean(pp.fertilized),
-                harvestsLeft: Number(pp.harvestsLeft) || 0
+                harvestsLeft: Number(pp.harvestsLeft) || 0,
+                plotEvent: normalizePlotEvent(pp.plotEvent, pp.cropId || null)
             });
         }
 
@@ -2920,6 +2979,12 @@
                 slots: Array.isArray(prefDecor.slots) ? prefDecor.slots.slice(0, 8) : Array(8).fill(null)
             },
             dailyCoinRuns,
+            plotEvents: {
+                lastRollAt: Math.max(
+                    Number(lf.plotEvents && lf.plotEvents.lastRollAt) || 0,
+                    Number(rf.plotEvents && rf.plotEvents.lastRollAt) || 0
+                )
+            },
             neighbors,
             npcs: mergedNpcs
         };
@@ -3586,6 +3651,7 @@
         LEITNER_INTERVAL_DAYS,
         MASTERY_SCHEDULE_LIMIT,
         PAID_FEATURE_KEYS,
+        FARM_DEFAULTS,
         LocalOnlyAdapter,
         loadProfile,
         saveProfile,
@@ -3616,6 +3682,8 @@
         getFarmState,
         saveFarmState,
         spendStarsForFarm,
+        createDefaultFarm,
+        computeFarmReadySummary,
         getFarmReadySummary,
         getFarmHudSummary,
         getDailyQuests,

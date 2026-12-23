@@ -662,6 +662,34 @@
             return;
         }
 
+        // Direct 1-tap Plot Event clear (works with any Hand Tool or Inspect mode)
+        if (plot.plotEvent && plot.plotEvent.type) {
+            const evMap = CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP;
+            const evSpec = evMap && evMap[plot.plotEvent.type];
+            const res = LOGIC.clearPlotEvent(farm, plotIdx, nowMs, CAT);
+            if (res.ok) {
+                commitFarm();
+                sound.playAction('farm_water');
+                const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
+                const clearText = res.emergencyFree
+                    ? `${evSpec ? evSpec.actionLabel : 'Cleared'}! (0 Energy)`
+                    : `${evSpec ? evSpec.actionLabel : 'Cleared'}! +${res.xpEarned} XP`;
+                if (FX && pt) {
+                    FX.burst(pt.x, pt.y, 'sparkle', { count: 14 });
+                    FX.floatText(pt.x, pt.y - 16, clearText, { color: res.emergencyFree ? '#fde68a' : '#86efac' });
+                } else {
+                    spawnFloat(btnEl, clearText, 'xp');
+                }
+                if (isoYard) isoYard.bouncePlot(plotIdx);
+                showToast(res.emergencyFree
+                    ? `Cleared ${evSpec ? evSpec.name : 'Plot Event'} to save your crop (0 Energy -> 0 XP).`
+                    : `Cleared ${evSpec ? evSpec.name : 'Plot Event'}! (+${res.xpEarned} Farm XP)`);
+                announceLevelUp(res);
+                renderAll();
+            }
+            return;
+        }
+
         const isEmpty = !plot.cropId;
         const soilState = plot.soilState || 'untilled';
         const isReady = !isEmpty && nowMs >= plot.readyAt;
@@ -823,9 +851,12 @@
         if (res.ok) {
             commitFarm();
             sound.playAction('farm_harvest');
-            showToast(res.soilBonusCoins > 0
+            const skipNote = res.skippedEventsCount > 0
+                ? ` (${res.skippedEventsCount} skipped — clear Plot Events first!)`
+                : '';
+            showToast((res.soilBonusCoins > 0
                 ? `Harvested ${res.harvestedCount} crops! (+${res.soilBonusCoins} Soil Bonus Farm Coins)`
-                : `Harvested ${res.harvestedCount} crop${res.harvestedCount === 1 ? '' : 's'} into Storage Barn!`);
+                : `Harvested ${res.harvestedCount} crop${res.harvestedCount === 1 ? '' : 's'} into Storage Barn!`) + skipNote);
             if (FX && els.isoCanvas) {
                 FX.burstAtElement(els.isoCanvas, 'harvest', { count: 24 });
                 if (els.coinsPill) {
@@ -837,6 +868,9 @@
             }
             announceLevelUp(res);
             renderAll();
+        } else if (res.skippedEventsCount > 0) {
+            sound.playClick();
+            showToast(res.reason || 'Clear active Plot Events before using Harvest All!');
         }
     }
 
@@ -1646,16 +1680,53 @@
     }
 
     // ---- ArcadeShell Lifecycle & Clean Teardown ----
+    let lastActiveEventTickMs = Date.now();
+
+    function runActivePlotEventStep() {
+        if (ui.isPaused || ui.activeNeighbor || document.visibilityState !== 'visible') {
+            lastActiveEventTickMs = Date.now();
+            return;
+        }
+        const nowMs = Date.now();
+        const deltaMs = Math.max(0, nowMs - lastActiveEventTickMs);
+        lastActiveEventTickMs = nowMs;
+
+        const rollRes = LOGIC.rollPlotEvents(farm, nowMs, Math.random, CAT);
+        if (rollRes && rollRes.spawned && rollRes.spawned.length > 0) {
+            commitFarm();
+            const first = rollRes.spawned[0];
+            const evMap = CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP;
+            const evSpec = evMap && evMap[first.type];
+            showToast(`${evSpec ? evSpec.name : 'Plot Event'} spotted on Plot #${first.plotIndex + 1}! Tap to clear (+5 XP).`);
+        }
+
+        const tickRes = LOGIC.tickActivePlotEvents(farm, deltaMs, nowMs, CAT);
+        if (tickRes && (tickRes.withered.length > 0 || tickRes.degraded.length > 0)) {
+            commitFarm();
+            sound.playClick();
+            if (tickRes.withered.length > 0) {
+                showToast('Oh no! A neglected crop withered into stubble. Use the Hoe to clear and replant!');
+            } else {
+                showToast('A field pest nibbled 1 harvest off your regrowing crop!');
+            }
+        }
+    }
+
     function startTicker() {
         if (ui.tickerId !== null) return;
+        lastActiveEventTickMs = Date.now();
         ui.tickerId = shell.setInterval(() => {
-            if (!ui.isPaused) renderAll();
+            if (!ui.isPaused) {
+                runActivePlotEventStep();
+                renderAll();
+            }
         }, 1000);
     }
 
     function teardown() {
         ui.isPaused = true;
         ui.dragLowEnergyNotified = false;
+        commitFarm();
         closeLunchbox();
         if (ui.tickerId !== null) {
             shell.clearTimer(ui.tickerId);
@@ -1688,6 +1759,14 @@
         },
         onReturnToMenu: teardown,
         onHubExit: teardown
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            commitFarm();
+        } else {
+            lastActiveEventTickMs = Date.now();
+        }
     });
 
     window.addEventListener('beforeunload', () => {
@@ -1769,6 +1848,11 @@
                         const seed = CAT.CROP_MAP[ui.quickSeedId] || CAT.CROPS[0];
                         els.yardStatus.textContent = `Tilled ${tier.name} — use Seeds (2) to plant ${seed.name}`;
                     }
+                } else if (p.plotEvent && p.plotEvent.type) {
+                    const evMap = CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP;
+                    const evSpec = evMap && evMap[p.plotEvent.type];
+                    const evRem = Math.max(0, Number(p.plotEvent.remainingMs) || 0);
+                    els.yardStatus.textContent = `${evSpec ? evSpec.name : 'Plot Event'} (${VIEWS.formatDuration(evRem)} left) — click to clear (1 Energy -> +5 XP)!`;
                 } else {
                     const crop = CAT.CROP_MAP[p.cropId];
                     const rem = Math.max(0, p.readyAt - Date.now());

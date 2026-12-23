@@ -247,3 +247,7 @@ _Avoid_: Hunger meter, stomach gauge, caffeine cap, food cooldown
 **Lunchbox**:
 The compact HUD popover opened from the **Farm Energy** pill in **Arcade Farm** where players view their daily **Fullness Limit** and eat eligible raw or crafted food and drinks directly from the **Storage Barn**.
 _Avoid_: Snack bag, kitchen menu, picnic modal, energy shop
+
+**Plot Event**:
+An active-session field hazard (**Garden Bugs**, **Curious Crows**, or **Wild Weeds**) on a planted **Farm Yard** plot that clears on tap for **Farm Level** XP using **Farm Energy** and withers non-Exotic crops if ignored past its active-play countdown.
+_Avoid_: Crop pest, farm bug, random disaster, weed alert

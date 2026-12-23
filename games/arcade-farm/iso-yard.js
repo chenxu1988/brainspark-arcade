@@ -165,14 +165,14 @@
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
                 originY = Math.max(tileH * 1.3, (h - gridHeight) * 0.52 + tileH * 0.65);
             } else {
-                // Living Ranch (FARM-6/FARM-8): enlarged 3x6 central crop field framed by 11 grounded landmarks
-                const maxTileWByWidth = (w * 0.56) / 4.5;
-                const maxTileWByHeight = (h * 0.52) / 2.25;
-                tileW = Math.max(96, Math.min(208, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+                // Living Ranch (FARM-6/FARM-8): grounded 3x6 central crop field below barn fence line
+                const maxTileWByWidth = (w * 0.48) / 4.5;
+                const maxTileWByHeight = (h * 0.42) / 2.25;
+                tileW = Math.max(84, Math.min(168, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
                 tileH = Math.round(tileW * 0.5);
                 originX = w * 0.495 - ((COLS - ROWS) * tileW) / 4;
                 const gridHeight = (ROWS + COLS - 2) * (tileH / 2) + tileH;
-                originY = Math.max(tileH * 1.25, (h - gridHeight) * 0.53 + tileH * 0.55);
+                originY = Math.max(h * 0.48, (h - gridHeight) * 0.62 + tileH * 0.55);
             }
         }
 
@@ -273,39 +273,73 @@
             ctx.restore();
         }
 
+        function drawFieldClearing() {
+            const top = gridToLocal(0, 0);
+            const right = gridToLocal(0, COLS - 1);
+            const bottom = gridToLocal(ROWS - 1, COLS - 1);
+            const left = gridToLocal(ROWS - 1, 0);
+            const padX = tileW * 0.58;
+            const padY = tileH * 0.58;
+
+            const pTop = { x: top.x, y: top.y - padY };
+            const pRight = { x: right.x + padX, y: right.y };
+            const pBottom = { x: bottom.x, y: bottom.y + padY };
+            const pLeft = { x: left.x - padX, y: left.y };
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(pTop.x, pTop.y);
+            ctx.lineTo(pRight.x, pRight.y);
+            ctx.lineTo(pBottom.x, pBottom.y);
+            ctx.lineTo(pLeft.x, pLeft.y);
+            ctx.closePath();
+
+            // Soft mowed-meadow clearing unifying the 3x6 crop field
+            ctx.fillStyle = 'rgba(138, 162, 74, 0.20)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(112, 92, 50, 0.24)';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([6, 6]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 4 perimeter corner posts marking the full farm field boundary
+            drawCornerStake(pTop.x, pTop.y, false);
+            drawCornerStake(pRight.x, pRight.y, false);
+            drawCornerStake(pBottom.x, pBottom.y, false);
+            drawCornerStake(pLeft.x, pLeft.y, false);
+            ctx.restore();
+        }
+
         function drawLockedMeadowPlot(cx, cy, isHovered, isFocused, plotSpec, farmLevel) {
-            const hw = tileW * 0.43;
-            const hh = tileH * 0.43;
+            const hw = tileW * 0.44;
+            const hh = tileH * 0.44;
             const canBuyNow = Boolean(plotSpec && farmLevel >= plotSpec.unlockLv);
             const isActive = isHovered || isFocused;
 
             ctx.save();
-            // Future level-locked plots stay quiet (faint corner stakes only) until buyable or hovered
+            traceIsoDiamond(cx, cy, hw, hh);
             if (canBuyNow || isActive) {
-                traceIsoDiamond(cx, cy, hw, hh);
                 ctx.fillStyle = isHovered
-                    ? 'rgba(254, 249, 195, 0.22)'
-                    : 'rgba(255, 250, 224, 0.11)';
+                    ? 'rgba(254, 249, 195, 0.26)'
+                    : 'rgba(255, 250, 224, 0.14)';
                 ctx.fill();
 
                 ctx.strokeStyle = isActive
                     ? 'rgba(146, 84, 32, 0.72)'
-                    : 'rgba(133, 77, 14, 0.42)';
+                    : 'rgba(133, 77, 14, 0.44)';
                 ctx.lineWidth = isActive ? 1.8 : 1.2;
                 ctx.setLineDash([4, 5]);
                 ctx.stroke();
                 ctx.setLineDash([]);
             } else {
-                ctx.globalAlpha = 0.42;
+                // Quiet mowed-plot footprint so future expansion reads as a clean grid
+                ctx.fillStyle = 'rgba(98, 128, 52, 0.10)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(92, 114, 48, 0.18)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
             }
-
-            // 4 tiny wooden corner stakes
-            const stakeHi = isActive || canBuyNow;
-            drawCornerStake(cx, cy - hh, stakeHi);
-            drawCornerStake(cx + hw, cy, stakeHi);
-            drawCornerStake(cx, cy + hh, stakeHi);
-            drawCornerStake(cx - hw, cy, stakeHi);
-            ctx.globalAlpha = 1;
 
             if (canBuyNow && plotSpec) {
                 const costText = plotSpec.starCost > 0
@@ -550,62 +584,90 @@
             return { drawW, drawH };
         }
 
+        function drawSoftGroundPatch(cx, cy, rx, ry, innerColor, midColor) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(1, ry / Math.max(1, rx));
+            const grad = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+            grad.addColorStop(0, innerColor);
+            grad.addColorStop(0.62, midColor);
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, rx, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
         function drawConstructionLot(lm, label, costText, isHovered, previewSpriteFile) {
             ctx.save();
             const scale = lm.depthScale || 1;
             const isWorkshop = lm.kind === 'workshop';
-            // Grounded dirt/stone foundation pad
-            const rx = lm.w * 0.44 * Math.min(1.04, scale);
-            const ry = lm.h * 0.22 * Math.min(1.04, scale);
-            const cy = lm.y + lm.h * 0.67;
+            const baseY = lm.y + lm.h * 0.76;
 
-            // Soft contact shadow under foundation lot
-            ctx.fillStyle = 'rgba(36, 46, 20, 0.22)';
-            ctx.beginPath();
-            ctx.ellipse(lm.cx, cy + 4, rx * 1.04, ry * 1.06, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = isHovered
-                ? 'rgba(206, 186, 120, 0.48)'
-                : (isWorkshop ? 'rgba(154, 134, 102, 0.34)' : 'rgba(165, 185, 110, 0.28)');
-            ctx.strokeStyle = isHovered
-                ? '#fef08a'
-                : (isWorkshop ? 'rgba(116, 82, 46, 0.64)' : 'rgba(133, 77, 14, 0.58)');
-            ctx.lineWidth = isHovered ? 2.2 : 1.5;
-            ctx.beginPath();
-            ctx.ellipse(lm.cx, cy, rx, ry, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            // Wooden perimeter rail / foundation border
-            ctx.strokeStyle = isWorkshop ? 'rgba(116, 82, 46, 0.58)' : 'rgba(146, 84, 32, 0.55)';
-            ctx.lineWidth = 1.6;
-            ctx.setLineDash([7, 5]);
-            ctx.beginPath();
-            ctx.ellipse(lm.cx, cy - 3, rx * 0.92, ry * 0.86, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            // Subtle ghost preview seated on the foundation pad
             const img = previewSpriteFile ? getSprite(previewSpriteFile) : null;
+            let drawW = lm.w * 0.78 * scale;
+            let drawH = lm.h * 0.68 * scale;
             if (img && img.complete && img.naturalWidth > 0) {
-                ctx.globalAlpha = isHovered ? 0.80 : 0.62;
-                const { drawW, drawH } = fitSpriteInBox(img, lm.w * 0.90, lm.h * 0.72 * scale);
-                ctx.drawImage(img, lm.cx - drawW / 2, cy - drawH * 0.78, drawW, drawH);
+                const fitted = fitSpriteInBox(img, lm.w * 0.90, lm.h * 0.72 * scale);
+                drawW = fitted.drawW;
+                drawH = fitted.drawH;
+            }
+
+            // Soft radial ground clearing blended into meadow (no hard oval token edge)
+            const rx = Math.max(lm.w * 0.42, drawW * 0.56);
+            const ry = Math.max(10, lm.h * 0.16);
+            drawSoftGroundPatch(
+                lm.cx,
+                baseY - 1,
+                rx * 1.08,
+                ry * 1.12,
+                isHovered
+                    ? 'rgba(220, 198, 126, 0.42)'
+                    : (isWorkshop ? 'rgba(138, 118, 84, 0.34)' : 'rgba(126, 142, 74, 0.30)'),
+                isWorkshop ? 'rgba(138, 118, 84, 0.14)' : 'rgba(126, 142, 74, 0.12)'
+            );
+
+            // Soft contact shadow anchored directly beneath sprite base
+            drawSoftGroundPatch(
+                lm.cx,
+                baseY - 2,
+                Math.max(lm.w * 0.30, drawW * 0.44),
+                Math.max(6, ry * 0.68),
+                'rgba(34, 44, 18, 0.34)',
+                'rgba(34, 44, 18, 0.14)'
+            );
+
+            // Hover highlight ring only when pointer targets the site
+            if (isHovered) {
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 5]);
+                ctx.beginPath();
+                ctx.ellipse(lm.cx, baseY - 2, rx * 0.96, ry * 0.96, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Ghost preview seated directly on the ground shadow
+            if (img && img.complete && img.naturalWidth > 0) {
+                const lift = isHovered ? 2 : 0;
+                ctx.globalAlpha = isHovered ? 0.84 : 0.68;
+                ctx.drawImage(img, lm.cx - drawW / 2, baseY - drawH - lift, drawW, drawH);
                 ctx.globalAlpha = 1;
             }
 
-            // Small build badge offset to side so it does not obscure preview sprite
-            const bx = lm.cx + rx * 0.48;
-            const by = cy - 6;
+            // Small build badge tucked beside footprint base
+            const bx = lm.cx + Math.min(rx * 0.62, drawW * 0.44 + 8);
+            const by = baseY - 10;
             ctx.fillStyle = 'rgba(69, 43, 21, 0.90)';
             ctx.strokeStyle = '#fbbf24';
             ctx.lineWidth = 1.6;
             ctx.beginPath();
-            ctx.arc(bx, by, 12, 0, Math.PI * 2);
+            ctx.arc(bx, by, 11, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-            ctx.font = '700 12px Fredoka, sans-serif';
+            ctx.font = '700 11px Fredoka, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#fef3c7';
@@ -775,19 +837,25 @@
                 drawH = fitted.drawH;
             }
 
-            // Soft dirt/grass ground footprint pad
-            const padRx = Math.max(lm.w * 0.34, drawW * 0.48);
-            const padRy = Math.max(7, lm.h * 0.11);
-            ctx.fillStyle = isHovered ? 'rgba(254, 240, 138, 0.28)' : 'rgba(116, 94, 54, 0.22)';
-            ctx.beginPath();
-            ctx.ellipse(lm.cx, baseY - 1, padRx, padRy, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Darker contact shadow anchored directly beneath sprite base
-            ctx.fillStyle = isHovered ? 'rgba(42, 52, 20, 0.28)' : 'rgba(34, 44, 18, 0.36)';
-            ctx.beginPath();
-            ctx.ellipse(lm.cx, baseY - 2, Math.max(lm.w * 0.28, drawW * 0.38), Math.max(5, padRy * 0.68), 0, 0, Math.PI * 2);
-            ctx.fill();
+            // Soft feathered ground blend + contact shadow anchored directly beneath sprite base
+            const padRx = Math.max(lm.w * 0.38, drawW * 0.52);
+            const padRy = Math.max(8, lm.h * 0.13);
+            drawSoftGroundPatch(
+                lm.cx,
+                baseY - 1,
+                padRx * 1.12,
+                padRy * 1.15,
+                isHovered ? 'rgba(254, 240, 138, 0.34)' : 'rgba(112, 92, 52, 0.24)',
+                isHovered ? 'rgba(254, 240, 138, 0.12)' : 'rgba(112, 92, 52, 0.08)'
+            );
+            drawSoftGroundPatch(
+                lm.cx,
+                baseY - 2,
+                Math.max(lm.w * 0.28, drawW * 0.42),
+                Math.max(5, padRy * 0.70),
+                isHovered ? 'rgba(42, 52, 20, 0.30)' : 'rgba(34, 44, 18, 0.38)',
+                'rgba(34, 44, 18, 0.14)'
+            );
 
             if (isHovered) {
                 ctx.strokeStyle = '#fef08a';
@@ -930,6 +998,8 @@
 
             if (!latestFarm || !Array.isArray(latestFarm.plots)) return;
 
+            drawFieldClearing();
+
             // Depth-sorted 3x6 diamond plots (center of Living Ranch)
             const order = [];
             for (let r = 0; r < ROWS; r++) {
@@ -1061,6 +1131,46 @@
                                 ctx.font = '12px sans-serif';
                                 ctx.fillText('💧', pt.x + tileW * 0.22, pt.y - size * 0.55);
                             }
+                        }
+
+                        if (plot.plotEvent && plot.plotEvent.type) {
+                            const evMap = CAT && CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP;
+                            const evSpec = evMap && evMap[plot.plotEvent.type];
+                            const evSprite = getSprite(evSpec ? evSpec.sprite : 'icon-crow.png');
+                            const remMs = Math.max(0, Number(plot.plotEvent.remainingMs) || 0);
+                            const urgent = remMs <= 30000;
+                            const bob = rich ? Math.sin(now * 0.007 + idx) * 2.5 : 0;
+                            const bx = pt.x + tileW * 0.24;
+                            const by = pt.y - size * 0.58 + bob;
+                            const badgeR = Math.max(14, Math.min(18, tileW * 0.16));
+
+                            ctx.save();
+                            ctx.fillStyle = urgent ? 'rgba(254, 226, 226, 0.96)' : 'rgba(254, 243, 199, 0.96)';
+                            ctx.strokeStyle = urgent ? '#dc2626' : '#d97706';
+                            ctx.lineWidth = 2.2;
+                            ctx.beginPath();
+                            ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.stroke();
+
+                            if (evSprite) {
+                                const iconSize = badgeR * 1.55;
+                                ctx.drawImage(evSprite, bx - iconSize / 2, by - iconSize / 2, iconSize, iconSize);
+                            }
+
+                            const evLabel = remMs > 0 ? VIEWS.formatDuration(remMs) : '!';
+                            ctx.font = '800 9px Fredoka, system-ui, sans-serif';
+                            const ew = Math.max(24, ctx.measureText(evLabel).width + 8);
+                            const ey = by + badgeR + 6;
+                            ctx.fillStyle = urgent ? '#b91c1c' : '#92400e';
+                            ctx.beginPath();
+                            ctx.roundRect(bx - ew / 2, ey - 6.5, ew, 13, 6);
+                            ctx.fill();
+                            ctx.fillStyle = '#ffffff';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(evLabel, bx, ey + 0.5);
+                            ctx.restore();
                         }
                     }
                 }

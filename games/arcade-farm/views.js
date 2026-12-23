@@ -236,6 +236,12 @@
                 ariaLabel = isReady
                     ? `Plot ${idx + 1}, ${crop.name} ready to harvest with Sickle`
                     : `Plot ${idx + 1}, ${crop.name} growing (${plot.watered ? 'watered' : 'dry'}), ${formatDuration(Math.max(0, plot.readyAt - nowMs))} remaining`;
+                if (plot.plotEvent && plot.plotEvent.type) {
+                    const evMap = CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP;
+                    const evSpec = evMap && evMap[plot.plotEvent.type];
+                    const evRem = formatDuration(Math.max(0, Number(plot.plotEvent.remainingMs) || 0));
+                    ariaLabel += `. Active ${evSpec ? evSpec.name : 'Plot Event'} (${evRem} left). Press Enter to clear.`;
+                }
             } else if (plot.soilState === 'stubble') {
                 ariaLabel = `Plot ${idx + 1}, ${tier.name}, crop stubble. Use Hoe to clear and till.`;
             } else if (plot.soilState === 'tilled') {

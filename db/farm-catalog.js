@@ -428,7 +428,7 @@
 
     const DECOR_ITEMS = Object.freeze([
         // 8 Coin Decor items (~15,000 Coins total)
-        Object.freeze({ id: 'scarecrow', name: 'Friendly Scarecrow', unlockLv: 1, coinCost: 400, starCost: 0, tier: 'coin', sprite: 'decor-scarecrow.png' }),
+        Object.freeze({ id: 'scarecrow', name: 'Friendly Scarecrow', unlockLv: 1, coinCost: 400, starCost: 0, tier: 'coin', sprite: 'decor-scarecrow.png', desc: 'Wards off Curious Crows across your Farm Yard when placed.' }),
         Object.freeze({ id: 'mailbox', name: 'Painted Farm Mailbox', unlockLv: 2, coinCost: 600, starCost: 0, tier: 'coin', sprite: 'decor-mailbox.png' }),
         Object.freeze({ id: 'wishing_well', name: 'Stone Wishing Well', unlockLv: 4, coinCost: 1200, starCost: 0, tier: 'coin', sprite: 'decor-wishing-well.png' }),
         Object.freeze({ id: 'sunflower_arch', name: 'Sunflower Garden Arch', unlockLv: 6, coinCost: 1600, starCost: 0, tier: 'coin', sprite: 'decor-sunflower-arch.png' }),
@@ -526,8 +526,44 @@
             plant: 1,
             water: 1,
             feed: 2,
-            craft: 2
+            craft: 2,
+            clearEvent: 1
         })
+    });
+
+    const PLOT_EVENT_TYPES = Object.freeze([
+        Object.freeze({
+            id: 'bugs',
+            name: 'Garden Bugs',
+            actionLabel: 'Shoo Bugs',
+            sprite: 'icon-garden-bug.png',
+            targetsReady: false
+        }),
+        Object.freeze({
+            id: 'weeds',
+            name: 'Wild Weeds',
+            actionLabel: 'Pull Weeds',
+            sprite: 'icon-wild-weed.png',
+            targetsReady: false
+        }),
+        Object.freeze({
+            id: 'crow',
+            name: 'Curious Crow',
+            actionLabel: 'Shoo Crow',
+            sprite: 'icon-crow.png',
+            targetsReady: true
+        })
+    ]);
+
+    const PLOT_EVENT_CONFIG = Object.freeze({
+        UNLOCK_LV: 2,
+        MAX_ACTIVE: 2,
+        ROLL_COOLDOWN_MS: 15 * MIN,
+        DURATION_MS: 3 * MIN,
+        CLEAR_XP: 5,
+        SPAWN_CHANCE: 0.45,
+        TYPES: PLOT_EVENT_TYPES,
+        TYPE_MAP: Object.freeze(Object.fromEntries(PLOT_EVENT_TYPES.map((t) => [t.id, t])))
     });
 
     const EDIBLE_ITEMS = Object.freeze({
@@ -661,6 +697,7 @@
     global.ArcadeDB.FARM_CATALOG = Object.freeze({
         CONSTANTS,
         ENERGY_CONFIG,
+        PLOT_EVENT_CONFIG,
         EDIBLE_ITEMS,
         SOIL_TIERS,
         CROPS,

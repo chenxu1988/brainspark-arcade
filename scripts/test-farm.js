@@ -140,7 +140,7 @@ function loadFarmEnv(options = {}) {
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
 
-    if (fs.existsSync(profilePath)) {
+    if (options.loadProfile !== false && fs.existsSync(profilePath)) {
         vm.runInContext(fs.readFileSync(profilePath, 'utf8'), sandbox, { filename: 'shared/profile.js' });
     }
     if (options.loadCatalog !== false) {
@@ -1880,6 +1880,265 @@ test('FARM-10 Farm Energy, Fullness Limit, Lunchbox, Learning Recharge & Cloud M
     const farmHtml = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'index.html'), 'utf8');
     assert.ok(/id=["']btn-energy["']/.test(farmHtml), '#btn-energy HUD pill present');
     assert.ok(/id=["']lunchbox-popover["']/.test(farmHtml), '#lunchbox-popover present');
+});
+
+test('FARM-11 Plot Events: Lv2 gate, max-2 cap, 15m cooldown & Friendly Scarecrow crow ward', () => {
+    const { FARM_CATALOG, FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const cfg = FARM_CATALOG.PLOT_EVENT_CONFIG;
+    assert.ok(cfg, 'PLOT_EVENT_CONFIG exported');
+    assert.strictEqual(cfg.UNLOCK_LV, 2);
+    assert.strictEqual(cfg.MAX_ACTIVE, 2);
+    assert.strictEqual(cfg.ROLL_COOLDOWN_MS, 15 * 60 * 1000);
+    assert.strictEqual(cfg.DURATION_MS, 3 * 60 * 1000);
+    assert.strictEqual(cfg.CLEAR_XP, 5);
+
+    const t0 = Date.UTC(2026, 6, 1, 14, 0, 0);
+    const farm = FarmLogic.createInitialFarm(t0, FARM_CATALOG);
+    farm.plots[0].soilState = 'tilled';
+    farm.plots[1].soilState = 'tilled';
+    farm.plots[2].soilState = 'tilled';
+    FarmLogic.plantCrop(farm, 0, 'wheat', t0, FARM_CATALOG);
+    FarmLogic.plantCrop(farm, 1, 'wheat', t0, FARM_CATALOG);
+    // Plot 2 stays empty tilled
+
+    // Lv1 gate: never spawns
+    const lv1Res = FarmLogic.rollPlotEvents(farm, t0 + 1000, () => 0.1, FARM_CATALOG);
+    assert.strictEqual(lv1Res.spawned.length, 0, 'Lv1 farm never spawns Plot Events');
+
+    // Lv2+ spawns on planted plots only, respects max 2 cap
+    farm.level = 2;
+    const roll1 = FarmLogic.rollPlotEvents(farm, t0 + 2000, () => 0.0, FARM_CATALOG);
+    assert.ok(roll1.spawned.length >= 1 && roll1.spawned.length <= 2, 'Spawns 1-2 Plot Events on planted plots');
+    assert.strictEqual(farm.plots[2].plotEvent, null, 'Empty tilled plot never gets a Plot Event');
+
+    // Cooldown blocks immediate re-roll
+    const roll2 = FarmLogic.rollPlotEvents(farm, t0 + 5 * 60 * 1000, () => 0.0, FARM_CATALOG);
+    assert.strictEqual(roll2.spawned.length, 0, '15m cooldown blocks early re-roll');
+
+    // Friendly Scarecrow blocks Curious Crows even on ready crops
+    farm.plots[0].plotEvent = null;
+    farm.plots[1].plotEvent = null;
+    farm.plots[0].readyAt = t0 + 1000; // ready crop (only crows can spawn on ready crops)
+    farm.plots[1].cropId = null;
+    farm.decor.slots[0] = 'scarecrow';
+    assert.strictEqual(FarmLogic.hasScarecrowPlaced(farm), true);
+    const crowBlocked = FarmLogic.rollPlotEvents(farm, t0 + 20 * 60 * 1000, () => 0.0, FARM_CATALOG);
+    assert.strictEqual(crowBlocked.spawned.length, 0, 'Friendly Scarecrow blocks Curious Crows on ready plot');
+    assert.strictEqual(farm.plots[0].plotEvent, null);
+});
+
+test('FARM-11 Plot Events: clearPlotEvent (1 Energy +5 XP & 0-Energy fallback), active-play wither & Harvest All guard', () => {
+    const { FARM_CATALOG, FarmLogic } = loadFarmEnv({ loadLogic: true });
+    const t0 = Date.UTC(2026, 6, 1, 15, 0, 0);
+    const farm = FarmLogic.createInitialFarm(t0, FARM_CATALOG);
+    farm.level = 10;
+    farm.unlocks.crops = ['golden_apple'];
+    farm.seeds.wheat = 5;
+    farm.seeds.tomato = 5;
+    farm.seeds.golden_apple = 5;
+    farm.plots[0].soilState = 'tilled';
+    farm.plots[1].soilState = 'tilled';
+    farm.plots[2].soilState = 'tilled';
+    farm.plots[2].soilTier = 3; // Gold soil for Exotic
+
+    FarmLogic.plantCrop(farm, 0, 'wheat', t0, FARM_CATALOG);
+    FarmLogic.plantCrop(farm, 1, 'tomato', t0, FARM_CATALOG);
+    FarmLogic.plantCrop(farm, 2, 'golden_apple', t0, FARM_CATALOG);
+
+    // 1. Normal clear: spends 1 Energy, awards +5 Farm XP
+    farm.plots[0].plotEvent = { type: 'bugs', remainingMs: 180000 };
+    const energyBefore = farm.energy.current;
+    const xpBefore = farm.xp;
+    const clear1 = FarmLogic.clearPlotEvent(farm, 0, t0 + 1000, FARM_CATALOG);
+    assert.strictEqual(clear1.ok, true);
+    assert.strictEqual(clear1.energySpent, 1);
+    assert.strictEqual(clear1.xpEarned, 5);
+    assert.strictEqual(clear1.emergencyFree, false);
+    assert.strictEqual(farm.energy.current, energyBefore - 1);
+    assert.strictEqual(farm.xp, xpBefore + 5);
+    assert.strictEqual(farm.plots[0].plotEvent, null);
+
+    // 2. Zero-Energy emergency fallback: clears for 0 Energy, 0 XP
+    farm.energy.current = 0;
+    farm.plots[0].plotEvent = { type: 'weeds', remainingMs: 180000 };
+    const xpBeforeFree = farm.xp;
+    const clearFree = FarmLogic.clearPlotEvent(farm, 0, t0 + 2000, FARM_CATALOG);
+    assert.strictEqual(clearFree.ok, true);
+    assert.strictEqual(clearFree.energySpent, 0);
+    assert.strictEqual(clearFree.xpEarned, 0);
+    assert.strictEqual(clearFree.emergencyFree, true);
+    assert.strictEqual(farm.xp, xpBeforeFree);
+    assert.strictEqual(farm.plots[0].plotEvent, null);
+
+    // 3. Active-play countdown clamping & wither rules (single -> stubble, multi -> -1 harvest, Exotic -> immune)
+    farm.plots[0].plotEvent = { type: 'bugs', remainingMs: 4000 };
+    farm.plots[1].plotEvent = { type: 'weeds', remainingMs: 4000 };
+    farm.plots[2].plotEvent = { type: 'crow', remainingMs: 4000 };
+
+    // Oversized deltaMs (e.g. 60s tab wakeup) clamps to 5000ms max per tick
+    const tickRes = FarmLogic.tickActivePlotEvents(farm, 60000, t0 + 5000, FARM_CATALOG);
+    assert.strictEqual(tickRes.withered.length, 1, 'Single-harvest wheat withers to stubble');
+    assert.strictEqual(farm.plots[0].cropId, null);
+    assert.strictEqual(farm.plots[0].soilState, 'stubble');
+    assert.strictEqual(farm.plots[0].plotEvent, null);
+
+    assert.strictEqual(tickRes.degraded.length, 1, 'Multi-harvest tomato loses 1 harvest instead of dying');
+    assert.strictEqual(farm.plots[1].cropId, 'tomato');
+    assert.strictEqual(farm.plots[1].harvestsLeft, 2);
+    assert.strictEqual(farm.plots[1].plotEvent, null);
+
+    assert.strictEqual(tickRes.exoticBlocked.length, 1, 'Exotic golden_apple is immune to withering');
+    assert.strictEqual(farm.plots[2].cropId, 'golden_apple');
+    assert.strictEqual(farm.plots[2].plotEvent.remainingMs, 0);
+
+    // 4. Harvest & Harvest All guards when Plot Event active
+    farm.tools.harvester = true;
+    farm.plots[1].readyAt = t0 + 1000; // ready tomato (no event)
+    farm.plots[2].readyAt = t0 + 1000; // ready golden_apple (crow event still active at 0ms)
+    const blockedHarvest = FarmLogic.harvestPlot(farm, 2, t0 + 6000, FARM_CATALOG);
+    assert.strictEqual(blockedHarvest.ok, false);
+    assert.strictEqual(blockedHarvest.blockedByEvent, 'crow');
+
+    const harvestAllRes = FarmLogic.harvestAllPlots(farm, t0 + 6000, FARM_CATALOG);
+    assert.strictEqual(harvestAllRes.ok, true);
+    assert.strictEqual(harvestAllRes.harvestedCount, 1, 'Harvest All harvests clean ready tomato');
+    assert.strictEqual(harvestAllRes.skippedEventsCount, 1, 'Harvest All skips plot with active Crow');
+    assert.strictEqual(farm.plots[2].cropId, 'golden_apple', 'Blocked exotic plot untouched');
+});
+
+test('FARM-11 Plot Events: ArcadeProfile normalization & mergeProfiles preservation', () => {
+    const { ArcadeProfile } = loadFarmEnv({ loadLogic: true });
+    const p = ArcadeProfile.loadProfile();
+    p.farm.plots[0].cropId = 'wheat';
+    p.farm.plots[0].plotEvent = { type: 'crow', remainingMs: 120000 };
+    p.farm.plots[1].cropId = null;
+    p.farm.plots[1].plotEvent = { type: 'bugs', remainingMs: 90000 }; // invalid on empty plot -> stripped
+    p.farm.plotEvents = { lastRollAt: 1750000000000 };
+    ArcadeProfile.saveFarmState(p.farm);
+
+    const reloaded = ArcadeProfile.loadProfile();
+    assert.strictEqual(reloaded.farm.plots[0].plotEvent.type, 'crow');
+    assert.strictEqual(reloaded.farm.plots[0].plotEvent.remainingMs, 120000);
+    assert.strictEqual(reloaded.farm.plots[1].plotEvent, null, 'Empty plot cannot keep plotEvent after normalize');
+    assert.strictEqual(reloaded.farm.plotEvents.lastRollAt, 1750000000000);
+
+    const remote = JSON.parse(JSON.stringify(reloaded));
+    remote.farm.plots[0].plotEvent = { type: 'bugs', remainingMs: 60000 };
+    remote.farm.plotEvents = { lastRollAt: 1750000900000 };
+    remote.farm.updatedAt = new Date(Date.now() + 60000).toISOString();
+    const merged = ArcadeProfile.mergeProfiles(reloaded, remote);
+    assert.strictEqual(merged.farm.plots[0].plotEvent.type, 'bugs');
+    assert.strictEqual(merged.farm.plots[0].plotEvent.remainingMs, 60000);
+    assert.strictEqual(merged.farm.plotEvents.lastRollAt, 1750000900000);
+});
+
+test('FARM-2 (FEN-134): ArcadeProfile exports frozen FARM_DEFAULTS, createDefaultFarm, computeFarmReadySummary with FARM_CATALOG parity and FarmLogic delegation', () => {
+    const { ArcadeProfile, FARM_CATALOG, FarmLogic } = loadFarmEnv({ loadLogic: true });
+
+    // 1. Frozen FARM_DEFAULTS exported and matches FARM_CATALOG
+    const D = ArcadeProfile.FARM_DEFAULTS;
+    assert.ok(D && typeof D === 'object', 'ArcadeProfile.FARM_DEFAULTS must be exported');
+    assert.strictEqual(Object.isFrozen(D), true, 'FARM_DEFAULTS must be frozen');
+    assert.strictEqual(Object.isFrozen(D.ANIMAL_IDS), true, 'FARM_DEFAULTS.ANIMAL_IDS must be frozen');
+    assert.strictEqual(Object.isFrozen(D.WORKSHOP_IDS), true, 'FARM_DEFAULTS.WORKSHOP_IDS must be frozen');
+    assert.strictEqual(Object.isFrozen(D.NEIGHBORS), true, 'FARM_DEFAULTS.NEIGHBORS must be frozen');
+    assert.strictEqual(Object.isFrozen(D.ENERGY), true, 'FARM_DEFAULTS.ENERGY must be frozen');
+
+    const C = FARM_CATALOG.CONSTANTS;
+    assert.strictEqual(D.SCHEMA_VERSION, C.SCHEMA_VERSION, 'SCHEMA_VERSION parity');
+    assert.strictEqual(D.STARTER_COINS, C.STARTER_COINS, 'STARTER_COINS parity');
+    assert.strictEqual(D.STARTER_PLOTS, C.STARTER_PLOTS, 'STARTER_PLOTS parity');
+    assert.strictEqual(D.PLOT_COUNT, FARM_CATALOG.PLOTS.length, 'PLOT_COUNT parity');
+    assert.strictEqual(D.STARTER_SEED_CROP, C.STARTER_SEED_CROP, 'STARTER_SEED_CROP parity');
+    assert.strictEqual(D.STARTER_SEED_QTY, C.STARTER_SEED_QTY, 'STARTER_SEED_QTY parity');
+    assert.strictEqual(D.STARTER_OWNED_SEEDS_QTY, C.STARTER_OWNED_SEEDS_QTY, 'STARTER_OWNED_SEEDS_QTY parity');
+    assert.strictEqual(D.RETROACTIVE_COINS_PER_RUN, C.RETROACTIVE_COINS_PER_RUN, 'RETROACTIVE_COINS_PER_RUN parity');
+    assert.strictEqual(D.RETROACTIVE_COINS_MAX, C.RETROACTIVE_COINS_MAX, 'RETROACTIVE_COINS_MAX parity');
+    assert.strictEqual(D.DAILY_COIN_FULL_RUN_CAP, C.DAILY_COIN_FULL_RUN_CAP, 'DAILY_COIN_FULL_RUN_CAP parity');
+    assert.strictEqual(D.DAILY_COIN_DIMINISHED_MULT, C.DAILY_COIN_DIMINISHED_MULT, 'DAILY_COIN_DIMINISHED_MULT parity');
+    assert.strictEqual(D.DAILY_QUEST_COINS, C.DAILY_QUEST_COINS, 'DAILY_QUEST_COINS parity');
+    assert.strictEqual(D.DAILY_CHEST_COINS, C.DAILY_CHEST_COINS, 'DAILY_CHEST_COINS parity');
+    assert.strictEqual(D.DECOR_SLOTS, C.DECOR_SLOTS, 'DECOR_SLOTS parity');
+    assert.strictEqual(D.DEFAULT_THEME, FARM_CATALOG.BACKDROP_THEMES[0].id, 'DEFAULT_THEME parity');
+    assert.strictEqual(D.MAX_ANIMALS_PER_PEN, C.MAX_ANIMALS_PER_PEN, 'MAX_ANIMALS_PER_PEN parity');
+    assert.strictEqual(D.BASE_WORKSHOP_SLOTS, C.BASE_WORKSHOP_SLOTS, 'BASE_WORKSHOP_SLOTS parity');
+    assert.strictEqual(D.MAX_WORKSHOP_SLOTS, C.MAX_WORKSHOP_SLOTS, 'MAX_WORKSHOP_SLOTS parity');
+    assert.strictEqual(D.MAX_LEVEL, FARM_CATALOG.LEVEL_THRESHOLDS.length, 'MAX_LEVEL parity');
+    assert.strictEqual(D.MAX_SOIL_TIER, FARM_CATALOG.SOIL_TIERS.length - 1, 'MAX_SOIL_TIER parity');
+    assert.deepStrictEqual([...D.ANIMAL_IDS], [...FARM_CATALOG.ANIMALS.map((a) => a.id)], 'ANIMAL_IDS parity');
+    assert.deepStrictEqual([...D.WORKSHOP_IDS], [...FARM_CATALOG.WORKSHOPS.map((w) => w.id)], 'WORKSHOP_IDS parity');
+    assert.deepStrictEqual(
+        [...D.NEIGHBORS].map((n) => ({ id: n.id, unlockLv: n.unlockLv })),
+        [...FARM_CATALOG.NEIGHBORS].map((n) => ({ id: n.id, unlockLv: n.unlockLv })),
+        'NEIGHBORS parity'
+    );
+    assert.strictEqual(D.NEIGHBOR_CHORES_PER_DAY, C.NEIGHBOR_CHORES_PER_DAY, 'NEIGHBOR_CHORES_PER_DAY parity');
+    assert.strictEqual(D.ENERGY.BASE_MAX, FARM_CATALOG.ENERGY_CONFIG.BASE_MAX, 'ENERGY.BASE_MAX parity');
+    assert.strictEqual(D.ENERGY.PER_LEVEL_MAX, FARM_CATALOG.ENERGY_CONFIG.PER_LEVEL_MAX, 'ENERGY.PER_LEVEL_MAX parity');
+    assert.strictEqual(D.ENERGY.HAMMOCK_BONUS, FARM_CATALOG.ENERGY_CONFIG.HAMMOCK_BONUS, 'ENERGY.HAMMOCK_BONUS parity');
+    assert.strictEqual(D.ENERGY.LEARNING_RUN_RECHARGE, FARM_CATALOG.ENERGY_CONFIG.LEARNING_RUN_RECHARGE, 'ENERGY.LEARNING_RUN_RECHARGE parity');
+    assert.strictEqual(D.ENERGY.DAILY_MEAL_LIMIT, FARM_CATALOG.ENERGY_CONFIG.DAILY_MEAL_LIMIT, 'ENERGY.DAILY_MEAL_LIMIT parity');
+    assert.strictEqual(D.ENERGY.DAILY_DRINK_LIMIT, FARM_CATALOG.ENERGY_CONFIG.DAILY_DRINK_LIMIT, 'ENERGY.DAILY_DRINK_LIMIT parity');
+
+    // 2. createDefaultFarm exported and supports both Date and numeric timestamp
+    assert.strictEqual(typeof ArcadeProfile.createDefaultFarm, 'function', 'ArcadeProfile.createDefaultFarm exported');
+    const t0 = Date.UTC(2026, 6, 1, 15, 0, 0);
+    const fDate = ArcadeProfile.createDefaultFarm(new Date(t0));
+    const fNum = ArcadeProfile.createDefaultFarm(t0);
+    assert.strictEqual(fDate.schemaVersion, D.SCHEMA_VERSION);
+    assert.strictEqual(fDate.updatedAt, new Date(t0).toISOString());
+    assert.deepStrictEqual(fNum, fDate, 'createDefaultFarm handles Date and epoch ms identically');
+
+    // 3. computeFarmReadySummary exported and pure
+    assert.strictEqual(typeof ArcadeProfile.computeFarmReadySummary, 'function', 'ArcadeProfile.computeFarmReadySummary exported');
+    fNum.plots[0].cropId = 'wheat';
+    fNum.plots[0].readyAt = t0 - 1000;
+    fNum.animals.chicken.unlocked = true;
+    fNum.animals.chicken.count = 1;
+    fNum.animals.chicken.readyCount = 1;
+    fNum.workshops.feed_mill.unlocked = true;
+    fNum.workshops.feed_mill.readyTray = [{ recipeId: 'chicken_feed', completedAt: t0 - 500 }];
+    fNum.level = 4; // unlocks Leo too
+    const todayKey = ArcadeProfile.getLocalDateKey(new Date(t0));
+    const summary = ArcadeProfile.computeFarmReadySummary(fNum, t0, todayKey);
+    assert.strictEqual(summary.readyCrops, 1);
+    assert.strictEqual(summary.readyAnimals, 1);
+    assert.strictEqual(summary.readyWorkshops, 1);
+    assert.strictEqual(summary.totalReady, 3);
+    assert.strictEqual(summary.neighborChoresLeft, 6);
+    assert.strictEqual(summary.starterOnly, false);
+
+    // 4. FarmLogic delegates to ArcadeProfile when loaded
+    let createCalls = 0;
+    let summaryCalls = 0;
+    const origCreate = ArcadeProfile.createDefaultFarm;
+    const origSummary = ArcadeProfile.computeFarmReadySummary;
+    ArcadeProfile.createDefaultFarm = (...args) => { createCalls += 1; return origCreate(...args); };
+    ArcadeProfile.computeFarmReadySummary = (...args) => { summaryCalls += 1; return origSummary(...args); };
+    try {
+        const delegatedFarm = FarmLogic.createInitialFarm(t0);
+        assert.strictEqual(createCalls, 1, 'FarmLogic.createInitialFarm delegates to ArcadeProfile.createDefaultFarm');
+        assert.strictEqual(delegatedFarm.schemaVersion, D.SCHEMA_VERSION);
+
+        const delegatedSummary = FarmLogic.getFarmReadySummary(fNum, t0, todayKey);
+        assert.strictEqual(summaryCalls, 1, 'FarmLogic.getFarmReadySummary delegates to ArcadeProfile.computeFarmReadySummary');
+        assert.deepStrictEqual(delegatedSummary, summary);
+    } finally {
+        ArcadeProfile.createDefaultFarm = origCreate;
+        ArcadeProfile.computeFarmReadySummary = origSummary;
+    }
+
+    // 5. FarmLogic standalone fallback still works when ArcadeProfile is absent (zero-DOM unit test)
+    const standalone = loadFarmEnv({ loadProfile: false, loadLogic: true });
+    assert.strictEqual(standalone.ArcadeProfile, undefined, 'Standalone VM has no ArcadeProfile');
+    const standaloneFarm = standalone.FarmLogic.createInitialFarm(t0);
+    assert.strictEqual(standaloneFarm.schemaVersion, C.SCHEMA_VERSION);
+    assert.strictEqual(standaloneFarm.plots.length, FARM_CATALOG.PLOTS.length);
+    assert.strictEqual(standaloneFarm.coins, C.STARTER_COINS);
+    const standaloneSummary = standalone.FarmLogic.getFarmReadySummary(standaloneFarm, t0, todayKey);
+    assert.strictEqual(standaloneSummary.totalReady, 0);
+    assert.strictEqual(standaloneSummary.neighborChoresLeft, C.NEIGHBOR_CHORES_PER_DAY);
+    assert.strictEqual(standaloneSummary.starterOnly, true);
 });
 
 (async () => {
