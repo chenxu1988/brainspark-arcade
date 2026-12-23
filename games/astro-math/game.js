@@ -381,6 +381,11 @@ const waveVal = document.getElementById('wave-val');
 const accVal = document.getElementById('acc-val');
 const comboHud = document.getElementById('combo-hud');
 const comboVal = document.getElementById('combo-val');
+const FX = window.ArcadeFX || null;
+if (FX) {
+    FX.bindToggle('graphics-toggle', { compact: true });
+    FX.ambientLayer('game-area', 'stars');
+}
 const multVal = document.getElementById('mult-val');
 const livesContainer = document.getElementById('lives-container');
 
@@ -578,6 +583,11 @@ function showHint(text, rows = 0, cols = 0) {
 }
 
 function spawnFloatingText(x, y, text) {
+    if (FX) {
+        const areaRect = gameArea.getBoundingClientRect();
+        FX.floatText(areaRect.left + x, areaRect.top + y, text, { color: '#fde047' });
+        return;
+    }
     const el = document.createElement('div');
     el.className = 'floating-text';
     el.style.left = `${x}px`;
@@ -777,6 +787,11 @@ function defeatBoss() {
     nextBossScore = score + 600;
     sounds.playSuccess();
     spawnFloatingText(gameArea.clientWidth / 2, 70, 'BOSS DEFEATED +200');
+    if (FX) {
+        const areaRect = gameArea.getBoundingClientRect();
+        FX.burst(areaRect.left + gameArea.clientWidth / 2, areaRect.top + 90, 'confetti');
+        FX.flyToTarget({ x: areaRect.left + gameArea.clientWidth / 2, y: areaRect.top + 90 }, scoreVal, { icon: '⭐', count: 3 });
+    }
     updateStatsUI();
     clearInterval(spawnTimer);
     spawnTimer = setInterval(spawnMeteor, spawnDelay);
@@ -808,6 +823,7 @@ function gameLoop(timestamp) {
             multiplier = 1.0;
             lives--;
             sounds.playError();
+            if (FX) FX.react(gameArea, 'shake');
             updateLivesUI();
             updateStatsUI();
 
@@ -853,6 +869,7 @@ function submitAnswer() {
         sounds.playSuccess();
 
         combo++;
+        const prevMult = multiplier;
         if (combo >= 15) multiplier = 3.0;
         else if (combo >= 8) multiplier = 2.0;
         else if (combo >= 4) multiplier = 1.5;
@@ -860,6 +877,16 @@ function submitAnswer() {
         const pts = Math.round(25 * multiplier);
         score += pts;
         spawnFloatingText(pos.x, pos.y, `+${pts}`);
+        if (FX) {
+            const areaRect = gameArea.getBoundingClientRect();
+            FX.burst(areaRect.left + pos.x, areaRect.top + pos.y, 'sparkle', {
+                colors: ['#38bdf8', '#fbbf24', '#f472b6', '#ffffff']
+            });
+            if ((combo === 4 || combo === 8 || combo === 15) && multiplier > prevMult) {
+                FX.burstAtElement(comboHud, 'star');
+                FX.floatAtElement(comboHud, `🔥 ${combo}x!`);
+            }
+        }
 
         const wasBoss = target.isBossProblem;
         recordSkillAttempt(target.skillId, true, target.standard);
@@ -890,6 +917,7 @@ function submitAnswer() {
         combo = 0;
         multiplier = 1.0;
         sounds.playError();
+        if (FX) FX.react(gameArea, 'shake');
         if (meteors.length > 0) {
             const lowest = [...meteors].sort((a, b) => b.y - a.y)[0];
             recordSkillAttempt(lowest.skillId, false);

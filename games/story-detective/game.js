@@ -328,8 +328,14 @@
         finalScoreVal: document.getElementById('final-score-val'),
         finalStarsVal: document.getElementById('final-stars-val'),
         finalAccVal: document.getElementById('final-acc-val'),
-        missedReview: document.getElementById('missed-review')
+        missedReview: document.getElementById('missed-review'),
+        questionPane: document.getElementById('question-pane')
     };
+
+    const FX = global.ArcadeFX || null;
+    if (FX) {
+        FX.bindToggle('graphics-toggle');
+    }
 
     const runtime = {
         runSteps: [],
@@ -597,6 +603,7 @@
         }
 
         let bonusNote = '';
+        let perfectCase = false;
         if (verdict.correct) {
             runtime.correctCount++;
             runtime.streak++;
@@ -610,6 +617,7 @@
                 if (next === 3) {
                     runtime.score += 50;
                     bonusNote = ' (+50 Perfect Case Bonus!)';
+                    perfectCase = true;
                 }
             }
 
@@ -653,6 +661,33 @@
         });
         if (firstProofEl && typeof firstProofEl.scrollIntoView === 'function') {
             firstProofEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+
+        if (FX) {
+            if (verdict.correct) {
+                const anchor = question.type === 'evidence'
+                    ? (firstProofEl || els.submitEvidenceBtn)
+                    : (els.qChoices.querySelector('.choice-btn.correct') || els.questionPane);
+                const pts = 100 + Math.max(0, (runtime.streak - 1) * 20);
+                FX.react(anchor, 'pop');
+                FX.burstAtElement(anchor, 'sparkle');
+                FX.floatAtElement(anchor, `+${pts}`);
+                FX.flyToTarget(anchor, els.scoreVal, { icon: '⭐', count: 2 });
+                if (question.type === 'evidence' && firstProofEl) {
+                    FX.react(firstProofEl, 'glow');
+                    FX.burstAtElement(firstProofEl, 'sparkle');
+                }
+                if (runtime.streak >= 3) {
+                    FX.burstAtElement(els.streakVal, 'star');
+                    FX.floatAtElement(els.streakVal, `🔥 ${runtime.streak}x!`);
+                }
+                if (perfectCase) {
+                    FX.burstAtElement(els.caseVal, 'confetti');
+                    FX.floatAtElement(els.caseVal, '+50!');
+                }
+            } else if (els.questionPane) {
+                FX.react(els.questionPane, 'shake');
+            }
         }
 
         const isLast = runtime.stepIndex >= runtime.runSteps.length - 1;
@@ -756,6 +791,7 @@
             els.endSubtitle.textContent = 'Great detective work! Every answer backed by Text Evidence.';
             els.finalStarsVal.textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
             sound.playVictory();
+            if (FX) FX.burstAtElement(els.finalScoreVal || els.scoreVal, 'confetti');
         }
 
         els.finalScoreVal.textContent = String(runtime.score);

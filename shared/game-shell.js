@@ -632,6 +632,7 @@
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (global.ArcadeFX && typeof global.ArcadeFX.clear === 'function') global.ArcadeFX.clear();
             if (global.ArcadeFX && typeof global.ArcadeFX.resume === 'function') global.ArcadeFX.resume();
             state = STATES.PLAYING;
             runStartMs = Date.now();
@@ -795,6 +796,7 @@
             invalidatePendingBankLoads();
             clearAllTimers();
             stopSpeechNow();
+            if (global.ArcadeFX && typeof global.ArcadeFX.clear === 'function') global.ArcadeFX.clear();
             if (getDiag() && typeof getDiag().stopFpsMonitor === 'function') {
                 getDiag().stopFpsMonitor();
             }

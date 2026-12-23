@@ -144,6 +144,11 @@ let wave = 1;
 let nextSpeedMilestone = 150;
 let bossActive = false;
 let bossBattleStarted = false;
+const FX = window.ArcadeFX || null;
+if (FX) {
+    FX.bindToggle('graphics-toggle', { compact: true });
+}
+
 let bossDefeatedThisRun = false;
 let activeBossConfig = BOSS_CONFIGS[0];
 let bossLevel = 0;
@@ -929,6 +934,10 @@ function activateShield() {
     shieldActive = true;
     sounds.playShieldUp();
     playerShield.className = 'active';
+    if (FX) {
+        FX.react(playerPlane, 'glow');
+        FX.burstAtElement(playerPlane, 'sparkle', { colors: ['#00f0ff', '#7dd3fc', '#ffffff'] });
+    }
 }
 
 function activateEmp() {
@@ -937,6 +946,10 @@ function activateEmp() {
     empHud.style.display = 'block';
     gameArea.classList.add('emp-active');
     sounds.playShieldUp();
+    if (FX) {
+        FX.react(playerPlane, 'glow');
+        FX.burstAtElement(playerPlane, 'sparkle', { colors: ['#38bdf8', '#e0f2fe', '#a5f3fc'] });
+    }
 }
 
 function activateHeal() {
@@ -944,10 +957,18 @@ function activateHeal() {
         lives++;
         updateLivesUI();
         sounds.playComboUp();
+        if (FX) {
+            FX.react(playerPlane, 'glow');
+            FX.burstAtElement(playerPlane, 'sparkle', { colors: ['#4ade80', '#f43f5e', '#fde047'] });
+        }
     }
 }
 
 function triggerScreenShake() {
+    if (FX) {
+        FX.react(gameArea, 'shake');
+        return;
+    }
     gameArea.classList.add('screen-shake');
     setTimeout(() => {
         gameArea.classList.remove('screen-shake');
@@ -1155,6 +1176,13 @@ function updatePlanePosition() {
 }
 
 function spawnFloatingText(x, y, text, isPowerup = false) {
+    if (FX) {
+        const areaRect = gameArea.getBoundingClientRect();
+        FX.floatText(areaRect.left + x, areaRect.top + y, text, {
+            color: isPowerup ? '#fde047' : '#38bdf8'
+        });
+        return;
+    }
     const el = document.createElement('div');
     el.className = isPowerup ? 'floating-text powerup' : 'floating-text';
     el.style.left = `${x}px`;
@@ -1603,6 +1631,11 @@ function defeatBoss() {
     score += bossBonus;
     scoreVal.innerText = score;
     spawnFloatingText(centerX, centerY + 30, `BOSS DEFEATED +${bossBonus}`, true);
+    if (FX) {
+        const areaRect = gameArea.getBoundingClientRect();
+        FX.burst(areaRect.left + centerX, areaRect.top + centerY, 'confetti');
+        FX.flyToTarget({ x: areaRect.left + centerX, y: areaRect.top + centerY }, scoreVal, { icon: '⭐', count: 3 });
+    }
 
     nextBossScore = score + 1000 + bossLevel * 250;
     baseSpeed += activeDifficulty.speedStep * 2;
@@ -1620,6 +1653,13 @@ function defeatBoss() {
 }
 
 function createExplosion(x, y) {
+    if (FX) {
+        const areaRect = gameArea.getBoundingClientRect();
+        FX.burst(areaRect.left + x, areaRect.top + y, 'sparkle', {
+            colors: ['#00f0ff', '#ff007f', '#fffb00', '#39ff14']
+        });
+        return;
+    }
     const colors = ['#00f0ff', '#ff007f', '#fffb00', '#39ff14'];
     const particleCount = 15;
 
@@ -1654,6 +1694,10 @@ function incrementCombo() {
 
     if (nextMult > scoreMultiplier) {
         sounds.playComboUp();
+        if (FX) {
+            FX.burstAtElement(comboHud, 'star');
+            FX.floatAtElement(comboHud, `🔥 ${comboStreak}x!`);
+        }
 
         comboHud.classList.add('level-up');
         setTimeout(() => {

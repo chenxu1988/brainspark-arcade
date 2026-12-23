@@ -69,6 +69,7 @@ body {
 }
 
 #lab-stage {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -77,6 +78,11 @@ body {
     padding: 16px 22px 20px;
     background: linear-gradient(rgba(4, 21, 31, 0.58), rgba(4, 21, 31, 0.75)), url('../../assets/science-bg.jpg') center/cover no-repeat;
     overflow-y: auto;
+}
+
+#lab-stage > :not(.fx-ambient-layer) {
+    position: relative;
+    z-index: 1;
 }
 
 .rover-track-box {
@@ -373,4 +379,9 @@ body {
 
 #diagram-box svg {
     animation: arcade-breathe 4.2s ease-in-out infinite;
+}
+
+html[data-graphics="performance"] #rover,
+html[data-graphics="performance"] #diagram-box svg {
+    animation: none !important;
 }

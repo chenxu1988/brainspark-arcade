@@ -147,6 +147,14 @@ const qChoices = document.getElementById('q-choices');
 const qFeedback = document.getElementById('q-feedback');
 const relic5050Btn = document.getElementById('relic-5050-btn');
 const relicShieldBtn = document.getElementById('relic-shield-btn');
+const scoreValEl = document.getElementById('score-val');
+const relicValEl = document.getElementById('relic-val');
+const questionCardEl = document.getElementById('question-card');
+const FX = window.ArcadeFX || null;
+if (FX) {
+    FX.bindToggle('graphics-toggle');
+    FX.ambientLayer('quest-stage', 'stars');
+}
 
 function shuffleArray(arr) {
     const copy = [...arr];
@@ -389,6 +397,18 @@ function handleChoice(btn, choice) {
             relicNote = ' 🏺 +1 RELIC (+50)!';
         }
         score += earned;
+        if (FX) {
+            FX.react(btn, 'pop');
+            FX.burstAtElement(btn, 'sparkle');
+            FX.floatAtElement(btn, `+${earned}`);
+            FX.flyToTarget(btn, scoreValEl, { icon: '⭐', count: 2 });
+            FX.burstAtElement(explorer, 'star', { count: 14 });
+            if (streak > 0 && streak % 3 === 0) {
+                FX.burstAtElement(relicValEl, 'star');
+                FX.floatAtElement(relicValEl, `🔥 ${streak}x!`);
+                FX.flyToTarget(btn, relicValEl, { icon: '🏺', count: 1 });
+            }
+        }
         awaitingNext = false;
         qFeedback.innerText = `✅ Correct! ${currentQuestion.explain}${relicNote}`;
         renderBridge();
@@ -401,6 +421,7 @@ function handleChoice(btn, choice) {
             if (b.dataset.choice === currentQuestion.answer) b.classList.add('correct');
         });
         sounds.playError();
+        if (FX && questionCardEl) FX.react(questionCardEl, 'shake');
         wrongAttempts++;
         recordWqOutcome(currentQuestion, false);
         if (!practiceMissedMode) {
@@ -620,6 +641,7 @@ function finishQuest(completed = true) {
     updateRelicButtons();
     if (completed) {
         sounds.playVictory();
+        if (FX) FX.burstAtElement(explorer, 'confetti');
     } else {
         sounds.playDefeat();
     }

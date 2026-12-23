@@ -394,3 +394,7 @@ body {
         transition-duration: 0.01ms !important;
     }
 }
+
+html[data-graphics="performance"] .fx-ambient-layer {
+    display: none !important;
+}

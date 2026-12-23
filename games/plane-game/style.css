@@ -1195,3 +1195,26 @@ body {
 .enemy-ship {
     animation: plane-patrol 2.6s ease-in-out infinite;
 }
+
+html[data-graphics="performance"] .starfield,
+html[data-graphics="performance"] .thruster-glow,
+html[data-graphics="performance"] .player-sprite,
+html[data-graphics="performance"] .word-enemy,
+html[data-graphics="performance"] .word-enemy.scout,
+html[data-graphics="performance"] .word-enemy.fighter,
+html[data-graphics="performance"] .word-enemy.elite,
+html[data-graphics="performance"] .word-enemy.boss-bomb,
+html[data-graphics="performance"] .powerup-icon,
+html[data-graphics="performance"] .lock-reticle,
+html[data-graphics="performance"] #player-shield,
+html[data-graphics="performance"] #combo-hud.level-up,
+html[data-graphics="performance"] #game-area.screen-shake,
+html[data-graphics="performance"] #enemy-boss,
+html[data-graphics="performance"] #enemy-boss.boss-enraged,
+html[data-graphics="performance"] #enemy-boss.boss-blink,
+html[data-graphics="performance"] .boss-eye,
+html[data-graphics="performance"] .boss-ship,
+html[data-graphics="performance"] .particle,
+html[data-graphics="performance"] .floating-text {
+    animation: none !important;
+}

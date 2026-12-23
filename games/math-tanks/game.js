@@ -645,6 +645,16 @@
         }
     }
 
+    const FX = window.ArcadeFX || null;
+    if (FX) {
+        FX.bindToggle('graphics-toggle', { compact: true });
+    }
+
+    function pushSpark(spark) {
+        if (state.sparks.length >= 24) state.sparks.shift();
+        state.sparks.push(spark);
+    }
+
     function handleEvents(events) {
         for (let i = 0; i < events.length; i++) {
             const ev = events[i];
@@ -653,10 +663,12 @@
             }
             if (ev.type === 'tank_armor_hit') {
                 sound.playAction('tank_steel');
-                state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.22, color: '#93c5fd' });
+                pushSpark({ x: ev.x, y: ev.y, ttl: 0.22, color: '#93c5fd' });
             }
             if (ev.type === 'tank_pop' || ev.type === 'tank_ricochet') {
-                state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.25, color: ev.type === 'tank_pop' ? '#fde047' : '#f87171' });
+                if (!(ev.type === 'tank_pop' && FX && FX.getMode() !== 'rich')) {
+                    pushSpark({ x: ev.x, y: ev.y, ttl: 0.25, color: ev.type === 'tank_pop' ? '#fde047' : '#f87171' });
+                }
             }
             if (ev.type === 'armory_doors_open') {
                 updateHud();
@@ -667,19 +679,31 @@
             }
             if (ev.type === 'armory_door_correct') {
                 sound.playAction('tank_pop');
-                state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.28, color: '#34d399' });
+                pushSpark({ x: ev.x, y: ev.y, ttl: 0.28, color: '#34d399' });
+                if (FX) {
+                    const shieldEl = document.getElementById('hud-shields');
+                    const streakEl = document.getElementById('hud-streak');
+                    FX.burstAtElement(shieldEl, 'star');
+                    FX.flyToTarget(document.getElementById('hud-wave'), shieldEl, { icon: '🛡️', count: 2 });
+                    if (state.game && state.game.stats.streak >= 2) {
+                        FX.floatAtElement(streakEl, `🔥 ${state.game.stats.streak}x!`);
+                    }
+                }
                 if (state.game && state.game.stats.streak >= 2) {
                     sound.playStreak(state.game.stats.streak);
                 }
             }
             if (ev.type === 'armory_door_wrong') {
-                state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.25, color: '#f87171' });
+                pushSpark({ x: ev.x, y: ev.y, ttl: 0.25, color: '#f87171' });
+                if (FX) FX.react(document.getElementById('hud'), 'shake');
             }
             if (ev.type === 'armory_reward') {
                 updateHud();
+                if (FX) FX.floatAtElement(document.getElementById('hud-shields'), '+ARMORY!');
             }
             if (ev.type === 'boss_defeated') {
-                state.sparks.push({ x: ev.x, y: ev.y, ttl: 0.35, color: '#fde047' });
+                pushSpark({ x: ev.x, y: ev.y, ttl: 0.35, color: '#fde047' });
+                if (FX) FX.burstAtElement(document.getElementById('hud-wave'), 'confetti');
             }
             if (ev.type === 'ready_next_wave') {
                 sound.stopSpeech();
@@ -693,6 +717,7 @@
                 loadCurrentWave();
             } else if (ev.type === 'victory') {
                 clearWaveIfClean();
+                if (FX) FX.burstAtElement(document.getElementById('hud-wave'), 'confetti');
                 finishGame(true);
                 return;
             } else if (ev.type === 'defeat') {
@@ -1055,7 +1080,7 @@
             ctx.strokeStyle = s.color;
             ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.arc(s.x, s.y, (0.28 - s.ttl) * 70, 0, Math.PI * 2);
+            ctx.arc(s.x, s.y, Math.max(0, (0.28 - s.ttl) * 70), 0, Math.PI * 2);
             ctx.stroke();
         }
     }
@@ -1118,6 +1143,7 @@
         stopLoop();
         clearCoachTimer();
         resetKeys();
+        state.sparks = [];
         sound.bgmController.stop();
         sound.stopSpeech();
         if (window.ArcadeShell.updateFastTrackHud) {

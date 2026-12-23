@@ -13,12 +13,20 @@ body {
 .hidden { display: none !important; }
 
 #game-root {
+    position: relative;
     max-width: 1040px;
     margin: 0 auto;
     padding: 14px 16px 28px;
     display: flex;
     flex-direction: column;
     gap: 14px;
+}
+
+#game-root > .hud-bar,
+#game-root > .shift-meter-bar,
+#game-root > .market-stage {
+    position: relative;
+    z-index: 1;
 }
 
 .hud-bar {
@@ -566,4 +574,8 @@ body {
     color: #ffe4e6;
     max-height: 120px;
     overflow-y: auto;
+}
+
+html[data-graphics="performance"] .shift-seg {
+    transition: none !important;
 }

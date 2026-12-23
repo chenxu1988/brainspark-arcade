@@ -89,8 +89,15 @@
         endMissedList: document.getElementById('end-missed-list'),
         voiceToggle: document.getElementById('voice-toggle'),
         bgmToggle: document.getElementById('bgm-toggle'),
-        soundToggle: document.getElementById('sound-toggle')
+        soundToggle: document.getElementById('sound-toggle'),
+        factoryStage: document.querySelector('.factory-stage')
     };
+
+    const FX = window.ArcadeFX || null;
+    if (FX) {
+        FX.bindToggle('graphics-toggle');
+        if (els.factoryStage) FX.ambientLayer(els.factoryStage, 'stars');
+    }
 
     const LOGIC_TIER_STANDARDS = { 3: '3.OA.9', 4: '4.OA.5', 5: '5.OA.3' };
 
@@ -504,6 +511,16 @@
             btnEl.classList.add('correct');
             disableAllChoices();
             sound.playSuccess();
+            if (FX) {
+                const earned = basePts + timedBonus;
+                FX.react(btnEl, 'pop');
+                if (els.stationVisual) {
+                    FX.react(els.stationVisual, 'glow');
+                    FX.burstAtElement(els.stationVisual, 'sparkle', { colors: ['#22d3ee', '#fbbf24', '#ffffff'] });
+                }
+                FX.floatAtElement(btnEl, `+${earned}`);
+                FX.flyToTarget(btnEl, els.hudScore, { icon: '⚡', count: 2 });
+            }
             els.feedbackBar.className = 'feedback-bar ok';
             els.feedbackBar.textContent = `⚙️ Station Powered! Rule: ${station.rule} (+${basePts + timedBonus} PTS)`;
             updateHUD();
@@ -516,6 +533,7 @@
         btnEl.disabled = true;
         state.wrongThisStation++;
         sound.playError();
+        if (FX && els.factoryStage) FX.react(els.factoryStage, 'shake');
 
         if (state.wrongThisStation === 1) {
             // 1st wrong -> show step-delta visual hint and grant 1 retry
@@ -718,6 +736,7 @@
             if (sound.bgmController) sound.bgmController.stop();
             if (result.accuracy >= 75) {
                 sound.playVictory();
+                if (FX) FX.burstAtElement(els.endMedal || els.hudScore, 'confetti');
             } else if (result.completed === false) {
                 sound.playDefeat();
             } else {

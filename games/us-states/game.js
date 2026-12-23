@@ -571,6 +571,11 @@
     let currentVb = { ...FULL_VIEWBOX };
     let zoomRafId = null;
 
+    const FX = global.ArcadeFX || null;
+    if (FX) {
+        FX.bindToggle('graphics-toggle');
+    }
+
     const shell = global.ArcadeShell.create({
         gameId: 'us_states',
         modalMode: 'active',
@@ -700,7 +705,7 @@
             : '🔍 Zoom East Coast (Z)';
 
         cancelZoomAnim();
-        if (instant) {
+        if (instant || (FX && FX.getMode() !== 'rich')) {
             currentVb = { ...targetVb };
             els.usMapSvg.setAttribute('viewBox', `${currentVb.x} ${currentVb.y} ${currentVb.w} ${currentVb.h}`);
             return;
@@ -1348,6 +1353,20 @@
             if (streak >= 3 && streak % 3 === 0) sound.playStreak(streak);
             else sound.playSuccess();
 
+            if (FX) {
+                const pinAnchor = els.mapPinLayer && !els.mapPinLayer.classList.contains('hidden')
+                    ? els.mapPinLayer
+                    : (els.feedbackCard || els.scoreVal);
+                FX.react(els.feedbackCard, 'pop');
+                FX.burstAtElement(pinAnchor, 'star');
+                FX.floatAtElement(pinAnchor, `+${pts}`);
+                FX.flyToTarget(pinAnchor, els.scoreVal, { icon: '📍', count: 2 });
+                if (streak >= 3 && streak % 3 === 0) {
+                    FX.burstAtElement(els.streakVal, 'star');
+                    FX.floatAtElement(els.streakVal, `🔥 ${streak}x!`);
+                }
+            }
+
             // Clear Smart Review missed item only on clean first-try correct (not hinted or typo)
             if (item.isMissedReview && item.missedKey && !hinted && !closeMatch && global.ArcadeProfile) {
                 global.ArcadeProfile.clearMissedItem('us_states', item.missedKey);
@@ -1365,6 +1384,7 @@
         } else {
             streak = 0;
             sound.playError();
+            if (FX && els.feedbackCard) FX.react(els.feedbackCard, 'shake');
             runMissedEntries.push(makeMissedEntry(item.state, item.skill, lastRunConfig ? lastRunConfig.grade : selectedGrade));
             runDrillItems.push(item);
         }
@@ -1415,6 +1435,7 @@
             els.checkpointTitle.textContent = `🛣️ ${current.regionCheckpointAfter} Region Complete!`;
             els.checkpointBody.textContent = `Progress: ${stepIndex}/${queue.length} stops · Score so far: ${correctCount}/${stepIndex} correct. Take a quick breather before the next region!`;
             els.checkpointScreen.classList.add('active');
+            if (FX) FX.burstAtElement(els.checkpointTitle || els.scoreVal, 'confetti');
             return;
         }
 

@@ -91,8 +91,15 @@
         voiceToggle: document.getElementById('voice-toggle'),
         bgmToggle: document.getElementById('bgm-toggle'),
         soundToggle: document.getElementById('sound-toggle'),
-        fastTrackHudBadge: document.getElementById('fast-track-hud-badge')
+        fastTrackHudBadge: document.getElementById('fast-track-hud-badge'),
+        marketStage: document.querySelector('.market-stage')
     };
+
+    const FX = window.ArcadeFX || null;
+    if (FX) {
+        FX.bindToggle('graphics-toggle');
+        FX.ambientLayer('game-root', 'stars');
+    }
 
     const state = {
         topic: 'mixed',
@@ -287,6 +294,9 @@
             else if (state.outcomes[i] === 'miss') seg.classList.add('miss');
             else if (i === state.orderIndex) seg.classList.add('current');
             els.shiftSegments.appendChild(seg);
+            if (FX && i === state.orderIndex && (state.outcomes[i] === 'pass' || state.outcomes[i] === 'miss')) {
+                FX.react(seg, 'pop');
+            }
         }
     }
 
@@ -532,6 +542,7 @@
                 meta: order.meta
             });
             if (sound.playError) sound.playError();
+            if (FX && els.marketStage) FX.react(els.marketStage, 'shake');
         }
         renderShiftMeter();
         updateHud();
@@ -575,6 +586,13 @@
                 els.feedbackBar.textContent = `✅ Step 1 complete (${target.answer})! Now solve Step 2.`;
                 els.feedbackBar.className = 'feedback-bar ok';
                 renderVisual(order);
+                if (FX) {
+                    const barModel = els.orderVisual.querySelector('.bar-model');
+                    if (barModel) {
+                        FX.react(barModel, 'glow');
+                        FX.burstAtElement(barModel, 'sparkle');
+                    }
+                }
                 shell.setTimeout(() => {
                     if (shell.getState() !== 'PLAYING') return;
                     state.pendingTransition = null;
@@ -586,6 +604,18 @@
             state.inputLocked = true;
             state.pendingTransition = 'nextOrder';
             completeOrder(!state.orderMissed);
+            if (FX && !state.orderMissed) {
+                const anchor = clickedBtn || els.submitNumBtn || els.orderVisual;
+                const earned = state.streak >= 3 ? 130 : 100;
+                FX.react(anchor, 'pop');
+                FX.burstAtElement(anchor, 'sparkle');
+                FX.floatAtElement(anchor, `+${earned}`);
+                FX.flyToTarget(anchor, els.hudScore, { icon: '⭐', count: 2 });
+                if (state.streak >= 3) {
+                    FX.burstAtElement(els.hudScore, 'star');
+                    FX.floatAtElement(els.hudScore, `🔥 ${state.streak}x!`);
+                }
+            }
             els.feedbackBar.textContent = `✅ ${order.explain}`;
             els.feedbackBar.className = 'feedback-bar ok';
             shell.setTimeout(() => {
@@ -602,6 +632,7 @@
             clickedBtn.disabled = true;
         }
         if (sound.playError) sound.playError();
+        if (FX && els.marketStage) FX.react(els.marketStage, 'shake');
 
         if (!state.stepRetryUsed && !order.isFastTrackG5) {
             state.stepRetryUsed = true;
@@ -899,6 +930,7 @@
             els.endTitle.textContent = 'PRACTICE DRILL COMPLETE!';
             els.endSubtitle.textContent = 'Uncredited review complete — great job sharpening those missed orders!';
             if (sound.playVictory) sound.playVictory();
+            if (FX) FX.burstAtElement(els.endMedal || els.hudScore, 'confetti');
         } else if (!completed) {
             els.endMedal.textContent = '⏱️';
             els.endTitle.textContent = "SHIFT TIME'S UP!";
@@ -911,6 +943,7 @@
                 ? 'Outstanding Star Market Captain! Cargo ledger balanced!'
                 : 'Solid shift! Review any missed orders below to level up.';
             if (sound.playVictory) sound.playVictory();
+            if (FX) FX.burstAtElement(els.endMedal || els.hudScore, 'confetti');
         }
 
         els.endCleared.textContent = `${state.correctOrders}/${total}`;

@@ -2596,7 +2596,13 @@ html[data-theme="daylight"] .report-skills-table td {
     animation: arcade-breathe 3.6s ease-in-out infinite;
 }
 
+html[data-graphics="performance"] .arcade-bob,
+html[data-graphics="performance"] .arcade-breathe,
+html[data-graphics="performance"] .arcade-patrol,
 html[data-graphics="performance"] .fx-ambient-layer,
+html[data-graphics="performance"] .fx-shake,
+html[data-graphics="performance"] .fx-wobble,
+html[data-graphics="performance"] #bgm-toggle.needs-unlock,
 html[data-graphics="performance"] .bg-cloud,
 html[data-graphics="performance"] .bg-float {
     animation: none !important;
