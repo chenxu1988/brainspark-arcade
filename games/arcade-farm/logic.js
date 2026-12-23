@@ -55,9 +55,14 @@
         };
     }
 
-    function createInitialFarm(nowMs = Date.now(), catalog = null) {
+    function canDelegateToProfile(catalog, methodName) {
         const defaultCatalog = global.ArcadeDB && global.ArcadeDB.FARM_CATALOG;
-        if ((!catalog || catalog === defaultCatalog) && global.ArcadeProfile && typeof global.ArcadeProfile.createDefaultFarm === 'function') {
+        return (!catalog || catalog === defaultCatalog)
+            && Boolean(global.ArcadeProfile && typeof global.ArcadeProfile[methodName] === 'function');
+    }
+
+    function createInitialFarm(nowMs = Date.now(), catalog = null) {
+        if (canDelegateToProfile(catalog, 'createDefaultFarm')) {
             return global.ArcadeProfile.createDefaultFarm(nowMs);
         }
         const cat = getCatalog(catalog);
@@ -1820,14 +1825,14 @@
     // ---- On-Demand Ready Summary (Read-Only, Zero Mutation) ----
 
     function getFarmReadySummary(farm, nowMs = Date.now(), localDateKey = null, catalog = null) {
-        const defaultCatalog = global.ArcadeDB && global.ArcadeDB.FARM_CATALOG;
-        if ((!catalog || catalog === defaultCatalog) && global.ArcadeProfile && typeof global.ArcadeProfile.computeFarmReadySummary === 'function') {
+        if (canDelegateToProfile(catalog, 'computeFarmReadySummary')) {
             return global.ArcadeProfile.computeFarmReadySummary(farm, nowMs, localDateKey);
         }
         const cat = getCatalog(catalog);
         const today = localDateKey || getLocalDateKey(nowMs);
+        const choresPerDay = (cat.CONSTANTS && cat.CONSTANTS.NEIGHBOR_CHORES_PER_DAY) || 3;
         if (!farm || typeof farm !== 'object') {
-            return { readyCrops: 0, readyAnimals: 0, readyWorkshops: 0, totalReady: 0, neighborChoresLeft: 3, starterOnly: true };
+            return { readyCrops: 0, readyAnimals: 0, readyWorkshops: 0, totalReady: 0, neighborChoresLeft: choresPerDay, unreadMailCount: 0, starterOnly: true };
         }
 
         let readyCrops = 0;
@@ -1873,10 +1878,12 @@
             if (lv < n.unlockLv) return;
             const doneArr = sameDay && farm.neighbors.done && Array.isArray(farm.neighbors.done[n.id])
                 ? farm.neighbors.done[n.id]
-                : [false, false, false];
+                : Array(choresPerDay).fill(false);
             neighborChoresLeft += doneArr.filter((d) => !d).length;
         });
 
+        const mailbox = (farm.npcs && farm.npcs.mailbox) || {};
+        const unreadMailCount = (mailbox.friendLetter ? 1 : 0) + (mailbox.holidayCard ? 1 : 0);
         const totalReady = readyCrops + readyAnimals + readyWorkshops;
         const starterOnly = (Number(farm.xp) || 0) === 0 && !anyPlanted && totalReady === 0;
 
@@ -1886,6 +1893,7 @@
             readyWorkshops,
             totalReady,
             neighborChoresLeft,
+            unreadMailCount,
             starterOnly
         };
     }

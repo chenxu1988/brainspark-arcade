@@ -932,13 +932,11 @@
         profile.farm.npcs.pendingHighlights = normalizePendingHighlights(combined, seenSet, nowMs);
     }
 
-    const FARM_ENERGY_DEFAULTS = FARM_DEFAULTS.ENERGY;
-
     function computeFarmBaseMaxEnergy(level, hasHammock) {
         const lv = Math.max(1, Math.min(FARM_DEFAULTS.MAX_LEVEL, Math.floor(Number(level) || 1)));
-        return FARM_ENERGY_DEFAULTS.BASE_MAX
-            + (lv - 1) * FARM_ENERGY_DEFAULTS.PER_LEVEL_MAX
-            + (hasHammock ? FARM_ENERGY_DEFAULTS.HAMMOCK_BONUS : 0);
+        return FARM_DEFAULTS.ENERGY.BASE_MAX
+            + (lv - 1) * FARM_DEFAULTS.ENERGY.PER_LEVEL_MAX
+            + (hasHammock ? FARM_DEFAULTS.ENERGY.HAMMOCK_BONUS : 0);
     }
 
     function normalizeFarmEnergy(rawEnergy, level, hasHammock, todayKey) {
@@ -959,8 +957,8 @@
             date: today,
             current: Math.max(0, Math.min(effMax, Math.floor(Number(rawEnergy.current ?? baseMax) || 0))),
             tempCapBonus,
-            mealsUsed: Math.max(0, Math.min(FARM_ENERGY_DEFAULTS.DAILY_MEAL_LIMIT, Math.floor(Number(rawEnergy.mealsUsed) || 0))),
-            drinksUsed: Math.max(0, Math.min(FARM_ENERGY_DEFAULTS.DAILY_DRINK_LIMIT, Math.floor(Number(rawEnergy.drinksUsed) || 0)))
+            mealsUsed: Math.max(0, Math.min(FARM_DEFAULTS.ENERGY.DAILY_MEAL_LIMIT, Math.floor(Number(rawEnergy.mealsUsed) || 0))),
+            drinksUsed: Math.max(0, Math.min(FARM_DEFAULTS.ENERGY.DAILY_DRINK_LIMIT, Math.floor(Number(rawEnergy.drinksUsed) || 0)))
         };
     }
 
@@ -1138,10 +1136,10 @@
             },
             neighbors: {
                 date: rawNeighbors.date ? String(rawNeighbors.date) : today,
-                done: {
-                    rosa: normNeighborArr(rawNeighbors.done && rawNeighbors.done.rosa),
-                    leo: normNeighborArr(rawNeighbors.done && rawNeighbors.done.leo)
-                }
+                done: Object.fromEntries(FARM_DEFAULTS.NEIGHBORS.map((n) => [
+                    n.id,
+                    normNeighborArr(rawNeighbors.done && rawNeighbors.done[n.id])
+                ]))
             },
             npcs
         };
@@ -2307,7 +2305,7 @@
             profile.farm.energy = normalizeFarmEnergy(profile.farm.energy, profile.farm.level, hasHammock, todayKey);
             const effMax = computeFarmBaseMaxEnergy(profile.farm.level, hasHammock) + profile.farm.energy.tempCapBonus;
             const beforeEnergy = profile.farm.energy.current;
-            const afterEnergy = Math.min(effMax, beforeEnergy + FARM_ENERGY_DEFAULTS.LEARNING_RUN_RECHARGE);
+            const afterEnergy = Math.min(effMax, beforeEnergy + FARM_DEFAULTS.ENERGY.LEARNING_RUN_RECHARGE);
             profile.farm.energy.current = afterEnergy;
             farmEnergyRestored = afterEnergy - beforeEnergy;
             farmEnergy = { current: afterEnergy, max: effMax };
@@ -2849,7 +2847,7 @@
         const pref = remoteNewer ? rf : lf;
 
         const plots = [];
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < FARM_DEFAULTS.PLOT_COUNT; i++) {
             const lp = (lf.plots && lf.plots[i]) || {};
             const rp = (rf.plots && rf.plots[i]) || {};
             const pp = remoteNewer ? rp : lp;
@@ -2870,7 +2868,7 @@
         }
 
         const animals = {};
-        ['chicken', 'cow', 'bee', 'golden_duck'].forEach((k) => {
+        FARM_DEFAULTS.ANIMAL_IDS.forEach((k) => {
             const la = (lf.animals && lf.animals[k]) || {};
             const ra = (rf.animals && rf.animals[k]) || {};
             const pa = remoteNewer ? ra : la;
@@ -2887,13 +2885,13 @@
         });
 
         const workshops = {};
-        ['feed_mill', 'dairy', 'bakery', 'juice_press'].forEach((k) => {
+        FARM_DEFAULTS.WORKSHOP_IDS.forEach((k) => {
             const lw = (lf.workshops && lf.workshops[k]) || {};
             const rw = (rf.workshops && rf.workshops[k]) || {};
             const pw = remoteNewer ? rw : lw;
             workshops[k] = {
                 unlocked: Boolean(lw.unlocked || rw.unlocked),
-                slots: Math.max(2, Number(lw.slots) || 2, Number(rw.slots) || 2),
+                slots: Math.max(FARM_DEFAULTS.BASE_WORKSHOP_SLOTS, Number(lw.slots) || FARM_DEFAULTS.BASE_WORKSHOP_SLOTS, Number(rw.slots) || FARM_DEFAULTS.BASE_WORKSHOP_SLOTS),
                 queue: Array.isArray(pw.queue) ? pw.queue.map((q) => ({ ...q })) : [],
                 readyTray: Array.isArray(pw.readyTray) ? pw.readyTray.map((t) => ({ ...t })) : [],
                 fertilized: Boolean(pw.fertilized)
@@ -2911,37 +2909,41 @@
             dailyCoinRuns = { date: lDaily.date || getLocalDateKey(), count: Number(lDaily.count) || 0 };
         }
 
-        const lN = lf.neighbors || { date: '', done: { rosa: [false, false, false], leo: [false, false, false] } };
-        const rN = rf.neighbors || { date: '', done: { rosa: [false, false, false], leo: [false, false, false] } };
+        const choreIdx = Array.from({ length: FARM_DEFAULTS.NEIGHBOR_CHORES_PER_DAY }, (_, i) => i);
+        const emptyNeighborDone = () => Object.fromEntries(
+            FARM_DEFAULTS.NEIGHBORS.map((n) => [n.id, Array(FARM_DEFAULTS.NEIGHBOR_CHORES_PER_DAY).fill(false)])
+        );
+        const lN = lf.neighbors || { date: '', done: emptyNeighborDone() };
+        const rN = rf.neighbors || { date: '', done: emptyNeighborDone() };
         let neighbors;
         if (lN.date && rN.date && lN.date === rN.date) {
             neighbors = {
                 date: lN.date,
-                done: {
-                    rosa: [0, 1, 2].map((i) => Boolean((lN.done && lN.done.rosa && lN.done.rosa[i]) || (rN.done && rN.done.rosa && rN.done.rosa[i]))),
-                    leo: [0, 1, 2].map((i) => Boolean((lN.done && lN.done.leo && lN.done.leo[i]) || (rN.done && rN.done.leo && rN.done.leo[i])))
-                }
+                done: Object.fromEntries(FARM_DEFAULTS.NEIGHBORS.map((n) => [
+                    n.id,
+                    choreIdx.map((i) => Boolean((lN.done && lN.done[n.id] && lN.done[n.id][i]) || (rN.done && rN.done[n.id] && rN.done[n.id][i])))
+                ]))
             };
         } else if (rN.date && (!lN.date || rN.date > lN.date)) {
             neighbors = {
                 date: rN.date,
-                done: {
-                    rosa: [0, 1, 2].map((i) => Boolean(rN.done && rN.done.rosa && rN.done.rosa[i])),
-                    leo: [0, 1, 2].map((i) => Boolean(rN.done && rN.done.leo && rN.done.leo[i]))
-                }
+                done: Object.fromEntries(FARM_DEFAULTS.NEIGHBORS.map((n) => [
+                    n.id,
+                    choreIdx.map((i) => Boolean(rN.done && rN.done[n.id] && rN.done[n.id][i]))
+                ]))
             };
         } else {
             neighbors = {
                 date: lN.date || getLocalDateKey(),
-                done: {
-                    rosa: [0, 1, 2].map((i) => Boolean(lN.done && lN.done.rosa && lN.done.rosa[i])),
-                    leo: [0, 1, 2].map((i) => Boolean(lN.done && lN.done.leo && lN.done.leo[i]))
-                }
+                done: Object.fromEntries(FARM_DEFAULTS.NEIGHBORS.map((n) => [
+                    n.id,
+                    choreIdx.map((i) => Boolean(lN.done && lN.done[n.id] && lN.done[n.id][i]))
+                ]))
             };
         }
 
         const unlockedThemes = unionStrings(lf.decor && lf.decor.unlockedThemes, rf.decor && rf.decor.unlockedThemes);
-        const prefDecor = pref.decor || { theme: 'valley', slots: Array(8).fill(null) };
+        const prefDecor = pref.decor || { theme: FARM_DEFAULTS.DEFAULT_THEME, slots: Array(FARM_DEFAULTS.DECOR_SLOTS).fill(null) };
 
         const mergedLevel = Math.max(Number(lf.level) || 1, Number(rf.level) || 1);
         const mergedHammock = Boolean((lf.tools && lf.tools.cozyHammock) || (rf.tools && rf.tools.cozyHammock));
@@ -2949,7 +2951,7 @@
         const mergedNpcs = mergeFarmNpcs(lf.npcs, rf.npcs, remoteNewer);
 
         return {
-            schemaVersion: 2,
+            schemaVersion: FARM_DEFAULTS.SCHEMA_VERSION,
             updatedAt: maxIsoTimestamp(lf.updatedAt, rf.updatedAt),
             starterGranted: Boolean(lf.starterGranted || rf.starterGranted),
             coins: Number(pref.coins) || 0,
@@ -2960,7 +2962,7 @@
             animals,
             workshops,
             barn: normalizeFarmBarn(pref.barn),
-            seeds: pref.seeds === undefined ? { wheat: 6 } : normalizeFarmBarn(pref.seeds),
+            seeds: pref.seeds === undefined ? { [FARM_DEFAULTS.STARTER_SEED_CROP]: FARM_DEFAULTS.STARTER_OWNED_SEEDS_QTY } : normalizeFarmBarn(pref.seeds),
             orders: pref.orders ? JSON.parse(JSON.stringify(pref.orders)) : { slots: [], dailySpecialDate: getLocalDateKey(), dailySpecialDone: false },
             unlocks: {
                 crops: unionStrings(lf.unlocks && lf.unlocks.crops, rf.unlocks && rf.unlocks.crops),
@@ -2974,9 +2976,9 @@
             },
             energy: mergedEnergy,
             decor: {
-                theme: unlockedThemes.includes(prefDecor.theme) ? prefDecor.theme : 'valley',
+                theme: unlockedThemes.includes(prefDecor.theme) ? prefDecor.theme : FARM_DEFAULTS.DEFAULT_THEME,
                 unlockedThemes,
-                slots: Array.isArray(prefDecor.slots) ? prefDecor.slots.slice(0, 8) : Array(8).fill(null)
+                slots: Array.isArray(prefDecor.slots) ? prefDecor.slots.slice(0, FARM_DEFAULTS.DECOR_SLOTS) : Array(FARM_DEFAULTS.DECOR_SLOTS).fill(null)
             },
             dailyCoinRuns,
             plotEvents: {
