@@ -4,6 +4,16 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ---
 
+## Unreleased
+
+- **`SPEED-1` (`FEN-167` / `FEN-171` / `FEN-188`) — Spark Dash Multi-Subject Speed Runner (`specs/spark-dash/`):**
+  - Added `games/spark-dash/` (`curriculum-adapter.js`, `engine.js`, `game.js`, `index.html`, `style.css`), an IP-safe 2D side-scrolling Canvas speed runner (`1280×600`) starring Bolt vs. Dr. Static and Clankbots across 5 Zones (`math` Emerald Circuit, `ela` Cloudspire Library, `science` Volt Canyon, `history` Sunstone Ruins, `mixed` Starlight Speedway).
+  - Implemented strict Grade 3–5 isolation, Variant B tiered Fork Zones with `1–4`/click Homing Dash, Focus Cruise-to-Mach-Boost pacing, slopes/springs/loops, 3-Act 10-fork sprints + 3-HP Boss Chase, Timed Dash (`150s` with Detour clock pause) vs. Relaxed mode, `PLAT-8` Detour banner, Smart Review (`?practice=missed`), Practice Drill, Weakness Focus, Fast Track, and live `Rich`/`Performance` Graphics Mode toggle.
+  - Added `assets/spark-dash/` (11 transparent RGBA PNG sprites + 5 Zone JPG backdrops), deduplicated `assets/audio/bgm-detective.mp3` & `assets/audio/bgm-us-states.mp3`, added Spark Dash procedural SFX in `shared/audio.js`, registered `spark_dash` in `shared/profile.js` & `shared/skills.js` (with `Spark Sprinter` badge and 2 Star Shop trails), and added the flagship Hub card in `index.html`.
+  - Added `scripts/test-spark-dash.js` (46 unit tests) and verified HTTP + `file://` browser smoke checks at `1280×720` and `1366×768`.
+
+---
+
 ## v1.5.0 — New Games, Hybrid Audio, Daylight Hub & Student Performance
 
 - **`PERF-3` — Fast Track Scoping & Helper Consolidation:**

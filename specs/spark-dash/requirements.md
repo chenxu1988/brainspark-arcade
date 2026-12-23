@@ -1,7 +1,7 @@
 # Requirements — Spark Dash (Sonic-Style Multi-Subject Speed Runner)
 
 - **Slug:** `spark-dash`
-- **Status:** `Approved` *(Synthesized from locked Wayfinder `FEN-126` decisions `FEN-127`–`FEN-132`)*
+- **Status:** `Done` *(Merged to `master` at `eea3d95`, verified via `FEN-188`)*
 - **Tracking:** `TASKS.md` (`SPEED-1`) | Linear `FEN-126` *(Wayfinder Map)* / `FEN-142`
 
 ## Goal
