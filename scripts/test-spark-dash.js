@@ -381,9 +381,11 @@ test('Hill slope applies uphill drag with zero stall, downhill speed boost, and 
     run.player.speed = Engine.ENGINE_CONSTANTS.baseSpeed;
     run.player.springs = undefined;
 
-    // Disable spring on this segment for isolated slope measurement
+    // Disable spring & clankbots on this segment for isolated slope measurement
     const savedSprings = hillSeg.springs;
+    const savedClankbots = run.clankbots;
     hillSeg.springs = [];
+    run.clankbots = [];
 
     let minUphillSpeed = Infinity;
     let sawUphillTilt = false;
@@ -403,6 +405,7 @@ test('Hill slope applies uphill drag with zero stall, downhill speed boost, and 
         }
     }
     hillSeg.springs = savedSprings;
+    run.clankbots = savedClankbots;
 
     assert.ok(minUphillSpeed >= Engine.ENGINE_CONSTANTS.minPlatformSpeed, `uphill stalled: ${minUphillSpeed}`);
     assert.ok(minUphillSpeed < Engine.ENGINE_CONSTANTS.baseSpeed, `expected gentle uphill drag, got ${minUphillSpeed}`);
@@ -510,6 +513,212 @@ test('Fixed-step platforming is deterministic across identical dt streams', () =
     Engine.step(runD, Engine.ENGINE_CONSTANTS.maxFrameDt);
     assert.strictEqual(runC.player.x, runD.player.x);
     assert.strictEqual(runC.player.y, runD.player.y);
+});
+
+// --- FEN-179 Clankbots, Spin Attack, Rings & Ring Scatter Tests ---
+
+test('Clankbot defeat via airborne, spin-orb, Mach-Boost, and Homing Dash awards +100, bounce vy=-340, and burst event', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 501, db: sb.ArcadeDB });
+    const cases = [
+        {
+            name: 'airborne',
+            setup(run, bot) {
+                run.player.x = bot.x - 4;
+                run.player.y = bot.y - 10;
+                run.player.onGround = false;
+                run.player.vy = 80;
+            }
+        },
+        {
+            name: 'spin-orb',
+            setup(run, bot) {
+                assert.strictEqual(typeof Engine.setSpinning, 'function', 'Engine.setSpinning must be exported');
+                run.player.x = bot.x - 4;
+                run.player.y = bot.y;
+                run.player.onGround = true;
+                Engine.setSpinning(run, true);
+            }
+        },
+        {
+            name: 'mach-boost',
+            setup(run, bot) {
+                run.phase = 'mach_boost';
+                run.machBoostTimer = 0.5;
+                run.player.x = bot.x - 4;
+                run.player.y = bot.y;
+                run.player.onGround = true;
+            }
+        },
+        {
+            name: 'homing-dash',
+            setup(run, bot) {
+                run.player.x = bot.x - 4;
+                run.player.y = bot.y;
+                run.player.onGround = true;
+                run.player.homingTimer = 0.1;
+                run.player.startY = bot.y;
+                run.player.targetY = bot.y;
+            }
+        }
+    ];
+
+    for (const c of cases) {
+        const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+        assert.ok(Array.isArray(run.clankbots) && run.clankbots.length > 0, 'run must spawn clankbots');
+        assert.ok(run.clankbots.some((b) => b.type === 'roller'), 'must spawn rollerbot');
+        assert.ok(run.clankbots.some((b) => b.type === 'buzz'), 'must spawn buzzbot');
+
+        const bot = run.clankbots[0];
+        bot.vx = 0;
+        run.ringsList = [];
+        const scoreBefore = run.score;
+        c.setup(run, bot);
+
+        Engine.step(run, 1 / 60);
+
+        assert.strictEqual(bot.defeated, true, `${c.name}: clankbot should be defeated`);
+        assert.strictEqual(run.score, scoreBefore + 100, `${c.name}: expected +100 score`);
+        assert.strictEqual(run.player.vy, -340, `${c.name}: expected bounce vy = -340`);
+        const summary = Engine.getState(run);
+        assert.ok(summary.burstEvents.some((e) => e.type === 'clankbot_defeat' && e.botType === bot.type),
+            `${c.name}: expected clankbot_defeat burst event`);
+    }
+});
+
+test('Grounded non-spinning Clankbot hit with rings scatters min(rings, 10) non-collectible rings, 1.5s i-frames, and speed dip', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 502, db: sb.ArcadeDB });
+
+    // Case A: 14 rings -> lose 10, keep 4
+    const runA = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    const botA = runA.clankbots.find((b) => b.type === 'roller');
+    botA.vx = 0;
+    runA.ringsList = [];
+    runA.rings = 14;
+    runA.player.x = botA.x - 4;
+    runA.player.y = botA.y;
+    runA.player.onGround = true;
+    runA.player.speed = 390;
+
+    Engine.step(runA, 1 / 60);
+
+    assert.strictEqual(botA.defeated, false, 'roller should survive grounded non-spinning hit');
+    assert.strictEqual(runA.rings, 4, 'expected 14 - 10 = 4 rings remaining');
+    assert.strictEqual(runA.ringScatter.length, 10, 'expected 10 scattered rings');
+    assert.ok(runA.ringScatter.every((r) => r.collectible === false), 'scattered rings must not be collectible');
+    assert.ok(runA.player.invulnTimer > 1.4 && runA.player.invulnTimer <= 1.5, `expected ~1.5s i-frames, got ${runA.player.invulnTimer}`);
+    assert.ok(runA.player.speed < 390, `expected speed dip on hit, got ${runA.player.speed}`);
+    assert.strictEqual(runA.phase, 'running', 'must never Game Over on clankbot hit');
+
+    // Stepping further must NOT re-collect scattered rings
+    const ringsAfterHit = runA.rings;
+    const scoreAfterHit = runA.score;
+    for (let i = 0; i < 30; i++) Engine.step(runA, 1 / 60);
+    assert.strictEqual(runA.rings, ringsAfterHit, 'scattered rings must not be re-collected');
+    assert.strictEqual(runA.score, scoreAfterHit, 'scattered rings must not grant score');
+
+    // Case B: 3 rings -> lose all 3, scatter 3
+    const runB = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    const botB = runB.clankbots.find((b) => b.type === 'roller');
+    botB.vx = 0;
+    runB.ringsList = [];
+    runB.rings = 3;
+    runB.player.x = botB.x - 4;
+    runB.player.y = botB.y;
+    runB.player.onGround = true;
+    runB.player.speed = 390;
+
+    Engine.step(runB, 1 / 60);
+
+    assert.strictEqual(runB.rings, 0, 'expected 3 - 3 = 0 rings remaining');
+    assert.strictEqual(runB.ringScatter.length, 3, 'expected 3 scattered rings');
+    assert.ok(Engine.getState(runB).burstEvents.some((e) => e.type === 'ring_scatter' && e.count === 3));
+});
+
+test('Grounded Clankbot hit during invulnerability frames does not scatter additional rings', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 503, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    const bot = run.clankbots.find((b) => b.type === 'roller');
+    bot.vx = 0;
+    run.ringsList = [];
+    run.rings = 12;
+    run.player.invulnTimer = 1.0;
+    run.player.x = bot.x - 4;
+    run.player.y = bot.y;
+    run.player.onGround = true;
+
+    Engine.step(run, 1 / 60);
+
+    assert.strictEqual(run.rings, 12, 'i-frames must prevent ring loss');
+    assert.strictEqual(run.ringScatter.length, 0, 'i-frames must prevent ring scatter');
+});
+
+test('Grounded Clankbot hit with 0 rings causes brief stumble and i-frames, never Game Over', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 504, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    const bot = run.clankbots.find((b) => b.type === 'roller');
+    bot.vx = 0;
+    run.ringsList = [];
+    run.rings = 0;
+    run.player.x = bot.x - 4;
+    run.player.y = bot.y;
+    run.player.onGround = true;
+    run.player.speed = 390;
+
+    Engine.step(run, 1 / 60);
+
+    assert.strictEqual(run.phase, 'running', '0-ring hit must never trigger Game Over');
+    assert.strictEqual(run.rings, 0);
+    assert.strictEqual(run.ringScatter.length, 0);
+    assert.ok(run.player.invulnTimer > 1.4 && run.player.invulnTimer <= 1.5, '0-ring hit must grant 1.5s i-frames');
+    assert.ok(run.player.stumbleTimer > 0, '0-ring hit must set brief stumbleTimer');
+    assert.ok(run.player.speed < 390, '0-ring hit must dip speed briefly');
+    assert.ok(Engine.getState(run).burstEvents.some((e) => e.type === 'stumble'));
+});
+
+test('Rings award +10 score each and activate cosmetic Golden Aura at >= 25 rings', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 3, count: 2, seed: 505, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 3 });
+
+    run.ringsList = [{ x: run.player.x + 6, y: run.player.y, collected: false }];
+    run.rings = 24;
+    run.score = 240;
+    assert.strictEqual(Engine.getState(run).goldenAura, false, '24 rings should not activate Golden Aura');
+
+    Engine.step(run, 1 / 60);
+
+    assert.strictEqual(run.rings, 25, 'expected ring collection to increment rings to 25');
+    assert.strictEqual(run.score, 250, 'expected +10 score per ring');
+    assert.strictEqual(Engine.getState(run).goldenAura, true, '25 rings must activate Golden Aura');
+
+    // Losing rings below 25 clears Golden Aura
+    const bot = run.clankbots.find((b) => b.type === 'roller');
+    bot.vx = 0;
+    run.player.x = bot.x - 4;
+    run.player.y = bot.y;
+    run.player.onGround = true;
+    Engine.step(run, 1 / 60);
+
+    assert.strictEqual(run.rings, 15);
+    assert.strictEqual(Engine.getState(run).goldenAura, false, 'dropping below 25 rings clears Golden Aura');
+});
+
+test('Wrong fork tier never scatters rings even when rings >= 1', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 506, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    run.rings = 26;
+
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    run.rings = 26;
+    run.goldenAura = true;
+    run.ringScatter = [];
+    const ringsBefore = run.rings;
+    const wrongIdx = (run.activePrompt.answerIndex + 1) % run.activePrompt.choices.length;
+    Engine.commitTier(run, wrongIdx);
+
+    assert.strictEqual(run.phase, 'detour');
+    assert.strictEqual(run.rings, ringsBefore, 'wrong fork tier must never lose rings');
+    assert.strictEqual(run.ringScatter.length, 0, 'wrong fork tier must never scatter rings');
+    assert.strictEqual(Engine.getState(run).goldenAura, true, 'Golden Aura remains when rings stay >= 25');
 });
 
 // --- Runner ---

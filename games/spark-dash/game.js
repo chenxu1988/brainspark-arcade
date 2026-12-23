@@ -77,6 +77,7 @@
         if (!run) return;
         elScore.textContent = String(run.score);
         elRings.textContent = String(run.rings);
+        elRings.style.color = run.goldenAura ? '#fde047' : '';
         const shownFork = Math.min(run.currentForkIndex + 1, run.prompts.length);
         elFork.textContent = `${shownFork}/${run.prompts.length}`;
         elStreak.textContent = String(run.streak);
@@ -266,6 +267,73 @@
         }
     }
 
+    function drawRingScatter(camX) {
+        if (!run || !Array.isArray(run.ringScatter) || run.ringScatter.length === 0) return;
+        for (let i = 0; i < run.ringScatter.length; i++) {
+            const r = run.ringScatter[i];
+            const sx = r.x - camX;
+            if (sx < -40 || sx > C.canvasWidth + 40) continue;
+            const alpha = Math.max(0, 1 - (r.age / r.life));
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(sx, r.y, 10, 12, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+
+    function drawClankbots(camX, elapsed) {
+        if (!run || !Array.isArray(run.clankbots) || run.clankbots.length === 0) return;
+        for (let i = 0; i < run.clankbots.length; i++) {
+            const bot = run.clankbots[i];
+            if (bot.defeated) continue;
+            const sx = bot.x - camX;
+            if (sx < -80 || sx > C.canvasWidth + 80) continue;
+
+            ctx.save();
+            ctx.translate(sx, bot.y);
+            if (bot.type === 'roller') {
+                // Rollerbot placeholder: metallic dome on tread wheel
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath();
+                ctx.arc(0, -4, 18, Math.PI, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(-20, -4, 40, 10);
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(0, 10, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(bot.vx >= 0 ? 7 : -7, -10, 4, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Buzzbot placeholder: hovering wasp chassis with fluttering wings
+                const wingFlap = Math.sin(elapsed * 28) * 6;
+                ctx.fillStyle = 'rgba(186, 230, 253, 0.8)';
+                ctx.beginPath();
+                ctx.ellipse(-6, -16 + wingFlap * 0.4, 14, 7, -0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#7c3aed';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 20, 13, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(-8, -10, 6, 20);
+                ctx.fillStyle = '#f87171';
+                ctx.beginPath();
+                ctx.arc(bot.vx >= 0 ? 11 : -11, -3, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+    }
+
     function drawPromptBand(prompt) {
         ctx.save();
         ctx.fillStyle = 'rgba(7, 25, 38, 0.92)';
@@ -389,13 +457,28 @@
             : Math.max(90, Math.min(300, run.player.x - camX));
         const py = run.player.y;
         const boost = run.phase === 'mach_boost' || run.player.speedPadBoostTimer > 0;
+        const invulnBlink = run.player.invulnTimer > 0 && Math.floor(run.elapsedSec * 16) % 2 === 0;
         const bounce = (run.player.onGround && !run.loop)
             ? Math.abs(Math.sin(run.player.runCycle)) * (boost ? 6 : 4)
             : 0;
 
         ctx.save();
+        if (invulnBlink) ctx.globalAlpha = 0.45;
         ctx.translate(px, py - bounce);
         ctx.rotate(run.player.tilt || 0);
+
+        // Golden Aura cosmetic glow at >= 25 rings
+        if (run.goldenAura) {
+            ctx.save();
+            const auraGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, 48);
+            auraGrad.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+            auraGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = auraGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, 48, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
 
         // Speed lines during Mach-Boost
         if (boost) {
@@ -407,6 +490,15 @@
                 ctx.lineTo(-96 - Math.abs(i) * 20, i * 11);
                 ctx.stroke();
             }
+        }
+
+        // Spin-orb shell when spinning
+        if (run.player.spinning) {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 30, 0, Math.PI * 2);
+            ctx.stroke();
         }
 
         // Bolt cyber-cheetah placeholder silhouette
@@ -446,6 +538,8 @@
         drawBackground(run.cameraX);
         drawPlatformingProps(run.cameraX, run.elapsedSec);
         drawRings(run.cameraX, run.elapsedSec);
+        drawClankbots(run.cameraX, run.elapsedSec);
+        drawRingScatter(run.cameraX);
         if (run.activePrompt) {
             drawPromptBand(run.activePrompt);
             if (run.phase === 'focus_cruise' || run.phase === 'detour') {
@@ -538,9 +632,11 @@
         lastFrameTime = now;
 
         const prevPhase = run.phase;
+        const prevRings = run.rings;
+        const prevScore = run.score;
         Engine.step(run, dt);
 
-        if (run.phase !== prevPhase) {
+        if (run.phase !== prevPhase || run.rings !== prevRings || run.score !== prevScore) {
             updateHud();
             if (run.phase === 'ended') {
                 render();
@@ -640,6 +736,19 @@
         ) {
             ev.preventDefault();
             Engine.jump(run);
+        } else if (
+            run.phase === 'running' &&
+            (ev.code === 'KeyS' || ev.code === 'ArrowDown')
+        ) {
+            ev.preventDefault();
+            Engine.setSpinning(run, true);
+        }
+    });
+
+    window.addEventListener('keyup', (ev) => {
+        if (!run) return;
+        if (ev.code === 'KeyS' || ev.code === 'ArrowDown') {
+            Engine.setSpinning(run, false);
         }
     });
 

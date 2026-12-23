@@ -14,6 +14,12 @@
         goldenAuraRings: 25,
         clankbotBounceVy: -340,
         clankbotScore: 100,
+        clankbotHitRadius: 36,
+        ringScore: 10,
+        hitSpeedDip: 185,
+        stumbleSec: 0.35,
+        ringScatterLife: 1.4,
+        ringScatterGravity: 980,
         timedDashSec: 150,
         detourBannerSec: 4.0,
         actCruiseMultipliers: Object.freeze([1.0, 1.15, 1.30]),
@@ -109,7 +115,9 @@
     function buildSegments(prompts) {
         const segments = [];
         const rings = [];
+        const clankbots = [];
         let x = 0;
+        let botSeq = 0;
 
         for (let i = 0; i < prompts.length; i++) {
             const isLoop = (i % 2) === 1;
@@ -147,6 +155,23 @@
                         collected: false
                     });
                 }
+                // Hovering Buzzbot guarding loop exit (high enough not to block loop orbit)
+                const buzzX = loopStart + 440;
+                clankbots.push({
+                    id: `cb_${++botSeq}`,
+                    type: 'buzz',
+                    segIndex: segments.length - 1,
+                    baseX: buzzX,
+                    baseY: ENGINE_CONSTANTS.groundY - 128,
+                    x: buzzX,
+                    y: ENGINE_CONSTANTS.groundY - 128,
+                    minX: loopStart + 405,
+                    maxX: loopStart + 485,
+                    vx: 50,
+                    hoverAmp: 16,
+                    hoverPhase: i * 1.1,
+                    defeated: false
+                });
                 x += loopLen;
             } else {
                 const hillStart = x;
@@ -173,6 +198,42 @@
                         collected: false
                     });
                 }
+                // Rollerbot patrolling the hill crest
+                const rollerX = hillStart + 390;
+                const rollerY = groundY([hillSeg], rollerX) - 22;
+                clankbots.push({
+                    id: `cb_${++botSeq}`,
+                    type: 'roller',
+                    segIndex: segments.length - 1,
+                    baseX: rollerX,
+                    baseY: rollerY,
+                    x: rollerX,
+                    y: rollerY,
+                    minX: hillStart + 320,
+                    maxX: hillStart + 460,
+                    vx: 65,
+                    hoverAmp: 0,
+                    hoverPhase: 0,
+                    defeated: false
+                });
+                // Buzzbot hovering above the uphill approach
+                const buzzX = hillStart + 250;
+                const buzzBaseY = groundY([hillSeg], buzzX) - 124;
+                clankbots.push({
+                    id: `cb_${++botSeq}`,
+                    type: 'buzz',
+                    segIndex: segments.length - 1,
+                    baseX: buzzX,
+                    baseY: buzzBaseY,
+                    x: buzzX,
+                    y: buzzBaseY,
+                    minX: hillStart + 190,
+                    maxX: hillStart + 310,
+                    vx: 55,
+                    hoverAmp: 18,
+                    hoverPhase: i * 0.9,
+                    defeated: false
+                });
                 x += hillLen;
             }
 
@@ -193,7 +254,7 @@
             x += forkLen;
         }
 
-        return { segments, rings, totalLength: x };
+        return { segments, rings, clankbots, totalLength: x };
     }
 
     function createRun(options) {
@@ -218,6 +279,11 @@
             prompts,
             segments: built.segments,
             ringsList: built.rings,
+            clankbots: built.clankbots,
+            ringScatter: [],
+            burstEvents: [],
+            eventSeq: 0,
+            clankbotsDefeated: 0,
             totalLength: built.totalLength,
             currentForkIndex: 0,
             activePrompt: prompts[0] || null,
@@ -227,6 +293,9 @@
                 y: initialY,
                 vy: 0,
                 onGround: true,
+                spinning: false,
+                invulnTimer: 0,
+                stumbleTimer: 0,
                 tilt: Math.atan(groundSlope(built.segments, startX)),
                 startY: initialY,
                 targetY: initialY,
@@ -245,6 +314,7 @@
             detour: null,
             score: 0,
             rings: 0,
+            goldenAura: false,
             correct: 0,
             attempts: 0,
             streak: 0,
@@ -329,9 +399,152 @@
         }
     }
 
+    function setSpinning(state, active) {
+        if (!state || !state.player) return false;
+        state.player.spinning = Boolean(active);
+        return state.player.spinning;
+    }
+
+    function emitBurst(state, payload) {
+        state.eventSeq = (state.eventSeq || 0) + 1;
+        state.burstEvents.push(Object.assign({
+            id: state.eventSeq,
+            time: state.elapsedSec
+        }, payload));
+        if (state.burstEvents.length > 64) {
+            state.burstEvents.shift();
+        }
+    }
+
+    function isSpinOrBoostAttacking(state) {
+        return (
+            !state.player.onGround ||
+            Boolean(state.player.spinning) ||
+            state.phase === 'mach_boost' ||
+            state.player.homingTimer > 0
+        );
+    }
+
+    function spawnRingScatter(state, count) {
+        for (let i = 0; i < count; i++) {
+            const spread = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
+            const angle = -Math.PI / 2 + spread * 1.15;
+            const speed = 200 + (i % 3) * 65;
+            state.ringScatter.push({
+                x: state.player.x,
+                y: state.player.y - 10,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 90,
+                age: 0,
+                life: ENGINE_CONSTANTS.ringScatterLife,
+                collectible: false
+            });
+        }
+    }
+
+    function tickRingScatter(state, dt) {
+        if (!Array.isArray(state.ringScatter) || state.ringScatter.length === 0) return;
+        for (let i = state.ringScatter.length - 1; i >= 0; i--) {
+            const r = state.ringScatter[i];
+            r.age += dt;
+            if (r.age >= r.life) {
+                state.ringScatter.splice(i, 1);
+                continue;
+            }
+            r.vy += ENGINE_CONSTANTS.ringScatterGravity * dt;
+            r.x += r.vx * dt;
+            r.y += r.vy * dt;
+            const gy = groundY(state, r.x) - 10;
+            if (r.y > gy && r.vy > 0) {
+                r.y = gy;
+                r.vy = -r.vy * 0.55;
+            }
+        }
+    }
+
+    function tickClankbots(state, dt) {
+        if (!Array.isArray(state.clankbots) || state.clankbots.length === 0) return;
+        const canCollide = state.phase === 'running' || state.phase === 'mach_boost' || state.player.homingTimer > 0;
+        const hitR = ENGINE_CONSTANTS.clankbotHitRadius;
+
+        for (let i = 0; i < state.clankbots.length; i++) {
+            const bot = state.clankbots[i];
+            if (bot.defeated) continue;
+
+            // Patrol movement
+            if (bot.vx !== 0) {
+                bot.x += bot.vx * dt;
+                if (bot.x <= bot.minX) {
+                    bot.x = bot.minX;
+                    bot.vx = Math.abs(bot.vx);
+                } else if (bot.x >= bot.maxX) {
+                    bot.x = bot.maxX;
+                    bot.vx = -Math.abs(bot.vx);
+                }
+            }
+            if (bot.type === 'roller') {
+                bot.y = groundY(state, bot.x) - 22;
+            } else {
+                bot.hoverPhase += dt * 3.2;
+                bot.y = bot.baseY + Math.sin(bot.hoverPhase) * bot.hoverAmp;
+            }
+
+            if (!canCollide) continue;
+            const dx = state.player.x - bot.x;
+            const dy = state.player.y - bot.y;
+            if (Math.abs(dx) > hitR || Math.abs(dy) > hitR) continue;
+
+            if (isSpinOrBoostAttacking(state)) {
+                bot.defeated = true;
+                state.clankbotsDefeated += 1;
+                state.score += ENGINE_CONSTANTS.clankbotScore;
+                state.player.vy = ENGINE_CONSTANTS.clankbotBounceVy;
+                state.player.onGround = false;
+                emitBurst(state, {
+                    type: 'clankbot_defeat',
+                    botType: bot.type,
+                    x: bot.x,
+                    y: bot.y,
+                    score: ENGINE_CONSTANTS.clankbotScore
+                });
+            } else if (state.player.invulnTimer <= 0) {
+                state.player.invulnTimer = ENGINE_CONSTANTS.invulnSec;
+                state.player.speed = Math.min(state.player.speed, ENGINE_CONSTANTS.hitSpeedDip);
+                if (state.rings >= 1) {
+                    const lost = Math.min(state.rings, ENGINE_CONSTANTS.maxRingScatter);
+                    state.rings -= lost;
+                    state.goldenAura = state.rings >= ENGINE_CONSTANTS.goldenAuraRings;
+                    spawnRingScatter(state, lost);
+                    emitBurst(state, {
+                        type: 'ring_scatter',
+                        botType: bot.type,
+                        x: state.player.x,
+                        y: state.player.y,
+                        count: lost
+                    });
+                } else {
+                    state.player.stumbleTimer = ENGINE_CONSTANTS.stumbleSec;
+                    emitBurst(state, {
+                        type: 'stumble',
+                        botType: bot.type,
+                        x: state.player.x,
+                        y: state.player.y
+                    });
+                }
+            }
+        }
+    }
+
     function tickFixed(state, dt) {
         if (state.phase === 'ended') return;
         state.elapsedSec += dt;
+
+        if (state.player.invulnTimer > 0) {
+            state.player.invulnTimer = Math.max(0, state.player.invulnTimer - dt);
+        }
+        if (state.player.stumbleTimer > 0) {
+            state.player.stumbleTimer = Math.max(0, state.player.stumbleTimer - dt);
+        }
 
         // Smooth vertical homing snap toward selected tier or ground (only outside active platforming)
         if (state.player.homingTimer > 0) {
@@ -486,16 +699,21 @@
             state.player.runCycle += dt * 1.5;
         }
 
-        // Collect decorative rings passed by Bolt
+        // Clankbot patrol & collision (after motion so bounce vy=-340 is preserved)
+        tickClankbots(state, dt);
+        tickRingScatter(state, dt);
+
+        // Collect decorative rings passed by Bolt (scattered rings live in ringScatter and are non-collectible)
         for (let i = 0; i < state.ringsList.length; i++) {
             const ring = state.ringsList[i];
             if (!ring.collected && Math.abs(state.player.x - ring.x) < 38 && Math.abs(state.player.y - ring.y) < 70) {
                 ring.collected = true;
                 state.rings += 1;
-                state.score += 10;
+                state.score += ENGINE_CONSTANTS.ringScore;
             }
         }
 
+        state.goldenAura = state.rings >= ENGINE_CONSTANTS.goldenAuraRings;
         state.cameraX = Math.max(0, state.loop ? state.loop.centerX - 320 : state.player.x - 240);
     }
 
@@ -535,6 +753,7 @@
             state.streak += 1;
             if (state.streak > state.maxStreak) state.maxStreak = state.streak;
             state.rings += 5;
+            state.goldenAura = state.rings >= ENGINE_CONSTANTS.goldenAuraRings;
             state.score += 150 + state.streak * 25;
             state.machBoostTimer = ENGINE_CONSTANTS.machBoostSec;
             state.phase = 'mach_boost';
@@ -593,6 +812,13 @@
             totalForks: state.prompts.length,
             score: state.score,
             rings: state.rings,
+            goldenAura: state.rings >= ENGINE_CONSTANTS.goldenAuraRings,
+            clankbotsDefeated: state.clankbotsDefeated || 0,
+            ringScatterCount: Array.isArray(state.ringScatter) ? state.ringScatter.length : 0,
+            invulnTimer: state.player.invulnTimer || 0,
+            stumbleTimer: state.player.stumbleTimer || 0,
+            spinning: Boolean(state.player.spinning),
+            burstEvents: Array.isArray(state.burstEvents) ? state.burstEvents.slice() : [],
             correct: state.correct,
             attempts: state.attempts,
             accuracy,
@@ -618,6 +844,7 @@
         createRun,
         step,
         jump,
+        setSpinning,
         commitTier,
         dismissDetour,
         getState
