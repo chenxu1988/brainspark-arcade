@@ -1287,6 +1287,160 @@ test('Wrong Boss Fork splices extra pursuit fork and recycles missed items witho
     assert.strictEqual(done.attempts, 15);
 });
 
+// --- FEN-181: Timed Dash Clock & Time's Up Defeat Tests ---
+
+test('Timed Dash is default mode with 150s countdown ticking during running, focus_cruise, and mach_boost', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 3, seed: 901, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, grade: 4 });
+    const initSnap = Engine.getState(run);
+
+    assert.strictEqual(initSnap.mode, 'timed', 'default mode must be timed');
+    assert.strictEqual(initSnap.timeRemainingSec, Engine.ENGINE_CONSTANTS.timedDashSec, 'default clock must be 150s');
+    assert.strictEqual(initSnap.timeRemainingSec, 150);
+    assert.strictEqual(initSnap.timerPaused, false);
+    assert.strictEqual(initSnap.defeat, false);
+    assert.strictEqual(initSnap.endReason, null);
+
+    // Running ticks down
+    const t0 = Engine.getState(run).timeRemainingSec;
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    const tFocusStart = Engine.getState(run).timeRemainingSec;
+    assert.ok(tFocusStart < t0, `clock must tick down during running (${tFocusStart} < ${t0})`);
+
+    // Focus Cruise ticks down
+    for (let i = 0; i < 30; i++) Engine.step(run, 1 / 60);
+    const tFocusLater = Engine.getState(run).timeRemainingSec;
+    assert.strictEqual(run.phase, 'focus_cruise');
+    assert.ok(tFocusLater < tFocusStart, `clock must tick down during focus_cruise (${tFocusLater} < ${tFocusStart})`);
+
+    // Mach-Boost ticks down
+    Engine.commitTier(run, run.activePrompt.answerIndex);
+    assert.strictEqual(run.phase, 'mach_boost');
+    const tMachStart = Engine.getState(run).timeRemainingSec;
+    for (let i = 0; i < 20; i++) Engine.step(run, 1 / 60);
+    const tMachLater = Engine.getState(run).timeRemainingSec;
+    assert.ok(tMachLater < tMachStart, `clock must tick down during mach_boost (${tMachLater} < ${tMachStart})`);
+});
+
+test('Timed Dash pauses countdown clock during Detour and auto-resumes after 4.0s', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 3, seed: 902, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'timed', grade: 4 });
+
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    const wrongIdx = (run.activePrompt.answerIndex + 1) % run.activePrompt.choices.length;
+    Engine.commitTier(run, wrongIdx);
+    assert.strictEqual(run.phase, 'detour');
+
+    const pausedTime = Engine.getState(run).timeRemainingSec;
+    assert.strictEqual(Engine.getState(run).timerPaused, true);
+
+    // Step 3.0s (180 ticks) inside Detour -> still in Detour, clock unchanged
+    for (let i = 0; i < 180; i++) Engine.step(run, 1 / 60);
+    assert.strictEqual(run.phase, 'detour', 'Detour should remain open before 4.0s');
+    assert.strictEqual(Engine.getState(run).timeRemainingSec, pausedTime, 'clock must stay paused during Detour');
+    assert.strictEqual(Engine.getState(run).timerPaused, true);
+
+    // Step remaining ~1.1s (66 ticks) -> crosses 4.0s auto-resume
+    for (let i = 0; i < 66 && run.phase === 'detour'; i++) Engine.step(run, 1 / 60);
+    assert.strictEqual(run.phase, 'running', 'Timed Dash Detour must auto-resume after 4.0s');
+    assert.strictEqual(run.currentForkIndex, 1);
+    assert.strictEqual(run.detour, null);
+    assert.strictEqual(Engine.getState(run).timerPaused, false);
+
+    // Clock resumes ticking once back in active play
+    Engine.step(run, 1 / 60);
+    assert.ok(Engine.getState(run).timeRemainingSec < pausedTime, 'clock must resume ticking after Detour');
+});
+
+test('Timed Dash supports early dismiss during Detour without losing paused time', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 3, seed: 903, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'timed', grade: 4 });
+
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    const wrongIdx = (run.activePrompt.answerIndex + 1) % run.activePrompt.choices.length;
+    Engine.commitTier(run, wrongIdx);
+    const pausedTime = Engine.getState(run).timeRemainingSec;
+
+    // Wait 1.0s inside Detour then dismiss early
+    for (let i = 0; i < 60; i++) Engine.step(run, 1 / 60);
+    assert.strictEqual(run.phase, 'detour');
+    assert.strictEqual(Engine.getState(run).timeRemainingSec, pausedTime);
+
+    const dismissed = Engine.dismissDetour(run);
+    assert.strictEqual(dismissed, true);
+    assert.strictEqual(run.phase, 'running');
+    assert.strictEqual(run.currentForkIndex, 1);
+    assert.strictEqual(Engine.getState(run).timeRemainingSec, pausedTime);
+    assert.strictEqual(Engine.getState(run).timerPaused, false);
+});
+
+test('Relaxed mode has no countdown timer and hovers indefinitely in Detour until dismissed', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 904, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    assert.strictEqual(Engine.getState(run).timeRemainingSec, null);
+    assert.strictEqual(Engine.getState(run).timerPaused, false);
+
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    const wrongIdx = (run.activePrompt.answerIndex + 1) % run.activePrompt.choices.length;
+    Engine.commitTier(run, wrongIdx);
+    assert.strictEqual(run.phase, 'detour');
+
+    // Step 10 seconds -> still in Detour in Relaxed mode
+    for (let i = 0; i < 600; i++) Engine.step(run, 1 / 60);
+    assert.strictEqual(run.phase, 'detour', 'Relaxed Detour must hover indefinitely until dismissed');
+    assert.strictEqual(Engine.getState(run).timeRemainingSec, null);
+    assert.strictEqual(Engine.dismissDetour(run), true);
+    assert.strictEqual(run.phase, 'running');
+});
+
+test('Time\'s Up defeat transitions immediately to ended with timeout metadata and preserves stats', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 10, seed: 905, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'timed', grade: 4 });
+
+    // Answer 1 fork wrong so missedItems and skillBreakdown are populated
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    const wrongIdx = (run.activePrompt.answerIndex + 1) % run.activePrompt.choices.length;
+    Engine.commitTier(run, wrongIdx);
+    Engine.dismissDetour(run);
+    assert.strictEqual(run.phase, 'running');
+
+    // Force remaining time near zero and step past 0
+    run.timeRemainingSec = 0.01;
+    Engine.step(run, 1 / 60);
+
+    const snap = Engine.getState(run);
+    assert.strictEqual(snap.phase, 'ended');
+    assert.strictEqual(snap.timeRemainingSec, 0);
+    assert.strictEqual(snap.completed, false);
+    assert.strictEqual(snap.bossDefeated, false);
+    assert.strictEqual(snap.victory, false);
+    assert.strictEqual(snap.defeat, true);
+    assert.strictEqual(snap.endReason, 'timeout');
+    assert.strictEqual(snap.missedItems.length, 1, 'timeout defeat must preserve missedItems');
+    assert.ok(Object.keys(snap.skillBreakdown).length > 0, 'timeout defeat must preserve skillBreakdown');
+    assert.ok(Object.keys(snap.standardBreakdown).length > 0, 'timeout defeat must preserve standardBreakdown');
+    assert.strictEqual(snap.scheduleUpdates.length, 1, 'timeout defeat must preserve scheduleUpdates');
+});
+
+test('Victory sets endReason victory, defeat false, completed true, and bossDefeated true', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 10, seed: 906, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'timed', grade: 4 });
+
+    for (let f = 0; f < 10; f++) {
+        while (run.phase === 'running') Engine.step(run, 1 / 60);
+        Engine.commitTier(run, run.activePrompt.answerIndex);
+        while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+    }
+
+    const snap = Engine.getState(run);
+    assert.strictEqual(snap.phase, 'ended');
+    assert.strictEqual(snap.endReason, 'victory');
+    assert.strictEqual(snap.defeat, false);
+    assert.strictEqual(snap.completed, true);
+    assert.strictEqual(snap.bossDefeated, true);
+    assert.strictEqual(snap.victory, true);
+});
+
 // --- Runner ---
 let failed = 0;
 for (const t of tests) {
