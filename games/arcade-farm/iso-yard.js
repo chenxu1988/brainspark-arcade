@@ -138,6 +138,9 @@
             return img;
         }
 
+        // Preload Plot Event sprites so badges render immediately on first spawn
+        ['icon-garden-bug.png', 'icon-wild-weed.png', 'icon-crow.png'].forEach(getSprite);
+
         function computeLayout() {
             const rect = canvas.getBoundingClientRect();
             const w = Math.max(1, rect.width);
@@ -1134,27 +1137,39 @@
                         }
 
                         if (plot.plotEvent && plot.plotEvent.type) {
-                            const evMap = CAT && CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP;
-                            const evSpec = evMap && evMap[plot.plotEvent.type];
+                            const evCfg = CAT && CAT.PLOT_EVENT_CONFIG;
+                            const evSpec = evCfg && evCfg.TYPE_MAP && evCfg.TYPE_MAP[plot.plotEvent.type];
                             const evSprite = getSprite(evSpec ? evSpec.sprite : 'icon-crow.png');
+                            const totalMs = (evCfg && evCfg.DURATION_MS) || 180000;
                             const remMs = Math.max(0, Number(plot.plotEvent.remainingMs) || 0);
+                            const frac = Math.max(0, Math.min(1, remMs / totalMs));
                             const urgent = remMs <= 30000;
                             const bob = rich ? Math.sin(now * 0.007 + idx) * 2.5 : 0;
+                            const pulse = rich ? 1 + Math.sin(now * 0.009 + idx) * 0.06 : 1;
                             const bx = pt.x + tileW * 0.24;
                             const by = pt.y - size * 0.58 + bob;
-                            const badgeR = Math.max(14, Math.min(18, tileW * 0.16));
+                            const badgeR = Math.max(14, Math.min(18, tileW * 0.16)) * pulse;
 
                             ctx.save();
                             ctx.fillStyle = urgent ? 'rgba(254, 226, 226, 0.96)' : 'rgba(254, 243, 199, 0.96)';
-                            ctx.strokeStyle = urgent ? '#dc2626' : '#d97706';
-                            ctx.lineWidth = 2.2;
+                            ctx.strokeStyle = 'rgba(120, 53, 15, 0.28)';
+                            ctx.lineWidth = 2.6;
                             ctx.beginPath();
                             ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
                             ctx.fill();
                             ctx.stroke();
 
-                            if (evSprite) {
-                                const iconSize = badgeR * 1.55;
+                            // Radial countdown ring
+                            if (frac > 0) {
+                                ctx.strokeStyle = urgent ? '#dc2626' : '#d97706';
+                                ctx.lineWidth = 3;
+                                ctx.beginPath();
+                                ctx.arc(bx, by, badgeR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+                                ctx.stroke();
+                            }
+
+                            if (evSprite && evSprite.complete && evSprite.naturalWidth > 0) {
+                                const iconSize = badgeR * 1.5;
                                 ctx.drawImage(evSprite, bx - iconSize / 2, by - iconSize / 2, iconSize, iconSize);
                             }
 

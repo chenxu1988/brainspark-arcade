@@ -1623,6 +1623,12 @@
         };
     }
 
+    function getPlotEventSpec(type, catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getPlotEventConfig(cat);
+        return (cfg.TYPE_MAP && cfg.TYPE_MAP[type]) || null;
+    }
+
     function hasScarecrowPlaced(farm) {
         const slots = farm && farm.decor && Array.isArray(farm.decor.slots) ? farm.decor.slots : [];
         return slots.includes('scarecrow');
@@ -1644,6 +1650,9 @@
         let activeCount = 0;
         const candidates = [];
         const crowBlocked = hasScarecrowPlaced(farm);
+        const allTypes = (cat.PLOT_EVENT_CONFIG && Array.isArray(cat.PLOT_EVENT_CONFIG.TYPES))
+            ? cat.PLOT_EVENT_CONFIG.TYPES
+            : Object.values(cfg.TYPE_MAP);
         for (let i = 0; i < farm.plots.length; i++) {
             const p = farm.plots[i];
             if (!p || !p.unlocked || !p.cropId) continue;
@@ -1652,9 +1661,9 @@
                 continue;
             }
             const isReady = p.readyAt > 0 && nowMs >= p.readyAt;
-            const allowedTypes = isReady
-                ? (crowBlocked ? [] : ['crow'])
-                : (crowBlocked ? ['bugs', 'weeds'] : ['bugs', 'weeds', 'crow']);
+            const allowedTypes = allTypes
+                .filter((t) => (!isReady || t.targetsReady) && !(crowBlocked && t.id === 'crow'))
+                .map((t) => t.id);
             if (allowedTypes.length > 0) {
                 candidates.push({ index: i, allowedTypes });
             }
@@ -1938,6 +1947,7 @@
         harvestAllPlots,
         collectExteriorReady,
         hasScarecrowPlaced,
+        getPlotEventSpec,
         rollPlotEvents,
         clearPlotEvent,
         tickActivePlotEvents,

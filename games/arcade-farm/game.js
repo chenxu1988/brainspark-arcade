@@ -664,8 +664,7 @@
 
         // Direct 1-tap Plot Event clear (works with any Hand Tool or Inspect mode)
         if (plot.plotEvent && plot.plotEvent.type) {
-            const evMap = CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP;
-            const evSpec = evMap && evMap[plot.plotEvent.type];
+            const evSpec = LOGIC.getPlotEventSpec(plot.plotEvent.type, CAT);
             const res = LOGIC.clearPlotEvent(farm, plotIdx, nowMs, CAT);
             if (res.ok) {
                 commitFarm();
@@ -1683,7 +1682,7 @@
     let lastActiveEventTickMs = Date.now();
 
     function runActivePlotEventStep() {
-        if (ui.isPaused || ui.activeNeighbor || document.visibilityState !== 'visible') {
+        if (ui.isPaused || ui.visitingNeighborId || document.visibilityState !== 'visible') {
             lastActiveEventTickMs = Date.now();
             return;
         }
@@ -1691,13 +1690,13 @@
         const deltaMs = Math.max(0, nowMs - lastActiveEventTickMs);
         lastActiveEventTickMs = nowMs;
 
+        const clearXp = (CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.CLEAR_XP) || 5;
         const rollRes = LOGIC.rollPlotEvents(farm, nowMs, Math.random, CAT);
         if (rollRes && rollRes.spawned && rollRes.spawned.length > 0) {
             commitFarm();
             const first = rollRes.spawned[0];
-            const evMap = CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP;
-            const evSpec = evMap && evMap[first.type];
-            showToast(`${evSpec ? evSpec.name : 'Plot Event'} spotted on Plot #${first.plotIndex + 1}! Tap to clear (+5 XP).`);
+            const evSpec = LOGIC.getPlotEventSpec(first.type, CAT);
+            showToast(`${evSpec ? evSpec.name : 'Plot Event'} spotted on Plot #${first.plotIndex + 1}! Tap to clear (+${clearXp} XP).`);
         }
 
         const tickRes = LOGIC.tickActivePlotEvents(farm, deltaMs, nowMs, CAT);
@@ -1707,7 +1706,9 @@
             if (tickRes.withered.length > 0) {
                 showToast('Oh no! A neglected crop withered into stubble. Use the Hoe to clear and replant!');
             } else {
-                showToast('A field pest nibbled 1 harvest off your regrowing crop!');
+                const deg = tickRes.degraded[0];
+                const evSpec = deg ? LOGIC.getPlotEventSpec(deg.type, CAT) : null;
+                showToast(`${evSpec ? evSpec.name : 'A Plot Event'} nibbled 1 harvest off your regrowing crop!`);
             }
         }
     }
@@ -1764,8 +1765,14 @@
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
             commitFarm();
+            if (ui.tickerId !== null) {
+                shell.clearTimer(ui.tickerId);
+                ui.tickerId = null;
+            }
+            sound.stopSpeech();
         } else {
             lastActiveEventTickMs = Date.now();
+            if (!ui.isPaused) startTicker();
         }
     });
 
@@ -1849,10 +1856,11 @@
                         els.yardStatus.textContent = `Tilled ${tier.name} — use Seeds (2) to plant ${seed.name}`;
                     }
                 } else if (p.plotEvent && p.plotEvent.type) {
-                    const evMap = CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.TYPE_MAP;
-                    const evSpec = evMap && evMap[p.plotEvent.type];
+                    const evSpec = LOGIC.getPlotEventSpec(p.plotEvent.type, CAT);
                     const evRem = Math.max(0, Number(p.plotEvent.remainingMs) || 0);
-                    els.yardStatus.textContent = `${evSpec ? evSpec.name : 'Plot Event'} (${VIEWS.formatDuration(evRem)} left) — click to clear (1 Energy -> +5 XP)!`;
+                    const evCost = (CAT.ENERGY_CONFIG && CAT.ENERGY_CONFIG.COSTS && CAT.ENERGY_CONFIG.COSTS.clearEvent) || 1;
+                    const evXp = (CAT.PLOT_EVENT_CONFIG && CAT.PLOT_EVENT_CONFIG.CLEAR_XP) || 5;
+                    els.yardStatus.textContent = `${evSpec ? evSpec.name : 'Plot Event'} (${VIEWS.formatDuration(evRem)} left) — click to clear (${evCost} Energy -> +${evXp} XP)!`;
                 } else {
                     const crop = CAT.CROP_MAP[p.cropId];
                     const rem = Math.max(0, p.readyAt - Date.now());
@@ -1864,6 +1872,7 @@
         });
     }
     loadState();
+    runActivePlotEventStep();
     sound.syncAudioButtons();
     sound.armAutoStart(() => !ui.isPaused);
     renderAll();
