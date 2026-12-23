@@ -3,6 +3,7 @@
 
     const GAME_ID = 'spark_dash';
     const FORKS_PER_RUN = 10;
+    const ASSET_BASE = '../../assets/spark-dash/';
 
     const Engine = window.SparkDashEngine;
     const Curriculum = window.SparkDashCurriculum;
@@ -19,6 +20,7 @@
     const elModeSelect = document.getElementById('mode-select');
     const elBestBanner = document.getElementById('best-banner');
     const elSpeakBtn = document.getElementById('speak-btn');
+    const elGfxToggle = document.getElementById('gfx-toggle');
 
     const elDetourBanner = document.getElementById('detour-banner');
     const elDetourAnswer = document.getElementById('detour-answer');
@@ -38,12 +40,233 @@
         ? new window.ArcadeAudio.BaseSoundManager({}, null)
         : null;
 
+    // Zone visual themes: sky gradient for Performance mode / fallback, midground silhouettes, foreground track
+    const ZONE_THEMES = Object.freeze({
+        emerald_circuit: {
+            backdrop: 'zone-emerald-circuit.jpg',
+            skyTop: '#072227',
+            skyMid: '#0b3b49',
+            skyBot: '#064e3b',
+            midColor: '#0c4a55',
+            midAccent: '#14b8a6',
+            groundTop: '#10b981',
+            groundDark: '#065f46',
+            groundAlt: '#047857'
+        },
+        cloudspire_library: {
+            backdrop: 'zone-cloudspire-library.jpg',
+            skyTop: '#0c4a6e',
+            skyMid: '#0284c7',
+            skyBot: '#92400e',
+            midColor: '#1e3a5f',
+            midAccent: '#fbbf24',
+            groundTop: '#f59e0b',
+            groundDark: '#78350f',
+            groundAlt: '#92400e'
+        },
+        volt_canyon: {
+            backdrop: 'zone-volt-canyon.jpg',
+            skyTop: '#1e3a8a',
+            skyMid: '#7c2d12',
+            skyBot: '#431407',
+            midColor: '#5c1f0e',
+            midAccent: '#22d3ee',
+            groundTop: '#f97316',
+            groundDark: '#7c2d12',
+            groundAlt: '#9a3412'
+        },
+        sunstone_ruins: {
+            backdrop: 'zone-sunstone-ruins.jpg',
+            skyTop: '#312e81',
+            skyMid: '#78350f',
+            skyBot: '#451a03',
+            midColor: '#581c0c',
+            midAccent: '#fde047',
+            groundTop: '#eab308',
+            groundDark: '#713f12',
+            groundAlt: '#854d0e'
+        },
+        starlight_speedway: {
+            backdrop: 'zone-starlight-speedway.jpg',
+            skyTop: '#020617',
+            skyMid: '#1e1b4b',
+            skyBot: '#312e81',
+            midColor: '#17153b',
+            midAccent: '#e879f9',
+            groundTop: '#38bdf8',
+            groundDark: '#0f172a',
+            groundAlt: '#1e293b'
+        }
+    });
+
+    // PLAT-9 sprite & backdrop manifest
+    const SPRITE_FILES = Object.freeze({
+        boltHero: 'bolt-hero.png',
+        boltRun1: 'bolt-run-1.png',
+        boltRun2: 'bolt-run-2.png',
+        boltRun3: 'bolt-run-3.png',
+        boltSpinOrb: 'bolt-spin-orb.png',
+        boltMachBoost: 'bolt-mach-boost.png',
+        boltHurt: 'bolt-hurt.png',
+        boltVictory: 'bolt-victory.png',
+        clankbotRoller: 'clankbot-roller.png',
+        clankbotBuzz: 'clankbot-buzz.png',
+        drStaticPod: 'dr-static-pod.png'
+    });
+
+    const assets = {
+        sprites: {},
+        backdrops: {}
+    };
+
+    function preloadImage(fileName, targetMap, key) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = ASSET_BASE + fileName;
+        targetMap[key] = img;
+    }
+
+    Object.keys(SPRITE_FILES).forEach((key) => {
+        preloadImage(SPRITE_FILES[key], assets.sprites, key);
+    });
+    Object.keys(ZONE_THEMES).forEach((zoneKey) => {
+        preloadImage(ZONE_THEMES[zoneKey].backdrop, assets.backdrops, zoneKey);
+    });
+
+    function isImgReady(img) {
+        return Boolean(img && img.complete && img.naturalWidth > 0);
+    }
+
+    // Graphics Mode & particle / afterimage budgets (PLAT-10)
+    const PARTICLE_CAP_RICH = 48;
+    const PARTICLE_CAP_PERF = 12;
+    const MAX_GHOSTS = 4;
+
+    function detectInitialMode() {
+        if (window.ArcadeFX && typeof window.ArcadeFX.getMode === 'function') {
+            return window.ArcadeFX.getMode();
+        }
+        try {
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                return 'performance';
+            }
+        } catch (_err) {}
+        return 'rich';
+    }
+
+    let graphicsMode = detectInitialMode();
+    let currentDpr = 1;
+    let particles = [];
+    let afterimages = [];
+    let lastRingCount = 0;
+
     let run = null;
     let rafId = null;
     let lastFrameTime = null;
     let hoveredTier = -1;
     let lastSpokenKey = null;
     let sessionRecorded = false;
+    let unsubscribeMode = null;
+
+    function applyCanvasResolution(mode) {
+        const isRich = mode === 'rich';
+        const deviceDpr = window.devicePixelRatio || 1;
+        currentDpr = isRich ? Math.min(deviceDpr, 1.5) : 1.0;
+        const targetW = Math.round(C.canvasWidth * currentDpr);
+        const targetH = Math.round(C.canvasHeight * currentDpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+        }
+        ctx.setTransform(currentDpr, 0, 0, currentDpr, 0, 0);
+    }
+
+    function applyGraphicsMode(mode) {
+        graphicsMode = (mode === 'performance') ? 'performance' : 'rich';
+        applyCanvasResolution(graphicsMode);
+        if (graphicsMode === 'performance') {
+            afterimages.length = 0;
+            if (particles.length > PARTICLE_CAP_PERF) {
+                particles.length = PARTICLE_CAP_PERF;
+            }
+        }
+        // Immediate live redraw without restarting run or losing state
+        render();
+    }
+
+    if (window.ArcadeFX) {
+        if (elGfxToggle && typeof window.ArcadeFX.bindToggle === 'function') {
+            window.ArcadeFX.bindToggle(elGfxToggle);
+        }
+        if (typeof window.ArcadeFX.onModeChange === 'function') {
+            unsubscribeMode = window.ArcadeFX.onModeChange(applyGraphicsMode);
+        }
+    }
+    applyCanvasResolution(graphicsMode);
+
+    function getActiveZoneTheme() {
+        const key = (run && run.zone && ZONE_THEMES[run.zone]) ? run.zone : 'emerald_circuit';
+        return { key, theme: ZONE_THEMES[key] };
+    }
+
+    function getEquippedTrailId() {
+        if (!window.ArcadeProfile || typeof window.ArcadeProfile.getProfile !== 'function') {
+            return null;
+        }
+        const profile = window.ArcadeProfile.getProfile();
+        return (profile && profile.equipped && profile.equipped[GAME_ID]) || null;
+    }
+
+    function spawnParticles(x, y, count, colors, opts) {
+        const cap = graphicsMode === 'rich' ? PARTICLE_CAP_RICH : PARTICLE_CAP_PERF;
+        const essential = Boolean(opts && opts.essential);
+        if (graphicsMode === 'performance' && !essential) return;
+        const toSpawn = Math.min(count, cap);
+        for (let i = 0; i < toSpawn; i++) {
+            if (particles.length >= cap) particles.shift();
+            const ang = (Math.PI * 2 * i) / Math.max(1, toSpawn) + (Math.random() - 0.5) * 0.5;
+            const spd = 70 + Math.random() * 140;
+            particles.push({
+                x,
+                y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd - 60,
+                life: 0,
+                maxLife: 0.35 + Math.random() * 0.3,
+                size: 3 + Math.random() * 3.5,
+                color: colors[i % colors.length]
+            });
+        }
+    }
+
+    function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life += dt;
+            if (p.life >= p.maxLife) {
+                particles.splice(i, 1);
+                continue;
+            }
+            p.vy += 320 * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+        }
+    }
+
+    function drawParticles() {
+        if (particles.length === 0) return;
+        ctx.save();
+        for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            const alpha = Math.max(0, 1 - p.life / p.maxLife);
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
 
     function getActiveGrade() {
         const val = elGradeSelect ? Number(elGradeSelect.value) : 4;
@@ -98,43 +321,109 @@
         lastFrameTime = null;
     }
 
-    function drawBackground(camX) {
-        const sky = ctx.createLinearGradient(0, 0, 0, C.canvasHeight);
-        sky.addColorStop(0, '#072227');
-        sky.addColorStop(0.55, '#0b3b49');
-        sky.addColorStop(1, '#064e3b');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, C.canvasWidth, C.canvasHeight);
+    function drawMirroredBackdrop(img, camX) {
+        const tileW = C.canvasWidth;
+        const scroll = ((camX * 0.15) % (tileW * 2) + tileW * 2) % (tileW * 2);
+        const startX = -scroll;
+        for (let i = 0; i < 3; i++) {
+            const x = startX + i * tileW;
+            if (x > C.canvasWidth || x + tileW < 0) continue;
+            const flipped = (i % 2) === 1;
+            ctx.save();
+            if (flipped) {
+                ctx.translate(x + tileW, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(img, 0, 0, tileW, C.canvasHeight);
+            } else {
+                ctx.drawImage(img, x, 0, tileW, C.canvasHeight);
+            }
+            ctx.restore();
+        }
+    }
 
-        // Distant speed hills (parallax 0.2x)
-        ctx.fillStyle = '#0c4a55';
-        const hillSpacing = 320;
-        const offset = -(camX * 0.2) % hillSpacing;
-        for (let x = offset - hillSpacing; x < C.canvasWidth + hillSpacing; x += hillSpacing) {
+    function drawMidgroundSilhouettes(theme, camX) {
+        const spacing = 320;
+        const offset = -(camX * 0.45) % spacing;
+        ctx.save();
+        ctx.fillStyle = theme.midColor;
+        ctx.globalAlpha = 0.72;
+        for (let x = offset - spacing; x < C.canvasWidth + spacing; x += spacing) {
             ctx.beginPath();
             ctx.moveTo(x, C.groundY);
-            ctx.quadraticCurveTo(x + hillSpacing * 0.5, 290, x + hillSpacing, C.groundY);
+            ctx.quadraticCurveTo(x + spacing * 0.5, 315, x + spacing, C.groundY);
             ctx.closePath();
             ctx.fill();
-        }
 
-        // Checkered emerald track ground
-        ctx.fillStyle = '#10b981';
+            // Subtle Zone accent pillar/arch
+            ctx.strokeStyle = theme.midAccent;
+            ctx.globalAlpha = 0.25;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(x + spacing * 0.5, C.groundY - 40, 62, Math.PI, 0);
+            ctx.stroke();
+            ctx.globalAlpha = 0.72;
+        }
+        ctx.restore();
+    }
+
+    function drawForegroundTrack(theme, camX) {
+        // Layer 2 (1.0x): foreground ground track
+        ctx.fillStyle = theme.groundTop;
         ctx.fillRect(0, C.groundY, C.canvasWidth, 14);
-        ctx.fillStyle = '#065f46';
+        ctx.fillStyle = theme.groundDark;
         ctx.fillRect(0, C.groundY + 14, C.canvasWidth, C.canvasHeight - C.groundY - 14);
 
         const tileW = 48;
         const gOff = -(camX % (tileW * 2));
-        ctx.fillStyle = '#047857';
+        ctx.fillStyle = theme.groundAlt;
         for (let x = gOff - tileW * 2; x < C.canvasWidth + tileW * 2; x += tileW * 2) {
             ctx.fillRect(x, C.groundY + 14, tileW, C.canvasHeight - C.groundY - 14);
         }
     }
 
+    function drawBackground(camX) {
+        const { key, theme } = getActiveZoneTheme();
+        const isRich = graphicsMode === 'rich';
+
+        if (!isRich) {
+            // Performance mode: skip .jpg backdrop draw, flat Zone sky gradient + 1 foreground ground layer
+            const sky = ctx.createLinearGradient(0, 0, 0, C.canvasHeight);
+            sky.addColorStop(0, theme.skyTop);
+            sky.addColorStop(0.55, theme.skyMid);
+            sky.addColorStop(1, theme.skyBot);
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, C.canvasWidth, C.canvasHeight);
+            drawForegroundTrack(theme, camX);
+            return;
+        }
+
+        // Rich mode: 3-layer parallax
+        const bgImg = assets.backdrops[key];
+        if (isImgReady(bgImg)) {
+            drawMirroredBackdrop(bgImg, camX);
+            // Soft top vignette so HUD/prompt band stay ultra-readable
+            const tint = ctx.createLinearGradient(0, 0, 0, C.canvasHeight);
+            tint.addColorStop(0, 'rgba(6, 20, 34, 0.35)');
+            tint.addColorStop(0.65, 'rgba(6, 20, 34, 0.08)');
+            tint.addColorStop(1, 'rgba(6, 20, 34, 0.32)');
+            ctx.fillStyle = tint;
+            ctx.fillRect(0, 0, C.canvasWidth, C.canvasHeight);
+        } else {
+            const sky = ctx.createLinearGradient(0, 0, 0, C.canvasHeight);
+            sky.addColorStop(0, theme.skyTop);
+            sky.addColorStop(0.55, theme.skyMid);
+            sky.addColorStop(1, theme.skyBot);
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, C.canvasWidth, C.canvasHeight);
+        }
+
+        drawMidgroundSilhouettes(theme, camX);
+        drawForegroundTrack(theme, camX);
+    }
+
     function drawRings(camX, elapsed) {
         if (!run) return;
-        const pulse = 0.8 + 0.2 * Math.sin(elapsed * 8);
+        const pulse = graphicsMode === 'rich' ? (0.8 + 0.2 * Math.sin(elapsed * 8)) : 1;
         for (let i = 0; i < run.ringsList.length; i++) {
             const ring = run.ringsList[i];
             if (ring.collected) continue;
@@ -162,6 +451,8 @@
         ctx.stroke();
 
         // Compact subject pill
+        const subj = (prompt.subject || 'math').toUpperCase();
+        const subjLabel = subj === 'SCIENCE' ? 'SCI' : subj === 'HISTORY' ? 'HIST' : subj;
         ctx.fillStyle = '#047857';
         ctx.beginPath();
         ctx.roundRect(22, 16, 86, 26, 13);
@@ -170,7 +461,7 @@
         ctx.font = '800 12px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('MATH', 65, 29);
+        ctx.fillText(subjLabel, 65, 29);
 
         // Prompt status
         const statusText = run.phase === 'focus_cruise'
@@ -266,64 +557,174 @@
         }
     }
 
+    function selectBoltSprite() {
+        if (!run) return assets.sprites.boltHero;
+        if (run.phase === 'ended' && run.completed) return assets.sprites.boltVictory;
+        if (run.phase === 'mach_boost') return assets.sprites.boltMachBoost;
+        if (run.phase === 'detour' || (run.player && run.player.hurtTimer > 0)) return assets.sprites.boltHurt;
+        if (run.player && (run.player.homingTimer > 0 || run.player.spinning)) return assets.sprites.boltSpinOrb;
+        const frame = Math.floor(run.player.runCycle * 1.4) % 3;
+        if (frame === 0) return assets.sprites.boltRun1;
+        if (frame === 1) return assets.sprites.boltRun2;
+        return assets.sprites.boltRun3;
+    }
+
+    function drawStarShopTrail(px, py) {
+        if (graphicsMode !== 'rich' || !run) return;
+        const trailId = getEquippedTrailId();
+        if (!trailId) return;
+        const color = trailId.indexOf('starlight') >= 0 ? '#e879f9' : '#38bdf8';
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(px - 20, py + 4);
+        ctx.lineTo(px - 84, py + 8);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function drawGoldenAura(px, py, elapsed) {
+        if (graphicsMode !== 'rich' || !run || run.rings < C.goldenAuraRings) return;
+        const pulse = 1 + 0.08 * Math.sin(elapsed * 10);
+        ctx.save();
+        const grad = ctx.createRadialGradient(px, py, 14, px, py, 56 * pulse);
+        grad.addColorStop(0, 'rgba(253, 224, 71, 0.35)');
+        grad.addColorStop(0.6, 'rgba(250, 204, 21, 0.18)');
+        grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, 56 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
     function drawBolt(camX) {
         if (!run) return;
         const px = Math.max(90, Math.min(300, run.player.x - camX));
         const py = run.player.y;
         const boost = run.phase === 'mach_boost';
         const bounce = Math.abs(Math.sin(run.player.runCycle)) * (boost ? 6 : 4);
+        const sprite = selectBoltSprite();
 
-        ctx.save();
-        ctx.translate(px, py - bounce);
-
-        // Speed lines during Mach-Boost
-        if (boost) {
-            ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
-            ctx.lineWidth = 4;
-            for (let i = -2; i <= 2; i++) {
-                ctx.beginPath();
-                ctx.moveTo(-36 - Math.abs(i) * 14, i * 11);
-                ctx.lineTo(-96 - Math.abs(i) * 20, i * 11);
-                ctx.stroke();
+        // Rich mode: 4-ghost afterimage trail during Mach-Boost
+        if (graphicsMode === 'rich' && boost && afterimages.length > 0) {
+            for (let i = 0; i < afterimages.length; i++) {
+                const g = afterimages[i];
+                const alpha = 0.14 + (i / MAX_GHOSTS) * 0.22;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                const gx = Math.max(20, px - (MAX_GHOSTS - i) * 26);
+                if (isImgReady(g.sprite)) {
+                    ctx.drawImage(g.sprite, gx - 42, g.y - 46, 84, 84);
+                } else {
+                    ctx.fillStyle = '#fde047';
+                    ctx.beginPath();
+                    ctx.ellipse(gx, g.y, 26, 18, -0.08, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
             }
         }
 
-        // Bolt cyber-cheetah placeholder silhouette
-        ctx.fillStyle = boost ? '#fde047' : '#22d3ee';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 28, 20, -0.08, 0, Math.PI * 2);
-        ctx.fill();
+        // Rich mode: Star Shop trail + 25-ring Golden Aura hooks
+        drawStarShopTrail(px, py - bounce);
+        drawGoldenAura(px, py - bounce, run.elapsedSec);
 
-        // Tail streak
-        ctx.strokeStyle = boost ? '#facc15' : '#34d399';
-        ctx.lineWidth = 7;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-22, 2);
-        ctx.lineTo(-46, -6);
-        ctx.stroke();
+        // Rich mode: Mach-Boost speed lines
+        if (graphicsMode === 'rich' && boost) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
+            ctx.lineWidth = 4;
+            for (let i = -2; i <= 2; i++) {
+                ctx.beginPath();
+                ctx.moveTo(px - 36 - Math.abs(i) * 14, py - bounce + i * 11);
+                ctx.lineTo(px - 108 - Math.abs(i) * 22, py - bounce + i * 11);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
 
-        // Visor
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath();
-        ctx.roundRect(6, -12, 18, 10, 4);
-        ctx.fill();
-
-        ctx.fillStyle = '#ecfeff';
-        ctx.font = '900 11px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('BOLT', 0, -28);
+        ctx.save();
+        ctx.translate(px, py - bounce);
+        if (isImgReady(sprite)) {
+            const drawSize = boost ? 96 : 88;
+            ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2 - 4, drawSize, drawSize);
+        } else {
+            // Graceful procedural fallback
+            ctx.fillStyle = boost ? '#fde047' : '#22d3ee';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 28, 20, -0.08, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = boost ? '#facc15' : '#34d399';
+            ctx.lineWidth = 7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-22, 2);
+            ctx.lineTo(-46, -6);
+            ctx.stroke();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(6, -12, 18, 10, 4);
+            ctx.fill();
+        }
         ctx.restore();
+    }
+
+    function drawEntities(camX) {
+        if (!run) return;
+        // Optional Clankbot sprite rendering hook (populated by platforming engine ticket)
+        if (Array.isArray(run.clankbots)) {
+            for (let i = 0; i < run.clankbots.length; i++) {
+                const bot = run.clankbots[i];
+                if (bot.defeated) continue;
+                const sx = bot.x - camX;
+                if (sx < -80 || sx > C.canvasWidth + 80) continue;
+                const img = bot.kind === 'buzz' ? assets.sprites.clankbotBuzz : assets.sprites.clankbotRoller;
+                ctx.save();
+                if (isImgReady(img)) {
+                    ctx.drawImage(img, sx - 32, bot.y - 32, 64, 64);
+                } else {
+                    ctx.fillStyle = bot.kind === 'buzz' ? '#a855f7' : '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(sx, bot.y, 20, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+        // Optional Dr. Static hover-pod hook (populated by Act 3 boss chase ticket)
+        if (run.boss && run.boss.active) {
+            const bx = run.boss.x !== undefined ? run.boss.x - camX : C.canvasWidth - 140;
+            const by = run.boss.y !== undefined ? run.boss.y : 250;
+            const pod = assets.sprites.drStaticPod;
+            ctx.save();
+            if (isImgReady(pod)) {
+                ctx.drawImage(pod, bx - 68, by - 68, 136, 136);
+            } else {
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.ellipse(bx, by, 44, 24, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
     }
 
     function render() {
         ctx.clearRect(0, 0, C.canvasWidth, C.canvasHeight);
         if (!run) {
             drawBackground(0);
+            if (isImgReady(assets.sprites.boltHero)) {
+                ctx.drawImage(assets.sprites.boltHero, 150, C.groundY - 128, 132, 132);
+            }
             return;
         }
         drawBackground(run.cameraX);
         drawRings(run.cameraX, run.elapsedSec);
+        drawEntities(run.cameraX);
         if (run.activePrompt) {
             drawPromptBand(run.activePrompt);
             if (run.phase === 'focus_cruise' || run.phase === 'detour') {
@@ -331,6 +732,7 @@
             }
         }
         drawBolt(run.cameraX);
+        drawParticles();
     }
 
     function handleCommit(tierIdx) {
@@ -338,10 +740,13 @@
         stopSpeechSafe();
         const committed = Engine.commitTier(run, tierIdx);
         if (!committed) return;
-        if (run.phase === 'mach_boost' && sound) {
-            sound.playSuccess();
-        } else if (run.phase === 'detour' && sound) {
-            sound.playError();
+        const px = Math.max(90, Math.min(300, run.player.x - run.cameraX));
+        if (run.phase === 'mach_boost') {
+            if (sound) sound.playSuccess();
+            spawnParticles(px, run.player.y, 18, ['#fde047', '#38f0e8', '#34d399']);
+        } else if (run.phase === 'detour') {
+            if (sound) sound.playError();
+            spawnParticles(px, run.player.y, 8, ['#f87171', '#fca5a5'], { essential: true });
         }
         updateHud();
     }
@@ -417,6 +822,20 @@
 
         const prevPhase = run.phase;
         Engine.step(run, dt);
+        updateParticles(dt);
+
+        if (run.rings > lastRingCount) {
+            const px = Math.max(90, Math.min(300, run.player.x - run.cameraX));
+            spawnParticles(px + 12, run.player.y - 6, 6, ['#fde047', '#fef08a']);
+            lastRingCount = run.rings;
+        }
+
+        if (graphicsMode === 'rich' && run.phase === 'mach_boost') {
+            afterimages.push({ y: run.player.y, sprite: selectBoltSprite() });
+            if (afterimages.length > MAX_GHOSTS) afterimages.shift();
+        } else if (afterimages.length > 0) {
+            afterimages.length = 0;
+        }
 
         if (run.phase !== prevPhase) {
             updateHud();
@@ -441,6 +860,9 @@
         sessionRecorded = false;
         lastSpokenKey = null;
         hoveredTier = -1;
+        particles = [];
+        afterimages = [];
+        lastRingCount = 0;
 
         const grade = getActiveGrade();
         const mode = elModeSelect ? elModeSelect.value : 'relaxed';
@@ -456,6 +878,7 @@
             zone: 'emerald_circuit'
         });
 
+        applyCanvasResolution(graphicsMode);
         updateHud();
         render();
         rafId = window.requestAnimationFrame(loop);
@@ -554,6 +977,8 @@
             cancelLoop();
             stopSpeechSafe();
             run = null;
+            particles = [];
+            afterimages = [];
             elDetourBanner.classList.add('hidden');
             refreshBestBanner();
             render();
@@ -570,6 +995,10 @@
                 handleDismissDetour();
             }
         }
+    });
+
+    window.addEventListener('beforeunload', () => {
+        if (typeof unsubscribeMode === 'function') unsubscribeMode();
     });
 
     refreshBestBanner();
