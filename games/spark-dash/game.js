@@ -56,9 +56,10 @@
     const elEndScreen = document.getElementById('end-screen');
     const elFarmRewardBar = document.getElementById('farm-reward-bar');
 
-    // Acts 1-2 use upbeat ChiptuneSequencer loop; Act 3 Boss Chase switches to bgm-boss.mp3.
+    // Acts 1-2 use bgm-spark-dash.mp3 with upbeat ChiptuneSequencer fallback; Act 3 Boss Chase switches to bgm-boss.mp3.
     const BGM_TRACKS = {
         zone: {
+            src: '../../assets/audio/bgm-spark-dash.mp3',
             volume: 0.28,
             bpm: 152,
             drums: true,
