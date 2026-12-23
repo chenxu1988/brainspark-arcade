@@ -1114,6 +1114,179 @@ test('Relaxed mode hovers before Decision Gate instead of auto-committing', () =
     assert.strictEqual(run.attempts, 0);
 });
 
+// --- FEN-180: 3-Act Sprint, Dr. Static Boss Chase & Victory Tests ---
+
+test('3-Act Sprint sets Act 1/2/3 fork counts (3/4/3) and cruise multipliers (1.0/1.15/1.30)', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 10, seed: 801, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+
+    const seenActs = [];
+    const seenMultipliers = [];
+    const cruiseSpeeds = [];
+
+    for (let f = 0; f < 10; f++) {
+        while (run.phase === 'running') Engine.step(run, 1 / 60);
+        const snap = Engine.getState(run);
+        assert.strictEqual(run.phase, 'focus_cruise');
+        seenActs.push(snap.act);
+        seenMultipliers.push(snap.actCruiseMultiplier);
+        cruiseSpeeds.push(run.player.speed);
+
+        if (f < 7) {
+            assert.strictEqual(snap.bossActive, false, `boss must not be active on fork ${f}`);
+        } else {
+            assert.strictEqual(snap.bossActive, true, `boss must be active on Act 3 fork ${f}`);
+            assert.strictEqual(snap.bossMaxHp, 3);
+        }
+
+        // Answer correctly to advance to next fork
+        Engine.commitTier(run, run.activePrompt.answerIndex);
+        while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+    }
+
+    assert.deepStrictEqual(seenActs, [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]);
+    assert.deepStrictEqual(seenMultipliers, [1.0, 1.0, 1.0, 1.15, 1.15, 1.15, 1.15, 1.30, 1.30, 1.30]);
+    for (let f = 0; f < cruiseSpeeds.length; f++) {
+        assert.strictEqual(
+            cruiseSpeeds[f],
+            Engine.ENGINE_CONSTANTS.focusCruiseSpeed,
+            `Focus Cruise speed must remain constant across all 3 Acts (fork ${f})`
+        );
+    }
+
+    const endSnap = Engine.getState(run);
+    assert.strictEqual(endSnap.completed, true);
+    assert.strictEqual(endSnap.bossDefeated, true);
+    assert.strictEqual(endSnap.victory, true);
+    assert.strictEqual(endSnap.bossHp, 0);
+    assert.strictEqual(endSnap.bossActive, false);
+});
+
+test('Act 2 and Act 3 cruise speeds scale by actCruiseMultiplier while Focus Cruise stays constant', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 10, seed: 802, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+
+    const speedsByAct = { 1: 0, 2: 0, 3: 0 };
+    const focusByAct = { 1: 0, 2: 0, 3: 0 };
+
+    for (let f = 0; f < 10; f++) {
+        // Sample running speed on flat ground / after fork launch (clear slopes/loops)
+        const snapRun = Engine.getState(run);
+        if (f === 0 || f === 3 || f === 7) {
+            speedsByAct[snapRun.act] = run.player.speed;
+        }
+        while (run.phase === 'running') Engine.step(run, 1 / 60);
+        const snapFocus = Engine.getState(run);
+        focusByAct[snapFocus.act] = run.player.speed;
+        Engine.commitTier(run, run.activePrompt.answerIndex);
+        while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+    }
+
+    const base = Engine.ENGINE_CONSTANTS.baseSpeed;
+    assert.strictEqual(speedsByAct[1], base * 1.0);
+    assert.strictEqual(speedsByAct[2], base * 1.15);
+    assert.strictEqual(speedsByAct[3], base * 1.30);
+
+    assert.strictEqual(focusByAct[1], Engine.ENGINE_CONSTANTS.focusCruiseSpeed);
+    assert.strictEqual(focusByAct[2], Engine.ENGINE_CONSTANTS.focusCruiseSpeed);
+    assert.strictEqual(focusByAct[3], Engine.ENGINE_CONSTANTS.focusCruiseSpeed);
+});
+
+test('3-hit Dr. Static defeat decrements bossHp, triggers hit flash timer, and sets Victory', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 5, count: 10, seed: 803, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 5 });
+
+    // Clear Acts 1 & 2 (7 forks)
+    for (let f = 0; f < 7; f++) {
+        while (run.phase === 'running') Engine.step(run, 1 / 60);
+        Engine.commitTier(run, run.activePrompt.answerIndex);
+        while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+    }
+
+    // Verify entering Act 3 spawns boss-dropped Clankbots
+    const act3Bots = run.clankbots.filter((b) => b.droppedByBoss);
+    assert.ok(act3Bots.length > 0, 'Act 3 must spawn Dr. Static dropped Clankbots');
+
+    // Hit 1, Hit 2, Hit 3
+    for (let hit = 1; hit <= 3; hit++) {
+        while (run.phase === 'running') Engine.step(run, 1 / 60);
+        const pre = Engine.getState(run);
+        assert.strictEqual(pre.act, 3);
+        assert.strictEqual(pre.bossActive, true);
+        assert.strictEqual(pre.bossHp, 4 - hit);
+
+        Engine.commitTier(run, run.activePrompt.answerIndex);
+        const during = Engine.getState(run);
+        assert.strictEqual(during.bossHp, 3 - hit);
+        assert.ok(during.bossHitFlashTimer > 0, `hit ${hit}: bossHitFlashTimer must trigger`);
+        assert.ok(
+            during.burstEvents.some((e) => e.type === 'boss_hit'),
+            `hit ${hit}: expected boss_hit burst event`
+        );
+
+        while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+    }
+
+    const finalState = Engine.getState(run);
+    assert.strictEqual(finalState.phase, 'ended');
+    assert.strictEqual(finalState.bossHp, 0);
+    assert.strictEqual(finalState.bossActive, false);
+    assert.strictEqual(finalState.bossDefeated, true);
+    assert.strictEqual(finalState.victory, true);
+    assert.strictEqual(finalState.completed, true);
+    assert.ok(finalState.burstEvents.some((e) => e.type === 'boss_defeat'));
+});
+
+test('Wrong Boss Fork splices extra pursuit fork and recycles missed items without softlock', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 10, seed: 804, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+
+    // Clear Acts 1 & 2 (7 forks)
+    for (let f = 0; f < 7; f++) {
+        while (run.phase === 'running') Engine.step(run, 1 / 60);
+        Engine.commitTier(run, run.activePrompt.answerIndex);
+        while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+    }
+
+    // Miss 5 consecutive Boss Forks (exceeds the 3 base Act 3 forks -> forces recycling)
+    for (let miss = 1; miss <= 5; miss++) {
+        while (run.phase === 'running') Engine.step(run, 1 / 60);
+        assert.strictEqual(run.phase, 'focus_cruise');
+        assert.ok(run.activePrompt !== null, `miss ${miss}: activePrompt must never be null`);
+        const wrongIdx = (run.activePrompt.answerIndex + 1) % run.activePrompt.choices.length;
+        Engine.commitTier(run, wrongIdx);
+
+        assert.strictEqual(run.phase, 'detour');
+        const snap = Engine.getState(run);
+        assert.strictEqual(snap.bossHp, 3, 'wrong boss fork must not damage Dr. Static');
+        assert.strictEqual(snap.bossDefeated, false);
+        assert.strictEqual(snap.bossActive, true);
+        assert.strictEqual(snap.splicedBossForks, miss, `expected ${miss} splicedBossForks`);
+        assert.strictEqual(snap.totalForks, 10 + miss, 'splicing must extend totalForks queue');
+
+        Engine.dismissDetour(run);
+        assert.strictEqual(run.phase, 'running', 'must continue pursuit cleanly without softlock');
+    }
+
+    // Now land 3 correct hits to defeat Dr. Static and trigger Victory
+    for (let hit = 1; hit <= 3; hit++) {
+        while (run.phase === 'running') Engine.step(run, 1 / 60);
+        assert.ok(run.activePrompt !== null, `recovery hit ${hit}: activePrompt must exist`);
+        Engine.commitTier(run, run.activePrompt.answerIndex);
+        while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+    }
+
+    const done = Engine.getState(run);
+    assert.strictEqual(done.phase, 'ended');
+    assert.strictEqual(done.bossDefeated, true);
+    assert.strictEqual(done.victory, true);
+    assert.strictEqual(done.completed, true);
+    assert.strictEqual(done.bossHp, 0);
+    assert.strictEqual(done.splicedBossForks, 5);
+    assert.strictEqual(done.correct, 10);
+    assert.strictEqual(done.attempts, 15);
+});
+
 // --- Runner ---
 let failed = 0;
 for (const t of tests) {

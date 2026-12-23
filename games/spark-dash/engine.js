@@ -25,6 +25,7 @@
         actCruiseMultipliers: Object.freeze([1.0, 1.15, 1.30]),
         actForkCounts: Object.freeze([3, 4, 3]),
         bossMaxHp: 3,
+        bossHitFlashSec: 0.45,
         groundY: 540,
         boltHalfHeight: 28,
         baseSpeed: 390,
@@ -112,164 +113,218 @@
         return tiers;
     }
 
+    function getActForFork(forkIndex) {
+        const counts = ENGINE_CONSTANTS.actForkCounts;
+        const act1End = counts[0];
+        const act2End = counts[0] + counts[1];
+        if (forkIndex < act1End) return 1;
+        if (forkIndex < act2End) return 2;
+        return 3;
+    }
+
+    function getActCruiseMultiplier(act) {
+        const mults = ENGINE_CONSTANTS.actCruiseMultipliers;
+        const idx = Math.max(0, Math.min(mults.length - 1, act - 1));
+        return mults[idx];
+    }
+
+    function appendSegmentPair(segments, rings, clankbots, promptItem, forkIndex, startX, botSeqRef) {
+        let x = startX;
+        const act = getActForFork(forkIndex);
+        const isLoop = (forkIndex % 2) === 1;
+        const droppedByBoss = act === 3;
+
+        if (isLoop) {
+            const loopStart = x;
+            const loopLen = ENGINE_CONSTANTS.loopSegmentLength;
+            const radius = ENGINE_CONSTANTS.loopRadius;
+            const centerDx = 280;
+            const loopSeg = {
+                type: 'loop',
+                forkIndex,
+                act,
+                startX: loopStart,
+                length: loopLen,
+                endX: loopStart + loopLen,
+                speedPad: {
+                    dx: 90,
+                    width: ENGINE_CONSTANTS.speedPadWidth
+                },
+                loopCenter: {
+                    dx: centerDx,
+                    radius
+                },
+                loopCompleted: false,
+                springs: []
+            };
+            segments.push(loopSeg);
+            const cx = loopStart + centerDx;
+            const cy = ENGINE_CONSTANTS.groundY - radius;
+            for (let r = 0; r < 6; r++) {
+                const theta = (Math.PI * 2 * (r + 1)) / 7;
+                rings.push({
+                    x: cx + (radius - 32) * Math.sin(theta),
+                    y: cy + (radius - 32) * Math.cos(theta),
+                    collected: false
+                });
+            }
+            const buzzX = loopStart + 440;
+            clankbots.push({
+                id: `cb_${++botSeqRef.val}`,
+                type: 'buzz',
+                segIndex: segments.length - 1,
+                baseX: buzzX,
+                baseY: ENGINE_CONSTANTS.groundY - 128,
+                x: buzzX,
+                y: ENGINE_CONSTANTS.groundY - 128,
+                minX: loopStart + 405,
+                maxX: loopStart + 485,
+                vx: 50,
+                hoverAmp: 16,
+                hoverPhase: forkIndex * 1.1,
+                droppedByBoss,
+                defeated: false
+            });
+            x += loopLen;
+        } else {
+            const hillStart = x;
+            const hillLen = ENGINE_CONSTANTS.hillSegmentLength;
+            const hillSeg = {
+                type: 'hill',
+                forkIndex,
+                act,
+                startX: hillStart,
+                length: hillLen,
+                endX: hillStart + hillLen,
+                amplitude: ENGINE_CONSTANTS.hillAmplitude,
+                springs: [
+                    { dx: 660, bounceTimer: 0 }
+                ]
+            };
+            segments.push(hillSeg);
+            for (let r = 0; r < 4; r++) {
+                const rx = hillStart + 180 + r * 110;
+                const ry = groundY([hillSeg], rx) - 46;
+                rings.push({
+                    x: rx,
+                    y: ry,
+                    collected: false
+                });
+            }
+            const rollerX = hillStart + 390;
+            const rollerY = groundY([hillSeg], rollerX) - 22;
+            clankbots.push({
+                id: `cb_${++botSeqRef.val}`,
+                type: 'roller',
+                segIndex: segments.length - 1,
+                baseX: rollerX,
+                baseY: rollerY,
+                x: rollerX,
+                y: rollerY,
+                minX: hillStart + 320,
+                maxX: hillStart + 460,
+                vx: 65,
+                hoverAmp: 0,
+                hoverPhase: 0,
+                droppedByBoss,
+                defeated: false
+            });
+            const buzzX = hillStart + 250;
+            const buzzBaseY = groundY([hillSeg], buzzX) - 124;
+            clankbots.push({
+                id: `cb_${++botSeqRef.val}`,
+                type: 'buzz',
+                segIndex: segments.length - 1,
+                baseX: buzzX,
+                baseY: buzzBaseY,
+                x: buzzX,
+                y: buzzBaseY,
+                minX: hillStart + 190,
+                maxX: hillStart + 310,
+                vx: 55,
+                hoverAmp: 18,
+                hoverPhase: forkIndex * 0.9,
+                droppedByBoss,
+                defeated: false
+            });
+            // Act 2+ adds an extra patrolling Clankbot for heightened intensity
+            if (act >= 2) {
+                const extraX = hillStart + 560;
+                const extraY = groundY([hillSeg], extraX) - 22;
+                clankbots.push({
+                    id: `cb_${++botSeqRef.val}`,
+                    type: 'roller',
+                    segIndex: segments.length - 1,
+                    baseX: extraX,
+                    baseY: extraY,
+                    x: extraX,
+                    y: extraY,
+                    minX: hillStart + 500,
+                    maxX: hillStart + 620,
+                    vx: -72,
+                    hoverAmp: 0,
+                    hoverPhase: 0,
+                    droppedByBoss,
+                    defeated: false
+                });
+            }
+            x += hillLen;
+        }
+
+        const forkStart = x;
+        const forkLen = ENGINE_CONSTANTS.forkSegmentLength;
+        segments.push({
+            type: 'fork',
+            forkIndex,
+            act,
+            startX: forkStart,
+            length: forkLen,
+            focusStartX: forkStart,
+            gateX: forkStart + forkLen - 60,
+            endX: forkStart + forkLen,
+            promptItem,
+            tiers: getTierLayout(promptItem.choices.length)
+        });
+        x += forkLen;
+
+        return x;
+    }
+
     function buildSegments(prompts) {
         const segments = [];
         const rings = [];
         const clankbots = [];
         let x = 0;
-        let botSeq = 0;
+        const botSeqRef = { val: 0 };
 
         for (let i = 0; i < prompts.length; i++) {
-            const isLoop = (i % 2) === 1;
-            if (isLoop) {
-                const loopStart = x;
-                const loopLen = ENGINE_CONSTANTS.loopSegmentLength;
-                const radius = ENGINE_CONSTANTS.loopRadius;
-                const centerDx = 280;
-                const loopSeg = {
-                    type: 'loop',
-                    forkIndex: i,
-                    startX: loopStart,
-                    length: loopLen,
-                    endX: loopStart + loopLen,
-                    speedPad: {
-                        dx: 90,
-                        width: ENGINE_CONSTANTS.speedPadWidth
-                    },
-                    loopCenter: {
-                        dx: centerDx,
-                        radius
-                    },
-                    loopCompleted: false,
-                    springs: []
-                };
-                segments.push(loopSeg);
-                // Place collectible rings around the loop-de-loop arc
-                const cx = loopStart + centerDx;
-                const cy = ENGINE_CONSTANTS.groundY - radius;
-                for (let r = 0; r < 6; r++) {
-                    const theta = (Math.PI * 2 * (r + 1)) / 7;
-                    rings.push({
-                        x: cx + (radius - 32) * Math.sin(theta),
-                        y: cy + (radius - 32) * Math.cos(theta),
-                        collected: false
-                    });
-                }
-                // Hovering Buzzbot guarding loop exit (high enough not to block loop orbit)
-                const buzzX = loopStart + 440;
-                clankbots.push({
-                    id: `cb_${++botSeq}`,
-                    type: 'buzz',
-                    segIndex: segments.length - 1,
-                    baseX: buzzX,
-                    baseY: ENGINE_CONSTANTS.groundY - 128,
-                    x: buzzX,
-                    y: ENGINE_CONSTANTS.groundY - 128,
-                    minX: loopStart + 405,
-                    maxX: loopStart + 485,
-                    vx: 50,
-                    hoverAmp: 16,
-                    hoverPhase: i * 1.1,
-                    defeated: false
-                });
-                x += loopLen;
-            } else {
-                const hillStart = x;
-                const hillLen = ENGINE_CONSTANTS.hillSegmentLength;
-                const hillSeg = {
-                    type: 'hill',
-                    forkIndex: i,
-                    startX: hillStart,
-                    length: hillLen,
-                    endX: hillStart + hillLen,
-                    amplitude: ENGINE_CONSTANTS.hillAmplitude,
-                    springs: [
-                        { dx: 660, bounceTimer: 0 }
-                    ]
-                };
-                segments.push(hillSeg);
-                // Place decorative collectible rings following the hill crest
-                for (let r = 0; r < 4; r++) {
-                    const rx = hillStart + 180 + r * 110;
-                    const ry = groundY([hillSeg], rx) - 46;
-                    rings.push({
-                        x: rx,
-                        y: ry,
-                        collected: false
-                    });
-                }
-                // Rollerbot patrolling the hill crest
-                const rollerX = hillStart + 390;
-                const rollerY = groundY([hillSeg], rollerX) - 22;
-                clankbots.push({
-                    id: `cb_${++botSeq}`,
-                    type: 'roller',
-                    segIndex: segments.length - 1,
-                    baseX: rollerX,
-                    baseY: rollerY,
-                    x: rollerX,
-                    y: rollerY,
-                    minX: hillStart + 320,
-                    maxX: hillStart + 460,
-                    vx: 65,
-                    hoverAmp: 0,
-                    hoverPhase: 0,
-                    defeated: false
-                });
-                // Buzzbot hovering above the uphill approach
-                const buzzX = hillStart + 250;
-                const buzzBaseY = groundY([hillSeg], buzzX) - 124;
-                clankbots.push({
-                    id: `cb_${++botSeq}`,
-                    type: 'buzz',
-                    segIndex: segments.length - 1,
-                    baseX: buzzX,
-                    baseY: buzzBaseY,
-                    x: buzzX,
-                    y: buzzBaseY,
-                    minX: hillStart + 190,
-                    maxX: hillStart + 310,
-                    vx: 55,
-                    hoverAmp: 18,
-                    hoverPhase: i * 0.9,
-                    defeated: false
-                });
-                x += hillLen;
-            }
-
-            const forkStart = x;
-            const forkLen = ENGINE_CONSTANTS.forkSegmentLength;
-            const promptItem = prompts[i];
-            segments.push({
-                type: 'fork',
-                forkIndex: i,
-                startX: forkStart,
-                length: forkLen,
-                focusStartX: forkStart,
-                gateX: forkStart + forkLen - 60,
-                endX: forkStart + forkLen,
-                promptItem,
-                tiers: getTierLayout(promptItem.choices.length)
-            });
-            x += forkLen;
+            x = appendSegmentPair(segments, rings, clankbots, prompts[i], i, x, botSeqRef);
         }
 
-        return { segments, rings, clankbots, totalLength: x };
+        return { segments, rings, clankbots, totalLength: x, botSeq: botSeqRef.val };
     }
 
     function createRun(options) {
         const opts = options && typeof options === 'object' ? options : {};
         const prompts = Array.isArray(opts.prompts) ? opts.prompts.slice() : [];
+        const reserveQueue = Array.isArray(opts.reservePrompts) ? opts.reservePrompts.slice() : [];
         const mode = opts.mode === 'timed' ? 'timed' : 'relaxed';
         const grade = (Number(opts.grade) === 3 || Number(opts.grade) === 4 || Number(opts.grade) === 5)
             ? Number(opts.grade)
             : 4;
         const zone = opts.zone || 'emerald_circuit';
 
+        const promptByKey = {};
+        for (let i = 0; i < prompts.length; i++) {
+            if (prompts[i] && prompts[i].key) promptByKey[prompts[i].key] = prompts[i];
+        }
+
         const built = buildSegments(prompts);
         const startTierLayout = prompts.length > 0 ? getTierLayout(prompts[0].choices.length) : getTierLayout(4);
         const startX = 120;
         const initialY = groundY(built.segments, startX) - ENGINE_CONSTANTS.boltHalfHeight;
+        const initialAct = getActForFork(0);
+        const initialMult = getActCruiseMultiplier(initialAct);
 
         return {
             phase: prompts.length > 0 ? 'running' : 'ended',
@@ -277,6 +332,11 @@
             grade,
             zone,
             prompts,
+            reserveQueue,
+            promptByKey,
+            recycleCursor: 0,
+            splicedBossForks: 0,
+            botSeq: built.botSeq,
             segments: built.segments,
             ringsList: built.rings,
             clankbots: built.clankbots,
@@ -286,6 +346,14 @@
             clankbotsDefeated: 0,
             totalLength: built.totalLength,
             currentForkIndex: 0,
+            act: initialAct,
+            actCruiseMultiplier: initialMult,
+            bossActive: false,
+            bossHp: ENGINE_CONSTANTS.bossMaxHp,
+            bossMaxHp: ENGINE_CONSTANTS.bossMaxHp,
+            bossDefeated: false,
+            bossHitFlashTimer: 0,
+            victory: false,
             activePrompt: prompts[0] || null,
             activeTiers: startTierLayout,
             player: {
@@ -299,7 +367,7 @@
                 tilt: Math.atan(groundSlope(built.segments, startX)),
                 startY: initialY,
                 targetY: initialY,
-                speed: ENGINE_CONSTANTS.baseSpeed,
+                speed: ENGINE_CONSTANTS.baseSpeed * initialMult,
                 speedPadBoostTimer: 0,
                 tierIndex: -1,
                 selectedTier: -1,
@@ -325,8 +393,7 @@
             skillBreakdown: {},
             standardBreakdown: {},
             scheduleUpdates: [],
-            completed: prompts.length === 0,
-            bossDefeated: false
+            completed: prompts.length === 0
         };
     }
 
@@ -354,7 +421,53 @@
         if (isCorrect) map[key].correct += 1;
     }
 
+    function spliceBossPursuitFork(state) {
+        let nextPrompt = null;
+        if (state.reserveQueue && state.reserveQueue.length > 0) {
+            nextPrompt = state.reserveQueue.shift();
+        } else if (state.missedItems && state.missedItems.length > 0) {
+            const missed = state.missedItems[state.recycleCursor % state.missedItems.length];
+            state.recycleCursor += 1;
+            if (missed && missed.key && state.promptByKey && state.promptByKey[missed.key]) {
+                nextPrompt = Object.assign({}, state.promptByKey[missed.key]);
+            }
+        }
+        if (!nextPrompt && state.prompts.length > 0) {
+            nextPrompt = Object.assign({}, state.prompts[state.recycleCursor % state.prompts.length]);
+            state.recycleCursor += 1;
+        }
+        if (!nextPrompt) return null;
+
+        const newForkIndex = state.prompts.length;
+        state.prompts.push(nextPrompt);
+        if (nextPrompt.key && state.promptByKey) state.promptByKey[nextPrompt.key] = nextPrompt;
+
+        const botSeqRef = { val: state.botSeq || 0 };
+        state.totalLength = appendSegmentPair(
+            state.segments,
+            state.ringsList,
+            state.clankbots,
+            nextPrompt,
+            newForkIndex,
+            state.totalLength,
+            botSeqRef
+        );
+        state.botSeq = botSeqRef.val;
+        state.splicedBossForks += 1;
+        return nextPrompt;
+    }
+
     function advanceAfterFork(state) {
+        if (state.bossDefeated) {
+            state.phase = 'ended';
+            state.completed = true;
+            state.victory = true;
+            state.bossActive = false;
+            state.activePrompt = null;
+            state.detour = null;
+            state.player.speed = 0;
+            return;
+        }
         const nextIdx = state.currentForkIndex + 1;
         if (nextIdx >= state.prompts.length) {
             state.phase = 'ended';
@@ -365,6 +478,11 @@
             return;
         }
         state.currentForkIndex = nextIdx;
+        state.act = getActForFork(nextIdx);
+        state.actCruiseMultiplier = getActCruiseMultiplier(state.act);
+        if (state.act === 3 && !state.bossDefeated) {
+            state.bossActive = true;
+        }
         state.activePrompt = state.prompts[nextIdx];
         state.activeTiers = getTierLayout(state.activePrompt.choices.length);
         state.detour = null;
@@ -376,7 +494,7 @@
         state.player.vy = 0;
         state.player.onGround = true;
         state.player.tilt = Math.atan(groundSlope(state, state.player.x));
-        state.player.speed = ENGINE_CONSTANTS.baseSpeed;
+        state.player.speed = ENGINE_CONSTANTS.baseSpeed * state.actCruiseMultiplier;
         state.loop = null;
         state.phase = 'running';
     }
@@ -550,6 +668,9 @@
         if (state.player.stumbleTimer > 0) {
             state.player.stumbleTimer = Math.max(0, state.player.stumbleTimer - dt);
         }
+        if (state.bossHitFlashTimer > 0) {
+            state.bossHitFlashTimer = Math.max(0, state.bossHitFlashTimer - dt);
+        }
 
         // Smooth eased arc homing snap toward selected tier or ground
         if (state.player.homingTimer > 0) {
@@ -623,12 +744,13 @@
                             : ENGINE_CONSTANTS.uphillDragFactor;
                         state.player.speed += Math.sin(angle) * factor * dt;
                     } else if (state.player.speedPadBoostTimer <= 0) {
-                        // Gently settle speed back toward baseSpeed on flat ground
-                        state.player.speed += (ENGINE_CONSTANTS.baseSpeed - state.player.speed) * Math.min(1, dt * 3);
+                        // Gently settle speed back toward Act-scaled baseSpeed on flat ground
+                        const actBaseSpeed = ENGINE_CONSTANTS.baseSpeed * (state.actCruiseMultiplier || 1.0);
+                        state.player.speed += (actBaseSpeed - state.player.speed) * Math.min(1, dt * 3);
                     }
                     state.player.speed = Math.max(
                         ENGINE_CONSTANTS.minPlatformSpeed,
-                        Math.min(ENGINE_CONSTANTS.maxSlopeSpeed, state.player.speed)
+                        Math.min(ENGINE_CONSTANTS.maxSlopeSpeed * (state.actCruiseMultiplier || 1.0), state.player.speed)
                     );
                     state.player.x += state.player.speed * dt;
                     state.player.y = groundY(state, state.player.x) - ENGINE_CONSTANTS.boltHalfHeight;
@@ -863,6 +985,27 @@
             state.score += 150 + state.streak * 25;
             state.machBoostTimer = ENGINE_CONSTANTS.machBoostSec;
             state.phase = 'mach_boost';
+
+            if (state.bossActive && !state.bossDefeated) {
+                state.bossHp = Math.max(0, state.bossHp - 1);
+                state.bossHitFlashTimer = ENGINE_CONSTANTS.bossHitFlashSec;
+                emitBurst(state, {
+                    type: 'boss_hit',
+                    bossHp: state.bossHp,
+                    x: state.player.x + 300,
+                    y: state.player.y
+                });
+                if (state.bossHp === 0) {
+                    state.bossDefeated = true;
+                    state.bossActive = false;
+                    state.victory = true;
+                    emitBurst(state, {
+                        type: 'boss_defeat',
+                        x: state.player.x + 300,
+                        y: state.player.y
+                    });
+                }
+            }
         } else {
             state.streak = 0;
             const correctChoice = item.choices[item.answerIndex];
@@ -896,6 +1039,9 @@
                 length: ENGINE_CONSTANTS.detourSegmentLength,
                 endX: state.player.x + ENGINE_CONSTANTS.detourSegmentLength
             });
+            if (state.bossActive && !state.bossDefeated) {
+                spliceBossPursuitFork(state);
+            }
             state.phase = 'detour';
         }
         return true;
@@ -916,6 +1062,15 @@
             zone: state.zone,
             currentForkIndex: state.currentForkIndex,
             totalForks: state.prompts.length,
+            act: state.act,
+            actCruiseMultiplier: state.actCruiseMultiplier,
+            bossActive: Boolean(state.bossActive),
+            bossHp: state.bossHp,
+            bossMaxHp: state.bossMaxHp,
+            bossDefeated: Boolean(state.bossDefeated),
+            bossHitFlashTimer: state.bossHitFlashTimer || 0,
+            victory: Boolean(state.victory),
+            splicedBossForks: state.splicedBossForks || 0,
             score: state.score,
             rings: state.rings,
             goldenAura: state.rings >= ENGINE_CONSTANTS.goldenAuraRings,

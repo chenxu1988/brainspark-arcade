@@ -70,6 +70,19 @@ body {
     letter-spacing: 0.4px;
 }
 
+.hud-act {
+    background: #1e3a5f;
+    border-color: #38bdf8;
+    color: #e0f2fe;
+    letter-spacing: 0.5px;
+}
+
+.hud-act.boss {
+    background: linear-gradient(90deg, #991b1b, #b45309);
+    border-color: #fbbf24;
+    color: #fef3c7;
+}
+
 .hud-rings {
     color: #fde047;
     border-color: #ca8a04;
