@@ -57,8 +57,8 @@
         barnV1: 0.405,
         barnV2: 0.565
     });
-    const DEPTH_Y_MIN = 0.37;
-    const DEPTH_Y_SPAN = 0.43;
+    const DEPTH_Y_MIN = 0.40;
+    const DEPTH_Y_SPAN = 0.40;
 
     function projectValleyBarnRect(w, h) {
         const baseScale = Math.max(w / VALLEY_BACKDROP.width, h / VALLEY_BACKDROP.height);
@@ -110,7 +110,7 @@
                 lw = Math.round(def.nw * w);
                 lh = Math.round(def.nh * h);
                 const t = Math.max(0, Math.min(1, (def.ny - DEPTH_Y_MIN) / DEPTH_Y_SPAN));
-                depthScale = Number((0.88 + t * 0.16).toFixed(3));
+                depthScale = Number((0.84 + t * 0.22).toFixed(3));
             }
             const hasBubble = def.kind === 'animal' || def.kind === 'workshop' || def.kind === 'orders';
             return {
@@ -145,7 +145,7 @@
                 id: 'storage_barn', kind: 'barn', targetId: 'storage_barn',
                 label: 'Storage Barn', zone: 'top-left',
                 useBackdropArt: false,
-                nx: 0.022, ny: 0.375, nw: 0.100, nh: 0.168
+                nx: 0.022, ny: 0.405, nw: 0.100, nh: 0.148
             };
 
         const landmarks = [
@@ -154,19 +154,19 @@
             makeLandmark({
                 id: 'order_board', kind: 'orders', targetId: 'order_board',
                 label: 'Order Board', zone: 'top-left',
-                nx: 0.130, ny: 0.382, nw: 0.084, nh: 0.155
+                nx: 0.130, ny: 0.428, nw: 0.084, nh: 0.146
             }),
 
             // Left / bottom-left meadow: 4 Animal Pens (grounded below horizon)
             makeLandmark({
                 id: 'pen_chicken', kind: 'animal', targetId: 'chicken',
                 label: (animalMap.chicken && animalMap.chicken.name) || 'Chicken Coop', zone: 'left-meadow',
-                nx: 0.018, ny: 0.556, nw: 0.114, nh: 0.148
+                nx: 0.018, ny: 0.564, nw: 0.114, nh: 0.148
             }),
             makeLandmark({
                 id: 'pen_cow', kind: 'animal', targetId: 'cow',
                 label: (animalMap.cow && animalMap.cow.name) || 'Cow Barn', zone: 'left-meadow',
-                nx: 0.018, ny: 0.716, nw: 0.114, nh: 0.150
+                nx: 0.018, ny: 0.720, nw: 0.114, nh: 0.150
             }),
             makeLandmark({
                 id: 'pen_bee', kind: 'animal', targetId: 'bee',
@@ -190,17 +190,17 @@
             makeLandmark({
                 id: 'ws_feed_mill', kind: 'workshop', targetId: 'feed_mill',
                 label: (workshopMap.feed_mill && workshopMap.feed_mill.name) || 'Feed Mill', zone: 'top-right',
-                nx: 0.770, ny: 0.378, nw: 0.098, nh: 0.164
+                nx: 0.768, ny: 0.432, nw: 0.098, nh: 0.152
             }),
             makeLandmark({
                 id: 'ws_dairy', kind: 'workshop', targetId: 'dairy',
                 label: (workshopMap.dairy && workshopMap.dairy.name) || 'Dairy', zone: 'right-ridge',
-                nx: 0.876, ny: 0.388, nw: 0.098, nh: 0.164
+                nx: 0.876, ny: 0.442, nw: 0.098, nh: 0.152
             }),
             makeLandmark({
                 id: 'ws_bakery', kind: 'workshop', targetId: 'bakery',
                 label: (workshopMap.bakery && workshopMap.bakery.name) || 'Bakery', zone: 'right-ridge',
-                nx: 0.866, ny: 0.568, nw: 0.104, nh: 0.164
+                nx: 0.866, ny: 0.602, nw: 0.104, nh: 0.158
             }),
             makeLandmark({
                 id: 'ws_juice_press', kind: 'workshop', targetId: 'juice_press',
@@ -211,14 +211,14 @@
 
         // 8 Perimeter Scenic Decor spots (all grounded in meadow, clear of crop diamond, valley barn & nameplates)
         const decorCoords = [
-            { nx: 0.265, ny: 0.40 },
-            { nx: 0.720, ny: 0.47 },
-            { nx: 0.165, ny: 0.55 },
-            { nx: 0.820, ny: 0.56 },
-            { nx: 0.175, ny: 0.71 },
-            { nx: 0.795, ny: 0.71 },
-            { nx: 0.295, ny: 0.72 },
-            { nx: 0.715, ny: 0.72 }
+            { nx: 0.265, ny: 0.43 },
+            { nx: 0.720, ny: 0.49 },
+            { nx: 0.165, ny: 0.62 },
+            { nx: 0.818, ny: 0.63 },
+            { nx: 0.175, ny: 0.72 },
+            { nx: 0.795, ny: 0.72 },
+            { nx: 0.295, ny: 0.73 },
+            { nx: 0.715, ny: 0.73 }
         ];
         const decorRadius = Math.max(20, Math.min(28, Math.round(w * 0.022)));
         const decorSpots = decorCoords.map((pt, idx) => ({
@@ -298,7 +298,7 @@
         const logic = o.logic || global.FarmLogic;
         const getFarm = typeof o.getFarm === 'function' ? o.getFarm : () => null;
         const getNow = typeof o.getNow === 'function' ? o.getNow : () => Date.now();
-        const stopSpeech = typeof o.onStopSpeech === 'function' ? o.onStopSpeech : () => {};
+        const stopSpeech = typeof o.onStopSpeech === 'function' ? o.onStopSpeech : () => { };
 
         let activeRoom = null;
         let visitingNeighborId = null;
