@@ -252,6 +252,7 @@
             missedItems: [],
             skillBreakdown: {},
             standardBreakdown: {},
+            scheduleUpdates: [],
             completed: prompts.length === 0,
             bossDefeated: false
         };
@@ -529,6 +530,13 @@
 
         recordBreakdown(state.skillBreakdown, item.skillId, isCorrect);
         recordBreakdown(state.standardBreakdown, item.standard, isCorrect);
+        state.scheduleUpdates.push({
+            key: item.key,
+            grade: item.grade,
+            correct: isCorrect,
+            skillId: item.skillId,
+            standard: item.standard
+        });
 
         if (isCorrect) {
             state.correct += 1;
@@ -603,6 +611,7 @@
             missedItems: state.missedItems.slice(),
             skillBreakdown: Object.assign({}, state.skillBreakdown),
             standardBreakdown: Object.assign({}, state.standardBreakdown),
+            scheduleUpdates: state.scheduleUpdates.slice(),
             detour: state.detour ? Object.assign({}, state.detour) : null,
             activePrompt: state.activePrompt,
             elapsedSec: state.elapsedSec

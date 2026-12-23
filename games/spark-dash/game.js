@@ -15,10 +15,20 @@
     const elRings = document.getElementById('hud-rings');
     const elFork = document.getElementById('hud-fork');
     const elStreak = document.getElementById('hud-streak');
+    const elHudZone = document.getElementById('hud-zone');
+    const elMenuZoneBadge = document.getElementById('menu-zone-badge');
+    const elZoneSelect = document.getElementById('zone-select');
     const elGradeSelect = document.getElementById('grade-select');
     const elModeSelect = document.getElementById('mode-select');
     const elBestBanner = document.getElementById('best-banner');
     const elSpeakBtn = document.getElementById('speak-btn');
+
+    const SUBJECT_PILLS = Object.freeze({
+        math: { label: 'MATH', bg: '#047857', fg: '#ecfdf5' },
+        ela: { label: 'ELA', bg: '#1d4ed8', fg: '#eff6ff' },
+        science: { label: 'SCI', bg: '#7c3aed', fg: '#f5f3ff' },
+        history: { label: 'HIST', bg: '#b45309', fg: '#fffbeb' }
+    });
 
     const elDetourBanner = document.getElementById('detour-banner');
     const elDetourAnswer = document.getElementById('detour-answer');
@@ -48,6 +58,21 @@
     function getActiveGrade() {
         const val = elGradeSelect ? Number(elGradeSelect.value) : 4;
         return (val === 3 || val === 4 || val === 5) ? val : 4;
+    }
+
+    function getActiveZone() {
+        const raw = elZoneSelect ? elZoneSelect.value : 'math';
+        return Curriculum.normalizeZone(raw);
+    }
+
+    function getZoneMeta(zoneId) {
+        return Curriculum.ZONES[Curriculum.normalizeZone(zoneId)] || Curriculum.ZONES.math;
+    }
+
+    function refreshZoneLabels() {
+        const meta = getZoneMeta(getActiveZone());
+        if (elHudZone) elHudZone.textContent = meta.name.toUpperCase();
+        if (elMenuZoneBadge) elMenuZoneBadge.textContent = meta.badge;
     }
 
     function stopSpeechSafe() {
@@ -277,16 +302,17 @@
         ctx.lineTo(C.canvasWidth, C.promptBandHeight);
         ctx.stroke();
 
-        // Compact subject pill
-        ctx.fillStyle = '#047857';
+        // Compact subject pill (explicit per-fork label in Mixed Track and all Zones)
+        const subj = SUBJECT_PILLS[prompt.subject] || SUBJECT_PILLS.math;
+        ctx.fillStyle = subj.bg;
         ctx.beginPath();
         ctx.roundRect(22, 16, 86, 26, 13);
         ctx.fill();
-        ctx.fillStyle = '#ecfdf5';
+        ctx.fillStyle = subj.fg;
         ctx.font = '800 12px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('MATH', 65, 29);
+        ctx.fillText(subj.label, 65, 29);
 
         // Prompt status
         const statusText = run.phase === 'focus_cruise'
@@ -482,8 +508,9 @@
         stopSpeechSafe();
 
         const summary = Engine.getState(run);
+        const zoneMeta = getZoneMeta(getActiveZone());
         elEndTitle.textContent = '🏁 ZONE COMPLETE!';
-        elEndSubtitle.textContent = `Emerald Circuit cleared — ${summary.correct}/${summary.attempts} forks nailed.`;
+        elEndSubtitle.textContent = `${zoneMeta.name} cleared — ${summary.correct}/${summary.attempts} forks nailed.`;
         elEndScore.textContent = String(summary.score);
         elEndAcc.textContent = `${summary.accuracy}%`;
         elEndRings.textContent = String(summary.rings);
@@ -500,7 +527,8 @@
                 attempts: summary.attempts,
                 missedItems: summary.missedItems,
                 skillBreakdown: summary.skillBreakdown,
-                standardBreakdown: summary.standardBreakdown
+                standardBreakdown: summary.standardBreakdown,
+                scheduleUpdates: summary.scheduleUpdates
             });
         }
 
@@ -565,17 +593,21 @@
         hoveredTier = -1;
 
         const grade = getActiveGrade();
+        const zoneId = getActiveZone();
+        const zoneMeta = getZoneMeta(zoneId);
         const mode = elModeSelect ? elModeSelect.value : 'relaxed';
-        const prompts = Curriculum.buildMathQueue({
+        refreshZoneLabels();
+        const prompts = Curriculum.buildZoneQueue(zoneId, {
             grade,
             count: FORKS_PER_RUN,
-            db: window.ArcadeDB
+            db: window.ArcadeDB,
+            shell: window.ArcadeShell
         });
         run = Engine.createRun({
             prompts,
             mode,
             grade,
-            zone: 'emerald_circuit'
+            zone: zoneMeta.slug
         });
 
         updateHud();
@@ -700,6 +732,11 @@
         }
     });
 
+    if (elZoneSelect) {
+        elZoneSelect.addEventListener('change', refreshZoneLabels);
+    }
+
+    refreshZoneLabels();
     refreshBestBanner();
     render();
 })();
