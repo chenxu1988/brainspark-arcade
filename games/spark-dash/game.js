@@ -118,17 +118,133 @@
             ctx.fill();
         }
 
-        // Checkered emerald track ground
-        ctx.fillStyle = '#10b981';
-        ctx.fillRect(0, C.groundY, C.canvasWidth, 14);
+        // Checkered emerald track ground following continuous hills
+        const stepPx = 24;
+        ctx.beginPath();
+        ctx.moveTo(0, C.canvasHeight);
+        for (let sx = 0; sx <= C.canvasWidth + stepPx; sx += stepPx) {
+            const gy = run ? Engine.groundY(run, sx + camX) : C.groundY;
+            ctx.lineTo(sx, gy);
+        }
+        ctx.lineTo(C.canvasWidth + stepPx, C.canvasHeight);
+        ctx.closePath();
         ctx.fillStyle = '#065f46';
-        ctx.fillRect(0, C.groundY + 14, C.canvasWidth, C.canvasHeight - C.groundY - 14);
+        ctx.fill();
 
+        // Checkered dirt stripes clipped to ground shape
+        ctx.save();
+        ctx.clip();
         const tileW = 48;
         const gOff = -(camX % (tileW * 2));
         ctx.fillStyle = '#047857';
         for (let x = gOff - tileW * 2; x < C.canvasWidth + tileW * 2; x += tileW * 2) {
-            ctx.fillRect(x, C.groundY + 14, tileW, C.canvasHeight - C.groundY - 14);
+            ctx.fillRect(x, C.groundY - 120, tileW, C.canvasHeight + 140);
+        }
+        ctx.restore();
+
+        // Top emerald grass rim following continuous hills
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 14;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let sx = -stepPx; sx <= C.canvasWidth + stepPx; sx += stepPx) {
+            const gy = run ? Engine.groundY(run, sx + camX) : C.groundY;
+            if (sx === -stepPx) ctx.moveTo(sx, gy + 7);
+            else ctx.lineTo(sx, gy + 7);
+        }
+        ctx.stroke();
+    }
+
+    function drawPlatformingProps(camX, elapsed) {
+        if (!run || !Array.isArray(run.segments)) return;
+        for (let i = 0; i < run.segments.length; i++) {
+            const seg = run.segments[i];
+            if (seg.endX < camX - 200 || seg.startX > camX + C.canvasWidth + 200) continue;
+
+            // Loop-de-loop track ring + pre-entry Speed Pad
+            if (seg.type === 'loop' && seg.loopCenter) {
+                const cx = seg.startX + seg.loopCenter.dx - camX;
+                const cy = C.groundY - seg.loopCenter.radius;
+                const r = seg.loopCenter.radius;
+
+                ctx.save();
+                // Support glow
+                ctx.strokeStyle = '#065f46';
+                ctx.lineWidth = 28;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Emerald running surface
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 12;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Animated direction dashes
+                ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([12, 16]);
+                ctx.lineDashOffset = -elapsed * 120;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+
+                if (seg.speedPad) {
+                    const px = seg.startX + seg.speedPad.dx - camX;
+                    const pw = seg.speedPad.width;
+                    const py = C.groundY - 6;
+                    ctx.save();
+                    ctx.fillStyle = '#0ea5e9';
+                    ctx.fillRect(px - pw / 2, py, pw, 12);
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 3;
+                    for (let c = -1; c <= 1; c++) {
+                        const ox = px + c * 16 + ((elapsed * 60) % 10) - 5;
+                        ctx.beginPath();
+                        ctx.moveTo(ox - 6, py - 8);
+                        ctx.lineTo(ox + 4, py - 2);
+                        ctx.lineTo(ox - 6, py + 4);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+            }
+
+            // Springs at segment-local dx offsets
+            if (Array.isArray(seg.springs)) {
+                for (let j = 0; j < seg.springs.length; j++) {
+                    const sp = seg.springs[j];
+                    const wx = seg.startX + sp.dx;
+                    const sx = wx - camX;
+                    if (sx < -60 || sx > C.canvasWidth + 60) continue;
+                    const wy = Engine.groundY(run, wx);
+                    const ext = sp.bounceTimer > 0 ? 22 : 12;
+
+                    ctx.save();
+                    // Base plate
+                    ctx.fillStyle = '#475569';
+                    ctx.fillRect(sx - 18, wy - 6, 36, 6);
+                    // Coil
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(sx - 10, wy - 6);
+                    ctx.lineTo(sx + 10, wy - 6 - ext * 0.5);
+                    ctx.lineTo(sx - 10, wy - 6 - ext);
+                    ctx.stroke();
+                    // Red bouncy cap
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.roundRect(sx - 20, wy - 16 - ext, 40, 12, 5);
+                    ctx.fill();
+                    ctx.fillStyle = '#fde047';
+                    ctx.fillRect(sx - 12, wy - 13 - ext, 24, 4);
+                    ctx.restore();
+                }
+            }
         }
     }
 
@@ -268,13 +384,18 @@
 
     function drawBolt(camX) {
         if (!run) return;
-        const px = Math.max(90, Math.min(300, run.player.x - camX));
+        const px = run.loop
+            ? run.player.x - camX
+            : Math.max(90, Math.min(300, run.player.x - camX));
         const py = run.player.y;
-        const boost = run.phase === 'mach_boost';
-        const bounce = Math.abs(Math.sin(run.player.runCycle)) * (boost ? 6 : 4);
+        const boost = run.phase === 'mach_boost' || run.player.speedPadBoostTimer > 0;
+        const bounce = (run.player.onGround && !run.loop)
+            ? Math.abs(Math.sin(run.player.runCycle)) * (boost ? 6 : 4)
+            : 0;
 
         ctx.save();
         ctx.translate(px, py - bounce);
+        ctx.rotate(run.player.tilt || 0);
 
         // Speed lines during Mach-Boost
         if (boost) {
@@ -323,6 +444,7 @@
             return;
         }
         drawBackground(run.cameraX);
+        drawPlatformingProps(run.cameraX, run.elapsedSec);
         drawRings(run.cameraX, run.elapsedSec);
         if (run.activePrompt) {
             drawPromptBand(run.activePrompt);
@@ -512,6 +634,12 @@
         if (ev.code === 'Space' && run.phase === 'detour') {
             ev.preventDefault();
             handleDismissDetour();
+        } else if (
+            run.phase === 'running' &&
+            (ev.code === 'Space' || ev.code === 'KeyW' || ev.code === 'ArrowUp')
+        ) {
+            ev.preventDefault();
+            Engine.jump(run);
         }
     });
 

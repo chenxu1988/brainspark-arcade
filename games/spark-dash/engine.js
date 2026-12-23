@@ -20,14 +20,67 @@
         actForkCounts: Object.freeze([3, 4, 3]),
         bossMaxHp: 3,
         groundY: 540,
+        boltHalfHeight: 28,
         baseSpeed: 390,
         focusCruiseSpeed: 88,
         machBoostSpeed: 760,
         machBoostSec: 0.85,
+        gravity: 1550,
+        jumpVy: -610,
+        springVy: -820,
+        springRadius: 30,
+        uphillDragFactor: 140,
+        downhillBoostFactor: 260,
+        minPlatformSpeed: 185,
+        maxSlopeSpeed: 640,
+        loopMinSpeed: 480,
+        loopRadius: 110,
+        speedPadWidth: 72,
         flatSegmentLength: 620,
+        hillSegmentLength: 780,
+        hillAmplitude: 68,
+        loopSegmentLength: 520,
         forkSegmentLength: 520,
         detourSegmentLength: 420
     });
+
+    function getSegmentsArray(stateOrSegments) {
+        if (Array.isArray(stateOrSegments)) return stateOrSegments;
+        if (stateOrSegments && Array.isArray(stateOrSegments.segments)) return stateOrSegments.segments;
+        return [];
+    }
+
+    function getSegmentAt(stateOrSegments, x) {
+        const segs = getSegmentsArray(stateOrSegments);
+        for (let i = 0; i < segs.length; i++) {
+            const s = segs[i];
+            if (x >= s.startX && x <= s.endX) return s;
+        }
+        return null;
+    }
+
+    function groundY(stateOrSegments, x) {
+        const seg = getSegmentAt(stateOrSegments, x);
+        if (seg && seg.type === 'hill' && seg.length > 0) {
+            const u = (x - seg.startX) / seg.length;
+            const amp = Number(seg.amplitude) || ENGINE_CONSTANTS.hillAmplitude;
+            return ENGINE_CONSTANTS.groundY - amp * (0.5 - 0.5 * Math.cos(2 * Math.PI * u));
+        }
+        return ENGINE_CONSTANTS.groundY;
+    }
+
+    function groundSlope(stateOrSegments, x) {
+        const seg = getSegmentAt(stateOrSegments, x);
+        if (seg && seg.type === 'hill' && seg.length > 0) {
+            const u = (x - seg.startX) / seg.length;
+            const amp = Number(seg.amplitude) || ENGINE_CONSTANTS.hillAmplitude;
+            // d/dx of [groundY - amp * (0.5 - 0.5 * cos(2*pi*u))]
+            // = -amp * (pi / length) * sin(2*pi*u)
+            // Negative slope = uphill in Canvas Y-down coords; positive = downhill.
+            return -(amp * Math.PI / seg.length) * Math.sin(2 * Math.PI * u);
+        }
+        return 0;
+    }
 
     function getTierLayout(choiceCount) {
         const count = (choiceCount === 3 || choiceCount === 4) ? choiceCount : 4;
@@ -59,24 +112,69 @@
         let x = 0;
 
         for (let i = 0; i < prompts.length; i++) {
-            const flatStart = x;
-            const flatLen = ENGINE_CONSTANTS.flatSegmentLength;
-            segments.push({
-                type: 'flat',
-                forkIndex: i,
-                startX: flatStart,
-                length: flatLen,
-                endX: flatStart + flatLen
-            });
-            // Place decorative collectible rings along each flat run-in
-            for (let r = 0; r < 4; r++) {
-                rings.push({
-                    x: flatStart + 160 + r * 95,
-                    y: ENGINE_CONSTANTS.groundY - 46,
-                    collected: false
-                });
+            const isLoop = (i % 2) === 1;
+            if (isLoop) {
+                const loopStart = x;
+                const loopLen = ENGINE_CONSTANTS.loopSegmentLength;
+                const radius = ENGINE_CONSTANTS.loopRadius;
+                const centerDx = 280;
+                const loopSeg = {
+                    type: 'loop',
+                    forkIndex: i,
+                    startX: loopStart,
+                    length: loopLen,
+                    endX: loopStart + loopLen,
+                    speedPad: {
+                        dx: 90,
+                        width: ENGINE_CONSTANTS.speedPadWidth
+                    },
+                    loopCenter: {
+                        dx: centerDx,
+                        radius
+                    },
+                    loopCompleted: false,
+                    springs: []
+                };
+                segments.push(loopSeg);
+                // Place collectible rings around the loop-de-loop arc
+                const cx = loopStart + centerDx;
+                const cy = ENGINE_CONSTANTS.groundY - radius;
+                for (let r = 0; r < 6; r++) {
+                    const theta = (Math.PI * 2 * (r + 1)) / 7;
+                    rings.push({
+                        x: cx + (radius - 32) * Math.sin(theta),
+                        y: cy + (radius - 32) * Math.cos(theta),
+                        collected: false
+                    });
+                }
+                x += loopLen;
+            } else {
+                const hillStart = x;
+                const hillLen = ENGINE_CONSTANTS.hillSegmentLength;
+                const hillSeg = {
+                    type: 'hill',
+                    forkIndex: i,
+                    startX: hillStart,
+                    length: hillLen,
+                    endX: hillStart + hillLen,
+                    amplitude: ENGINE_CONSTANTS.hillAmplitude,
+                    springs: [
+                        { dx: 660, bounceTimer: 0 }
+                    ]
+                };
+                segments.push(hillSeg);
+                // Place decorative collectible rings following the hill crest
+                for (let r = 0; r < 4; r++) {
+                    const rx = hillStart + 180 + r * 110;
+                    const ry = groundY([hillSeg], rx) - 46;
+                    rings.push({
+                        x: rx,
+                        y: ry,
+                        collected: false
+                    });
+                }
+                x += hillLen;
             }
-            x += flatLen;
 
             const forkStart = x;
             const forkLen = ENGINE_CONSTANTS.forkSegmentLength;
@@ -109,7 +207,8 @@
 
         const built = buildSegments(prompts);
         const startTierLayout = prompts.length > 0 ? getTierLayout(prompts[0].choices.length) : getTierLayout(4);
-        const initialY = ENGINE_CONSTANTS.groundY - 28;
+        const startX = 120;
+        const initialY = groundY(built.segments, startX) - ENGINE_CONSTANTS.boltHalfHeight;
 
         return {
             phase: prompts.length > 0 ? 'running' : 'ended',
@@ -124,15 +223,21 @@
             activePrompt: prompts[0] || null,
             activeTiers: startTierLayout,
             player: {
-                x: 120,
+                x: startX,
                 y: initialY,
+                vy: 0,
+                onGround: true,
+                tilt: Math.atan(groundSlope(built.segments, startX)),
                 startY: initialY,
                 targetY: initialY,
                 speed: ENGINE_CONSTANTS.baseSpeed,
+                speedPadBoostTimer: 0,
                 tierIndex: -1,
                 homingTimer: 0,
                 runCycle: 0
             },
+            loop: null,
+            loopsCompleted: 0,
             cameraX: 0,
             accumulator: 0,
             elapsedSec: 0,
@@ -150,6 +255,15 @@
             completed: prompts.length === 0,
             bossDefeated: false
         };
+    }
+
+    function jump(state) {
+        if (!state || state.phase !== 'running' || state.loop) return false;
+        if (!state.player.onGround) return false;
+        state.player.vy = ENGINE_CONSTANTS.jumpVy;
+        state.player.onGround = false;
+        state.player.tilt = 0;
+        return true;
     }
 
     function getForkSegment(state, index) {
@@ -182,37 +296,167 @@
         state.activeTiers = getTierLayout(state.activePrompt.choices.length);
         state.detour = null;
         state.player.tierIndex = -1;
-        state.player.targetY = ENGINE_CONSTANTS.groundY - 28;
+        state.player.targetY = ENGINE_CONSTANTS.groundY - ENGINE_CONSTANTS.boltHalfHeight;
+        state.player.y = groundY(state, state.player.x) - ENGINE_CONSTANTS.boltHalfHeight;
+        state.player.vy = 0;
+        state.player.onGround = true;
+        state.player.tilt = Math.atan(groundSlope(state, state.player.x));
+        state.player.speed = ENGINE_CONSTANTS.baseSpeed;
+        state.loop = null;
         state.phase = 'running';
+    }
+
+    function tickSprings(state, dt) {
+        const seg = getSegmentAt(state, state.player.x);
+        if (!seg || !Array.isArray(seg.springs)) return;
+        for (let i = 0; i < seg.springs.length; i++) {
+            const sp = seg.springs[i];
+            if (sp.bounceTimer > 0) sp.bounceTimer = Math.max(0, sp.bounceTimer - dt);
+            const wx = seg.startX + sp.dx;
+            const wy = groundY(state, wx);
+            if (
+                Math.abs(state.player.x - wx) <= ENGINE_CONSTANTS.springRadius &&
+                state.player.y >= wy - ENGINE_CONSTANTS.boltHalfHeight - 24 &&
+                state.player.y <= wy + 12 &&
+                state.player.vy >= -40
+            ) {
+                state.player.vy = ENGINE_CONSTANTS.springVy;
+                state.player.onGround = false;
+                state.player.tilt = 0;
+                state.player.speed = Math.max(state.player.speed, ENGINE_CONSTANTS.minPlatformSpeed);
+                sp.bounceTimer = 0.25;
+            }
+        }
     }
 
     function tickFixed(state, dt) {
         if (state.phase === 'ended') return;
         state.elapsedSec += dt;
 
-        // Smooth vertical homing snap toward selected tier or ground
+        // Smooth vertical homing snap toward selected tier or ground (only outside active platforming)
         if (state.player.homingTimer > 0) {
             state.player.homingTimer = Math.max(0, state.player.homingTimer - dt);
             const t = 1 - (state.player.homingTimer / ENGINE_CONSTANTS.homingDashSec);
             state.player.y = state.player.startY + (state.player.targetY - state.player.startY) * t;
-        } else {
+        } else if (state.phase !== 'running') {
             state.player.y += (state.player.targetY - state.player.y) * Math.min(1, dt * 10);
         }
 
         const forkSeg = getForkSegment(state, state.currentForkIndex);
 
         if (state.phase === 'running') {
-            state.player.speed = ENGINE_CONSTANTS.baseSpeed;
-            state.player.x += state.player.speed * dt;
-            state.player.runCycle += dt * 12;
+            if (state.player.speedPadBoostTimer > 0) {
+                state.player.speedPadBoostTimer = Math.max(0, state.player.speedPadBoostTimer - dt);
+            }
 
-            if (forkSeg && state.player.x >= forkSeg.focusStartX) {
-                state.phase = 'focus_cruise';
-                state.activePrompt = forkSeg.promptItem;
-                state.activeTiers = forkSeg.tiers;
-                state.player.speed = ENGINE_CONSTANTS.focusCruiseSpeed;
+            if (state.loop) {
+                const lp = state.loop;
+                const dTheta = (lp.speed / lp.radius) * dt;
+                lp.theta += dTheta;
+                state.player.speed = lp.speed;
+                state.player.runCycle += dt * 20;
+
+                if (lp.theta >= Math.PI * 2) {
+                    lp.seg.loopCompleted = true;
+                    state.loopsCompleted += 1;
+                    state.player.x = lp.centerX + 2;
+                    state.player.y = ENGINE_CONSTANTS.groundY - ENGINE_CONSTANTS.boltHalfHeight;
+                    state.player.vy = 0;
+                    state.player.onGround = true;
+                    state.player.tilt = 0;
+                    state.player.speed = Math.max(lp.speed, ENGINE_CONSTANTS.baseSpeed);
+                    state.loop = null;
+                } else {
+                    const orbitR = lp.radius - ENGINE_CONSTANTS.boltHalfHeight;
+                    state.player.x = lp.centerX + lp.radius * Math.sin(lp.theta);
+                    state.player.y = lp.centerY + orbitR * Math.cos(lp.theta);
+                    state.player.tilt = -lp.theta;
+                }
+            } else {
+                const curSeg = getSegmentAt(state, state.player.x);
+
+                // Check Speed Pad before loop segments (guarantees loopMinSpeed entry)
+                if (curSeg && curSeg.type === 'loop' && curSeg.speedPad && !curSeg.loopCompleted) {
+                    const padCenter = curSeg.startX + curSeg.speedPad.dx;
+                    const halfW = curSeg.speedPad.width * 0.5;
+                    if (state.player.x >= padCenter - halfW && state.player.x <= padCenter + halfW) {
+                        state.player.speed = Math.max(state.player.speed, ENGINE_CONSTANTS.loopMinSpeed);
+                        state.player.speedPadBoostTimer = 0.6;
+                    }
+                }
+
+                if (state.player.onGround) {
+                    const slope = groundSlope(state, state.player.x);
+                    const angle = Math.atan(slope);
+                    state.player.tilt = angle;
+                    if (Math.abs(slope) > 0.001) {
+                        const factor = slope > 0
+                            ? ENGINE_CONSTANTS.downhillBoostFactor
+                            : ENGINE_CONSTANTS.uphillDragFactor;
+                        state.player.speed += Math.sin(angle) * factor * dt;
+                    } else if (state.player.speedPadBoostTimer <= 0) {
+                        // Gently settle speed back toward baseSpeed on flat ground
+                        state.player.speed += (ENGINE_CONSTANTS.baseSpeed - state.player.speed) * Math.min(1, dt * 3);
+                    }
+                    state.player.speed = Math.max(
+                        ENGINE_CONSTANTS.minPlatformSpeed,
+                        Math.min(ENGINE_CONSTANTS.maxSlopeSpeed, state.player.speed)
+                    );
+                    state.player.x += state.player.speed * dt;
+                    state.player.y = groundY(state, state.player.x) - ENGINE_CONSTANTS.boltHalfHeight;
+                } else {
+                    state.player.vy += ENGINE_CONSTANTS.gravity * dt;
+                    state.player.x += state.player.speed * dt;
+                    state.player.y += state.player.vy * dt;
+                    state.player.tilt = 0;
+
+                    const gy = groundY(state, state.player.x) - ENGINE_CONSTANTS.boltHalfHeight;
+                    if (state.player.y >= gy && state.player.vy >= 0) {
+                        state.player.y = gy;
+                        state.player.vy = 0;
+                        state.player.onGround = true;
+                        state.player.tilt = Math.atan(groundSlope(state, state.player.x));
+                    }
+                }
+
+                state.player.runCycle += dt * (8 + state.player.speed / 80);
+
+                // Check springs at segment-local dx offsets
+                tickSprings(state, dt);
+
+                // Enter parametric 0 -> 2pi loop-de-loop
+                const postSeg = getSegmentAt(state, state.player.x);
+                if (postSeg && postSeg.type === 'loop' && postSeg.loopCenter && !postSeg.loopCompleted) {
+                    const loopCenterX = postSeg.startX + postSeg.loopCenter.dx;
+                    if (state.player.x >= loopCenterX && state.player.x <= loopCenterX + 40) {
+                        const entrySpeed = Math.max(state.player.speed, ENGINE_CONSTANTS.loopMinSpeed);
+                        const radius = postSeg.loopCenter.radius;
+                        state.player.onGround = true;
+                        state.player.vy = 0;
+                        state.loop = {
+                            seg: postSeg,
+                            centerX: loopCenterX,
+                            centerY: ENGINE_CONSTANTS.groundY - radius,
+                            radius,
+                            theta: 0,
+                            speed: entrySpeed
+                        };
+                    }
+                }
+
+                if (!state.loop && forkSeg && state.player.x >= forkSeg.focusStartX) {
+                    state.phase = 'focus_cruise';
+                    state.activePrompt = forkSeg.promptItem;
+                    state.activeTiers = forkSeg.tiers;
+                    state.player.speed = ENGINE_CONSTANTS.focusCruiseSpeed;
+                    state.player.vy = 0;
+                    state.player.onGround = true;
+                    state.player.tilt = 0;
+                    state.player.targetY = ENGINE_CONSTANTS.groundY - ENGINE_CONSTANTS.boltHalfHeight;
+                }
             }
         } else if (state.phase === 'focus_cruise') {
+            state.player.tilt = 0;
             if (forkSeg) {
                 const hoverX = forkSeg.gateX - 110;
                 if (state.player.x < hoverX) {
@@ -226,6 +470,8 @@
                 }
             }
         } else if (state.phase === 'mach_boost') {
+            state.player.tilt = 0;
+            state.player.vy = 0;
             state.player.speed = ENGINE_CONSTANTS.machBoostSpeed;
             state.player.x += state.player.speed * dt;
             state.player.runCycle += dt * 20;
@@ -235,6 +481,7 @@
             }
         } else if (state.phase === 'detour') {
             // Gentle slow hover while explanation banner is readable
+            state.player.tilt = 0;
             state.player.speed = 0;
             state.player.runCycle += dt * 1.5;
         }
@@ -249,7 +496,7 @@
             }
         }
 
-        state.cameraX = Math.max(0, state.player.x - 240);
+        state.cameraX = Math.max(0, state.loop ? state.loop.centerX - 320 : state.player.x - 240);
     }
 
     function step(state, rawDt) {
@@ -365,8 +612,12 @@
     global.SparkDashEngine = Object.freeze({
         ENGINE_CONSTANTS,
         getTierLayout,
+        getSegmentAt,
+        groundY,
+        groundSlope,
         createRun,
         step,
+        jump,
         commitTier,
         dismissDetour,
         getState
