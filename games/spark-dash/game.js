@@ -17,6 +17,7 @@
     const elFork = document.getElementById('hud-fork');
     const elStreak = document.getElementById('hud-streak');
     const elHudZone = document.getElementById('hud-zone');
+    const elHudAct = document.getElementById('hud-act');
     const elMenuZoneBadge = document.getElementById('menu-zone-badge');
     const elZoneSelect = document.getElementById('zone-select');
     const elGradeSelect = document.getElementById('grade-select');
@@ -217,6 +218,8 @@
     let autoReadUserDisabled = false;
     let activeBgmTrack = 'zone';
     let unsubscribeMode = null;
+    let lastBurstEventId = 0;
+    let bossRetreatTimer = 0;
 
     function applyCanvasResolution(mode) {
         const isRich = mode === 'rich';
@@ -376,8 +379,9 @@
         }
     }
 
-    function syncBgmForAct(forkIndex) {
-        const target = forkIndex >= ACT3_START_FORK_INDEX ? 'boss' : 'zone';
+    function syncBgmForAct(actOrForkIndex) {
+        const isBoss = run ? (run.act === 3 || run.bossActive) : (actOrForkIndex >= ACT3_START_FORK_INDEX);
+        const target = isBoss ? 'boss' : 'zone';
         if (target === activeBgmTrack) return;
         activeBgmTrack = target;
         if (sound && sound.bgmController && typeof sound.bgmController.setTrack === 'function') {
@@ -421,6 +425,11 @@
         elScore.textContent = String(run.score);
         elRings.textContent = String(run.rings);
         elRings.style.color = run.goldenAura ? '#fde047' : '';
+        if (elHudAct) {
+            const act = run.act || 1;
+            elHudAct.textContent = act === 3 ? 'ACT 3 BOSS' : `ACT ${act}`;
+            elHudAct.classList.toggle('boss', act === 3);
+        }
         const shownFork = Math.min(run.currentForkIndex + 1, run.prompts.length);
         elFork.textContent = `${shownFork}/${run.prompts.length}`;
         elStreak.textContent = String(run.streak);
@@ -1023,21 +1032,68 @@
                 ctx.restore();
             }
         }
-        // Optional Dr. Static hover-pod hook (populated by Act 3 boss chase ticket)
-        if (run.boss && run.boss.active) {
-            const bx = run.boss.x !== undefined ? run.boss.x - camX : C.canvasWidth - 140;
-            const by = run.boss.y !== undefined ? run.boss.y : 250;
+        // Dr. Static hover-pod during Act 3 Boss Chase (recoil, hit-flash, 3-HP pips, defeat retreat)
+        if (run.bossActive || bossRetreatTimer > 0) {
+            const hitFlash = run.bossHitFlashTimer > 0;
+            const retreating = run.bossDefeated && bossRetreatTimer > 0;
+            const retreatOffset = retreating ? (1.2 - bossRetreatTimer) * 260 : 0;
+            const recoilX = hitFlash ? Math.sin(run.elapsedSec * 55) * 14 + 24 : 0;
+            const bobY = Math.sin(run.elapsedSec * 3.8) * 16;
+            const bx = C.canvasWidth - 130 + recoilX + retreatOffset;
+            const by = 220 + bobY - (retreating ? (1.2 - bossRetreatTimer) * 90 : 0);
             const pod = assets.sprites.drStaticPod;
+
             ctx.save();
+            if (retreating) {
+                ctx.globalAlpha = Math.max(0.2, bossRetreatTimer / 1.2);
+            }
+            if (hitFlash) {
+                ctx.filter = 'brightness(2.2)';
+            }
             if (isImgReady(pod)) {
-                ctx.drawImage(pod, bx - 68, by - 68, 136, 136);
+                ctx.drawImage(pod, bx - 74, by - 74, 148, 148);
             } else {
-                ctx.fillStyle = '#f59e0b';
+                ctx.fillStyle = hitFlash ? '#fef08a' : '#f59e0b';
                 ctx.beginPath();
-                ctx.ellipse(bx, by, 44, 24, 0, 0, Math.PI * 2);
+                ctx.ellipse(bx, by, 48, 28, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#991b1b';
+                ctx.beginPath();
+                ctx.arc(bx, by - 16, 20, Math.PI, 0);
                 ctx.fill();
             }
             ctx.restore();
+
+            // 3-HP pips above Dr. Static
+            if (!retreating) {
+                const maxHp = run.bossMaxHp || C.bossMaxHp;
+                const hp = Math.max(0, run.bossHp);
+                const pipW = 24;
+                const gap = 8;
+                const totalW = maxHp * pipW + (maxHp - 1) * gap;
+                const startX = bx - totalW / 2;
+                const pipY = by - 88;
+                ctx.save();
+                ctx.fillStyle = 'rgba(7, 25, 38, 0.85)';
+                ctx.beginPath();
+                ctx.roundRect(startX - 8, pipY - 18, totalW + 16, 30, 10);
+                ctx.fill();
+                ctx.fillStyle = '#fef3c7';
+                ctx.font = '900 10px system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('DR. STATIC', bx, pipY - 9);
+                for (let p = 0; p < maxHp; p++) {
+                    const filled = p < hp;
+                    ctx.fillStyle = filled ? '#ef4444' : '#334155';
+                    ctx.strokeStyle = filled ? '#fde047' : '#64748b';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(startX + p * (pipW + gap), pipY - 2, pipW, 10, 4);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
         }
     }
 
@@ -1112,8 +1168,13 @@
 
         const summary = Engine.getState(run);
         const zoneMeta = getZoneMeta(getActiveZone());
-        elEndTitle.textContent = '🏁 ZONE COMPLETE!';
-        elEndSubtitle.textContent = `${zoneMeta.name} cleared — ${summary.correct}/${summary.attempts} forks nailed.`;
+        if (summary.bossDefeated && summary.victory) {
+            elEndTitle.textContent = '🏆 VICTORY — DR. STATIC DEFEATED!';
+            elEndSubtitle.textContent = `${zoneMeta.name} saved! You beat Dr. Static with ${summary.correct}/${summary.attempts} forks nailed.`;
+        } else {
+            elEndTitle.textContent = '🏁 ZONE COMPLETE!';
+            elEndSubtitle.textContent = `${zoneMeta.name} cleared — ${summary.correct}/${summary.attempts} forks nailed.`;
+        }
         elEndScore.textContent = String(summary.score);
         elEndAcc.textContent = `${summary.accuracy}%`;
         elEndRings.textContent = String(summary.rings);
@@ -1175,6 +1236,25 @@
         Engine.step(run, dt);
         updateParticles(dt);
 
+        if (bossRetreatTimer > 0) {
+            bossRetreatTimer = Math.max(0, bossRetreatTimer - dt);
+        }
+
+        // Consume engine burst events for boss hit / defeat smoke FX
+        if (Array.isArray(run.burstEvents)) {
+            for (let i = 0; i < run.burstEvents.length; i++) {
+                const ev = run.burstEvents[i];
+                if (!ev || ev.id <= lastBurstEventId) continue;
+                lastBurstEventId = ev.id;
+                if (ev.type === 'boss_hit') {
+                    spawnParticles(C.canvasWidth - 130, 220, 14, ['#fde047', '#f97316', '#f8fafc'], { essential: true });
+                } else if (ev.type === 'boss_defeat') {
+                    bossRetreatTimer = 1.2;
+                    spawnParticles(C.canvasWidth - 130, 220, 24, ['#94a3b8', '#cbd5e1', '#fde047', '#fb7185'], { essential: true });
+                }
+            }
+        }
+
         if (run.rings > lastRingCount) {
             const px = Math.max(90, Math.min(300, run.player.x - run.cameraX));
             spawnParticles(px + 12, run.player.y - 6, 6, ['#fde047', '#fef08a']);
@@ -1231,6 +1311,8 @@
         particles = [];
         afterimages = [];
         lastRingCount = 0;
+        lastBurstEventId = 0;
+        bossRetreatTimer = 0;
 
         const grade = getActiveGrade();
         const zoneId = getActiveZone();
@@ -1436,6 +1518,12 @@
             run = null;
             particles = [];
             afterimages = [];
+            lastBurstEventId = 0;
+            bossRetreatTimer = 0;
+            if (elHudAct) {
+                elHudAct.textContent = 'ACT 1';
+                elHudAct.classList.remove('boss');
+            }
             elDetourBanner.classList.add('hidden');
             refreshBestBanner();
             render();
