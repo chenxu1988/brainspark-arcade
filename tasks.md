@@ -54,7 +54,7 @@
 
 | ID | Linear | Category | Priority | Status | Task |
 |----|--------|----------|----------|--------|------|
-| `AUDIT-1` | `FEN-193` | `audit:change` | `P1` (High) | `TODO` | Refactor `plane-game` timers (23 raw `setTimeout` + 7 raw `setInterval` -> `ArcadeShell`), wire canonical ELA `skillId` telemetry, and add `scripts/test-plane-game.js` smoke test |
+| `AUDIT-1` | `FEN-193` | `audit:change` | `P1` (High) | `DONE` | Refactor `plane-game` timers (23 raw `setTimeout` + 7 raw `setInterval` -> `ArcadeShell`), wire canonical ELA `skillId` telemetry, and add `scripts/test-plane-game.js` smoke test |
 | `AUDIT-2` | `FEN-194` | `audit:change` | `P1` (Medium) | `TODO` | Add canonical `skillId` telemetry to `dino-game` and `spelling-bee` (`0` refs currently) |
 | `AUDIT-3` | `FEN-195` | `audit:change`, `curriculum` | `P1` (High) | `DONE` | Fix 48 distractor length-skew lint warnings in `db/*.js` (`wordQuestBank` 19, `scienceBank` 16, `historyBank` 12, `readingBank` 1) so `scripts/validate-db.js` hits 0 warnings |
 | `AUDIT-4` | `FEN-196` | `audit:change`, `curriculum` | `P2` (Medium) | `TODO` | Backfill `standard` and `source` provenance tags in `db/*.js` (`scienceBank` 0/350, `historyBank` 0/240, `wordQuestBank` 9/289, `fractionBank` 0/46, `logic.templates` 0/24; related to `FEN-191`) |
