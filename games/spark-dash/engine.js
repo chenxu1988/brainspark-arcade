@@ -34,6 +34,9 @@
         machBoostSec: 0.85,
         gravity: 1550,
         jumpVy: -610,
+        coyoteTimeSec: 0.10,
+        jumpBufferSec: 0.10,
+        jumpCutMultiplier: 0.45,
         springVy: -820,
         springRadius: 30,
         uphillDragFactor: 140,
@@ -386,6 +389,8 @@
                 y: initialY,
                 vy: 0,
                 onGround: true,
+                coyoteTimer: 0,
+                jumpBufferTimer: 0,
                 spinning: false,
                 invulnTimer: 0,
                 stumbleTimer: 0,
@@ -426,11 +431,25 @@
 
     function jump(state) {
         if (!state || state.phase !== 'running' || state.loop) return false;
-        if (!state.player.onGround) return false;
-        state.player.vy = ENGINE_CONSTANTS.jumpVy;
-        state.player.onGround = false;
-        state.player.tilt = 0;
-        return true;
+        if (state.player.onGround || state.player.coyoteTimer > 0) {
+            state.player.vy = ENGINE_CONSTANTS.jumpVy;
+            state.player.onGround = false;
+            state.player.coyoteTimer = 0;
+            state.player.jumpBufferTimer = 0;
+            state.player.tilt = 0;
+            return true;
+        }
+        state.player.jumpBufferTimer = ENGINE_CONSTANTS.jumpBufferSec;
+        return false;
+    }
+
+    function releaseJump(state) {
+        if (!state || state.phase !== 'running' || state.loop || !state.player) return false;
+        if (state.player.vy < 0) {
+            state.player.vy *= ENGINE_CONSTANTS.jumpCutMultiplier;
+            return true;
+        }
+        return false;
     }
 
     function getForkSegment(state, index) {
@@ -648,7 +667,7 @@
 
     function tickClankbots(state, dt) {
         if (!Array.isArray(state.clankbots) || state.clankbots.length === 0) return;
-        const canCollide = state.phase === 'running' || state.phase === 'mach_boost' || state.player.homingTimer > 0;
+        const canCollide = !state.loop && (state.phase === 'running' || state.phase === 'mach_boost' || state.player.homingTimer > 0);
         const hitR = ENGINE_CONSTANTS.clankbotHitRadius;
 
         for (let i = 0; i < state.clankbots.length; i++) {
@@ -770,6 +789,9 @@
             if (state.player.speedPadBoostTimer > 0) {
                 state.player.speedPadBoostTimer = Math.max(0, state.player.speedPadBoostTimer - dt);
             }
+            if (state.player.jumpBufferTimer > 0) {
+                state.player.jumpBufferTimer = Math.max(0, state.player.jumpBufferTimer - dt);
+            }
 
             if (state.loop) {
                 const lp = state.loop;
@@ -785,16 +807,18 @@
                     state.player.y = ENGINE_CONSTANTS.groundY - ENGINE_CONSTANTS.boltHalfHeight;
                     state.player.vy = 0;
                     state.player.onGround = true;
+                    state.player.coyoteTimer = ENGINE_CONSTANTS.coyoteTimeSec;
                     state.player.tilt = 0;
                     state.player.speed = Math.max(lp.speed, ENGINE_CONSTANTS.baseSpeed);
                     state.loop = null;
                 } else {
                     const orbitR = lp.radius - ENGINE_CONSTANTS.boltHalfHeight;
-                    state.player.x = lp.centerX + lp.radius * Math.sin(lp.theta);
+                    state.player.x = lp.centerX + orbitR * Math.sin(lp.theta);
                     state.player.y = lp.centerY + orbitR * Math.cos(lp.theta);
                     state.player.tilt = -lp.theta;
                 }
             } else {
+                const prevX = state.player.x;
                 const curSeg = getSegmentAt(state, state.player.x);
 
                 // Check Speed Pad before loop segments (guarantees loopMinSpeed entry)
@@ -808,6 +832,7 @@
                 }
 
                 if (state.player.onGround) {
+                    state.player.coyoteTimer = ENGINE_CONSTANTS.coyoteTimeSec;
                     const slope = groundSlope(state, state.player.x);
                     const angle = Math.atan(slope);
                     state.player.tilt = angle;
@@ -828,6 +853,9 @@
                     state.player.x += state.player.speed * dt;
                     state.player.y = groundY(state, state.player.x) - ENGINE_CONSTANTS.boltHalfHeight;
                 } else {
+                    if (state.player.coyoteTimer > 0) {
+                        state.player.coyoteTimer = Math.max(0, state.player.coyoteTimer - dt);
+                    }
                     state.player.vy += ENGINE_CONSTANTS.gravity * dt;
                     state.player.x += state.player.speed * dt;
                     state.player.y += state.player.vy * dt;
@@ -836,9 +864,18 @@
                     const gy = groundY(state, state.player.x) - ENGINE_CONSTANTS.boltHalfHeight;
                     if (state.player.y >= gy && state.player.vy >= 0) {
                         state.player.y = gy;
-                        state.player.vy = 0;
-                        state.player.onGround = true;
-                        state.player.tilt = Math.atan(groundSlope(state, state.player.x));
+                        if (state.player.jumpBufferTimer > 0) {
+                            state.player.vy = ENGINE_CONSTANTS.jumpVy;
+                            state.player.onGround = false;
+                            state.player.coyoteTimer = 0;
+                            state.player.jumpBufferTimer = 0;
+                            state.player.tilt = 0;
+                        } else {
+                            state.player.vy = 0;
+                            state.player.onGround = true;
+                            state.player.coyoteTimer = ENGINE_CONSTANTS.coyoteTimeSec;
+                            state.player.tilt = Math.atan(groundSlope(state, state.player.x));
+                        }
                     }
                 }
 
@@ -847,23 +884,31 @@
                 // Check springs at segment-local dx offsets
                 tickSprings(state, dt);
 
-                // Enter parametric 0 -> 2pi loop-de-loop
+                // Enter parametric 0 -> 2pi loop-de-loop without backwards snap
                 const postSeg = getSegmentAt(state, state.player.x);
                 if (postSeg && postSeg.type === 'loop' && postSeg.loopCenter && !postSeg.loopCompleted) {
                     const loopCenterX = postSeg.startX + postSeg.loopCenter.dx;
-                    if (state.player.x >= loopCenterX && state.player.x <= loopCenterX + 40) {
+                    if (state.player.x >= loopCenterX && prevX <= loopCenterX + 40) {
                         const entrySpeed = Math.max(state.player.speed, ENGINE_CONSTANTS.loopMinSpeed);
                         const radius = postSeg.loopCenter.radius;
+                        const orbitR = radius - ENGINE_CONSTANTS.boltHalfHeight;
+                        const overshoot = Math.max(0, state.player.x - loopCenterX);
+                        const startTheta = Math.min(0.4, overshoot / Math.max(1, orbitR));
                         state.player.onGround = true;
+                        state.player.coyoteTimer = 0;
+                        state.player.jumpBufferTimer = 0;
                         state.player.vy = 0;
                         state.loop = {
                             seg: postSeg,
                             centerX: loopCenterX,
                             centerY: ENGINE_CONSTANTS.groundY - radius,
                             radius,
-                            theta: 0,
+                            theta: startTheta,
                             speed: entrySpeed
                         };
+                        state.player.x = loopCenterX + orbitR * Math.sin(startTheta);
+                        state.player.y = (ENGINE_CONSTANTS.groundY - radius) + orbitR * Math.cos(startTheta);
+                        state.player.tilt = -startTheta;
                     }
                 }
 
@@ -878,6 +923,8 @@
                     state.player.speed = ENGINE_CONSTANTS.focusCruiseSpeed;
                     state.player.vy = 0;
                     state.player.onGround = true;
+                    state.player.coyoteTimer = 0;
+                    state.player.jumpBufferTimer = 0;
                     state.player.tilt = 0;
                     state.player.targetY = forkSeg.tiers[defaultTier]
                         ? forkSeg.tiers[defaultTier].centerY
@@ -954,7 +1001,12 @@
         }
 
         state.goldenAura = state.rings >= ENGINE_CONSTANTS.goldenAuraRings;
-        state.cameraX = Math.max(0, state.loop ? state.loop.centerX - 320 : state.player.x - 240);
+        const targetCamX = Math.max(0, state.loop ? state.loop.centerX - 320 : state.player.x - 240);
+        if (state.loop) {
+            state.cameraX = targetCamX;
+        } else {
+            state.cameraX += (targetCamX - state.cameraX) * Math.min(1, dt * 8);
+        }
     }
 
     function step(state, rawDt) {
@@ -1194,6 +1246,7 @@
         createRun,
         step,
         jump,
+        releaseJump,
         setSpinning,
         moveTierUp,
         moveTierDown,

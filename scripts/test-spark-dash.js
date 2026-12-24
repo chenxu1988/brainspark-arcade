@@ -1671,6 +1671,100 @@ test('Fast Track de-prioritizes mastered skills and Grade 6+ entitlement gates G
     assert.ok(g5Entitled.every((it) => it.grade === 5 || it.grade === 6), 'entitled Grade 5 must only include Grade 5 or 6 items');
 });
 
+// --- #22 Loop Orbit, Camera Smoothness, Clankbot Immunity & Jump Feel Tests ---
+
+test('Loop uses circular orbitR, ignores Clankbots mid-loop, and eases cameraX on exit', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 3, seed: 2201, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+    const loopSeg = run.segments.find((s) => s.type === 'loop');
+    assert.ok(loopSeg, 'expected a loop segment');
+
+    const centerX = loopSeg.startX + loopSeg.loopCenter.dx;
+    const radius = loopSeg.loopCenter.radius;
+    const orbitR = radius - Engine.ENGINE_CONSTANTS.boltHalfHeight;
+
+    // Place Bolt just before loop center and put a stationary Clankbot on the loop path
+    run.currentForkIndex = loopSeg.forkIndex;
+    run.phase = 'running';
+    run.player.x = centerX - 10;
+    run.player.y = Engine.ENGINE_CONSTANTS.groundY - Engine.ENGINE_CONSTANTS.boltHalfHeight;
+    run.player.onGround = true;
+    run.player.speed = Engine.ENGINE_CONSTANTS.loopMinSpeed;
+    run.rings = 10;
+    run.cameraX = centerX - 320;
+    run.clankbots = [{
+        id: 'loop_bot',
+        type: 'buzz',
+        baseX: centerX,
+        baseY: Engine.ENGINE_CONSTANTS.groundY - radius - orbitR,
+        x: centerX,
+        y: Engine.ENGINE_CONSTANTS.groundY - radius - orbitR,
+        minX: centerX,
+        maxX: centerX,
+        vx: 0,
+        hoverAmp: 0,
+        hoverPhase: 0,
+        defeated: false
+    }];
+
+    let checkedOrbit = false;
+    let camBeforeExit = run.cameraX;
+    let maxCamJumpOnExit = 0;
+
+    for (let i = 0; i < 240; i++) {
+        const wasInLoop = Boolean(run.loop);
+        const prevCam = run.cameraX;
+        Engine.step(run, 1 / 60);
+
+        if (run.loop) {
+            const dx = run.player.x - run.loop.centerX;
+            const dy = run.player.y - run.loop.centerY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            assert.ok(Math.abs(dist - orbitR) < 0.05, `expected circular orbitR=${orbitR}, got dist=${dist}`);
+            checkedOrbit = true;
+            camBeforeExit = run.cameraX;
+        } else if (wasInLoop && loopSeg.loopCompleted) {
+            maxCamJumpOnExit = Math.abs(run.cameraX - prevCam);
+            break;
+        }
+    }
+
+    assert.strictEqual(checkedOrbit, true, 'must verify circular orbit inside loop');
+    assert.strictEqual(run.clankbots[0].defeated, false, 'Clankbot must not collide inside loop');
+    assert.strictEqual(run.ringScatter.length, 0, 'rings must not scatter from Clankbot inside loop');
+    assert.strictEqual(run.player.invulnTimer, 0, 'Clankbot inside loop must not trigger invulnTimer');
+    assert.ok(run.rings >= 10, 'Bolt should keep or collect loop rings inside loop');
+    assert.ok(maxCamJumpOnExit < 25, `expected smooth camera exit (<25px), got ${maxCamJumpOnExit}px (from ${camBeforeExit})`);
+});
+
+test('Jump supports coyote time, jump buffer, and variable jump height', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 3, count: 2, seed: 2202, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 3 });
+
+    // Coyote time: walking off ground within 0.10s still allows jump
+    run.player.onGround = false;
+    run.player.coyoteTimer = Engine.ENGINE_CONSTANTS.coyoteTimeSec;
+    assert.strictEqual(Engine.jump(run), true, 'coyote time must allow jump');
+    assert.strictEqual(run.player.vy, Engine.ENGINE_CONSTANTS.jumpVy);
+
+    // Variable jump height: releasing jump while rising cuts upward velocity
+    const riseVy = run.player.vy;
+    assert.strictEqual(Engine.releaseJump(run), true);
+    assert.ok(run.player.vy > riseVy && run.player.vy < 0, `expected cut upward vy, got ${run.player.vy}`);
+
+    // Jump buffer: pressing jump just before landing triggers immediate jump on touchdown
+    run.player.y = Engine.groundY(run, run.player.x) - Engine.ENGINE_CONSTANTS.boltHalfHeight - 4;
+    run.player.vy = 400;
+    run.player.onGround = false;
+    run.player.coyoteTimer = 0;
+    assert.strictEqual(Engine.jump(run), false, 'mid-air jump without coyote must buffer, not fire');
+    assert.ok(run.player.jumpBufferTimer > 0, 'jumpBufferTimer must be set');
+
+    Engine.step(run, 1 / 60);
+    assert.strictEqual(run.player.onGround, false, 'buffered jump must launch immediately on touchdown');
+    assert.strictEqual(run.player.vy, Engine.ENGINE_CONSTANTS.jumpVy);
+});
+
 // --- Runner ---
 let failed = 0;
 for (const t of tests) {

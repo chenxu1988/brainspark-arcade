@@ -831,55 +831,6 @@
         }
     }
 
-    function drawClankbots(camX, elapsed) {
-        if (!run || !Array.isArray(run.clankbots) || run.clankbots.length === 0) return;
-        for (let i = 0; i < run.clankbots.length; i++) {
-            const bot = run.clankbots[i];
-            if (bot.defeated) continue;
-            const sx = bot.x - camX;
-            if (sx < -80 || sx > C.canvasWidth + 80) continue;
-
-            ctx.save();
-            ctx.translate(sx, bot.y);
-            if (bot.type === 'roller') {
-                // Rollerbot placeholder: metallic dome on tread wheel
-                ctx.fillStyle = '#dc2626';
-                ctx.beginPath();
-                ctx.arc(0, -4, 18, Math.PI, 0);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#334155';
-                ctx.fillRect(-20, -4, 40, 10);
-                ctx.fillStyle = '#0f172a';
-                ctx.beginPath();
-                ctx.arc(0, 10, 12, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = '#fde047';
-                ctx.beginPath();
-                ctx.arc(bot.vx >= 0 ? 7 : -7, -10, 4, 0, Math.PI * 2);
-                ctx.fill();
-            } else {
-                // Buzzbot placeholder: hovering wasp chassis with fluttering wings
-                const wingFlap = Math.sin(elapsed * 28) * 6;
-                ctx.fillStyle = 'rgba(186, 230, 253, 0.8)';
-                ctx.beginPath();
-                ctx.ellipse(-6, -16 + wingFlap * 0.4, 14, 7, -0.3, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = '#7c3aed';
-                ctx.beginPath();
-                ctx.ellipse(0, 0, 20, 13, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = '#facc15';
-                ctx.fillRect(-8, -10, 6, 20);
-                ctx.fillStyle = '#f87171';
-                ctx.beginPath();
-                ctx.arc(bot.vx >= 0 ? 11 : -11, -3, 4, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.restore();
-        }
-    }
-
     function drawPromptBand(prompt) {
         ctx.save();
         ctx.fillStyle = 'rgba(7, 25, 38, 0.92)';
@@ -905,7 +856,7 @@
 
         // Prompt status
         const statusText = run.phase === 'focus_cruise'
-            ? 'FOCUS CRUISE — PRESS 1–' + prompt.choices.length + ' OR CLICK A TIER'
+            ? 'FOCUS CRUISE — W/S · ↑/↓ · SPACE/ENTER · 1–' + prompt.choices.length + ' OR CLICK'
             : run.phase === 'mach_boost'
                 ? 'MACH-BOOST!'
                 : run.phase === 'detour'
@@ -1157,6 +1108,10 @@
 
         ctx.save();
         ctx.translate(px, py - bounce);
+        ctx.rotate(run.player.tilt || 0);
+        if (invulnBlink) {
+            ctx.globalAlpha = 0.45;
+        }
         if (isImgReady(sprite)) {
             const drawSize = boost ? 96 : 88;
             ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2 - 4, drawSize, drawSize);
@@ -1190,12 +1145,12 @@
                 if (bot.defeated) continue;
                 const sx = bot.x - camX;
                 if (sx < -80 || sx > C.canvasWidth + 80) continue;
-                const img = bot.kind === 'buzz' ? assets.sprites.clankbotBuzz : assets.sprites.clankbotRoller;
+                const img = bot.type === 'buzz' ? assets.sprites.clankbotBuzz : assets.sprites.clankbotRoller;
                 ctx.save();
                 if (isImgReady(img)) {
                     ctx.drawImage(img, sx - 32, bot.y - 32, 64, 64);
                 } else {
-                    ctx.fillStyle = bot.kind === 'buzz' ? '#a855f7' : '#ef4444';
+                    ctx.fillStyle = bot.type === 'buzz' ? '#a855f7' : '#ef4444';
                     ctx.beginPath();
                     ctx.arc(sx, bot.y, 20, 0, Math.PI * 2);
                     ctx.fill();
@@ -1281,7 +1236,6 @@
         drawPlatformingProps(run.cameraX, run.elapsedSec);
         drawRings(run.cameraX, run.elapsedSec);
         drawEntities(run.cameraX);
-        drawClankbots(run.cameraX, run.elapsedSec);
         drawRingScatter(run.cameraX);
         if (run.activePrompt) {
             drawPromptBand(run.activePrompt);
@@ -1314,13 +1268,11 @@
     }
 
     function handleEarlyCommit() {
-        if (!run || run.phase !== 'focus_cruise') return;
-        stopSpeechSafe();
-        const committed = Engine.commitCurrentTier(run);
-        if (!committed) return;
-        playSparkSfx('spark_homing');
-        triggerCommitFeedback();
-        updateHud();
+        if (!run || run.phase !== 'focus_cruise' || !run.activePrompt) return;
+        const tierIdx = run.player.selectedTier >= 0
+            ? run.player.selectedTier
+            : Math.max(0, run.activeTiers.length - 1);
+        handleHomingDash(tierIdx);
     }
 
     function handleDismissDetour() {
@@ -1726,7 +1678,13 @@
             handleDismissDetour();
         } else if (
             run.phase === 'focus_cruise' &&
-            (ev.code === 'Space' || ev.code === 'KeyW' || ev.code === 'ArrowUp')
+            ev.code === 'Space'
+        ) {
+            ev.preventDefault();
+            if (!ev.repeat) handleEarlyCommit();
+        } else if (
+            run.phase === 'focus_cruise' &&
+            (ev.code === 'KeyW' || ev.code === 'ArrowUp')
         ) {
             ev.preventDefault();
             Engine.moveTierUp(run);
@@ -1741,7 +1699,7 @@
             (ev.code === 'Space' || ev.code === 'KeyW' || ev.code === 'ArrowUp')
         ) {
             ev.preventDefault();
-            Engine.jump(run);
+            if (!ev.repeat) Engine.jump(run);
         } else if (ev.key === 'r' || ev.key === 'R') {
             if (run.activePrompt) {
                 ev.preventDefault();
@@ -1760,6 +1718,8 @@
         if (!run) return;
         if (ev.code === 'KeyS' || ev.code === 'ArrowDown') {
             Engine.setSpinning(run, false);
+        } else if (ev.code === 'Space' || ev.code === 'KeyW' || ev.code === 'ArrowUp') {
+            Engine.releaseJump(run);
         }
     });
 
