@@ -47,9 +47,9 @@
         loopRadius: 110,
         speedPadWidth: 72,
         flatSegmentLength: 620,
-        hillSegmentLength: 780,
+        hillSegmentLength: 1400,
         hillAmplitude: 68,
-        loopSegmentLength: 520,
+        loopSegmentLength: 1100,
         forkSegmentLength: 520,
         detourSegmentLength: 420
     });
@@ -141,7 +141,7 @@
             const loopStart = x;
             const loopLen = ENGINE_CONSTANTS.loopSegmentLength;
             const radius = ENGINE_CONSTANTS.loopRadius;
-            const centerDx = 280;
+            const centerDx = 680;
             const loopSeg = {
                 type: 'loop',
                 forkIndex,
@@ -150,7 +150,7 @@
                 length: loopLen,
                 endX: loopStart + loopLen,
                 speedPad: {
-                    dx: 90,
+                    dx: 480,
                     width: ENGINE_CONSTANTS.speedPadWidth
                 },
                 loopCenter: {
@@ -171,7 +171,7 @@
                     collected: false
                 });
             }
-            const buzzX = loopStart + 440;
+            const buzzX = loopStart + 920;
             clankbots.push({
                 id: `cb_${++botSeqRef.val}`,
                 type: 'buzz',
@@ -180,8 +180,8 @@
                 baseY: ENGINE_CONSTANTS.groundY - 128,
                 x: buzzX,
                 y: ENGINE_CONSTANTS.groundY - 128,
-                minX: loopStart + 405,
-                maxX: loopStart + 485,
+                minX: loopStart + 860,
+                maxX: loopStart + 990,
                 vx: 50,
                 hoverAmp: 16,
                 hoverPhase: forkIndex * 1.1,
@@ -201,12 +201,12 @@
                 endX: hillStart + hillLen,
                 amplitude: ENGINE_CONSTANTS.hillAmplitude,
                 springs: [
-                    { dx: 660, bounceTimer: 0 }
+                    { dx: 1140, bounceTimer: 0 }
                 ]
             };
             segments.push(hillSeg);
             for (let r = 0; r < 4; r++) {
-                const rx = hillStart + 180 + r * 110;
+                const rx = hillStart + 220 + r * 220;
                 const ry = groundY([hillSeg], rx) - 46;
                 rings.push({
                     x: rx,
@@ -214,7 +214,7 @@
                     collected: false
                 });
             }
-            const rollerX = hillStart + 390;
+            const rollerX = hillStart + 620;
             const rollerY = groundY([hillSeg], rollerX) - 22;
             clankbots.push({
                 id: `cb_${++botSeqRef.val}`,
@@ -224,15 +224,15 @@
                 baseY: rollerY,
                 x: rollerX,
                 y: rollerY,
-                minX: hillStart + 320,
-                maxX: hillStart + 460,
+                minX: hillStart + 520,
+                maxX: hillStart + 740,
                 vx: 65,
                 hoverAmp: 0,
                 hoverPhase: 0,
                 droppedByBoss,
                 defeated: false
             });
-            const buzzX = hillStart + 250;
+            const buzzX = hillStart + 420;
             const buzzBaseY = groundY([hillSeg], buzzX) - 124;
             clankbots.push({
                 id: `cb_${++botSeqRef.val}`,
@@ -242,8 +242,8 @@
                 baseY: buzzBaseY,
                 x: buzzX,
                 y: buzzBaseY,
-                minX: hillStart + 190,
-                maxX: hillStart + 310,
+                minX: hillStart + 340,
+                maxX: hillStart + 500,
                 vx: 55,
                 hoverAmp: 18,
                 hoverPhase: forkIndex * 0.9,
@@ -252,7 +252,7 @@
             });
             // Act 2+ adds an extra patrolling Clankbot for heightened intensity
             if (act >= 2) {
-                const extraX = hillStart + 560;
+                const extraX = hillStart + 940;
                 const extraY = groundY([hillSeg], extraX) - 22;
                 clankbots.push({
                     id: `cb_${++botSeqRef.val}`,
@@ -262,8 +262,8 @@
                     baseY: extraY,
                     x: extraX,
                     y: extraY,
-                    minX: hillStart + 500,
-                    maxX: hillStart + 620,
+                    minX: hillStart + 840,
+                    maxX: hillStart + 1040,
                     vx: -72,
                     hoverAmp: 0,
                     hoverPhase: 0,
@@ -970,7 +970,20 @@
             state.player.x += state.player.speed * dt;
             state.player.runCycle += dt * 20;
             state.machBoostTimer -= dt;
-            if (state.machBoostTimer <= 0) {
+
+            // Keep Mach-Boost from blasting past the next loop or fork entry
+            const nextSeg = state.segments.find(
+                (s) => s.forkIndex === state.currentForkIndex + 1 && s.type !== 'fork'
+            );
+            const nextFork = getForkSegment(state, state.currentForkIndex + 1);
+            let boostStopX = Infinity;
+            if (nextSeg && nextSeg.type === 'loop' && nextSeg.loopCenter) {
+                boostStopX = nextSeg.startX + nextSeg.loopCenter.dx - 240;
+            } else if (nextFork) {
+                boostStopX = nextFork.focusStartX - 240;
+            }
+
+            if (state.machBoostTimer <= 0 || state.player.x >= boostStopX) {
                 advanceAfterFork(state);
             }
         } else if (state.phase === 'detour') {

@@ -1765,6 +1765,35 @@ test('Jump supports coyote time, jump buffer, and variable jump height', () => {
     assert.strictEqual(run.player.vy, Engine.ENGINE_CONSTANTS.jumpVy);
 });
 
+test('Mach-Boost after correct answer at gateX never skips next loop segment', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 3, seed: 2301, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'timed', grade: 4 });
+    const loopSeg = run.segments.find((s) => s.type === 'loop');
+    assert.ok(loopSeg, 'expected a loop segment at forkIndex 1');
+
+    // Run to Fork 0 and commit correct answer right at gateX
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    const fork0 = run.segments.find((s) => s.type === 'fork' && s.forkIndex === 0);
+    run.player.x = fork0.gateX - 1;
+    Engine.commitTier(run, run.activePrompt.answerIndex);
+    assert.strictEqual(run.phase, 'mach_boost');
+
+    let enteredLoop = false;
+    let runTicksBeforeFork1 = 0;
+    for (let i = 0; i < 600; i++) {
+        Engine.step(run, 1 / 60);
+        if (run.currentForkIndex === 1 && run.phase === 'running') {
+            runTicksBeforeFork1++;
+        }
+        if (run.loop) enteredLoop = true;
+        if (run.currentForkIndex === 1 && run.phase === 'focus_cruise') break;
+    }
+
+    assert.strictEqual(enteredLoop, true, 'Mach-Boost must not skip the loop segment');
+    assert.strictEqual(loopSeg.loopCompleted, true, 'loop segment must finish before next fork');
+    assert.ok(runTicksBeforeFork1 >= 120, `expected >=2s of running before next fork, got ${(runTicksBeforeFork1 / 60).toFixed(2)}s`);
+});
+
 // --- Runner ---
 let failed = 0;
 for (const t of tests) {
