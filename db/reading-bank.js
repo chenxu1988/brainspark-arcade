@@ -1399,9 +1399,9 @@
                     prompt: 'What is the main idea of "How Solar Panels Capture Sunlight"?',
                     choices: [
                         'Solar panels use silicon cells and inverters to turn sunlight into clean, usable electricity.',
-                        'Silicon is rarer than gold and oil.',
-                        'Home batteries only work during rainy winters.',
-                        'Alternating current comes straight from beach sand.'
+                        'Silicon is a rare metal that is much harder to find than gold, coal, and crude oil.',
+                        'Home solar batteries only store power properly during cold, rainy winter storms.',
+                        'Alternating current electricity flows straight out of ordinary beach sand.'
                     ],
                     answerIndex: 0,
                     evidenceSentences: [1, 2, 6],

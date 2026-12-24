@@ -170,7 +170,7 @@
         {
             grade: 4, topic: 'history',
             prompt: 'Which 1869 engineering project connected California to the eastern United States by rail?',
-            choices: ['Transcontinental Railroad', 'Erie Canal', 'Route 66', 'Panama Canal'],
+            choices: ['Transcontinental Railroad', 'Erie Canal waterway', 'Route 66 highway', 'Panama Canal lock'],
             answer: 'Transcontinental Railroad',
             explain: 'The Transcontinental Railroad cut coast-to-coast travel from months to under a week.'
         },
@@ -741,7 +741,7 @@
         {
             grade: 3, topic: 'geo',
             prompt: 'Which mountain range rises just north and east of Los Angeles?',
-            choices: ['San Gabriel Mountains', 'Appalachian Mountains', 'Rocky Mountains', 'Alps'],
+            choices: ['San Gabriel Mountains', 'Appalachian Mountains', 'Rocky Mountains', 'Swiss Alps range'],
             answer: 'San Gabriel Mountains',
             explain: 'The San Gabriel Mountains form the dramatic skyline behind Los Angeles.'
         },
@@ -876,7 +876,7 @@
         {
             grade: 3, topic: 'civics',
             prompt: 'What is a tax?',
-            choices: ['Money citizens pay to government to fund public services', 'A prize won in a contest', 'A fine for returning a book late', 'A gift from a neighbor'],
+            choices: ['Money citizens pay to government to fund public services', 'A cash prize won in a town contest', 'A fee paid for returning a library book late', 'A thank-you gift sent from a friendly neighbor'],
             answer: 'Money citizens pay to government to fund public services',
             explain: 'Taxes pool community money to pay for schools, roads, parks, and emergency services.'
         },
@@ -904,7 +904,7 @@
         {
             grade: 3, topic: 'civics',
             prompt: 'What is a jury?',
-            choices: ['A group of citizens who listen to facts and help decide a court case', 'A team of city firefighters', 'A club of neighborhood gardeners', 'A group of state mayors'],
+            choices: ['A group of citizens who listen to facts and help decide a court case', 'A team of city firefighters who put out local fires', 'A club of neighborhood gardeners who plant park trees', 'A council of state mayors who vote on highway signs'],
             answer: 'A group of citizens who listen to facts and help decide a court case',
             explain: 'Serving on a jury is an important civic duty that helps keep trials fair.'
         },
@@ -974,14 +974,14 @@
         {
             grade: 3, topic: 'civics',
             prompt: 'How can third-grade students practice good citizenship at school?',
-            choices: ['Helping classmates, following rules, and caring for shared spaces', 'Leaving trash on the playground', 'Interrupting speakers', 'Hiding library books'],
+            choices: ['Helping classmates, following rules, and caring for shared spaces', 'Leaving trash behind on the school playground', 'Interrupting classmates while they are speaking', 'Hiding shared library books under a desk'],
             answer: 'Helping classmates, following rules, and caring for shared spaces',
             explain: 'Students show good citizenship every day through kindness, honesty, and teamwork.'
         },
         {
             grade: 3, topic: 'civics',
             prompt: 'What is a petition?',
-            choices: ['A written request signed by many people asking leaders for change', 'A map of state borders', 'A badge worn by a mayor', 'A trophy for volunteers'],
+            choices: ['A written request signed by many people asking leaders for change', 'A colorful map showing state borders and rivers', 'A shiny metal badge worn by an elected city mayor', 'A golden trophy given to helpful park volunteers'],
             answer: 'A written request signed by many people asking leaders for change',
             explain: 'Citizens can sign a petition to peacefully ask government leaders to fix a problem.'
         },
@@ -1046,7 +1046,7 @@
         {
             grade: 3, topic: 'history',
             prompt: 'Why did early settlers build the pueblo of Los Angeles beside the Los Angeles River?',
-            choices: ['For fresh water for drinking and farming', 'For snow skiing', 'To mine diamonds', 'To build skyscrapers'],
+            choices: ['For fresh water for drinking and farming', 'For downhill snow skiing', 'To mine rare blue diamonds', 'To build tall glass skyscrapers'],
             answer: 'For fresh water for drinking and farming',
             explain: 'Settlers dug irrigation canals called zanjas from the Los Angeles River to water crops and homes.'
         },
@@ -1179,7 +1179,7 @@
         {
             grade: 3, topic: 'history',
             prompt: 'What is a timeline?',
-            choices: ['A chart showing events in the order they happened', 'A map of ocean currents', 'A list of classroom rules', 'A weather forecast'],
+            choices: ['A chart showing events in the order they happened', 'A world map showing warm ocean currents', 'A numbered list of daily classroom rules', 'A weekly forecast predicting rainy weather'],
             answer: 'A chart showing events in the order they happened',
             explain: 'Timelines help historians see when events happened and how they connect over time.'
         },
@@ -1200,14 +1200,14 @@
         {
             grade: 3, topic: 'history',
             prompt: 'What is a primary source in history?',
-            choices: ['A firsthand record from the time of an event, like a diary or photo', 'A modern movie about the past', 'A textbook written years later', 'A fictional comic book'],
+            choices: ['A firsthand record from the time of an event, like a diary or photo', 'A modern Hollywood movie filmed about the past', 'A history textbook written many years later', 'A fictional comic book drawn for fun today'],
             answer: 'A firsthand record from the time of an event, like a diary or photo',
             explain: 'Primary sources like letters, photographs, and artifacts come directly from people who lived through the event.'
         },
         {
             grade: 3, topic: 'history',
             prompt: 'What is a secondary source in history?',
-            choices: ['An account written later by someone who studied the event, like a textbook', 'A letter written during a battle', 'An ancient pottery bowl', 'An eyewitness photograph'],
+            choices: ['An account written later by someone who studied the event, like a textbook', 'A handwritten letter sent during a real battle', 'An ancient painted pottery bowl found underground', 'An eyewitness photograph snapped at the scene'],
             answer: 'An account written later by someone who studied the event, like a textbook',
             explain: 'Secondary sources summarize or explain history using primary sources as evidence.'
         },
@@ -1555,7 +1555,7 @@
         {
             grade: 5, topic: 'history',
             prompt: 'Which confederacy of Native American nations in the Northeast inspired early ideas of representative government?',
-            choices: ['Haudenosaunee (Iroquois Confederacy)', 'Mayan Empire', 'Inca Empire', 'Roman Senate'],
+            choices: ['Haudenosaunee (Iroquois Confederacy)', 'Ancient Mayan Empire', 'Highland Inca Empire', 'Early Roman Republic'],
             answer: 'Haudenosaunee (Iroquois Confederacy)',
             explain: 'The Haudenosaunee united multiple nations under a Great Law of Peace with a council of representatives.'
         },
@@ -1711,7 +1711,7 @@
         {
             grade: 5, topic: 'civics',
             prompt: 'What is the main constitutional purpose of the U.S. Census taken every 10 years?',
-            choices: ['To count the population and apportion seats in the House of Representatives', 'To elect a new Supreme Court', 'To rewrite the Bill of Rights', 'To choose new state capitals'],
+            choices: ['To count the population and apportion seats in the House of Representatives', 'To elect a brand-new set of Supreme Court justices', 'To rewrite the first ten amendments of the Constitution', 'To choose new capital cities for every state'],
             answer: 'To count the population and apportion seats in the House of Representatives',
             explain: 'Every decade, the U.S. Census counts residents so House seats and federal funds are distributed fairly.'
         }
