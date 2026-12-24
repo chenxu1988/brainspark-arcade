@@ -70,11 +70,13 @@ test('catches unbalanced or mismatched quotes on script and link tags', () => {
     }
 });
 
-test('catches empty script src and link href', () => {
+test('catches empty or valueless script src and link href', () => {
     const cases = [
         '<script src=""></script>',
         '<link rel="stylesheet" href="">',
-        '<script src="   "></script>'
+        '<script src="   "></script>',
+        '<script src></script>',
+        '<link rel="stylesheet" href>'
     ];
     for (const tag of cases) {
         const errors = validateHtmlResourceTags(tag, htmlFile, rootDir, { existsFn });
