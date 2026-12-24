@@ -414,17 +414,40 @@ sounds.armAutoStart(() => !gamePaused);
 
 // --- Core Game Functions ---
 
+function clearSpawnInterval() {
+    if (spawnInterval) {
+        shell.clearTimer(spawnInterval);
+        spawnInterval = null;
+    }
+}
+
+function clearLoopAndResetEffects() {
+    clearSpawnInterval();
+    if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+    }
+    if (planeBankTimeout) {
+        shell.clearTimer(planeBankTimeout);
+        planeBankTimeout = null;
+    }
+    gameArea.classList.remove('screen-hit', 'screen-shake');
+    playerPlane.classList.remove('bank-left', 'bank-right');
+    comboHud.classList.remove('level-up');
+    stageBanner.classList.remove('active');
+}
+
 function clearBossTimers() {
     if (bossClearInterval) {
-        clearInterval(bossClearInterval);
+        shell.clearTimer(bossClearInterval);
         bossClearInterval = null;
     }
     if (bossBombTimeout) {
-        clearTimeout(bossBombTimeout);
+        shell.clearTimer(bossBombTimeout);
         bossBombTimeout = null;
     }
     if (bossEscortInterval) {
-        clearInterval(bossEscortInterval);
+        shell.clearTimer(bossEscortInterval);
         bossEscortInterval = null;
     }
     pendingBossAction = null;
@@ -432,11 +455,11 @@ function clearBossTimers() {
 
 function scheduleBossAction(kind, delayMs) {
     if (bossBombTimeout) {
-        clearTimeout(bossBombTimeout);
+        shell.clearTimer(bossBombTimeout);
         bossBombTimeout = null;
     }
     pendingBossAction = kind;
-    bossBombTimeout = setTimeout(() => {
+    bossBombTimeout = shell.setTimeout(() => {
         bossBombTimeout = null;
         if (!gameActive || gamePaused || !bossActive || bossHp <= 0) return;
         pendingBossAction = null;
@@ -493,7 +516,7 @@ function applyStageTheme(showBanner = false) {
         const cycleNote = stage > STAGES.length ? ` (LOOP ${Math.ceil(stage / STAGES.length)})` : '';
         stageBanner.innerText = `${cfg.name}${cycleNote}`;
         stageBanner.classList.add('active');
-        setTimeout(() => stageBanner.classList.remove('active'), 2200);
+        shell.setTimeout(() => stageBanner.classList.remove('active'), 2200);
     }
 }
 
@@ -694,9 +717,9 @@ function startGame(drillWords = null) {
     playerPlane.style.left = '50%';
 
     // Start Spawner and Loop
-    if (spawnInterval) clearInterval(spawnInterval);
+    clearSpawnInterval();
     spawnWord();
-    spawnInterval = setInterval(spawnWord, currentSpawnDelay);
+    spawnInterval = shell.setInterval(spawnWord, currentSpawnDelay);
 
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     lastFrameTime = performance.now();
@@ -813,8 +836,8 @@ function checkDifficultyProgression() {
         waveVal.innerText = wave;
         baseSpeed += activeDifficulty.speedStep;
         currentSpawnDelay = Math.max(activeDifficulty.minSpawnDelay, currentSpawnDelay - activeDifficulty.delayStep);
-        clearInterval(spawnInterval);
-        spawnInterval = setInterval(spawnWord, currentSpawnDelay);
+        clearSpawnInterval();
+        spawnInterval = shell.setInterval(spawnWord, currentSpawnDelay);
         nextSpeedMilestone += 150 + wave * 25;
     }
 }
@@ -910,7 +933,7 @@ function playerTakeHit() {
     triggerScreenShake();
 
     gameArea.classList.add('screen-hit');
-    setTimeout(() => {
+    shell.setTimeout(() => {
         gameArea.classList.remove('screen-hit');
     }, 300);
 
@@ -925,7 +948,7 @@ function shatterShield() {
     triggerScreenShake();
 
     playerShield.className = 'shattering';
-    setTimeout(() => {
+    shell.setTimeout(() => {
         playerShield.className = '';
     }, 400);
 }
@@ -970,7 +993,7 @@ function triggerScreenShake() {
         return;
     }
     gameArea.classList.add('screen-shake');
-    setTimeout(() => {
+    shell.setTimeout(() => {
         gameArea.classList.remove('screen-shake');
     }, 220);
 }
@@ -986,12 +1009,42 @@ function updateLivesUI() {
     });
 }
 
+function startBossClearPoll() {
+    if (bossClearInterval) {
+        shell.clearTimer(bossClearInterval);
+        bossClearInterval = null;
+    }
+    bossClearInterval = shell.setInterval(() => {
+        if (!gameActive) {
+            clearBossTimers();
+            return;
+        }
+        if (!gamePaused && words.length === 0) {
+            shell.clearTimer(bossClearInterval);
+            bossClearInterval = null;
+            bossBattleStarted = true;
+            scheduleBossAction('salvo', 1500);
+            if (activeBossConfig.hasEscorts) {
+                bossEscortInterval = shell.setInterval(spawnBossEscort, 5000);
+            }
+        }
+    }, 200);
+}
+
 function handlePause() {
     gamePaused = true;
     pausedAt = Date.now();
-    clearInterval(spawnInterval);
+    clearLoopAndResetEffects();
+    if (bossClearInterval) {
+        shell.clearTimer(bossClearInterval);
+        bossClearInterval = null;
+    }
+    if (bossEscortInterval) {
+        shell.clearTimer(bossEscortInterval);
+        bossEscortInterval = null;
+    }
     if (bossBombTimeout) {
-        clearTimeout(bossBombTimeout);
+        shell.clearTimer(bossBombTimeout);
         bossBombTimeout = null;
     }
     if (sounds.bgmEnabled) {
@@ -1010,8 +1063,14 @@ function handleResume() {
         sounds.bgmController.start();
     }
     if (!bossActive) {
-        spawnInterval = setInterval(spawnWord, currentSpawnDelay);
+        clearSpawnInterval();
+        spawnInterval = shell.setInterval(spawnWord, currentSpawnDelay);
+    } else if (!bossBattleStarted && bossHp > 0) {
+        startBossClearPoll();
     } else if (bossBattleStarted && bossHp > 0) {
+        if (activeBossConfig.hasEscorts && !bossEscortInterval) {
+            bossEscortInterval = shell.setInterval(spawnBossEscort, 5000);
+        }
         if (pendingBossAction === 'shieldBreaker' || (bossShielded && !words.some(w => w.isShieldBreaker))) {
             scheduleBossAction('shieldBreaker', 600);
         } else if (pendingBossAction === 'salvo' || (!bossShielded && !words.some(w => w.isBossBomb))) {
@@ -1038,7 +1097,7 @@ function pulseNextExpectedHint() {
     nextSpan.classList.remove('hint-pulse');
     void nextSpan.offsetWidth; // trigger reflow for repeated mistypes
     nextSpan.classList.add('hint-pulse');
-    setTimeout(() => nextSpan.classList.remove('hint-pulse'), 450);
+    shell.setTimeout(() => nextSpan.classList.remove('hint-pulse'), 450);
 }
 
 function handleKeyPress(e) {
@@ -1134,7 +1193,7 @@ function fireLaser(wordElement) {
     muzzle.style.left = `${x1}px`;
     muzzle.style.top = `${y1}px`;
     lasersContainer.appendChild(muzzle);
-    setTimeout(() => muzzle.remove(), 110);
+    shell.setTimeout(() => muzzle.remove(), 110);
 
     // Traveling plasma bolt from plane nose to target
     const bolt = document.createElement('div');
@@ -1145,16 +1204,16 @@ function fireLaser(wordElement) {
     bolt.style.setProperty('--ty', `${dy}px`);
     bolt.style.setProperty('--angle', `${angle}deg`);
     lasersContainer.appendChild(bolt);
-    setTimeout(() => bolt.remove(), 115);
+    shell.setTimeout(() => bolt.remove(), 115);
 
     // Impact spark when bolt lands
-    setTimeout(() => {
+    shell.setTimeout(() => {
         const spark = document.createElement('div');
         spark.className = 'impact-spark';
         spark.style.left = `${x2}px`;
         spark.style.top = `${y2}px`;
         lasersContainer.appendChild(spark);
-        setTimeout(() => spark.remove(), 160);
+        shell.setTimeout(() => spark.remove(), 160);
     }, 85);
 }
 
@@ -1166,8 +1225,9 @@ function updatePlanePosition() {
     playerPlane.classList.remove('bank-left', 'bank-right');
     if (Math.abs(targetLeft - currentLeft) > 3) {
         playerPlane.classList.add(targetLeft < currentLeft ? 'bank-left' : 'bank-right');
-        if (planeBankTimeout) clearTimeout(planeBankTimeout);
-        planeBankTimeout = setTimeout(() => {
+        if (planeBankTimeout) shell.clearTimer(planeBankTimeout);
+        planeBankTimeout = shell.setTimeout(() => {
+            planeBankTimeout = null;
             playerPlane.classList.remove('bank-left', 'bank-right');
         }, 220);
     }
@@ -1189,7 +1249,7 @@ function spawnFloatingText(x, y, text, isPowerup = false) {
     el.style.top = `${y}px`;
     el.innerText = text;
     explosionsContainer.appendChild(el);
-    setTimeout(() => el.remove(), 850);
+    shell.setTimeout(() => el.remove(), 850);
 }
 
 function destroyTarget() {
@@ -1260,7 +1320,7 @@ function destroyTarget() {
         enemyBoss.classList.remove('boss-hit');
         void enemyBoss.offsetWidth;
         enemyBoss.classList.add('boss-hit');
-        setTimeout(() => enemyBoss.classList.remove('boss-hit'), 220);
+        shell.setTimeout(() => enemyBoss.classList.remove('boss-hit'), 220);
 
         // Stage 3 Void Dreadnought: blink to a new lane on hit
         if (activeBossConfig.hasBlink && bossHp > 0) {
@@ -1273,7 +1333,7 @@ function destroyTarget() {
             enemyBoss.classList.remove('boss-blink');
             void enemyBoss.offsetWidth;
             enemyBoss.classList.add('boss-blink');
-            setTimeout(() => enemyBoss.classList.remove('boss-blink'), 300);
+            shell.setTimeout(() => enemyBoss.classList.remove('boss-blink'), 300);
         }
 
         // Enraged + optional Boss Shield Phase once when HP drops to 50% or below
@@ -1289,7 +1349,7 @@ function destroyTarget() {
                 enemyBoss.classList.add('boss-shielded');
                 sounds.playShieldUp();
                 spawnFloatingText(bossPos.x, bossPos.y + 72, '🛡️ BOSS SHIELD UP!', true);
-                if (bossBombTimeout) clearTimeout(bossBombTimeout);
+                if (bossBombTimeout) shell.clearTimer(bossBombTimeout);
                 scheduleBossAction('shieldBreaker', 1300);
                 return;
             }
@@ -1336,7 +1396,7 @@ function fireBossCoreLaser(startX, startY) {
     laser.style.transform = `rotate(${angle}deg)`;
 
     lasersContainer.appendChild(laser);
-    setTimeout(() => {
+    shell.setTimeout(() => {
         laser.remove();
         triggerScreenShake();
     }, 150);
@@ -1351,7 +1411,7 @@ function fireBossMegaBeam() {
     beam.className = 'boss-mega-beam';
     beam.style.left = `${bossCenter.x}px`;
     lasersContainer.appendChild(beam);
-    setTimeout(() => beam.remove(), 580);
+    shell.setTimeout(() => beam.remove(), 580);
 
     sounds.playExplosion();
     triggerScreenShake();
@@ -1482,7 +1542,7 @@ function triggerBossBattle() {
     bossShieldUsed = false;
     bossCharge = 0;
 
-    clearInterval(spawnInterval);
+    clearSpawnInterval();
     clearBossTimers();
 
     enemyBoss.style.left = '50%';
@@ -1495,7 +1555,7 @@ function triggerBossBattle() {
 
     stageBanner.innerText = `⚠️ BOSS: ${activeBossConfig.name}`;
     stageBanner.classList.add('active');
-    setTimeout(() => stageBanner.classList.remove('active'), 2000);
+    shell.setTimeout(() => stageBanner.classList.remove('active'), 2000);
 
     if (sounds.bgmEnabled) {
         sounds.bgmController.setTrack('boss');
@@ -1503,23 +1563,9 @@ function triggerBossBattle() {
 
     sounds.playBossAlert();
     triggerScreenShake();
-    setTimeout(triggerScreenShake, 300);
+    shell.setTimeout(triggerScreenShake, 300);
 
-    bossClearInterval = setInterval(() => {
-        if (!gameActive) {
-            clearBossTimers();
-            return;
-        }
-        if (!gamePaused && words.length === 0) {
-            clearInterval(bossClearInterval);
-            bossClearInterval = null;
-            bossBattleStarted = true;
-            scheduleBossAction('salvo', 1500);
-            if (activeBossConfig.hasEscorts) {
-                bossEscortInterval = setInterval(spawnBossEscort, 5000);
-            }
-        }
-    }, 200);
+    startBossClearPoll();
 }
 
 function spawnBossSalvo() {
@@ -1606,18 +1652,21 @@ function defeatBoss() {
     sounds.playExplosion();
     createExplosion(centerX, centerY);
 
-    setTimeout(() => {
+    shell.setTimeout(() => {
+        if (!gameActive || gamePaused) return;
         sounds.playExplosion();
         createExplosion(centerX - 40, centerY - 15);
     }, 150);
 
-    setTimeout(() => {
+    shell.setTimeout(() => {
+        if (!gameActive || gamePaused) return;
         sounds.playExplosion();
         createExplosion(centerX + 40, centerY - 15);
         triggerScreenShake();
     }, 300);
 
-    setTimeout(() => {
+    shell.setTimeout(() => {
+        if (!gameActive || gamePaused) return;
         sounds.playExplosion();
         createExplosion(centerX, centerY - 30);
     }, 450);
@@ -1641,7 +1690,7 @@ function defeatBoss() {
     baseSpeed += activeDifficulty.speedStep * 2;
     checkDifficultyProgression();
 
-    clearInterval(spawnInterval);
+    clearSpawnInterval();
     if (bossLevel === 3 && !endlessAccepted && victoryChoiceScreen) {
         gamePaused = true;
         pausedAt = Date.now();
@@ -1649,7 +1698,7 @@ function defeatBoss() {
         victoryChoiceScreen.classList.add('active');
         return;
     }
-    spawnInterval = setInterval(spawnWord, currentSpawnDelay);
+    spawnInterval = shell.setInterval(spawnWord, currentSpawnDelay);
 }
 
 function createExplosion(x, y) {
@@ -1677,7 +1726,7 @@ function createExplosion(x, y) {
         p.style.setProperty('--dy', `${Math.sin(angle) * speed}px`);
 
         explosionsContainer.appendChild(p);
-        setTimeout(() => p.remove(), 600);
+        shell.setTimeout(() => p.remove(), 600);
     }
 }
 
@@ -1700,7 +1749,7 @@ function incrementCombo() {
         }
 
         comboHud.classList.add('level-up');
-        setTimeout(() => {
+        shell.setTimeout(() => {
             comboHud.classList.remove('level-up');
         }, 400);
     }
@@ -1778,8 +1827,7 @@ function returnToMenu() {
     gamePaused = false;
     bossActive = false;
     bossBattleStarted = false;
-    clearInterval(spawnInterval);
-    cancelAnimationFrame(animationFrameId);
+    clearLoopAndResetEffects();
     clearBossTimers();
     clearEmpTimer();
     sounds.stopSpeech();
@@ -1795,7 +1843,6 @@ function returnToMenu() {
     explosionsContainer.innerHTML = '';
     playerShield.className = '';
     enemyBoss.classList.remove('active', 'bank-left', 'bank-right', 'boss-hit', 'boss-enraged', 'boss-shielded', 'boss-stage-1', 'boss-stage-2', 'boss-stage-3', 'boss-blink');
-    stageBanner.classList.remove('active');
 
     if (victoryChoiceScreen) victoryChoiceScreen.classList.remove('active');
     endlessAccepted = false;
@@ -1815,8 +1862,8 @@ if (endlessContinueBtn) {
         }
         gamePaused = false;
         if (sounds.bgmEnabled) sounds.bgmController.start();
-        clearInterval(spawnInterval);
-        spawnInterval = setInterval(spawnWord, currentSpawnDelay);
+        clearSpawnInterval();
+        spawnInterval = shell.setInterval(spawnWord, currentSpawnDelay);
         lastFrameTime = performance.now();
         animationFrameId = requestAnimationFrame(gameLoop);
     });
@@ -1916,8 +1963,7 @@ function endGame(isVictory = false) {
     pausedAt = null;
     bossActive = false;
     bossBattleStarted = false;
-    clearInterval(spawnInterval);
-    cancelAnimationFrame(animationFrameId);
+    clearLoopAndResetEffects();
     clearBossTimers();
     clearEmpTimer();
     sounds.stopSpeech();
@@ -1925,6 +1971,7 @@ function endGame(isVictory = false) {
     fastTrackG5Tier = false;
     fastTrackG34Active = false;
     window.ArcadeShell.updateFastTrackHud(false);
+    lasersContainer.innerHTML = '';
     enemyBoss.classList.remove('active', 'bank-left', 'bank-right', 'boss-hit', 'boss-enraged', 'boss-shielded', 'boss-stage-1', 'boss-stage-2', 'boss-stage-3', 'boss-blink');
 
     if (gameoverTitle && gameoverSubtitle) {
