@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { validateHtmlResourceTags } = require('./validate-html-tags');
+const { resolveLocalPath, validateHtmlResourceTags } = require('./validate-html-tags');
 
 const rootDir = path.join(__dirname, '..');
 const gamesDir = path.join(rootDir, 'games');
@@ -43,10 +43,8 @@ function listGameDirs() {
 }
 
 function checkRelativePath(sourceFile, rawRef) {
-    const ref = rawRef.trim().split(/[?#]/)[0];
-    if (!ref || /^(https?:|data:|mailto:|javascript:|#)/i.test(ref)) return;
-    if (ref.includes('${')) return;
-    const resolved = path.resolve(path.dirname(sourceFile), ref);
+    const resolved = resolveLocalPath(sourceFile, rawRef, rootDir);
+    if (!resolved) return;
     if (!fs.existsSync(resolved)) {
         fail(`${path.relative(rootDir, sourceFile)}: broken path "${rawRef}" (resolved to ${path.relative(rootDir, resolved)})`);
     }
@@ -57,9 +55,10 @@ function validateHtmlPaths(htmlFile) {
     for (const err of validateHtmlResourceTags(html, htmlFile, rootDir)) {
         fail(err);
     }
+    const withoutResourceTags = html.replace(/<(script|link)(?=[\s/>]|$)[^>]*>/gi, '');
     let m;
     const attrRe = /\b(?:href|src|data-base-href)=["']([^"']+)["']/g;
-    while ((m = attrRe.exec(html)) !== null) {
+    while ((m = attrRe.exec(withoutResourceTags)) !== null) {
         checkRelativePath(htmlFile, m[1]);
     }
     const urlRe = /url\(\s*['"]?([^'")]+)['"]?\s*\)/g;

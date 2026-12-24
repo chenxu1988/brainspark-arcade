@@ -26,8 +26,6 @@ function scanOpeningTag(html, startIndex) {
             if (ch === inQuote) {
                 inQuote = null;
                 inDataUri = false;
-            } else if (ch === '\n' && !inDataUri) {
-                return { raw: html.slice(startIndex, i), endIndex: i, unclosedTag: true, unclosedQuote: inQuote };
             } else if (ch === '>' && !inDataUri) {
                 return { raw: html.slice(startIndex, i + 1), endIndex: i + 1, unclosedTag: false, unclosedQuote: inQuote };
             }
@@ -93,6 +91,16 @@ function parseAttributes(attrString, ctx) {
     return attrs;
 }
 
+function resolveLocalPath(sourceFile, rawRef, rootDir) {
+    const cleanRef = rawRef.trim().split(/[?#]/)[0];
+    if (!cleanRef || /^(https?:|data:|mailto:|javascript:|#)/i.test(cleanRef)) return null;
+    if (cleanRef.includes('${')) return null;
+    if (cleanRef.startsWith('/')) {
+        return path.resolve(rootDir, cleanRef.slice(1));
+    }
+    return path.resolve(path.dirname(sourceFile), cleanRef);
+}
+
 function validateResourceAttr(rawVal, attrName, ctx) {
     const { htmlFile, rootDir, relPath, lineNum, tagName, existsFn, errors } = ctx;
     if (typeof rawVal !== 'string' || rawVal.length === 0) {
@@ -103,11 +111,8 @@ function validateResourceAttr(rawVal, attrName, ctx) {
         errors.push(`${relPath}:${lineNum}: malformed <${tagName}> tag (leading/trailing whitespace in ${attrName}="${rawVal}")`);
         return;
     }
-    const cleanRef = rawVal.split(/[?#]/)[0];
-    if (!cleanRef || /^(https?:|data:|mailto:|javascript:|#)/i.test(cleanRef)) return;
-    if (cleanRef.includes('${')) return;
-
-    const resolved = path.resolve(path.dirname(htmlFile), cleanRef);
+    const resolved = resolveLocalPath(htmlFile, rawVal, rootDir);
+    if (!resolved) return;
     if (!existsFn(resolved)) {
         errors.push(`${relPath}:${lineNum}: missing <${tagName}> ${attrName} file "${rawVal}" (resolved to ${path.relative(rootDir, resolved)})`);
     }
@@ -162,4 +167,4 @@ function validateHtmlResourceTags(html, htmlFile, rootDir, options = {}) {
     return errors;
 }
 
-module.exports = { validateHtmlResourceTags };
+module.exports = { resolveLocalPath, validateHtmlResourceTags };

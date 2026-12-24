@@ -123,4 +123,21 @@ test('catches malformed script tag even without closing > before EOF', () => {
     assert.ok(errors.length >= 1, 'Expected error for unclosed <script> tag');
 });
 
+test('allows valid multiline quoted non-resource attributes', () => {
+    const html = '<script\n  data-note="line one\nline two"\n  src="shared/hub.js"></script>';
+    const errors = validateHtmlResourceTags(html, htmlFile, rootDir, { existsFn });
+    assert.deepStrictEqual(errors, []);
+});
+
+test('resolves root-relative paths against rootDir', () => {
+    const gameHtml = path.join(rootDir, 'games', 'demo', 'index.html');
+    const okHtml = '<script src="/shared/hub.js"></script>';
+    assert.deepStrictEqual(validateHtmlResourceTags(okHtml, gameHtml, rootDir, { existsFn }), []);
+
+    const badHtml = '<script src="/shared/missing.js"></script>';
+    const errors = validateHtmlResourceTags(badHtml, gameHtml, rootDir, { existsFn });
+    assert.strictEqual(errors.length, 1);
+    assert.ok(/missing/i.test(errors[0]));
+});
+
 console.log(`test-html-tags OK: ${passed} tests passed.`);
