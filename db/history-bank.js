@@ -109,7 +109,7 @@
             choices: ['Native Americans', 'Roman soldiers', 'Vikings only', 'Space explorers'],
             answer: 'Native Americans',
             explain: 'Indigenous Native American nations lived across North America long before Europeans.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.2',
             source: 'arcade-original'
         },
         {
@@ -127,7 +127,7 @@
             choices: ['MLK Jr. Day', 'Labor Day', 'Flag Day', 'Arbor Day'],
             answer: 'MLK Jr. Day',
             explain: 'Martin Luther King Jr. Day honors his peaceful leadership for civil rights.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -136,7 +136,7 @@
             choices: ['Bald eagle', 'Peregrine falcon', 'California condor', 'Great horned owl'],
             answer: 'Bald eagle',
             explain: 'The bald eagle was chosen as the national emblem of the United States in 1782.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
 
@@ -210,7 +210,7 @@
             choices: ['21', '13', '50', '10'],
             answer: '21',
             explain: 'Spanish missionaries established 21 missions from San Diego to Sonoma.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.2',
             source: 'arcade-original'
         },
         {
@@ -219,7 +219,7 @@
             choices: ['Transcontinental Railroad', 'Erie Canal waterway', 'Route 66 highway', 'Panama Canal lock'],
             answer: 'Transcontinental Railroad',
             explain: 'The Transcontinental Railroad cut coast-to-coast travel from months to under a week.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.4',
             source: 'arcade-original'
         },
         {
@@ -228,7 +228,7 @@
             choices: ['Chinese workers', 'French sailors', 'Russian pilots', 'Egyptian masons'],
             answer: 'Chinese workers',
             explain: 'Thousands of Chinese laborers carved tunnels and laid track through the Sierra Nevada.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.4',
             source: 'arcade-original'
         },
         {
@@ -237,7 +237,7 @@
             choices: ['Pony Express', 'Wells Telegraph', 'Stagecoach Line', 'Pacific Clipper'],
             answer: 'Pony Express',
             explain: 'The Pony Express carried mail across the West in about 10 days before the telegraph.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.4',
             source: 'arcade-original'
         },
         {
@@ -329,7 +329,7 @@
             choices: ['Thomas Jefferson', 'George Washington', 'Benjamin Franklin', 'Paul Revere'],
             answer: 'Thomas Jefferson',
             explain: 'Thomas Jefferson drafted the Declaration of Independence in June 1776.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.6',
             source: 'arcade-original'
         },
         {
@@ -338,7 +338,7 @@
             choices: ['George Washington', 'John Adams', 'Abraham Lincoln', 'Alexander Hamilton'],
             answer: 'George Washington',
             explain: 'George Washington led the Continental Army to victory and served as first President.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.6',
             source: 'arcade-original'
         },
         {
@@ -365,7 +365,7 @@
             choices: ['Louisiana Purchase', 'Oregon Trail', 'Treaty of Ghent', 'Alaska Purchase'],
             answer: 'Louisiana Purchase',
             explain: 'President Thomas Jefferson bought the Louisiana Territory from France in 1803.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.8',
             source: 'arcade-original'
         },
         {
@@ -466,7 +466,7 @@
             choices: ['Independence Day (July 4)', 'Thanksgiving', 'Memorial Day', 'Veterans Day'],
             answer: 'Independence Day (July 4)',
             explain: 'July 4, 1776 is when the Declaration of Independence was adopted.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -475,7 +475,7 @@
             choices: ['Statue of Liberty', 'Liberty Bell', 'Lincoln Memorial', 'Mount Rushmore'],
             answer: 'Statue of Liberty',
             explain: 'France gifted the Statue of Liberty to the United States in 1886.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -484,7 +484,7 @@
             choices: ['Washington Monument', 'Space Needle', 'Alamo', 'Gateway Arch'],
             answer: 'Washington Monument',
             explain: 'The Washington Monument honors George Washington, the first U.S. President.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -493,7 +493,7 @@
             choices: ['They used materials from their local environment', 'They copied modern skyscrapers', 'They only lived on boats', 'They ordered bricks online'],
             answer: 'They used materials from their local environment',
             explain: 'Desert tribes used adobe clay, while forest tribes used cedar wood and bark.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.2',
             source: 'arcade-original'
         },
         {
@@ -549,7 +549,7 @@
             choices: ['Ranchos', 'Plantations', 'Factories', 'Subways'],
             answer: 'Ranchos',
             explain: 'Californio families raised cattle for hides and tallow on huge ranchos.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.2',
             source: 'arcade-original'
         },
         {
@@ -567,7 +567,7 @@
             choices: ['Los Angeles Aqueduct', 'Golden Gate Bridge', 'Hoover Dam', 'BART Tunnel'],
             answer: 'Los Angeles Aqueduct',
             explain: 'The Los Angeles Aqueduct carried water from the Owens Valley into Los Angeles.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.4',
             source: 'arcade-original'
         },
         {
@@ -641,7 +641,7 @@
             choices: ['Lexington and Concord', 'Gettysburg and Vicksburg', 'Yorktown and Saratoga', 'Bunker Hill and Trenton'],
             answer: 'Lexington and Concord',
             explain: 'Fighting at Lexington and Concord began the Revolutionary War in April 1775.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.6',
             source: 'arcade-original'
         },
         {
@@ -650,7 +650,7 @@
             choices: ['Mayflower Compact', 'Magna Carta', 'Treaty of Paris', 'Olive Branch Petition'],
             answer: 'Mayflower Compact',
             explain: 'Pilgrims signed the Mayflower Compact to agree on fair laws for Plymouth Colony.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.4',
             source: 'arcade-original'
         },
         {
@@ -659,7 +659,7 @@
             choices: ['Battle of Yorktown', 'Battle of Bunker Hill', 'Battle of Valley Forge', 'Battle of Fort Sumter'],
             answer: 'Battle of Yorktown',
             explain: 'With French help, Washington surrounded British forces at Yorktown in 1781.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.6',
             source: 'arcade-original'
         },
         {
@@ -1278,7 +1278,7 @@
             choices: ['Tongva (Gabrielino)', 'Iroquois', 'Inuit', 'Seminole'],
             answer: 'Tongva (Gabrielino)',
             explain: 'The Tongva (also known as Gabrielino) lived in villages across the Los Angeles Basin for thousands of years.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.2',
             source: 'arcade-original'
         },
         {
@@ -1287,7 +1287,7 @@
             choices: ['Kiiy', 'Igloo', 'Log cabin', 'Castle'],
             answer: 'Kiiy',
             explain: 'Tongva families built sturdy round homes called kiiy using local willow branches and marsh reeds.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.2',
             source: 'arcade-original'
         },
         {
@@ -1296,7 +1296,7 @@
             choices: ['Acorns', 'Bananas', 'Pineapples', 'Wheat'],
             answer: 'Acorns',
             explain: 'California Indigenous communities ground acorns into flour to make nutritious soups and breads.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.2',
             source: 'arcade-original'
         },
         {
@@ -1305,7 +1305,7 @@
             choices: ['Chumash', 'Cherokee', 'Pilgrims', 'Vikings'],
             answer: 'Chumash',
             explain: 'The Chumash lived along the Southern California coast and Channel Islands and excelled at seafaring and basketry.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.2',
             source: 'arcade-original'
         },
         {
@@ -1314,7 +1314,7 @@
             choices: ['Tomol', 'Galleon', 'Submarine', 'Raft'],
             answer: 'Tomol',
             explain: 'The Chumash sewed redwood planks together and sealed them with natural tar to craft swift tomols.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.2',
             source: 'arcade-original'
         },
         {
@@ -1368,7 +1368,7 @@
             choices: ['Liberty Bell', 'Big Ben', 'School Bell', 'Golden Bell'],
             answer: 'Liberty Bell',
             explain: 'The Liberty Bell in Philadelphia bears an inscription proclaiming liberty throughout the land.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1377,7 +1377,7 @@
             choices: ['Mount Rushmore', 'Mount Whitney', 'Mount Shasta', 'Half Dome'],
             answer: 'Mount Rushmore',
             explain: 'Mount Rushmore shows George Washington, Thomas Jefferson, Theodore Roosevelt, and Abraham Lincoln.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1386,7 +1386,7 @@
             choices: ['Veterans Day', 'Labor Day', 'Arbor Day', 'Earth Day'],
             answer: 'Veterans Day',
             explain: 'Veterans Day is observed every November 11 to thank all military veterans.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1395,7 +1395,7 @@
             choices: ['Memorial Day', 'Presidents’ Day', 'Flag Day', 'Thanksgiving'],
             answer: 'Memorial Day',
             explain: 'Memorial Day honors the men and women who died while serving in the U.S. armed forces.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1404,7 +1404,7 @@
             choices: ['Presidents’ Day', 'Independence Day', 'Veterans Day', 'Labor Day'],
             answer: 'Presidents’ Day',
             explain: 'Presidents’ Day falls in February near the birthdays of Washington and Lincoln.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1413,7 +1413,7 @@
             choices: ['Juneteenth', 'Arbor Day', 'Flag Day', 'Groundhog Day'],
             answer: 'Juneteenth',
             explain: 'Juneteenth marks June 19, 1865, when enslaved people in Galveston, Texas learned they were free.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1422,7 +1422,7 @@
             choices: ['Labor Day', 'Memorial Day', 'MLK Jr. Day', 'New Year’s Day'],
             answer: 'Labor Day',
             explain: 'Labor Day celebrates the contributions and rights of workers across the United States.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1431,7 +1431,7 @@
             choices: ['Abraham Lincoln', 'John Adams', 'Theodore Roosevelt', 'John F. Kennedy'],
             answer: 'Abraham Lincoln',
             explain: 'Abraham Lincoln was the 16th President and issued the Emancipation Proclamation in 1863.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1440,7 +1440,7 @@
             choices: ['Harriet Tubman', 'Betsy Ross', 'Amelia Earhart', 'Clara Barton'],
             answer: 'Harriet Tubman',
             explain: 'Harriet Tubman escaped slavery and risked her life many times to lead others to freedom.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1449,7 +1449,7 @@
             choices: ['Rosa Parks', 'Sally Ride', 'Helen Keller', 'Susan B. Anthony'],
             answer: 'Rosa Parks',
             explain: 'Rosa Parks stood up against unfair segregation laws and became a hero of the Civil Rights Movement.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1458,7 +1458,7 @@
             choices: ['Cesar Chavez', 'John Sutter', 'Paul Revere', 'Henry Ford'],
             answer: 'Cesar Chavez',
             explain: 'Cesar Chavez used peaceful marches and boycotts to improve life for California farmworkers.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1467,7 +1467,7 @@
             choices: ['Dolores Huerta', 'Sacagawea', 'Eleanor Roosevelt', 'Jane Addams'],
             answer: 'Dolores Huerta',
             explain: 'Dolores Huerta is a California civil rights leader who championed farmworkers’ rights.',
-            standard: 'HSS.3.3',
+            standard: 'HSS.3.4',
             source: 'arcade-original'
         },
         {
@@ -1661,7 +1661,7 @@
             choices: ['Junípero Serra', 'Hernán Cortés', 'Juan Rodríguez Cabrillo', 'Gaspar de Portolá'],
             answer: 'Junípero Serra',
             explain: 'Father Junípero Serra helped establish the first nine of California’s 21 Spanish missions.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.2',
             source: 'arcade-original'
         },
         {
@@ -1670,7 +1670,7 @@
             choices: ['El Camino Real', 'The Oregon Trail', 'Route 66', 'The Santa Fe Trail'],
             answer: 'El Camino Real',
             explain: 'El Camino Real, meaning "The Royal Road," connected the missions from San Diego to Sonoma.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.2',
             source: 'arcade-original'
         },
         {
@@ -1679,7 +1679,7 @@
             choices: ['Presidios', 'Pueblos', 'Ranchos', 'Missions'],
             answer: 'Presidios',
             explain: 'Spain built four main presidios at San Diego, Santa Barbara, Monterey, and San Francisco.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.2',
             source: 'arcade-original'
         },
         {
@@ -1688,7 +1688,7 @@
             choices: ['Pomo', 'Cherokee', 'Navajo', 'Mohawk'],
             answer: 'Pomo',
             explain: 'Pomo basket weavers used sedge roots, willow, shells, and feathers to craft watertight baskets.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.2',
             source: 'arcade-original'
         },
         {
@@ -1697,7 +1697,7 @@
             choices: ['Hides and tallow', 'Silk and tea', 'Coal and iron', 'Cotton and rice'],
             answer: 'Hides and tallow',
             explain: 'Ranchos traded cowhides for leather goods and tallow (melted fat) for making candles and soap.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.2',
             source: 'arcade-original'
         },
         {
@@ -1733,7 +1733,7 @@
             choices: ['Promontory Summit, Utah', 'Sacramento, California', 'Denver, Colorado', 'St. Louis, Missouri'],
             answer: 'Promontory Summit, Utah',
             explain: 'A ceremonial golden spike was driven at Promontory Summit, Utah on May 10, 1869.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.4',
             source: 'arcade-original'
         },
         {
@@ -1742,7 +1742,7 @@
             choices: ['Biddy Mason', 'Harriet Tubman', 'Rosa Parks', 'Dolores Huerta'],
             answer: 'Biddy Mason',
             explain: 'Biddy Mason gained her freedom in 1856, bought land in Los Angeles, and helped found First AME Church.',
-            standard: 'HSS.4.3',
+            standard: 'HSS.4.4',
             source: 'arcade-original'
         },
 
@@ -1992,7 +1992,7 @@
             choices: ['Haudenosaunee (Iroquois Confederacy)', 'Ancient Mayan Empire', 'Highland Inca Empire', 'Early Roman Republic'],
             answer: 'Haudenosaunee (Iroquois Confederacy)',
             explain: 'The Haudenosaunee united multiple nations under a Great Law of Peace with a council of representatives.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.1',
             source: 'arcade-original'
         },
         {
@@ -2001,7 +2001,7 @@
             choices: ['They lived in portable tipis made of poles and hides', 'They built brick castles', 'They carved ocean plank canoes', 'They lived only in cliff caves'],
             answer: 'They lived in portable tipis made of poles and hides',
             explain: 'Tipis could be quickly packed and moved as Plains communities followed bison across the grasslands.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.1',
             source: 'arcade-original'
         },
         {
@@ -2010,7 +2010,7 @@
             choices: ['Jamestown', 'Plymouth', 'Boston', 'Philadelphia'],
             answer: 'Jamestown',
             explain: 'English colonists established Jamestown in 1607 along the James River in Virginia.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.4',
             source: 'arcade-original'
         },
         {
@@ -2019,7 +2019,7 @@
             choices: ['Columbian Exchange', 'Silk Road', 'Oregon Trail', 'Pony Express'],
             answer: 'Columbian Exchange',
             explain: 'The Columbian Exchange reshaped diets and societies across the globe, bringing crops like corn and potatoes to Europe and horses to the Americas.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.2',
             source: 'arcade-original'
         },
         {
@@ -2028,7 +2028,7 @@
             choices: ['Battle of Saratoga', 'Battle of Bunker Hill', 'Battle of Gettysburg', 'Battle of New Orleans'],
             answer: 'Battle of Saratoga',
             explain: 'Saratoga was a major turning point that brought crucial French troops, ships, and supplies to the Patriot cause.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.6',
             source: 'arcade-original'
         },
         {
@@ -2037,7 +2037,7 @@
             choices: ['Valley Forge', 'Fort Ticonderoga', 'Jamestown Fort', 'Alamo'],
             answer: 'Valley Forge',
             explain: 'Despite freezing cold and scarce supplies at Valley Forge, the Continental Army trained hard and grew more disciplined.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.6',
             source: 'arcade-original'
         },
         {
@@ -2046,7 +2046,7 @@
             choices: ['Treaty of Paris', 'Treaty of Guadalupe Hidalgo', 'Mayflower Compact', 'Bill of Rights'],
             answer: 'Treaty of Paris',
             explain: 'In the 1783 Treaty of Paris, Great Britain recognized the United States as an independent nation.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.6',
             source: 'arcade-original'
         },
         {
@@ -2055,7 +2055,7 @@
             choices: ['Meriwether Lewis and William Clark', 'Orville and Wilbur Wright', 'John Adams and Thomas Paine', 'Daniel Boone and Davy Crockett'],
             answer: 'Meriwether Lewis and William Clark',
             explain: 'President Thomas Jefferson sent Lewis and Clark’s Corps of Discovery to map the West and study its plants, animals, and peoples.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.8',
             source: 'arcade-original'
         },
         {
@@ -2064,7 +2064,7 @@
             choices: ['Sacagawea', 'Pocahontas', 'Harriet Tubman', 'Betsy Ross'],
             answer: 'Sacagawea',
             explain: 'Sacagawea helped the expedition communicate with Indigenous nations and navigate rugged western terrain.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.8',
             source: 'arcade-original'
         },
         {
@@ -2073,7 +2073,7 @@
             choices: ['Oregon Trail', 'Appalachian Trail', 'El Camino Real', 'Erie Canal'],
             answer: 'Oregon Trail',
             explain: 'Pioneer families traveled in covered wagons along the Oregon Trail seeking farmland and new opportunities.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.8',
             source: 'arcade-original'
         },
         {
@@ -2082,7 +2082,7 @@
             choices: ['Constitutional Convention', 'First Continental Congress', 'Boston Town Meeting', 'Seneca Falls Convention'],
             answer: 'Constitutional Convention',
             explain: 'Delegates from twelve states gathered in Philadelphia in 1787 to write a stronger framework for the nation.',
-            standard: 'HSS.5.5',
+            standard: 'HSS.5.7',
             source: 'arcade-original'
         },
 
