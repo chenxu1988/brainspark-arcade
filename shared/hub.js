@@ -25,7 +25,7 @@ function renderBadgesRow(profile, catalog) {
     if (visible.length === 0) {
         const hint = document.createElement('span');
         hint.className = 'badges-empty-hint';
-        hint.textContent = `🏅 0/${catalog.length} badges earned yet — finish a game to unlock your first!`;
+        hint.textContent = 'No badges earned yet';
         badgesRow.appendChild(hint);
     } else {
         visible.forEach(badge => {
@@ -33,7 +33,7 @@ function renderBadgesRow(profile, catalog) {
             const el = document.createElement('span');
             el.className = `arcade-badge ${unlocked ? 'unlocked' : 'locked'}`;
             el.title = badge.desc;
-            el.innerText = `${badge.icon} ${badge.name}`;
+            el.textContent = `${badge.icon} ${badge.name}`;
             badgesRow.appendChild(el);
         });
     }
