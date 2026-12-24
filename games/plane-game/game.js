@@ -115,6 +115,7 @@ let lastFrameTime = 0;
 // Educational: per-word mistake tracking & practice drill mode
 let wordMistakes = new Map();
 let lastMissedWords = [];
+let scheduleUpdates = [];
 let practiceDrillMode = false;
 let practiceMissedMode = false;
 let activePracticeMissedWords = new Set();
@@ -599,6 +600,7 @@ function startGame(drillWords = null) {
     targetedWord = null;
     words = [];
     wordMistakes = new Map();
+    scheduleUpdates = [];
 
     // Load difficulty preset
     activeDifficulty = DIFFICULTY_PRESETS[difficultySelect.value] || DIFFICULTY_PRESETS.normal;
@@ -1286,6 +1288,20 @@ function destroyTarget() {
             window.ArcadeProfile.clearMissedItem('plane', destroyedWord);
         }
     }
+    if (!practiceDrillMode && destroyedWord) {
+        const cleanWord = String(destroyedWord).trim().toLowerCase();
+        const sectorGrade = Number(getPlaneSectorGrade(activeSector) || 3);
+        if (cleanWord) {
+            scheduleUpdates.push({
+                key: `plane:g${sectorGrade}:${cleanWord}`,
+                gameId: 'plane',
+                grade: sectorGrade,
+                standard: '',
+                skillId: 'ela_typing_spelling',
+                correct: destroyedCleanly
+            });
+        }
+    }
 
     targetedWord.element.remove();
     words = words.filter(w => w.id !== targetedWord.id);
@@ -1827,6 +1843,7 @@ function returnToMenu() {
     gamePaused = false;
     bossActive = false;
     bossBattleStarted = false;
+    scheduleUpdates = [];
     clearLoopAndResetEffects();
     clearBossTimers();
     clearEmpTimer();
@@ -1963,6 +1980,7 @@ function endGame(isVictory = false) {
     pausedAt = null;
     bossActive = false;
     bossBattleStarted = false;
+    scheduleUpdates = [];
     clearLoopAndResetEffects();
     clearBossTimers();
     clearEmpTimer();
@@ -2016,9 +2034,11 @@ function endGame(isVictory = false) {
             badgeId: 'first_flight',
             completed: isVictory || (totalTyped > 0 && score > 0),
             attempts: totalTyped,
-            skillBreakdown
+            skillBreakdown,
+            scheduleUpdates: scheduleUpdates.length > 0 ? scheduleUpdates : null
         });
     }
+    scheduleUpdates = [];
     fastTrackG5Tier = false;
     fastTrackG34Active = false;
     window.ArcadeShell.updateFastTrackHud(false);

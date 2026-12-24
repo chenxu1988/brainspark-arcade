@@ -359,6 +359,7 @@
         unassistedCorrect: 0,
         streak: 0,
         missedItems: [],
+        scheduleUpdates: [],
         revealedIndices: new Set(),
         wordAssisted: false,
         awaitingNext: false,
@@ -393,6 +394,7 @@
         },
         onReturnToMenu: () => {
             timedCountdownHandle = null;
+            runState.scheduleUpdates = [];
             sound.stopSpeech();
             sound.bgmController.stop();
             resetRunVisuals();
@@ -646,6 +648,7 @@
         runState.unassistedCorrect = 0;
         runState.streak = 0;
         runState.missedItems = [];
+        runState.scheduleUpdates = [];
         runState.revealedIndices = new Set();
         runState.wordAssisted = false;
         runState.awaitingNext = false;
@@ -751,6 +754,14 @@
         sound.stopSpeech();
         const diff = computeLetterDiff(rawAttempt, item.word);
         runState.attempts += 1;
+        runState.scheduleUpdates.push({
+            key: `spelling_bee:g${runState.grade}:${item.word}`,
+            gameId: GAME_ID,
+            grade: runState.grade,
+            standard: '',
+            skillId: SKILL_ID,
+            correct: Boolean(diff.exact && !runState.wordAssisted)
+        });
         runState.awaitingNext = true;
         spellingInput.disabled = true;
         submitBtn.disabled = true;
@@ -886,9 +897,11 @@
                 missedItems: runState.missedItems,
                 skillBreakdown: summary.attempts > 0
                     ? { [SKILL_ID]: { correct: summary.unassistedCorrect, total: summary.attempts } }
-                    : null
+                    : null,
+                scheduleUpdates: runState.scheduleUpdates.length > 0 ? runState.scheduleUpdates : null
             }) || sessionResult;
         }
+        runState.scheduleUpdates = [];
 
         if (summary.completed) {
             sound.playVictory();

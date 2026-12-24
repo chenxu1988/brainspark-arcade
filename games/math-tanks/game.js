@@ -598,7 +598,10 @@
                 completed: summary.completed,
                 attempts: summary.attempts,
                 skillBreakdown: practiceMissedMode ? undefined : summary.skillBreakdown,
-                standardBreakdown: practiceMissedMode ? undefined : summary.standardBreakdown
+                standardBreakdown: practiceMissedMode ? undefined : summary.standardBreakdown,
+                scheduleUpdates: (!practiceMissedMode && Array.isArray(summary.scheduleUpdates) && summary.scheduleUpdates.length > 0)
+                    ? summary.scheduleUpdates
+                    : null
             });
         }
 

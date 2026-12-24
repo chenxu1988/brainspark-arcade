@@ -55,7 +55,7 @@
 | ID | Linear | Category | Priority | Status | Task |
 |----|--------|----------|----------|--------|------|
 | `AUDIT-1` | `FEN-193` | `audit:change` | `P1` (High) | `DONE` | Refactor `plane-game` timers (23 raw `setTimeout` + 7 raw `setInterval` -> `ArcadeShell`), wire canonical ELA `skillId` telemetry, and add `scripts/test-plane-game.js` smoke test |
-| `AUDIT-2` | `FEN-194` | `audit:change` | `P1` (Medium) | `TODO` | Add canonical `skillId` telemetry to `dino-game` and `spelling-bee` (`0` refs currently) |
+| `AUDIT-2` | `FEN-194` | `audit:change` | `P1` (Medium) | `DONE` | Add Leitner `scheduleUpdates` (with canonical `skillId`) to 6 missing games (`dino-game`, `spelling-bee`, `plane-game`, `fossil-miner`, `math-tanks`, `star-market`) |
 | `AUDIT-3` | `FEN-195` | `audit:change`, `curriculum` | `P1` (High) | `DONE` | Fix 48 distractor length-skew lint warnings in `db/*.js` (`wordQuestBank` 19, `scienceBank` 16, `historyBank` 12, `readingBank` 1) so `scripts/validate-db.js` hits 0 warnings |
 | `AUDIT-4` | `FEN-196` | `audit:change`, `curriculum` | `P2` (Medium) | `TODO` | Backfill `standard` and `source` provenance tags in `db/*.js` (`scienceBank` 0/350, `historyBank` 0/240, `wordQuestBank` 9/289, `fractionBank` 0/46, `logic.templates` 0/24; related to `FEN-191`) |
 | `AUDIT-5` | `FEN-197` | `audit:optimize`, `assets` | `P1` (High) | `DONE` | Compress 5 oversized `.jpg` backgrounds (`quest-bg.jpg` 955 KB -> 237 KB, `life-bg.jpg` 872 KB -> 221 KB, `pizza-bg.jpg` 856 KB -> 207 KB, `science-bg.jpg` 767 KB -> 165 KB, `astro-bg.jpg` 699 KB -> 127 KB) under `< 400 KB` target (`~3.12 MiB` saved, q82) |

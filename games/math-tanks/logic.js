@@ -313,7 +313,8 @@
                 bossDefeated: false,
                 missedItems: [],
                 skillBreakdown: {},
-                standardBreakdown: {}
+                standardBreakdown: {},
+                scheduleUpdates: []
             },
             coachMessage: null,
             events: []
@@ -627,6 +628,16 @@
             }
             recordSkillStat(game.stats.skillBreakdown, ws.skillId, true);
             recordSkillStat(game.stats.standardBreakdown, ws.standard, true);
+            if (ws.key) {
+                game.stats.scheduleUpdates.push({
+                    key: `math_tanks:g${game.grade}:${ws.key}`,
+                    gameId: 'math_tanks',
+                    grade: Number(game.grade) || 3,
+                    standard: ws.standard || '',
+                    skillId: ws.skillId || '',
+                    correct: true
+                });
+            }
 
             if (game.stats.streak > 0 && game.stats.streak % 3 === 0) {
                 spawnPowerUpCrate(game);
@@ -701,6 +712,16 @@
         game.stats.streak = 0;
         recordSkillStat(game.stats.skillBreakdown, ws.skillId, false);
         recordSkillStat(game.stats.standardBreakdown, ws.standard, false);
+        if (ws.key) {
+            game.stats.scheduleUpdates.push({
+                key: `math_tanks:g${game.grade}:${ws.key}`,
+                gameId: 'math_tanks',
+                grade: Number(game.grade) || 3,
+                standard: ws.standard || '',
+                skillId: ws.skillId || '',
+                correct: false
+            });
+        }
 
         const correctLabels = game.armoryDoors.filter((d) => d.correct).map((d) => d.label).join(' / ');
         game.stats.missedItems.push({
@@ -1130,7 +1151,8 @@
             maxStreak: game.stats.maxStreak,
             missedItems: game.stats.missedItems.slice(),
             skillBreakdown: game.stats.skillBreakdown,
-            standardBreakdown: game.stats.standardBreakdown
+            standardBreakdown: game.stats.standardBreakdown,
+            scheduleUpdates: game.stats.scheduleUpdates.slice()
         };
     }
 

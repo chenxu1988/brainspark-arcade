@@ -122,6 +122,7 @@
         attemptedOrders: 0,
         missedThisRun: [],
         skillBreakdown: {},
+        scheduleUpdates: [],
         fastTrackG5Tier: false,
         isPracticeDrill: false,
         timeLeftSec: TIMED_SECONDS
@@ -208,6 +209,7 @@
             state.waitingNext = false;
             state.numericBuffer = '';
             state.skillBreakdown = {};
+            state.scheduleUpdates = [];
             state.fastTrackG5Tier = false;
             window.ArcadeShell.updateFastTrackHud(false, els.fastTrackHudBadge);
             updateMenuStats();
@@ -517,6 +519,17 @@
             if (!state.skillBreakdown[skillId]) state.skillBreakdown[skillId] = { correct: 0, total: 0 };
             state.skillBreakdown[skillId].total += 1;
             if (passed) state.skillBreakdown[skillId].correct += 1;
+            if (order.key) {
+                const g = Number(shell.grade) || 3;
+                state.scheduleUpdates.push({
+                    key: `star_market:g${g}:${order.key}`,
+                    gameId: GAME_ID,
+                    grade: g,
+                    standard: order.standard || '',
+                    skillId,
+                    correct: Boolean(passed)
+                });
+            }
         }
         if (passed) {
             state.correctOrders++;
@@ -802,6 +815,7 @@
         state.attemptedOrders = 0;
         state.missedThisRun = [];
         state.skillBreakdown = {};
+        state.scheduleUpdates = [];
         const activeSkillIds = state.topic === 'mixed'
             ? STAR_MARKET_SKILL_IDS
             : [TOPIC_TO_SKILL[state.topic] || 'math_place_value'];
@@ -916,12 +930,14 @@
                 badgeId: completed && state.attemptedOrders > 0 ? 'market_captain' : null,
                 missedItems: state.missedThisRun,
                 masteryThresholds: { bronze: 60, silver: 75, gold: 90 },
-                skillBreakdown: hasBreakdown ? state.skillBreakdown : null
+                skillBreakdown: hasBreakdown ? state.skillBreakdown : null,
+                scheduleUpdates: state.scheduleUpdates.length > 0 ? state.scheduleUpdates : null
             });
             starsEarned = result && typeof result.starsEarned === 'number' ? result.starsEarned : 0;
             sessionRes = result;
         }
         state.skillBreakdown = {};
+        state.scheduleUpdates = [];
         state.fastTrackG5Tier = false;
         window.ArcadeShell.updateFastTrackHud(false, els.fastTrackHudBadge);
 

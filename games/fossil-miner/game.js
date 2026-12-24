@@ -178,12 +178,13 @@
         runMissed: [],
         skillBuckets: {},
         standardBuckets: {},
+        scheduleUpdates: [],
         savedModeBeforeDrill: null,
         rafId: null,
         lastTs: 0
     };
 
-    function recordSkillAttempt(skillId, isCorrect, standardCode) {
+    function recordSkillAttempt(skillId, isCorrect, standardCode, itemKey) {
         if (skillId) {
             if (!state.skillBuckets[skillId]) {
                 state.skillBuckets[skillId] = { correct: 0, total: 0 };
@@ -197,6 +198,17 @@
             }
             state.standardBuckets[standardCode].total += 1;
             if (isCorrect) state.standardBuckets[standardCode].correct += 1;
+        }
+        if (itemKey && !state.isPracticeDrill) {
+            const g = Number(state.grade) || 3;
+            state.scheduleUpdates.push({
+                key: `fossil_miner:g${g}:${itemKey}`,
+                gameId: 'fossil_miner',
+                grade: g,
+                standard: standardCode || '',
+                skillId: skillId || 'science_earth_space',
+                correct: Boolean(isCorrect)
+            });
         }
     }
 
@@ -252,6 +264,7 @@
             clearFxPools();
             if (sounds && sounds.bgmController) sounds.bgmController.stop();
             state.subState = 'MENU';
+            state.scheduleUpdates = [];
             refreshPracticeBanner();
         }
     });
@@ -388,6 +401,7 @@
         state.runMissed = [];
         state.skillBuckets = {};
         state.standardBuckets = {};
+        state.scheduleUpdates = [];
 
         shell.start();
         if (sounds) {
@@ -582,9 +596,9 @@
             return;
         }
         if (res.showLabNote) {
-            recordSkillAttempt(mission.skillId, false, mission.standard);
-            if (sounds) sounds.playError();
             const missKey = `${mission.id}:${item.key}`;
+            recordSkillAttempt(mission.skillId, false, mission.standard, missKey);
+            if (sounds) sounds.playError();
             const missRecord = {
                 key: missKey,
                 label: `${mission.rule} — NOT "${item.label}"`,
@@ -601,7 +615,7 @@
         }
 
         if (item.kind === 'target') {
-            recordSkillAttempt(mission.skillId, true, mission.standard);
+            recordSkillAttempt(mission.skillId, true, mission.standard, `${mission.id}:${item.key}`);
             if (!state.isPracticeDrill && Profile && typeof Profile.clearMissedItem === 'function') {
                 Profile.clearMissedItem('fossil_miner', `${mission.id}:${item.key}`);
             }
@@ -710,8 +724,9 @@
         const mission = currentMission();
         const skillId = (Skills && q.standard && Skills.getSkillForStandard(q.standard)) || (mission && mission.skillId) || 'science_earth_space';
 
+        const quizItemKey = `bag:${q.key || q.prompt.slice(0, 24)}`;
         state.attempts += 1;
-        recordSkillAttempt(skillId, isCorrect, q.standard || (mission && mission.standard));
+        recordSkillAttempt(skillId, isCorrect, q.standard || (mission && mission.standard), quizItemKey);
 
         quizChoices.querySelectorAll('.quiz-choice-btn').forEach((btn) => {
             btn.disabled = true;
@@ -893,11 +908,13 @@
                 badgeId: validVictory ? 'fossil_miner' : null,
                 missedItems: state.runMissed,
                 skillBreakdown: state.skillBuckets,
-                standardBreakdown: state.standardBuckets
+                standardBreakdown: state.standardBuckets,
+                scheduleUpdates: state.scheduleUpdates.length > 0 ? state.scheduleUpdates : null
             });
             starsEarned = (sessionRes && sessionRes.starsEarned) ? sessionRes.starsEarned : 0;
             farmSessionRes = sessionRes;
         }
+        state.scheduleUpdates = [];
 
         if (validVictory) {
             if (sounds) sounds.playVictory();

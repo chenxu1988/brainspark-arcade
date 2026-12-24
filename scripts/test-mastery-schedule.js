@@ -380,6 +380,36 @@ test('ArcadeShell.buildPacedQueue respects weaknessFocus and fastTrack without s
     assert.ok(queue.every(i => i.skillId === 'ela_vocabulary'), 'fast-tracked grammar skipped when non-fast-tracked items fill count');
 });
 
+test('all 16 educational games pass scheduleUpdates with skillId into recordSession', () => {
+    const gamesDir = path.join(__dirname, '..', 'games');
+    const educationalGames = [
+        { dir: 'astro-math', files: ['game.js'] },
+        { dir: 'castle-siege', files: ['game.js'] },
+        { dir: 'dino-game', files: ['game.js'] },
+        { dir: 'fossil-miner', files: ['game.js'] },
+        { dir: 'fraction-dash', files: ['game.js'] },
+        { dir: 'life-math', files: ['game.js'] },
+        { dir: 'logic-patterns', files: ['game.js'] },
+        { dir: 'math-tanks', files: ['logic.js', 'game.js'] },
+        { dir: 'plane-game', files: ['game.js'] },
+        { dir: 'science-explorer', files: ['game.js'] },
+        { dir: 'spark-dash', files: ['engine.js', 'game.js'] },
+        { dir: 'spelling-bee', files: ['game.js'] },
+        { dir: 'star-market', files: ['game.js'] },
+        { dir: 'story-detective', files: ['game.js'] },
+        { dir: 'us-states', files: ['game.js'] },
+        { dir: 'word-quest', files: ['game.js'] }
+    ];
+    for (const g of educationalGames) {
+        const combined = g.files
+            .map(f => fs.readFileSync(path.join(gamesDir, g.dir, f), 'utf8'))
+            .join('\n');
+        assert.ok(combined.includes('scheduleUpdates'), `${g.dir} must track scheduleUpdates`);
+        assert.ok(/scheduleUpdates\.push\s*\(/.test(combined), `${g.dir} must push items to scheduleUpdates`);
+        assert.ok(/skillId\s*:/.test(combined), `${g.dir} must attach skillId to scheduleUpdates entries`);
+    }
+});
+
 let passed = 0;
 for (const t of tests) {
     try {

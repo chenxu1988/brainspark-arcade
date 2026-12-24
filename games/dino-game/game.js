@@ -30,6 +30,7 @@ let gameActive = false;
 let practiceDrillMode = false;
 let missedWords = new Set();
 let lastMissedWords = [];
+let scheduleUpdates = [];
 
 const levelVal = document.getElementById('level-val');
 const stepVal = document.getElementById('step-val');
@@ -376,6 +377,7 @@ function startGame(drillWords = null) {
     gameActive = true;
     missedWords = new Set();
     sentenceMissedWords = new Set();
+    scheduleUpdates = [];
 
     wpmVal.innerText = '0';
     accuracyVal.innerText = '100';
@@ -526,6 +528,7 @@ function returnToMenu() {
     gamePaused = false;
     fastTrackG34Active = false;
     fastTrackG5Tier = false;
+    scheduleUpdates = [];
     window.ArcadeShell.updateFastTrackHud(false);
     sounds.stopSpeech();
     sounds.bgmController.stop();
@@ -626,6 +629,24 @@ function updateDinoPosition() {
 function finishSentence() {
     const completedSentence = activeLevelSentences[currentSentenceIndex] || '';
     clearMissedWordsForSentence(completedSentence, sentenceMissedWords);
+    if (!practiceDrillMode && completedSentence) {
+        const gNum = Number(getDinoGradeNum(activeGrade) || 3);
+        const tokens = String(completedSentence).match(/[a-zA-Z'-]+/g) || [];
+        const seen = new Set();
+        for (const raw of tokens) {
+            const w = raw.toLowerCase().replace(/^['-]+|['-]+$/g, '');
+            if (w.length < 2 || seen.has(w)) continue;
+            seen.add(w);
+            scheduleUpdates.push({
+                key: `dino:g${gNum}:${w}`,
+                gameId: 'dino',
+                grade: gNum,
+                standard: '',
+                skillId: 'ela_typing_spelling',
+                correct: !sentenceMissedWords.has(w)
+            });
+        }
+    }
 
     if (sounds.playAction) sounds.playAction('dino_jump');
     sounds.playFanfare([523.25, 659.25, 783.99]);
@@ -807,15 +828,18 @@ function showVictory(completed = true) {
             badgeId: completed ? 'dino_explorer' : null,
             completed,
             attempts: totalTyped,
-            skillBreakdown
+            skillBreakdown,
+            scheduleUpdates: scheduleUpdates.length > 0 ? scheduleUpdates : null
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
         }
         sessionRes = res;
     }
+    scheduleUpdates = [];
     fastTrackG34Active = false;
     fastTrackG5Tier = false;
+    scheduleUpdates = [];
     window.ArcadeShell.updateFastTrackHud(false);
     updateBestBanner();
 
