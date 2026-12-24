@@ -8,6 +8,7 @@ migrations
 scripts
 specs
 docs
+tools
 .agents
 .gemini
 .github

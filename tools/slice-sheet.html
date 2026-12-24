@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sprite Sheet Slicer — BrainSpark Arcade</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --checker-a: #1e293b;
+      --checker-b: #0f172a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.4;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    input[type="number"],
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 13px;
+    }
+    textarea { min-height: 64px; resize: vertical; font-family: monospace; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .check input { margin: 0; }
+    .drop {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .drop.over { border-color: var(--accent); color: var(--accent); }
+    button {
+      background: var(--accent-dark);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+    button:hover { background: var(--accent); color: #0f172a; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button.secondary:hover { border-color: var(--accent); color: var(--accent); background: transparent; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .source-wrap {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      background-image:
+        linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: var(--checker-b);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    #sourceCanvas { display: block; max-width: 100%; height: auto; }
+    .grid-out {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .tile {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+    .tile canvas {
+      display: block;
+      margin: 0 auto 6px;
+      max-width: 100%;
+      max-height: 120px;
+      image-rendering: auto;
+      background-image:
+        linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+      background-color: var(--checker-b);
+      border-radius: 4px;
+    }
+    .tile-name {
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+      margin-bottom: 4px;
+    }
+    .tile-meta { font-size: 11px; color: var(--muted); }
+    .tile button { margin-top: 6px; padding: 4px 8px; font-size: 11px; }
+    .status { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Sprite Sheet Slicer</h1>
+  <p class="sub">Zero-dependency offline tool (<code>file://</code> safe). Slice one generated grid sheet into downscaled PNGs matching <code>.agents/rules/art-assets.md</code>.</p>
+
+  <div class="layout">
+    <div class="card">
+      <div id="drop" class="drop">
+        Drop PNG/JPG sprite sheet here<br />or click to choose file
+        <input id="fileInput" type="file" accept="image/*" hidden />
+      </div>
+
+      <div class="row2">
+        <div>
+          <label for="rows">Rows</label>
+          <input id="rows" type="number" min="1" max="16" value="2" />
+        </div>
+        <div>
+          <label for="cols">Columns</label>
+          <input id="cols" type="number" min="1" max="16" value="2" />
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label for="inset">Cell inset (px)</label>
+          <input id="inset" type="number" min="0" max="64" value="0" />
+        </div>
+        <div>
+          <label for="maxSize">Max output (px)</label>
+          <select id="maxSize">
+            <option value="128">128 (tiny icons &lt;= 64px)</option>
+            <option value="256" selected>256 (characters/items)</option>
+            <option value="384">384 (bosses)</option>
+            <option value="0">Original size</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="prefix">Filename prefix</label>
+      <input id="prefix" type="text" value="npc-name" placeholder="e.g. npc-ava or crop" />
+
+      <label for="names">Cell names (comma or newline separated, optional)</label>
+      <textarea id="names" placeholder="neutral, happy, thinking, excited"></textarea>
+
+      <label for="chroma">Remove background color</label>
+      <select id="chroma">
+        <option value="none" selected>None (keep alpha)</option>
+        <option value="#ff00ff">Magenta (#FF00FF)</option>
+        <option value="#00ff00">Green (#00FF00)</option>
+        <option value="#ffffff">White (#FFFFFF)</option>
+        <option value="#000000">Black (#000000)</option>
+        <option value="custom">Custom hex...</option>
+      </select>
+      <input id="chromaCustom" type="text" value="#ff00ff" style="display:none; margin-top:6px;" placeholder="#rrggbb" />
+
+      <label for="tolerance">Color tolerance (0–120)</label>
+      <input id="tolerance" type="number" min="0" max="120" value="40" />
+
+      <label class="check">
+        <input id="trim" type="checkbox" checked />
+        Trim transparent margins + square pad
+      </label>
+
+      <div class="btns">
+        <button id="sliceBtn" disabled>Slice Sheet</button>
+        <button id="downloadAllBtn" class="secondary" disabled>Download All PNGs</button>
+      </div>
+      <div id="status" class="status">No image loaded.</div>
+    </div>
+
+    <div class="card">
+      <div class="source-wrap">
+        <canvas id="sourceCanvas" width="480" height="240"></canvas>
+      </div>
+      <div id="output" class="grid-out"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const drop = document.getElementById('drop');
+      const fileInput = document.getElementById('fileInput');
+      const rowsEl = document.getElementById('rows');
+      const colsEl = document.getElementById('cols');
+      const insetEl = document.getElementById('inset');
+      const maxSizeEl = document.getElementById('maxSize');
+      const prefixEl = document.getElementById('prefix');
+      const namesEl = document.getElementById('names');
+      const chromaEl = document.getElementById('chroma');
+      const chromaCustomEl = document.getElementById('chromaCustom');
+      const tolEl = document.getElementById('tolerance');
+      const trimEl = document.getElementById('trim');
+      const sliceBtn = document.getElementById('sliceBtn');
+      const downloadAllBtn = document.getElementById('downloadAllBtn');
+      const statusEl = document.getElementById('status');
+      const sourceCanvas = document.getElementById('sourceCanvas');
+      const sourceCtx = sourceCanvas.getContext('2d');
+      const outputEl = document.getElementById('output');
+
+      let loadedImg = null;
+      let slices = [];
+
+      function parseHex(hex) {
+        const clean = hex.trim().replace(/^#/, '');
+        if (!/^[0-9a-f]{6}$/i.test(clean)) return null;
+        return [
+          parseInt(clean.slice(0, 2), 16),
+          parseInt(clean.slice(2, 4), 16),
+          parseInt(clean.slice(4, 6), 16)
+        ];
+      }
+
+      function drawSourcePreview() {
+        if (!loadedImg) return;
+        sourceCanvas.width = loadedImg.width;
+        sourceCanvas.height = loadedImg.height;
+        sourceCtx.clearRect(0, 0, loadedImg.width, loadedImg.height);
+        sourceCtx.drawImage(loadedImg, 0, 0);
+
+        const rows = Math.max(1, parseInt(rowsEl.value, 10) || 1);
+        const cols = Math.max(1, parseInt(colsEl.value, 10) || 1);
+        const inset = Math.max(0, parseInt(insetEl.value, 10) || 0);
+        const cw = loadedImg.width / cols;
+        const ch = loadedImg.height / rows;
+
+        sourceCtx.save();
+        sourceCtx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+        sourceCtx.lineWidth = Math.max(2, Math.round(loadedImg.width / 400));
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            sourceCtx.strokeRect(
+              c * cw + inset,
+              r * ch + inset,
+              Math.max(1, cw - inset * 2),
+              Math.max(1, ch - inset * 2)
+            );
+          }
+        }
+        sourceCtx.restore();
+      }
+
+      function applyChromaKey(canvas, rgb, tolerance) {
+        const ctx = canvas.getContext('2d');
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const d = imgData.data;
+        const [tr, tg, tb] = rgb;
+        const tolSq = tolerance * tolerance * 3;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] === 0) continue;
+          const dr = d[i] - tr;
+          const dg = d[i + 1] - tg;
+          const db = d[i + 2] - tb;
+          if (dr * dr + dg * dg + db * db <= tolSq) {
+            d[i + 3] = 0;
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      function trimAndSquare(canvas) {
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        const d = ctx.getImageData(0, 0, w, h).data;
+        let minX = w, minY = h, maxX = -1, maxY = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (d[(y * w + x) * 4 + 3] > 8) {
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX || maxY < minY) return canvas;
+        const bw = maxX - minX + 1;
+        const bh = maxY - minY + 1;
+        const side = Math.max(bw, bh);
+        const pad = Math.round(side * 0.04);
+        const out = document.createElement('canvas');
+        out.width = side + pad * 2;
+        out.height = side + pad * 2;
+        const octx = out.getContext('2d');
+        octx.drawImage(
+          canvas,
+          minX, minY, bw, bh,
+          pad + Math.floor((side - bw) / 2),
+          pad + Math.floor((side - bh) / 2),
+          bw, bh
+        );
+        return out;
+      }
+
+      function downscale(canvas, maxDim) {
+        if (!maxDim || (canvas.width <= maxDim && canvas.height <= maxDim)) return canvas;
+        const scale = maxDim / Math.max(canvas.width, canvas.height);
+        const out = document.createElement('canvas');
+        out.width = Math.max(1, Math.round(canvas.width * scale));
+        out.height = Math.max(1, Math.round(canvas.height * scale));
+        const octx = out.getContext('2d');
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = 'high';
+        octx.drawImage(canvas, 0, 0, out.width, out.height);
+        return out;
+      }
+
+      function triggerDownload(canvas, filename) {
+        const a = document.createElement('a');
+        a.download = filename;
+        a.href = canvas.toDataURL('image/png');
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function getCellNames(count) {
+        const raw = namesEl.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+        const prefix = (prefixEl.value.trim() || 'sprite').replace(/[^\w-]+/g, '-');
+        const out = [];
+        for (let i = 0; i < count; i++) {
+          const suffix = raw[i] ? raw[i].replace(/[^\w-]+/g, '-') : String(i + 1);
+          out.push(`${prefix}-${suffix}.png`);
+        }
+        return out;
+      }
+
+      function sliceSheet() {
+        if (!loadedImg) return;
+        const rows = Math.max(1, parseInt(rowsEl.value, 10) || 1);
+        const cols = Math.max(1, parseInt(colsEl.value, 10) || 1);
+        const inset = Math.max(0, parseInt(insetEl.value, 10) || 0);
+        const maxDim = parseInt(maxSizeEl.value, 10) || 0;
+        const tol = Math.max(0, Math.min(120, parseInt(tolEl.value, 10) || 0));
+        const chromaMode = chromaEl.value;
+        const chromaRgb = chromaMode === 'none'
+          ? null
+          : parseHex(chromaMode === 'custom' ? chromaCustomEl.value : chromaMode);
+        const doTrim = trimEl.checked;
+
+        const cw = loadedImg.width / cols;
+        const ch = loadedImg.height / rows;
+        const filenames = getCellNames(rows * cols);
+
+        outputEl.innerHTML = '';
+        slices = [];
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const idx = r * cols + c;
+            const sx = Math.round(c * cw + inset);
+            const sy = Math.round(r * ch + inset);
+            const sw = Math.max(1, Math.round(cw - inset * 2));
+            const sh = Math.max(1, Math.round(ch - inset * 2));
+
+            let tileCanvas = document.createElement('canvas');
+            tileCanvas.width = sw;
+            tileCanvas.height = sh;
+            tileCanvas.getContext('2d').drawImage(loadedImg, sx, sy, sw, sh, 0, 0, sw, sh);
+
+            if (chromaRgb) applyChromaKey(tileCanvas, chromaRgb, tol);
+            if (doTrim) tileCanvas = trimAndSquare(tileCanvas);
+            tileCanvas = downscale(tileCanvas, maxDim);
+
+            const filename = filenames[idx];
+            slices.push({ canvas: tileCanvas, filename });
+
+            const card = document.createElement('div');
+            card.className = 'tile';
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'tile-name';
+            nameDiv.textContent = filename;
+            const metaDiv = document.createElement('div');
+            metaDiv.className = 'tile-meta';
+            metaDiv.textContent = `${tileCanvas.width}×${tileCanvas.height}`;
+            const btn = document.createElement('button');
+            btn.textContent = 'Download';
+            btn.addEventListener('click', () => triggerDownload(tileCanvas, filename));
+
+            card.appendChild(tileCanvas);
+            card.appendChild(nameDiv);
+            card.appendChild(metaDiv);
+            card.appendChild(btn);
+            outputEl.appendChild(card);
+          }
+        }
+
+        downloadAllBtn.disabled = slices.length === 0;
+        statusEl.textContent = `Sliced ${slices.length} sprites (${rows}×${cols}).`;
+      }
+
+      function loadFile(file) {
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            loadedImg = img;
+            sliceBtn.disabled = false;
+            downloadAllBtn.disabled = true;
+            outputEl.innerHTML = '';
+            slices = [];
+            const base = file.name.replace(/\.[^.]+$/, '');
+            if (prefixEl.value === 'npc-name') prefixEl.value = base;
+            drawSourcePreview();
+            statusEl.textContent = `Loaded ${file.name} (${img.width}×${img.height}).`;
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      drop.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', e => loadFile(e.target.files[0]));
+      drop.addEventListener('dragover', e => {
+        e.preventDefault();
+        drop.classList.add('over');
+      });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', e => {
+        e.preventDefault();
+        drop.classList.remove('over');
+        loadFile(e.dataTransfer.files[0]);
+      });
+
+      [rowsEl, colsEl, insetEl].forEach(el => el.addEventListener('input', drawSourcePreview));
+      chromaEl.addEventListener('change', () => {
+        chromaCustomEl.style.display = chromaEl.value === 'custom' ? 'block' : 'none';
+      });
+      sliceBtn.addEventListener('click', sliceSheet);
+      downloadAllBtn.addEventListener('click', () => {
+        slices.forEach((s, i) => {
+          setTimeout(() => triggerDownload(s.canvas, s.filename), i * 160);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

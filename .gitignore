@@ -6,7 +6,36 @@ Chiptune interlude pack/
 .wrangler/
 .env
 .env.*
+!.env.example
 .dev.vars
+
+# Node / tooling
+node_modules/
+npm-debug.log*
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs & temp files
+*.log
+*.tmp
+*.bak
+*.orig
+tmp/
+
+# Local DB / generated seed SQL
+*.sqlite
+*.sqlite-*
+*.db
+seed-*.sql
+
+# Certs / private keys
+*.pem
+*.key
 
 # System junk files
 .DS_Store
