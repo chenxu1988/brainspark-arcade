@@ -1083,7 +1083,7 @@ test('ArcadeShell.renderFarmRewardBar() renders coins, bonuses, diminishing retu
 });
 
 test('Hub index.html renders Coin pill + Farm spotlight strip above filters, keeps Arcade Farm out of #games-grid & Parent Report / parent.html', () => {
-    const hubHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const hubHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'shared', 'hub.js'), 'utf8');
     const parentHtml = fs.readFileSync(path.join(rootDir, 'parent.html'), 'utf8');
 
     // Coin pill beside #hub-stars

@@ -419,7 +419,7 @@ test('hub & profile parity: SMART_REVIEW_GAMES covers all games including math_t
         assert.ok(supported.includes(id), `SMART_REVIEW_GAMES missing ${id}`);
     }
 
-    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'shared', 'hub.js'), 'utf8');
     const mapMatch = indexHtml.match(/const\s+PRACTICE_GAME_MAP\s*=\s*\{([\s\S]*?)\};/);
     assert.ok(mapMatch, 'index.html missing PRACTICE_GAME_MAP');
     for (const id of allGames) {

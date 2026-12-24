@@ -435,7 +435,7 @@ test('spark_dash prefactor: profile registry, 20 canonical skills coverage, and 
     const profileSrc = fs.readFileSync(path.join(rootDir, 'shared', 'profile.js'), 'utf8');
     assert.ok(/DAILY_QUEST_POOLS[\s\S]*targetGame:\s*'spark_dash'/.test(profileSrc), 'DAILY_QUEST_POOLS must include spark_dash');
 
-    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'shared', 'hub.js'), 'utf8');
     const fnMatch = indexHtml.match(/function applyHubFilters\(\)\s*\{[\s\S]*?\n        \}/);
     assert.ok(fnMatch, 'index.html must define applyHubFilters()');
     assert.ok(/\.split\(','\)/.test(fnMatch[0]), 'applyHubFilters() must split dataset.subject on comma');
