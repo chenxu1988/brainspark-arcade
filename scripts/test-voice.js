@@ -276,7 +276,7 @@ async function runTests() {
     {
         // Resolves file:// URL identically from nested game script path
         const env = createMockVoiceEnv({
-            scriptSrc: 'file:///D:/gemini-playground/shared/audio.js',
+            scriptSrc: 'file:///D:/brainspark-arcade/shared/audio.js',
             preManifest: {
                 version: 1,
                 baseDir: 'assets/voice',
@@ -288,7 +288,7 @@ async function runTests() {
 
         assert.strictEqual(
             env.ArcadeAudio.resolveVoiceClip('  FRIEND  '),
-            'file:///D:/gemini-playground/assets/voice/ela/friend.mp3',
+            'file:///D:/brainspark-arcade/assets/voice/ela/friend.mp3',
             'resolveVoiceClip must normalize whitespace/case and resolve against script root'
         );
         assert.strictEqual(
@@ -310,7 +310,7 @@ async function runTests() {
         });
         assert.strictEqual(
             env.ArcadeAudio.resolveVoiceClip('orbit'),
-            'file:///D:/gemini-playground/assets/voice/ela/orbit.mp3',
+            'file:///D:/brainspark-arcade/assets/voice/ela/orbit.mp3',
             'registerVoiceClips must merge and normalize keys'
         );
     }
@@ -319,7 +319,7 @@ async function runTests() {
     {
         // 2a. Clip-first playback, playbackRate clamping [0.75, 1.25], BGM ducking, and onStart/onEnd
         const env = createMockVoiceEnv({
-            scriptSrc: 'file:///D:/gemini-playground/shared/audio.js',
+            scriptSrc: 'file:///D:/brainspark-arcade/shared/audio.js',
             preManifest: {
                 version: 1,
                 baseDir: 'assets/voice',
@@ -378,7 +378,7 @@ async function runTests() {
     {
         // 2b. Clip error & play() rejection -> automatic Web Speech fallback + failedVoiceUrls cache
         const env = createMockVoiceEnv({
-            scriptSrc: 'file:///D:/gemini-playground/shared/audio.js',
+            scriptSrc: 'file:///D:/brainspark-arcade/shared/audio.js',
             preManifest: {
                 version: 1,
                 baseDir: 'assets/voice',
@@ -421,7 +421,7 @@ async function runTests() {
     {
         // 2c. Voice disabled (enabled: false) & force override & missing speechSynthesis safety
         const env = createMockVoiceEnv({
-            scriptSrc: 'file:///D:/gemini-playground/shared/audio.js',
+            scriptSrc: 'file:///D:/brainspark-arcade/shared/audio.js',
             preManifest: {
                 version: 1,
                 baseDir: 'assets/voice',

@@ -191,14 +191,16 @@
             missingIndex: cfg.missingIndex,
             tileChoices,
             choices: tileChoices.map(t => t.label),
-            answer: makeTile(cfg.answerTile.shape, cfg.answerTile.color, cfg.answerTile.count || 1, cfg.answerTile.rotation || 0).label
+            answer: makeTile(cfg.answerTile.shape, cfg.answerTile.color, cfg.answerTile.count || 1, cfg.answerTile.rotation || 0).label,
+            standard: cfg.standard,
+            source: cfg.source
         };
     }
 
     const templates = [
         // --- Grade 3 (8 templates) ---
         {
-            key: 'cur_g3_conv_1', grade: 3, station: 'conveyor',
+            key: 'cur_g3_conv_1', grade: 3, standard: '3.OA.9', source: 'arcade-original', station: 'conveyor',
             prompt: 'Fill the missing crate: 5, 9, 13, ?, 21',
             rule: '+4 each step', hint: 'Each crate adds +4 to the one before it.',
             sequence: ['5', '9', '13', '?', '21'], missingIndex: 3,
@@ -206,7 +208,7 @@
             choices: ['15', '17', '18', '19'], answer: '17'
         },
         {
-            key: 'cur_g3_conv_2', grade: 3, station: 'conveyor',
+            key: 'cur_g3_conv_2', grade: 3, standard: '3.OA.9', source: 'arcade-original', station: 'conveyor',
             prompt: 'Fill the missing crate: 40, 34, 28, ?, 16',
             rule: '-6 each step', hint: 'Each crate subtracts 6 from the previous number.',
             sequence: ['40', '34', '28', '?', '16'], missingIndex: 3,
@@ -214,7 +216,7 @@
             choices: ['20', '22', '24', '25'], answer: '22'
         },
         {
-            key: 'cur_g3_conv_3', grade: 3, station: 'conveyor',
+            key: 'cur_g3_conv_3', grade: 3, standard: '3.OA.9', source: 'arcade-original', station: 'conveyor',
             prompt: 'Fill the missing crate: 2, 4, 8, 16, ?',
             rule: '×2 each step', hint: 'Double each number (×2) to get the next crate.',
             sequence: ['2', '4', '8', '16', '?'], missingIndex: 4,
@@ -222,7 +224,7 @@
             choices: ['24', '30', '32', '36'], answer: '32'
         },
         {
-            key: 'cur_g3_mach_1', grade: 3, station: 'machine', mode: 'predict_out',
+            key: 'cur_g3_mach_1', grade: 3, standard: '3.OA.9', source: 'arcade-original', station: 'machine', mode: 'predict_out',
             prompt: 'Function Machine: IN 3→10, 6→13, 9→16. What comes OUT for IN 12?',
             rule: 'Add 7 (x + 7)', hint: 'Compare IN and OUT: 3 + 7 = 10, 6 + 7 = 13.',
             pairs: [{ in: '3', out: '10' }, { in: '6', out: '13' }, { in: '9', out: '16' }],
@@ -230,7 +232,7 @@
             choices: ['17', '18', '19', '21'], answer: '19'
         },
         {
-            key: 'cur_g3_mach_2', grade: 3, station: 'machine', mode: 'find_rule',
+            key: 'cur_g3_mach_2', grade: 3, standard: '3.OA.9', source: 'arcade-original', station: 'machine', mode: 'find_rule',
             prompt: 'Decode the Machine rule: IN 2→6, 4→12, 5→15',
             rule: '×3', hint: 'Check how many times bigger OUT is than IN: 2 × 3 = 6.',
             pairs: [{ in: '2', out: '6' }, { in: '4', out: '12' }, { in: '5', out: '15' }],
@@ -238,7 +240,7 @@
             choices: ['+4', '×3', '×2', '+10'], answer: '×3'
         },
         {
-            key: 'cur_g3_mach_3', grade: 3, station: 'machine', mode: 'predict_out',
+            key: 'cur_g3_mach_3', grade: 3, standard: '3.OA.9', source: 'arcade-original', station: 'machine', mode: 'predict_out',
             prompt: 'Function Machine: IN 15→11, 20→16, 25→21. What comes OUT for IN 30?',
             rule: 'Subtract 4 (x - 4)', hint: 'Each OUT is 4 less than IN: 15 - 4 = 11.',
             pairs: [{ in: '15', out: '11' }, { in: '20', out: '16' }, { in: '25', out: '21' }],
@@ -246,7 +248,7 @@
             choices: ['24', '25', '26', '27'], answer: '26'
         },
         curatedMatrix({
-            key: 'cur_g3_mat_1', grade: 3,
+            key: 'cur_g3_mat_1', grade: 3, standard: '3.OA.9', source: 'arcade-original',
             prompt: 'Complete the 2×2 Shape Matrix (same shape in each row)',
             rule: 'Row 1 is Circles, Row 2 is Stars',
             hint: 'Look across Row 2: every tile in Row 2 is a Cyan Star.',
@@ -264,7 +266,7 @@
             ]
         }),
         curatedMatrix({
-            key: 'cur_g3_mat_2', grade: 3,
+            key: 'cur_g3_mat_2', grade: 3, standard: '3.OA.9', source: 'arcade-original',
             prompt: 'Complete the 3×3 Color Matrix (each column shares one color)',
             rule: 'Col 1 Cyan, Col 2 Amber, Col 3 Pink',
             hint: 'Look down Column 3: every tile in Column 3 is a Pink Circle.',
@@ -285,7 +287,7 @@
 
         // --- Grade 4 (8 templates) ---
         {
-            key: 'cur_g4_conv_1', grade: 4, station: 'conveyor',
+            key: 'cur_g4_conv_1', grade: 4, standard: '4.OA.5', source: 'arcade-original', station: 'conveyor',
             prompt: 'Fill the missing crate: 3, 4, 6, 9, ?, 18',
             rule: 'Growing differences (+1, +2, +3, +4, +5)',
             hint: 'Steps grow by +1 each hop: +1, +2, +3, so next hop is +4.',
@@ -294,7 +296,7 @@
             choices: ['12', '13', '14', '15'], answer: '13'
         },
         {
-            key: 'cur_g4_conv_2', grade: 4, station: 'conveyor',
+            key: 'cur_g4_conv_2', grade: 4, standard: '4.OA.5', source: 'arcade-original', station: 'conveyor',
             prompt: 'Fill the missing crate: 2, 4, 8, 14, ?',
             rule: 'Growing even steps (+2, +4, +6, +8)',
             hint: 'Differences increase by 2: +2, +4, +6, then +8.',
@@ -303,7 +305,7 @@
             choices: ['20', '22', '24', '28'], answer: '22'
         },
         {
-            key: 'cur_g4_conv_3', grade: 4, station: 'conveyor',
+            key: 'cur_g4_conv_3', grade: 4, standard: '4.OA.5', source: 'arcade-original', station: 'conveyor',
             prompt: 'Fill the missing crate: 3, 9, 27, ?, 243',
             rule: '×3 each step', hint: 'Multiply each crate by 3: 3×3=9, 9×3=27, 27×3=?.',
             sequence: ['3', '9', '27', '?', '243'], missingIndex: 3,
@@ -311,7 +313,7 @@
             choices: ['54', '72', '81', '90'], answer: '81'
         },
         {
-            key: 'cur_g4_mach_1', grade: 4, station: 'machine', mode: 'predict_out',
+            key: 'cur_g4_mach_1', grade: 4, standard: '4.OA.5', source: 'arcade-original', station: 'machine', mode: 'predict_out',
             prompt: 'Function Machine: IN 12→3, 24→6, 36→9. What comes OUT for IN 48?',
             rule: 'Divide by 4 (x ÷ 4)', hint: 'Each OUT is IN divided by 4: 12 ÷ 4 = 3.',
             pairs: [{ in: '12', out: '3' }, { in: '24', out: '6' }, { in: '36', out: '9' }],
@@ -319,7 +321,7 @@
             choices: ['10', '12', '14', '16'], answer: '12'
         },
         {
-            key: 'cur_g4_mach_2', grade: 4, station: 'machine', mode: 'find_rule',
+            key: 'cur_g4_mach_2', grade: 4, standard: '4.OA.5', source: 'arcade-original', station: 'machine', mode: 'find_rule',
             prompt: 'Decode the Machine rule: IN 4→28, 6→42, 8→56',
             rule: '×7', hint: 'Compare IN to OUT: 4 × 7 = 28, 6 × 7 = 42.',
             pairs: [{ in: '4', out: '28' }, { in: '6', out: '42' }, { in: '8', out: '56' }],
@@ -327,7 +329,7 @@
             choices: ['×6', '×7', '×8', '+24'], answer: '×7'
         },
         {
-            key: 'cur_g4_mach_3', grade: 4, station: 'machine', mode: 'predict_out',
+            key: 'cur_g4_mach_3', grade: 4, standard: '4.OA.5', source: 'arcade-original', station: 'machine', mode: 'predict_out',
             prompt: 'Function Machine: IN 18→3, 30→5, 42→7. What comes OUT for IN 54?',
             rule: 'Divide by 6 (x ÷ 6)', hint: 'Divide each IN by 6: 18 ÷ 6 = 3, 30 ÷ 6 = 5.',
             pairs: [{ in: '18', out: '3' }, { in: '30', out: '5' }, { in: '42', out: '7' }],
@@ -335,7 +337,7 @@
             choices: ['8', '9', '10', '11'], answer: '9'
         },
         curatedMatrix({
-            key: 'cur_g4_mat_1', grade: 4,
+            key: 'cur_g4_mat_1', grade: 4, standard: '4.OA.5', source: 'arcade-original',
             prompt: 'Complete the 3×3 Matrix (Row = Shape, Column = Color)',
             rule: 'Row 3 is Triangles, Column 3 is Green',
             hint: 'Row 3 uses Triangles and Column 3 uses Green.',
@@ -354,7 +356,7 @@
             ]
         }),
         curatedMatrix({
-            key: 'cur_g4_mat_2', grade: 4,
+            key: 'cur_g4_mat_2', grade: 4, standard: '4.OA.5', source: 'arcade-original',
             prompt: 'Complete the 3×3 Matrix (Row = Color, Column = Shape)',
             rule: 'Row 3 is Pink, Column 3 is Diamonds',
             hint: 'Row 3 tiles are Pink; Column 3 tiles are Diamonds.',
@@ -375,7 +377,7 @@
 
         // --- Grade 5 (8 templates) ---
         {
-            key: 'cur_g5_conv_1', grade: 5, station: 'conveyor',
+            key: 'cur_g5_conv_1', grade: 5, standard: '5.OA.3', source: 'arcade-original', station: 'conveyor',
             prompt: 'Fill the missing crate: 1.5, 2.25, 3, ?, 4.5',
             rule: '+0.75 each step', hint: 'Add 0.75 each hop: 1.5 + 0.75 = 2.25, 3 + 0.75 = ?.',
             sequence: ['1.5', '2.25', '3', '?', '4.5'], missingIndex: 3,
@@ -383,7 +385,7 @@
             choices: ['3.5', '3.75', '4', '3.25'], answer: '3.75'
         },
         {
-            key: 'cur_g5_conv_2', grade: 5, station: 'conveyor',
+            key: 'cur_g5_conv_2', grade: 5, standard: '5.OA.3', source: 'arcade-original', station: 'conveyor',
             prompt: 'Fill the missing crate: 1/4, 1/2, 3/4, ?, 1 1/4',
             rule: '+1/4 each step', hint: 'Add 1/4 each hop: 3/4 + 1/4 = 4/4 = 1.',
             sequence: ['1/4', '1/2', '3/4', '?', '1 1/4'], missingIndex: 3,
@@ -391,7 +393,7 @@
             choices: ['7/8', '1', '1 1/8', '5/4'], answer: '1'
         },
         {
-            key: 'cur_g5_conv_3', grade: 5, station: 'conveyor',
+            key: 'cur_g5_conv_3', grade: 5, standard: '5.OA.3', source: 'arcade-original', station: 'conveyor',
             prompt: 'Fill the missing crate: 2, 5, 11, 23, ?',
             rule: '×2 then +1', hint: 'Multiply by 2 then add 1: 2×2+1=5, 5×2+1=11, 23×2+1=?.',
             sequence: ['2', '5', '11', '23', '?'], missingIndex: 4,
@@ -399,7 +401,7 @@
             choices: ['45', '46', '47', '49'], answer: '47'
         },
         {
-            key: 'cur_g5_mach_1', grade: 5, station: 'machine', mode: 'predict_out',
+            key: 'cur_g5_mach_1', grade: 5, standard: '5.OA.3', source: 'arcade-original', station: 'machine', mode: 'predict_out',
             prompt: 'Two-Step Machine: IN 2→7, 4→11, 6→15. What comes OUT for IN 9?',
             rule: '2x + 3', hint: 'Double IN and add 3: 2(2)+3=7, 2(4)+3=11.',
             pairs: [{ in: '2', out: '7' }, { in: '4', out: '11' }, { in: '6', out: '15' }],
@@ -407,7 +409,7 @@
             choices: ['19', '20', '21', '23'], answer: '21'
         },
         {
-            key: 'cur_g5_mach_2', grade: 5, station: 'machine', mode: 'find_rule',
+            key: 'cur_g5_mach_2', grade: 5, standard: '5.OA.3', source: 'arcade-original', station: 'machine', mode: 'find_rule',
             prompt: 'Decode the Two-Step rule: IN 2→5, 3→8, 5→14',
             rule: '3x - 1', hint: 'Multiply IN by 3, then subtract 1: 3(2)-1=5, 3(3)-1=8.',
             pairs: [{ in: '2', out: '5' }, { in: '3', out: '8' }, { in: '5', out: '14' }],
@@ -415,7 +417,7 @@
             choices: ['2x + 1', '3x - 1', '3x + 1', '2x + 3'], answer: '3x - 1'
         },
         {
-            key: 'cur_g5_mach_3', grade: 5, station: 'machine', mode: 'predict_out',
+            key: 'cur_g5_mach_3', grade: 5, standard: '5.OA.3', source: 'arcade-original', station: 'machine', mode: 'predict_out',
             prompt: 'Two-Step Machine: IN 1→6, 3→14, 5→22. What comes OUT for IN 7?',
             rule: '4x + 2', hint: 'Multiply IN by 4 and add 2: 4(1)+2=6, 4(3)+2=14.',
             pairs: [{ in: '1', out: '6' }, { in: '3', out: '14' }, { in: '5', out: '22' }],
@@ -423,7 +425,7 @@
             choices: ['28', '30', '32', '34'], answer: '30'
         },
         curatedMatrix({
-            key: 'cur_g5_mat_1', grade: 5,
+            key: 'cur_g5_mat_1', grade: 5, standard: '5.OA.3', source: 'arcade-original',
             prompt: 'Complete the Growing Matrix (shape count grows 1 → 2 → 3 across each row)',
             rule: 'Row 3 is Green Hexagons; Column 3 has 3× count',
             hint: 'Across each row, count grows 1 → 2 → 3. Row 3 is Green Hexagons.',
@@ -442,7 +444,7 @@
             ]
         }),
         curatedMatrix({
-            key: 'cur_g5_mat_2', grade: 5,
+            key: 'cur_g5_mat_2', grade: 5, standard: '5.OA.3', source: 'arcade-original',
             prompt: 'Complete the Rotation Matrix (rotates +90° across each row)',
             rule: 'Row 3 is Pink Triangles rotating 0° → 90° → 180°',
             hint: 'Each step to the right turns +90°. Column 3 is at 180°.',

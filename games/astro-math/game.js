@@ -362,6 +362,22 @@ let animFrameId = null;
 let lastFrameTime = 0;
 let hintTimeout = null;
 
+// Transient cosmetic cleanups: run via shell timer, flushed when shell clears timers (pause/restart/menu).
+const transientCleanups = new Set();
+function scheduleTransient(fn, ms) {
+    const entry = () => { transientCleanups.delete(entry); fn(); };
+    transientCleanups.add(entry);
+    shell.setTimeout(entry, ms);
+}
+function rearmTransients(ms) {
+    transientCleanups.forEach(entry => shell.setTimeout(entry, ms));
+}
+function flushTransients() {
+    const list = Array.from(transientCleanups);
+    transientCleanups.clear();
+    list.forEach(fn => { try { fn(); } catch (e) { /* element already gone */ } });
+}
+
 const mathBoss = document.getElementById('math-boss');
 const bossHealthBar = document.getElementById('boss-health-bar');
 
@@ -578,8 +594,8 @@ function showHint(text, rows = 0, cols = 0) {
     }
 
     hintBanner.classList.add('active');
-    if (hintTimeout) clearTimeout(hintTimeout);
-    hintTimeout = setTimeout(() => hintBanner.classList.remove('active'), 3600);
+    if (hintTimeout) shell.clearTimer(hintTimeout);
+    hintTimeout = shell.setTimeout(() => hintBanner.classList.remove('active'), 3600);
 }
 
 function spawnFloatingText(x, y, text) {
@@ -594,7 +610,7 @@ function spawnFloatingText(x, y, text) {
     el.style.top = `${y}px`;
     el.innerText = text;
     fxContainer.appendChild(el);
-    setTimeout(() => el.remove(), 800);
+    scheduleTransient(() => el.remove(), 800);
 }
 
 function fireLaserAt(meteorEl) {
@@ -628,7 +644,7 @@ function fireLaserAt(meteorEl) {
     beam.style.transform = `rotate(${angle}deg)`;
     lasersContainer.appendChild(beam);
     if (sounds.playAction) sounds.playAction('laser');
-    setTimeout(() => beam.remove(), 170);
+    scheduleTransient(() => beam.remove(), 170);
 
     return { x: x2, y: y2 };
 }
@@ -746,7 +762,7 @@ function spawnBossProblem() {
 
 function clearBossTimer() {
     if (bossTimer) {
-        clearTimeout(bossTimer);
+        shell.clearTimer(bossTimer);
         bossTimer = null;
     }
     bossPendingSpawn = false;
@@ -754,11 +770,11 @@ function clearBossTimer() {
 
 function scheduleBossProblem(delayMs = 1100) {
     if (bossTimer) {
-        clearTimeout(bossTimer);
+        shell.clearTimer(bossTimer);
         bossTimer = null;
     }
     bossPendingSpawn = true;
-    bossTimer = setTimeout(() => {
+    bossTimer = shell.setTimeout(() => {
         bossTimer = null;
         if (!gameActive || gamePaused || !bossActive || bossHp <= 0) return;
         bossPendingSpawn = false;
@@ -770,7 +786,7 @@ function triggerBoss() {
     bossActive = true;
     bossMaxHp = 5;
     bossHp = bossMaxHp;
-    clearInterval(spawnTimer);
+    shell.clearTimer(spawnTimer);
     spawnTimer = null;
     mathBoss.classList.add('active');
     bossHealthBar.style.width = '100%';
@@ -793,8 +809,8 @@ function defeatBoss() {
         FX.flyToTarget({ x: areaRect.left + gameArea.clientWidth / 2, y: areaRect.top + 90 }, scoreVal, { icon: '⭐', count: 3 });
     }
     updateStatsUI();
-    clearInterval(spawnTimer);
-    spawnTimer = setInterval(spawnMeteor, spawnDelay);
+    shell.clearTimer(spawnTimer);
+    spawnTimer = shell.setInterval(spawnMeteor, spawnDelay);
 }
 
 function gameLoop(timestamp) {
@@ -909,8 +925,8 @@ function submitAnswer() {
             nextWaveScore += 200 + wave * 50;
             baseSpeed += activeDifficulty.speedStep;
             spawnDelay = Math.max(activeDifficulty.minSpawnMs, spawnDelay - 160);
-            clearInterval(spawnTimer);
-            spawnTimer = setInterval(spawnMeteor, spawnDelay);
+            shell.clearTimer(spawnTimer);
+            spawnTimer = shell.setInterval(spawnMeteor, spawnDelay);
         }
     } else {
         wrongAttempts++;
@@ -953,6 +969,7 @@ function startGame() {
 }
 
 function startGameNow() {
+    flushTransients();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('powerup');
     activeDifficulty = DIFFICULTY_PRESETS[difficultySelect.value] || DIFFICULTY_PRESETS.normal;
@@ -996,9 +1013,9 @@ function startGameNow() {
 
     if (sounds.bgmEnabled) sounds.bgmController.start();
 
-    clearInterval(spawnTimer);
+    shell.clearTimer(spawnTimer);
     spawnMeteor();
-    spawnTimer = setInterval(spawnMeteor, spawnDelay);
+    spawnTimer = shell.setInterval(spawnMeteor, spawnDelay);
     cancelAnimationFrame(animFrameId);
     lastFrameTime = performance.now();
     animFrameId = requestAnimationFrame(gameLoop);
@@ -1006,10 +1023,12 @@ function startGameNow() {
 
 function handlePause() {
     gamePaused = true;
-    clearInterval(spawnTimer);
+    flushTransients();
+    hintBanner.classList.remove('active');
+    shell.clearTimer(spawnTimer);
     spawnTimer = null;
     if (bossTimer) {
-        clearTimeout(bossTimer);
+        shell.clearTimer(bossTimer);
         bossTimer = null;
     }
     sounds.bgmController.stop();
@@ -1019,8 +1038,8 @@ function handleResume() {
     gamePaused = false;
     if (sounds.bgmEnabled) sounds.bgmController.start();
     if (!bossActive) {
-        clearInterval(spawnTimer);
-        spawnTimer = setInterval(spawnMeteor, spawnDelay);
+        shell.clearTimer(spawnTimer);
+        spawnTimer = shell.setInterval(spawnMeteor, spawnDelay);
     } else if (bossHp > 0 && (bossPendingSpawn || !meteors.some(m => m.isBossProblem))) {
         scheduleBossProblem(600);
     }
@@ -1032,7 +1051,7 @@ function endGame() {
     gameActive = false;
     gamePaused = false;
     bossActive = false;
-    clearInterval(spawnTimer);
+    shell.clearTimer(spawnTimer);
     spawnTimer = null;
     clearBossTimer();
     cancelAnimationFrame(animFrameId);
@@ -1101,14 +1120,16 @@ function endGame() {
     }
 
     shell.end({ score });
+    rearmTransients(1000);
     shell.renderFarmRewardBar(sessionRes || {});
 }
 
 function returnToMenu() {
+    flushTransients();
     gameActive = false;
     gamePaused = false;
     bossActive = false;
-    clearInterval(spawnTimer);
+    shell.clearTimer(spawnTimer);
     spawnTimer = null;
     clearBossTimer();
     cancelAnimationFrame(animFrameId);
