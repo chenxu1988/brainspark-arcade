@@ -1,6 +1,6 @@
 # Changelog
 
-All notable releases and completed milestones for **LAUSD Grade 3+ Educational Arcade** are archived here. Active and upcoming work lives in `./tasks.md`.
+All notable releases and completed milestones for **LAUSD Grade 3+ Educational Arcade** are archived here. Active and upcoming work lives in [GitHub Issues](https://github.com/chenxu1988/brainspark-arcade/issues).
 
 ---
 
@@ -11,6 +11,19 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
   - Implemented strict Grade 3–5 isolation, Variant B tiered Fork Zones with `1–4`/click Homing Dash, Focus Cruise-to-Mach-Boost pacing, slopes/springs/loops, 3-Act 10-fork sprints + 3-HP Boss Chase, Timed Dash (`150s` with Detour clock pause) vs. Relaxed mode, `PLAT-8` Detour banner, Smart Review (`?practice=missed`), Practice Drill, Weakness Focus, Fast Track, and live `Rich`/`Performance` Graphics Mode toggle.
   - Added `assets/spark-dash/` (11 transparent RGBA PNG sprites + 5 Zone JPG backdrops), deduplicated `assets/audio/bgm-detective.mp3` & `assets/audio/bgm-us-states.mp3`, added Spark Dash procedural SFX in `shared/audio.js`, registered `spark_dash` in `shared/profile.js` & `shared/skills.js` (with `Spark Sprinter` badge and 2 Star Shop trails), and added the flagship Hub card in `index.html`.
   - Added `scripts/test-spark-dash.js` (46 unit tests) and verified HTTP + `file://` browser smoke checks at `1280×720` and `1366×768`.
+- **`CURRIC-1` (`FEN-48`) — Standards Alignment, Provenance & Offline OER Ingestion (`specs/standards-oer-ingestion/`):** Added `db/standards-catalog.json`, `db/sources.json`, Hub attribution modal, `scripts/validate-db.js` checks, offline ingestion scripts, and Parent Report Standards Mastery.
+- **`CURRIC-2` (`FEN-48`) — Year-Long Practice Longevity (`specs/year-long-longevity/`):** Expanded template-driven generation into ELA, Science, and History, tagged procedural math generators with `standard` codes, and added Leitner-style `Mastery Schedule` in `shared/profile.js`.
+- **`RETENT-1` (`FEN-48`) — v2.0 Retention & Meta-Loop (`specs/retention-meta-loop/`):** Added 1-click Daily Mission, Interactive Sticker Board / Trophy Room on Hub, and balanced 180-day Star Economy.
+- **`ARCH-6` — Tier 2 Pre-Generated Neural Voice Clips (`specs/neural-voice-clips/`):** Generated offline Kokoro-82M voice clips (909 ELA words, 2.82 MB) with `shared/audio.js` clip-first -> Web Speech fallback.
+- **`TRIAGE-13` — Spelling Bee (`specs/spelling-bee/`):** Audio-recall spelling game with neural clips + TTS fallback, hints, letter-by-letter diff feedback, and `missedLog` integration.
+- **`ARCH-4` — Online Hosting & Paid Access (`specs/online-hosting-paid-access/`):** Static deploy, lightweight auth/cloud profile sync adapter (`shared/profile.js`), and optional auth-gated `ArcadeDB` content API.
+- **`PERF-2` / `PERF-2B` / `PERF-2C` — Parent Portal Expansion & Refactors (`specs/parent-portal-expansion/`):** Parent PIN, Teacher multi-student dashboard, CSV/PDF export & weekly digest worker, Grade 6+ pilot loader in `shared/game-shell.js`, `shared/parent-portal.js` extraction, and shared analytics/CSV helpers.
+- **`SCI-1` — Fossil Miner (`specs/fossil-miner/`):** Gold Miner-style CA NGSS Science game across Grades 3–5 with Field-as-Answer Dig Missions, Mystery Bag quizzes, 5-stage Expedition, Gear Shop, and Timed/Relaxed modes.
+- **`FARM-1`..`FARM-11` (`FEN-87`, `FEN-134`, `FEN-120`, `FEN-143`, `FEN-152`) — Arcade Farm Suite (`specs/arcade-farm/`, `specs/farm-energy/`, `specs/farm-plot-events/`):** Persistent reward sanctuary with 2.5D Farm Yard, Room Views, Storage Barn, Order Board, Farm Shop, Hand Tools & soil lifecycle, painterly raised beds/landmarks/cursor, daily Farm Energy & Lunchbox fullness limit, and active-play Plot Events.
+- **`MATH-1` / `MATH-2` (`FEN-93`, `FEN-113`, `FEN-121`, `FEN-137`) — Math Tanks & Loop B Redesign (`specs/math-tanks/`):** Battle City-inspired Grade 3–5 math tank arena with 4 stages × 2 waves, drive-through Armory Blast Doors, 2-phase Commander Tank boss, and Practice Drill.
+- **`FX-1` — Visual Effects Layer, Graphics Mode & Pilots (`specs/visual-fx-polish/`):** Added `shared/fx.js`, `Rich` / `Performance` Graphics Mode toggle, `prefers-reduced-motion` guard, and pilots on Arcade Farm, Spelling Bee, and Fraction Dash.
+- **`DIAG-1` — Diagnostic Log Pipeline & Bug Snapshot (`specs/diagnostic-logs/`):** Zero-PII `POST /api/diagnostics` Cloudflare Pages Function, D1 migration (`migrations/0003_diagnostics.sql`), `shared/diagnostics.js`, "Report Bug" snapshot, `scripts/fetch-logs.js`, and `privacy.html` update.
+- **2026-12-23 Game Review Audit Fixes (`AUDIT-1` `FEN-193`, `AUDIT-2` `FEN-194`, `AUDIT-3` `FEN-195`, `AUDIT-5` `FEN-197`, `AUDIT-6` `FEN-198`, `AUDIT-8` `FEN-200`, `AUDIT-9` `FEN-202`):** Refactored `plane-game` timers/telemetry + added `scripts/test-plane-game.js`; added Leitner `scheduleUpdates` to 6 games; fixed 48 distractor length-skew lint warnings; compressed 5 oversized `.jpg` backgrounds (`~3.12 MiB` saved); migrated `dino-game`/`astro-math`/`star-market` timers to `ArcadeShell`; extracted `index.html` inline script into `shared/hub.js` and fixed malformed script tag regression (`58baa2d`).
 
 ---
 

@@ -2,7 +2,7 @@
 
 - **Slug:** `<feature-slug>`
 - **Status:** `Draft` | `Approved` | `Done`
-- **Tracking:** `TASKS.md` (`<ID>`) / Linear (`FEN-<id>` or `—`)
+- **Tracking:** GitHub Issue (`#<id>`)
 
 ## Goal
 
