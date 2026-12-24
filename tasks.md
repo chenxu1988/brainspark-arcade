@@ -1,4 +1,4 @@
-# LAUSD Grade 3+ Arcade — Active Task Tracker
+﻿# LAUSD Grade 3+ Arcade — Active Task Tracker
 
 **Source of Truth:** [Linear — LAUSD Grade 3+ Arcade](https://linear.app/fengyan-studio/project/lausd-grade-3-arcade-69c47bf92ea8) (`FEN-*`) | Platform Spec: `./requirements.md` & `./design.md` | Release History: `./CHANGELOG.md`
 **Scope Strategy:** Expandable **Grades 1–12** vision | **Active Focus:** **Grades 3–5** core | **Next Band:** **Grades 6–8** *(builds on `PERF-2` `grade6_plus` pilot)*
@@ -62,6 +62,6 @@
 | `AUDIT-6` | `FEN-198` | `audit:optimize` | `P2` (Medium) | `DONE` | Migrate raw timers to `ArcadeShell` managed timers in `dino-game` (7/1), `astro-math` (4/4), and `star-market` (3/1) |
 | `AUDIT-7` | `FEN-199` | `audit:optimize`, `testing` | `P2` (Medium) | `TODO` | Add automated smoke tests (`scripts/test-<slug>.js`) for 8 remaining untested games (`dino-game`, `astro-math`, `fraction-dash`, `life-math`, `word-quest`, `science-explorer`, `castle-siege`, `story-detective`) |
 | `AUDIT-8` | `FEN-200` | `audit:optimize` | `P2` (Low) | `DONE` | Split `index.html` inline script (3,335 lines / 177 KB) into `shared/hub.js` (matching `PERF-2B` extraction of `shared/parent-portal.js`) |
-| `AUDIT-9` | `FEN-202` | `audit:change` | `P0` (Urgent) | `IN PROGRESS` | Fix malformed `<script src=" shared/hub.js>` tag in `index.html:1208` (regression from `FEN-200`; hub buttons dead, badges/quests/trophy panels empty). Fix applied, uncommitted |
+| `AUDIT-9` | `FEN-202` | `audit:change` | `P0` (Urgent) | `DONE` | Fix malformed `<script src=" shared/hub.js>` tag in `index.html:1208` (regression from `FEN-200`; hub buttons dead, badges/quests/trophy panels empty). Merged to master (58baa2d) |
 | `AUDIT-10` | `FEN-203` | `audit:optimize` | `P2` (Medium) | `TODO` | Collapse hub badges row (23 badges, 4 rows) so Daily Quests stays above the fold; align static placeholders (`0/16`, `0/17`) with runtime counts |
 | `AUDIT-11` | `FEN-204` | `audit:optimize`, `testing` | `P1` (High) | `TODO` | Add `scripts/check-all.js` guard: every `<script src>` / `<link href>` in root and `games/*/index.html` must be well-formed and resolve to an existing file |
