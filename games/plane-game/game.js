@@ -414,6 +414,29 @@ sounds.armAutoStart(() => !gamePaused);
 
 // --- Core Game Functions ---
 
+function clearSpawnInterval() {
+    if (spawnInterval) {
+        shell.clearTimer(spawnInterval);
+        spawnInterval = null;
+    }
+}
+
+function clearLoopAndResetEffects() {
+    clearSpawnInterval();
+    if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+    }
+    if (planeBankTimeout) {
+        shell.clearTimer(planeBankTimeout);
+        planeBankTimeout = null;
+    }
+    gameArea.classList.remove('screen-hit', 'screen-shake');
+    playerPlane.classList.remove('bank-left', 'bank-right');
+    comboHud.classList.remove('level-up');
+    stageBanner.classList.remove('active');
+}
+
 function clearBossTimers() {
     if (bossClearInterval) {
         shell.clearTimer(bossClearInterval);
@@ -694,10 +717,7 @@ function startGame(drillWords = null) {
     playerPlane.style.left = '50%';
 
     // Start Spawner and Loop
-    if (spawnInterval) {
-        shell.clearTimer(spawnInterval);
-        spawnInterval = null;
-    }
+    clearSpawnInterval();
     spawnWord();
     spawnInterval = shell.setInterval(spawnWord, currentSpawnDelay);
 
@@ -816,7 +836,7 @@ function checkDifficultyProgression() {
         waveVal.innerText = wave;
         baseSpeed += activeDifficulty.speedStep;
         currentSpawnDelay = Math.max(activeDifficulty.minSpawnDelay, currentSpawnDelay - activeDifficulty.delayStep);
-        shell.clearTimer(spawnInterval);
+        clearSpawnInterval();
         spawnInterval = shell.setInterval(spawnWord, currentSpawnDelay);
         nextSpeedMilestone += 150 + wave * 25;
     }
@@ -989,29 +1009,44 @@ function updateLivesUI() {
     });
 }
 
+function startBossClearPoll() {
+    if (bossClearInterval) {
+        shell.clearTimer(bossClearInterval);
+        bossClearInterval = null;
+    }
+    bossClearInterval = shell.setInterval(() => {
+        if (!gameActive) {
+            clearBossTimers();
+            return;
+        }
+        if (!gamePaused && words.length === 0) {
+            shell.clearTimer(bossClearInterval);
+            bossClearInterval = null;
+            bossBattleStarted = true;
+            scheduleBossAction('salvo', 1500);
+            if (activeBossConfig.hasEscorts) {
+                bossEscortInterval = shell.setInterval(spawnBossEscort, 5000);
+            }
+        }
+    }, 200);
+}
+
 function handlePause() {
     gamePaused = true;
     pausedAt = Date.now();
-    if (spawnInterval) {
-        shell.clearTimer(spawnInterval);
-        spawnInterval = null;
+    clearLoopAndResetEffects();
+    if (bossClearInterval) {
+        shell.clearTimer(bossClearInterval);
+        bossClearInterval = null;
     }
-    if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
+    if (bossEscortInterval) {
+        shell.clearTimer(bossEscortInterval);
+        bossEscortInterval = null;
     }
     if (bossBombTimeout) {
         shell.clearTimer(bossBombTimeout);
         bossBombTimeout = null;
     }
-    if (planeBankTimeout) {
-        shell.clearTimer(planeBankTimeout);
-        planeBankTimeout = null;
-    }
-    gameArea.classList.remove('screen-hit', 'screen-shake');
-    playerPlane.classList.remove('bank-left', 'bank-right');
-    comboHud.classList.remove('level-up');
-    stageBanner.classList.remove('active');
     if (sounds.bgmEnabled) {
         sounds.bgmController.stop();
     }
@@ -1028,8 +1063,14 @@ function handleResume() {
         sounds.bgmController.start();
     }
     if (!bossActive) {
+        clearSpawnInterval();
         spawnInterval = shell.setInterval(spawnWord, currentSpawnDelay);
+    } else if (!bossBattleStarted && bossHp > 0) {
+        startBossClearPoll();
     } else if (bossBattleStarted && bossHp > 0) {
+        if (activeBossConfig.hasEscorts && !bossEscortInterval) {
+            bossEscortInterval = shell.setInterval(spawnBossEscort, 5000);
+        }
         if (pendingBossAction === 'shieldBreaker' || (bossShielded && !words.some(w => w.isShieldBreaker))) {
             scheduleBossAction('shieldBreaker', 600);
         } else if (pendingBossAction === 'salvo' || (!bossShielded && !words.some(w => w.isBossBomb))) {
@@ -1501,10 +1542,7 @@ function triggerBossBattle() {
     bossShieldUsed = false;
     bossCharge = 0;
 
-    if (spawnInterval) {
-        shell.clearTimer(spawnInterval);
-        spawnInterval = null;
-    }
+    clearSpawnInterval();
     clearBossTimers();
 
     enemyBoss.style.left = '50%';
@@ -1527,21 +1565,7 @@ function triggerBossBattle() {
     triggerScreenShake();
     shell.setTimeout(triggerScreenShake, 300);
 
-    bossClearInterval = shell.setInterval(() => {
-        if (!gameActive) {
-            clearBossTimers();
-            return;
-        }
-        if (!gamePaused && words.length === 0) {
-            shell.clearTimer(bossClearInterval);
-            bossClearInterval = null;
-            bossBattleStarted = true;
-            scheduleBossAction('salvo', 1500);
-            if (activeBossConfig.hasEscorts) {
-                bossEscortInterval = shell.setInterval(spawnBossEscort, 5000);
-            }
-        }
-    }, 200);
+    startBossClearPoll();
 }
 
 function spawnBossSalvo() {
@@ -1629,17 +1653,20 @@ function defeatBoss() {
     createExplosion(centerX, centerY);
 
     shell.setTimeout(() => {
+        if (!gameActive || gamePaused) return;
         sounds.playExplosion();
         createExplosion(centerX - 40, centerY - 15);
     }, 150);
 
     shell.setTimeout(() => {
+        if (!gameActive || gamePaused) return;
         sounds.playExplosion();
         createExplosion(centerX + 40, centerY - 15);
         triggerScreenShake();
     }, 300);
 
     shell.setTimeout(() => {
+        if (!gameActive || gamePaused) return;
         sounds.playExplosion();
         createExplosion(centerX, centerY - 30);
     }, 450);
@@ -1663,10 +1690,7 @@ function defeatBoss() {
     baseSpeed += activeDifficulty.speedStep * 2;
     checkDifficultyProgression();
 
-    if (spawnInterval) {
-        shell.clearTimer(spawnInterval);
-        spawnInterval = null;
-    }
+    clearSpawnInterval();
     if (bossLevel === 3 && !endlessAccepted && victoryChoiceScreen) {
         gamePaused = true;
         pausedAt = Date.now();
@@ -1803,18 +1827,7 @@ function returnToMenu() {
     gamePaused = false;
     bossActive = false;
     bossBattleStarted = false;
-    if (spawnInterval) {
-        shell.clearTimer(spawnInterval);
-        spawnInterval = null;
-    }
-    if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
-    }
-    if (planeBankTimeout) {
-        shell.clearTimer(planeBankTimeout);
-        planeBankTimeout = null;
-    }
+    clearLoopAndResetEffects();
     clearBossTimers();
     clearEmpTimer();
     sounds.stopSpeech();
@@ -1829,11 +1842,7 @@ function returnToMenu() {
     lasersContainer.innerHTML = '';
     explosionsContainer.innerHTML = '';
     playerShield.className = '';
-    playerPlane.classList.remove('bank-left', 'bank-right');
-    gameArea.classList.remove('screen-hit', 'screen-shake');
-    comboHud.classList.remove('level-up');
     enemyBoss.classList.remove('active', 'bank-left', 'bank-right', 'boss-hit', 'boss-enraged', 'boss-shielded', 'boss-stage-1', 'boss-stage-2', 'boss-stage-3', 'boss-blink');
-    stageBanner.classList.remove('active');
 
     if (victoryChoiceScreen) victoryChoiceScreen.classList.remove('active');
     endlessAccepted = false;
@@ -1853,7 +1862,7 @@ if (endlessContinueBtn) {
         }
         gamePaused = false;
         if (sounds.bgmEnabled) sounds.bgmController.start();
-        if (spawnInterval) shell.clearTimer(spawnInterval);
+        clearSpawnInterval();
         spawnInterval = shell.setInterval(spawnWord, currentSpawnDelay);
         lastFrameTime = performance.now();
         animationFrameId = requestAnimationFrame(gameLoop);
@@ -1954,18 +1963,7 @@ function endGame(isVictory = false) {
     pausedAt = null;
     bossActive = false;
     bossBattleStarted = false;
-    if (spawnInterval) {
-        shell.clearTimer(spawnInterval);
-        spawnInterval = null;
-    }
-    if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
-    }
-    if (planeBankTimeout) {
-        shell.clearTimer(planeBankTimeout);
-        planeBankTimeout = null;
-    }
+    clearLoopAndResetEffects();
     clearBossTimers();
     clearEmpTimer();
     sounds.stopSpeech();
@@ -1974,10 +1972,6 @@ function endGame(isVictory = false) {
     fastTrackG34Active = false;
     window.ArcadeShell.updateFastTrackHud(false);
     lasersContainer.innerHTML = '';
-    gameArea.classList.remove('screen-hit', 'screen-shake');
-    playerPlane.classList.remove('bank-left', 'bank-right');
-    comboHud.classList.remove('level-up');
-    stageBanner.classList.remove('active');
     enemyBoss.classList.remove('active', 'bank-left', 'bank-right', 'boss-hit', 'boss-enraged', 'boss-shielded', 'boss-stage-1', 'boss-stage-2', 'boss-stage-3', 'boss-blink');
 
     if (gameoverTitle && gameoverSubtitle) {

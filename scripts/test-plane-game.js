@@ -97,12 +97,26 @@ function createFakeElement(tag = 'div', id = '') {
         querySelector() {
             return createFakeElement('span');
         },
-        querySelectorAll() {
+        querySelectorAll(selector) {
+            if (selector === '.word-text-wrapper span') {
+                if (!this._letterSpans) {
+                    const matches = Array.from(this._innerHTML.matchAll(/<span class="untyped">([a-zA-Z])<\/span>/g));
+                    this._letterSpans = matches.map((m) => {
+                        const s = createFakeElement('span');
+                        s.textContent = m[1];
+                        s.className = 'untyped';
+                        return s;
+                    });
+                }
+                return this._letterSpans;
+            }
             return [];
         },
         getBoundingClientRect() {
             return { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600 };
         },
+        setAttribute() {},
+        getAttribute() { return null; },
         focus() {},
         blur() {}
     };
@@ -193,6 +207,7 @@ runTest('plane-game lifecycle manages timers cleanly across start, pause, resume
     getOrCreate('vocab-select', 'select').value = 'grade3';
     getOrCreate('difficulty-select', 'select').value = 'normal';
     getOrCreate('start-screen').classList.add('active');
+    getOrCreate('game-area').clientHeight = 600;
 
     const hearts = [createFakeElement('span'), createFakeElement('span'), createFakeElement('span')];
     hearts.forEach((h) => h.classList.add('active'));
@@ -280,22 +295,12 @@ runTest('plane-game lifecycle manages timers cleanly across start, pause, resume
     vm.runInContext(fs.readFileSync(shellPath, 'utf8'), sandbox, { filename: 'shared/game-shell.js' });
     vm.runInContext(fs.readFileSync(elaWordsPath, 'utf8'), sandbox, { filename: 'db/ela-words.js' });
 
-    // Confirm real recordSession records canonical ela_typing_spelling skill stats
-    const rec = sandbox.ArcadeProfile.recordSession({
-        gameId: 'plane',
-        grade: '3',
-        accuracy: 90,
-        score: 200,
-        wpm: 25,
-        attempts: 10,
-        completed: true,
-        skillBreakdown: { ela_typing_spelling: { correct: 9, total: 10 } }
-    });
-    assert.ok(rec, 'expected recordSession result');
-    const prof = sandbox.ArcadeProfile.loadProfile();
-    assert.ok(prof.skillStats && prof.skillStats.ela_typing_spelling, 'expected ela_typing_spelling in skillStats');
-    assert.strictEqual(prof.skillStats.ela_typing_spelling.total, 10);
-    assert.strictEqual(prof.skillStats.ela_typing_spelling.correct, 9);
+    // Verify zero skillStats before plane-game itself runs
+    assert.strictEqual(
+        sandbox.ArcadeProfile.loadProfile().skillStats && sandbox.ArcadeProfile.loadProfile().skillStats.ela_typing_spelling,
+        undefined,
+        'expected clean initial profile before plane-game session'
+    );
 
     // Load plane-game
     vm.runInContext(gameCode, sandbox, { filename: 'games/plane-game/game.js' });
@@ -313,6 +318,19 @@ runTest('plane-game lifecycle manages timers cleanly across start, pause, resume
     assert.ok(activeIntervals.size >= 1, 'expected spawn interval scheduled via shell.setInterval on start');
     assert.ok(getOrCreate('words-container').children.length >= 1, 'expected initial word spawned on start');
 
+    // Type the spawned word via window keydown events (extract letters from innerHTML)
+    const firstWordEl = getOrCreate('words-container').children[0];
+    const spanMatches = Array.from(firstWordEl.innerHTML.matchAll(/<span class="untyped">([a-zA-Z])<\/span>/g));
+    assert.ok(spanMatches.length >= 2, 'expected spawned word letter spans');
+    const keyListeners = windowListeners.get('keydown') || [];
+    assert.ok(keyListeners.length >= 1, 'expected window keydown listener registered');
+    for (const m of spanMatches) {
+        const ch = m[1];
+        const evt = { key: ch, ctrlKey: false, metaKey: false, altKey: false, preventDefault() {} };
+        keyListeners.forEach((fn) => fn(evt));
+    }
+    assert.ok(Number(getOrCreate('score-val').innerText) > 0, 'expected score > 0 after typing full word');
+
     // Pause clears ALL managed timers + RAF
     getOrCreate('hud-pause-btn').click();
     assert.strictEqual(activeIntervals.size, 0, 'expected 0 active intervals after pause');
@@ -323,9 +341,24 @@ runTest('plane-game lifecycle manages timers cleanly across start, pause, resume
     getOrCreate('resume-btn').click();
     assert.ok(activeIntervals.size >= 1, 'expected spawn interval restored on resume');
 
+    // Spawn debris words and advance gameLoop frames past bottom edge to trigger real endGame()
+    const spawnEntry = Array.from(activeIntervals.values())[0];
+    for (let i = 0; i < 6; i++) spawnEntry.fn();
+    let frameNow = 2000;
+    for (let tick = 0; tick < 800 && !getOrCreate('game-over-screen').classList.contains('active'); tick++) {
+        frameNow += 50;
+        const rafs = Array.from(activeRafs.entries());
+        activeRafs.clear();
+        rafs.forEach(([, fn]) => fn(frameNow));
+    }
+    assert.ok(getOrCreate('game-over-screen').classList.contains('active'), 'expected game-over screen after debris hits');
+    const prof = sandbox.ArcadeProfile.loadProfile();
+    assert.ok(prof.skillStats && prof.skillStats.ela_typing_spelling, 'expected plane-game endGame() to record ela_typing_spelling');
+    assert.strictEqual(prof.skillStats.ela_typing_spelling.total, spanMatches.length, 'expected total typed letters recorded');
+    assert.strictEqual(prof.skillStats.ela_typing_spelling.correct, spanMatches.length, 'expected correct typed letters recorded');
+
     // Return to menu clears ALL managed timers + RAF + words
-    getOrCreate('hud-pause-btn').click();
-    getOrCreate('pause-menu-btn').click();
+    getOrCreate('gameover-menu-btn').click();
     assert.strictEqual(activeIntervals.size, 0, 'expected 0 active intervals after returnToMenu');
     assert.strictEqual(activeTimeouts.size, 0, 'expected 0 active timeouts after returnToMenu');
     assert.strictEqual(activeRafs.size, 0, 'expected 0 active RAFs after returnToMenu');
