@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { validateHtmlResourceTags } = require('./validate-html-tags');
 
 const rootDir = path.join(__dirname, '..');
 const gamesDir = path.join(rootDir, 'games');
@@ -53,6 +54,9 @@ function checkRelativePath(sourceFile, rawRef) {
 
 function validateHtmlPaths(htmlFile) {
     const html = fs.readFileSync(htmlFile, 'utf8');
+    for (const err of validateHtmlResourceTags(html, htmlFile, rootDir)) {
+        fail(err);
+    }
     let m;
     const attrRe = /\b(?:href|src|data-base-href)=["']([^"']+)["']/g;
     while ((m = attrRe.exec(html)) !== null) {
@@ -155,7 +159,7 @@ if (fs.existsSync(farmNpcsValidator)) {
 }
 
 // 2b. Run ArcadeProfile, ArcadeShell, Cloud API, PERF-2, Pattern Factory, Smart Review, Standards Catalog, Farm, and Audio unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-plane-game.js', 'test-fossil-miner.js', 'test-smart-review.js', 'test-farm.js', 'test-farm-npcs.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js', 'test-math-tanks.js', 'test-spark-dash.js', 'test-diagnostics.js']) {
+for (const harnessFile of ['test-profile.js', 'test-skills-profile.js', 'test-retention.js', 'test-standards-catalog.js', 'test-mastery-schedule.js', 'test-shell.js', 'test-logic-patterns.js', 'test-star-market.js', 'test-reading.js', 'test-us-states.js', 'test-spelling-bee.js', 'test-plane-game.js', 'test-fossil-miner.js', 'test-smart-review.js', 'test-farm.js', 'test-farm-npcs.js', 'test-audio.js', 'test-voice.js', 'test-cloud-api.js', 'test-perf2.js', 'test-math-tanks.js', 'test-spark-dash.js', 'test-diagnostics.js', 'test-html-tags.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });
