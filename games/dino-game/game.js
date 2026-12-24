@@ -172,6 +172,22 @@ function updateBestBanner() {
 
 // --- Animations & Scenery ---
 let walkingTimeout = null;
+
+// Transient cosmetic cleanups: run via shell timer, flushed when shell clears timers (pause/restart/menu).
+const transientCleanups = new Set();
+function scheduleTransient(fn, ms) {
+    const entry = () => { transientCleanups.delete(entry); fn(); };
+    transientCleanups.add(entry);
+    shell.setTimeout(entry, ms);
+}
+function rearmTransients(ms) {
+    transientCleanups.forEach(entry => shell.setTimeout(entry, ms));
+}
+function flushTransients() {
+    const list = Array.from(transientCleanups);
+    transientCleanups.clear();
+    list.forEach(fn => { try { fn(); } catch (e) { /* element already gone */ } });
+}
 const FX = window.ArcadeFX || null;
 if (FX) {
     FX.bindToggle('graphics-toggle', { compact: true });
@@ -187,7 +203,7 @@ function spawnDustPuff() {
     puff.className = 'dust-puff';
     puff.style.left = dinoSprite.style.left || '8%';
     confettiContainer.appendChild(puff);
-    setTimeout(() => puff.remove(), 400);
+    scheduleTransient(() => puff.remove(), 400);
 }
 
 function triggerWalking() {
@@ -195,8 +211,8 @@ function triggerWalking() {
     dinoSprite.classList.remove('dino-idle');
     if (Math.random() < 0.35 && sounds.playAction) sounds.playAction('dino_step');
     if (Math.random() < 0.45) spawnDustPuff();
-    if (walkingTimeout) clearTimeout(walkingTimeout);
-    walkingTimeout = setTimeout(() => {
+    if (walkingTimeout) shell.clearTimer(walkingTimeout);
+    walkingTimeout = shell.setTimeout(() => {
         dinoSprite.classList.remove('dino-walking');
         dinoSprite.classList.add('dino-idle');
     }, 350);
@@ -225,7 +241,7 @@ function spawnConfetti() {
         dot.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
         dot.style.setProperty('--dy', `${Math.sin(angle) * dist - 20}px`);
         confettiContainer.appendChild(dot);
-        setTimeout(() => dot.remove(), 700);
+        scheduleTransient(() => dot.remove(), 700);
     }
 }
 
@@ -242,7 +258,7 @@ function applyBiome(showBanner = true) {
     if (showBanner) {
         levelBanner.innerText = cfg.name;
         levelBanner.classList.add('active');
-        setTimeout(() => levelBanner.classList.remove('active'), 1800);
+        scheduleTransient(() => levelBanner.classList.remove('active'), 1800);
     }
 }
 
@@ -289,7 +305,7 @@ let pendingTransitionStartedAt = 0;
 
 function clearTransitionTimer() {
     if (pendingTransitionTimer) {
-        clearTimeout(pendingTransitionTimer);
+        shell.clearTimer(pendingTransitionTimer);
         pendingTransitionTimer = null;
     }
     sentenceTransitioning = false;
@@ -300,14 +316,14 @@ function clearTransitionTimer() {
 
 function scheduleTransition(target, delayMs) {
     if (pendingTransitionTimer) {
-        clearTimeout(pendingTransitionTimer);
+        shell.clearTimer(pendingTransitionTimer);
         pendingTransitionTimer = null;
     }
     sentenceTransitioning = true;
     pendingTransitionTarget = target;
     pendingTransitionRemainingMs = delayMs;
     pendingTransitionStartedAt = Date.now();
-    pendingTransitionTimer = setTimeout(() => {
+    pendingTransitionTimer = shell.setTimeout(() => {
         pendingTransitionTimer = null;
         if (!gameActive || gamePaused) return;
         const nextTarget = pendingTransitionTarget;
@@ -341,7 +357,7 @@ function showStreakToast(count) {
         toast.style.transform = 'translate(-50%, -36px) scale(1.08)';
         toast.style.opacity = '0';
     });
-    setTimeout(() => toast.remove(), 950);
+    scheduleTransient(() => toast.remove(), 950);
 
     dinoSprite.classList.remove('dino-jump');
     void dinoSprite.offsetWidth;
@@ -350,7 +366,8 @@ function showStreakToast(count) {
 }
 
 function startGame(drillWords = null) {
-    clearTimeout(walkingTimeout);
+    flushTransients();
+    shell.clearTimer(walkingTimeout);
     walkingTimeout = null;
     clearTransitionTimer();
     clearStreakToasts();
@@ -415,7 +432,7 @@ let timedTimerId = null;
 
 function stopTimedRun() {
     if (timedTimerId) {
-        clearInterval(timedTimerId);
+        shell.clearTimer(timedTimerId);
         timedTimerId = null;
     }
 }
@@ -430,7 +447,13 @@ function startTimedRun() {
     if (!timedMode) return;
     timeLeft = fastTrackG5Tier ? 90 : 120;
     if (val) val.innerText = timeLeft;
-    timedTimerId = setInterval(() => {
+    armTimedInterval();
+}
+
+function armTimedInterval() {
+    const val = document.getElementById('timed-val');
+    if (timedTimerId) shell.clearTimer(timedTimerId);
+    timedTimerId = shell.setInterval(() => {
         if (!gameActive || gamePaused) return;
         timeLeft--;
         if (val) val.innerText = timeLeft;
@@ -495,10 +518,13 @@ function handlePause() {
     gamePaused = true;
     pausedAt = Date.now();
     if (pendingTransitionTimer) {
-        clearTimeout(pendingTransitionTimer);
+        shell.clearTimer(pendingTransitionTimer);
         pendingTransitionTimer = null;
         pendingTransitionRemainingMs = Math.max(80, pendingTransitionRemainingMs - (Date.now() - pendingTransitionStartedAt));
     }
+    flushTransients();
+    dinoSprite.classList.remove('dino-walking');
+    dinoSprite.classList.add('dino-idle');
     sounds.bgmController.stop();
 }
 
@@ -514,11 +540,13 @@ function handleResume() {
     if (pendingTransitionTarget) {
         scheduleTransition(pendingTransitionTarget, pendingTransitionRemainingMs || 150);
     }
+    if (timedMode && timeLeft > 0) armTimedInterval();
 }
 
 function returnToMenu() {
+    flushTransients();
     stopTimedRun();
-    clearTimeout(walkingTimeout);
+    shell.clearTimer(walkingTimeout);
     walkingTimeout = null;
     clearTransitionTimer();
     clearStreakToasts();
@@ -594,7 +622,7 @@ function handleKeyPress(e) {
                 sentenceDisplay.classList.remove('shake');
                 void sentenceDisplay.offsetWidth;
                 sentenceDisplay.classList.add('shake');
-                setTimeout(() => sentenceDisplay.classList.remove('shake'), 350);
+                scheduleTransient(() => sentenceDisplay.classList.remove('shake'), 350);
             }
         }
     }
@@ -789,7 +817,7 @@ function showVictory(completed = true) {
     gameActive = false;
     gamePaused = false;
     clearTransitionTimer();
-    clearTimeout(walkingTimeout);
+    shell.clearTimer(walkingTimeout);
     walkingTimeout = null;
     clearStreakToasts();
     keyStreak = 0;
@@ -868,6 +896,7 @@ function showVictory(completed = true) {
     newRecordBadge.style.display = isNewBest ? 'block' : 'none';
     renderPracticeSummary(completed);
     shell.end({ completed });
+    rearmTransients(1000);
     shell.renderFarmRewardBar(practiceDrillMode ? { isPracticeDrill: true } : (sessionRes || {}));
 }
 
