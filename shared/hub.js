@@ -8,6 +8,57 @@
         });
     }
 })();
+let badgesExpanded = false;
+
+function renderBadgesRow(profile, catalog) {
+    const badgesPanel = document.getElementById('hub-badges-panel');
+    const badgesRow = document.getElementById('hub-badges-row');
+    const toggleBtn = document.getElementById('hub-badges-toggle');
+    if (!badgesRow) return;
+
+    const earned = catalog.filter(badge => profile.badges.includes(badge.id));
+    const visible = badgesExpanded ? catalog : earned;
+
+    if (badgesPanel) badgesPanel.classList.toggle('expanded', badgesExpanded);
+
+    badgesRow.innerHTML = '';
+    if (visible.length === 0) {
+        const hint = document.createElement('span');
+        hint.className = 'badges-empty-hint';
+        hint.textContent = `🏅 0/${catalog.length} badges earned yet — finish a game to unlock your first!`;
+        badgesRow.appendChild(hint);
+    } else {
+        visible.forEach(badge => {
+            const unlocked = profile.badges.includes(badge.id);
+            const el = document.createElement('span');
+            el.className = `arcade-badge ${unlocked ? 'unlocked' : 'locked'}`;
+            el.title = badge.desc;
+            el.innerText = `${badge.icon} ${badge.name}`;
+            badgesRow.appendChild(el);
+        });
+    }
+
+    if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', badgesExpanded ? 'true' : 'false');
+        toggleBtn.textContent = badgesExpanded
+            ? 'Show less ▴'
+            : `View all ${catalog.length} ▾`;
+        toggleBtn.hidden = !badgesExpanded && earned.length === catalog.length;
+    }
+}
+
+(function () {
+    const toggleBtn = document.getElementById('hub-badges-toggle');
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+            badgesExpanded = !badgesExpanded;
+            const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { badges: [] };
+            const catalog = window.ArcadeProfile ? window.ArcadeProfile.BADGE_CATALOG : [];
+            renderBadgesRow(profile, catalog);
+        });
+    }
+})();
+
 function renderRankProgress(rank, { labelEl, xpEl, barEl, fillEl, xpText }) {
     if (labelEl) labelEl.textContent = `${rank.icon} ${rank.name}`;
     if (xpEl) xpEl.textContent = xpText;
@@ -91,16 +142,7 @@ function renderHub() {
             : `1-day weekly streak grace freeze ready (${grace.currentWeek}). Missing 1 day keeps your streak alive once per week.`;
     }
 
-    const badgesRow = document.getElementById('hub-badges-row');
-    badgesRow.innerHTML = '';
-    catalog.forEach(badge => {
-        const unlocked = profile.badges.includes(badge.id);
-        const el = document.createElement('span');
-        el.className = `arcade-badge ${unlocked ? 'unlocked' : 'locked'}`;
-        el.title = badge.desc;
-        el.innerText = `${badge.icon} ${badge.name}`;
-        badgesRow.appendChild(el);
-    });
+    renderBadgesRow(profile, catalog);
 
     const planeStats = profile.games.plane || { bestScore: 0 };
     document.getElementById('plane-best').innerText = `TOP SCORE: ${planeStats.bestScore} PTS`;
