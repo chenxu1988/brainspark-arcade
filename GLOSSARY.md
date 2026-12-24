@@ -251,3 +251,19 @@ _Avoid_: Snack bag, kitchen menu, picnic modal, energy shop
 **Plot Event**:
 An active-session field hazard (**Garden Bugs**, **Curious Crows**, or **Wild Weeds**) on a planted **Farm Yard** plot that clears on tap for **Farm Level** XP using **Farm Energy** and withers non-Exotic crops if ignored past its active-play countdown.
 _Avoid_: Crop pest, farm bug, random disaster, weed alert
+
+**Ring**:
+A collectible golden track pickup in **Spark Dash** (also awarded in bursts by **Mach-Boost**) that adds **Score**, shields Bolt from **Clankbot** hits, and counts toward **Golden Aura** and the end-of-run **Ring Bonus**.
+_Avoid_: Coin, spark ring, halo, token
+
+**Ring Scatter**:
+The non-collectible visual spill of held **Rings** triggered when Bolt takes grounded, non-spinning contact from a **Clankbot**, providing brief invulnerability without causing instant defeat.
+_Avoid_: Ring drop, ring loss burst, death spill
+
+**Ring Bonus**:
+An end-of-run **Score** award added on completed **Zone** runs and victories based on the **Rings** Bolt still holds at the finish.
+_Avoid_: Ring payout, coin bonus, finish bonus
+
+**Golden Aura**:
+A cosmetic glow state activated in **Spark Dash** while Bolt holds enough **Rings**, signaling high ring protection without altering **Stars** or **Farm Coins**.
+_Avoid_: Super mode, gold shield, hyper glow

@@ -1794,6 +1794,72 @@ test('Mach-Boost after correct answer at gateX never skips next loop segment', (
     assert.ok(runTicksBeforeFork1 >= 120, `expected >=2s of running before next fork, got ${(runTicksBeforeFork1 / 60).toFixed(2)}s`);
 });
 
+// --- #26 Ring Scoring & End-of-Run Ring Bonus Tests ---
+
+test('Mach-Boost awards +50 ring score (+10 per earned ring) and Victory adds +20/ring Ring Bonus', () => {
+    const C = Engine.ENGINE_CONSTANTS;
+    assert.strictEqual(C.machBoostRings, 5);
+    assert.strictEqual(C.ringScore, 10);
+    assert.strictEqual(C.ringBonusScore, 20);
+
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 2601, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 4 });
+
+    // Reach Fork 1 and snapshot score/rings before committing correct answer
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    const scoreBefore = run.score;
+    const ringsBefore = run.rings;
+    Engine.commitTier(run, run.activePrompt.answerIndex);
+
+    assert.strictEqual(run.rings, ringsBefore + C.machBoostRings);
+    assert.strictEqual(
+        run.score,
+        scoreBefore + 150 + run.streak * 25 + C.machBoostRings * C.ringScore,
+        'Mach-Boost must award +10 Score for each of its 5 rings'
+    );
+
+    // Finish Fork 2 to complete the run and verify Ring Bonus
+    while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+    while (run.phase === 'running') Engine.step(run, 1 / 60);
+    Engine.commitTier(run, run.activePrompt.answerIndex);
+    const scoreBeforeFinish = run.score;
+    const ringsAtFinish = run.rings;
+    while (run.phase === 'mach_boost') Engine.step(run, 1 / 60);
+
+    assert.strictEqual(run.phase, 'ended');
+    const summary = Engine.getState(run);
+    assert.strictEqual(summary.completed, true);
+    assert.strictEqual(summary.ringBonus, ringsAtFinish * C.ringBonusScore);
+    assert.strictEqual(summary.score, scoreBeforeFinish + summary.ringBonus);
+});
+
+test('Time-out Defeat and Practice Drill award 0 Ring Bonus', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 4, count: 2, seed: 2602, db: sb.ArcadeDB });
+
+    // Time's Up Defeat with held rings -> 0 Ring Bonus
+    const timedRun = Engine.createRun({ prompts, mode: 'timed', grade: 4 });
+    timedRun.rings = 18;
+    timedRun.timeRemainingSec = 0.01;
+    Engine.step(timedRun, 1 / 60);
+    assert.strictEqual(timedRun.phase, 'ended');
+    const timedSummary = Engine.getState(timedRun);
+    assert.strictEqual(timedSummary.defeat, true);
+    assert.strictEqual(timedSummary.ringBonus, 0);
+
+    // Practice Drill completion with held rings -> 0 Ring Bonus
+    const drillRun = Engine.createRun({ prompts: [prompts[0]], isPracticeDrill: true, grade: 4 });
+    drillRun.rings = 12;
+    while (drillRun.phase === 'running') Engine.step(drillRun, 1 / 60);
+    Engine.commitTier(drillRun, drillRun.activePrompt.answerIndex);
+    const scoreBeforeEnd = drillRun.score;
+    while (drillRun.phase === 'mach_boost') Engine.step(drillRun, 1 / 60);
+    assert.strictEqual(drillRun.phase, 'ended');
+    const drillSummary = Engine.getState(drillRun);
+    assert.strictEqual(drillSummary.isPracticeDrill, true);
+    assert.strictEqual(drillSummary.ringBonus, 0);
+    assert.strictEqual(drillSummary.score, scoreBeforeEnd);
+});
+
 // --- Runner ---
 let failed = 0;
 for (const t of tests) {

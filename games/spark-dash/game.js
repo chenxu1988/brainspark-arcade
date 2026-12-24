@@ -14,6 +14,7 @@
 
     const elScore = document.getElementById('hud-score');
     const elRings = document.getElementById('hud-rings');
+    const elRingsPill = document.getElementById('hud-rings-pill');
     const elFork = document.getElementById('hud-fork');
     const elStreak = document.getElementById('hud-streak');
     const elHudZone = document.getElementById('hud-zone');
@@ -47,6 +48,7 @@
     const elEndScore = document.getElementById('end-score');
     const elEndAcc = document.getElementById('end-acc');
     const elEndRings = document.getElementById('end-rings');
+    const elEndRingBonus = document.getElementById('end-ring-bonus');
     const elEndStreak = document.getElementById('end-streak');
     const elEndStars = document.getElementById('end-stars');
     const elEndMissedWrap = document.getElementById('end-missed-wrap');
@@ -215,6 +217,8 @@
     let currentDpr = 1;
     let particles = [];
     let afterimages = [];
+    let floatingCallouts = [];
+    let ringPopTimer = null;
     let lastRingCount = 0;
 
     let run = null;
@@ -307,6 +311,7 @@
         applyCanvasResolution(graphicsMode);
         if (graphicsMode === 'performance') {
             afterimages.length = 0;
+            floatingCallouts.length = 0;
             if (particles.length > PARTICLE_CAP_PERF) {
                 particles.length = PARTICLE_CAP_PERF;
             }
@@ -378,6 +383,60 @@
             p.x += p.vx * dt;
             p.y += p.vy * dt;
         }
+    }
+
+    function spawnCallout(x, y, text, color) {
+        if (graphicsMode !== 'rich') return;
+        floatingCallouts.push({
+            x,
+            y,
+            text,
+            color: color || '#fde047',
+            life: 0,
+            maxLife: 0.72
+        });
+        if (floatingCallouts.length > 10) floatingCallouts.shift();
+    }
+
+    function updateCallouts(dt) {
+        for (let i = floatingCallouts.length - 1; i >= 0; i--) {
+            const c = floatingCallouts[i];
+            c.life += dt;
+            if (c.life >= c.maxLife) {
+                floatingCallouts.splice(i, 1);
+                continue;
+            }
+            c.y -= 48 * dt;
+        }
+    }
+
+    function drawCallouts() {
+        if (graphicsMode !== 'rich' || floatingCallouts.length === 0) return;
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '900 19px system-ui, sans-serif';
+        for (let i = 0; i < floatingCallouts.length; i++) {
+            const c = floatingCallouts[i];
+            const alpha = Math.max(0, 1 - c.life / c.maxLife);
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = 'rgba(7, 25, 38, 0.9)';
+            ctx.lineWidth = 4;
+            ctx.strokeText(c.text, c.x, c.y);
+            ctx.fillStyle = c.color;
+            ctx.fillText(c.text, c.x, c.y);
+        }
+        ctx.restore();
+    }
+
+    function pulseRingsHud() {
+        if (!elRingsPill) return;
+        elRingsPill.classList.add('ring-pop');
+        if (ringPopTimer !== null) window.clearTimeout(ringPopTimer);
+        ringPopTimer = window.setTimeout(() => {
+            elRingsPill.classList.remove('ring-pop');
+            ringPopTimer = null;
+        }, 140);
     }
 
     function drawParticles() {
@@ -521,6 +580,9 @@
         elScore.textContent = String(run.score);
         elRings.textContent = String(run.rings);
         elRings.style.color = run.goldenAura ? '#fde047' : '';
+        if (elRingsPill) {
+            elRingsPill.classList.toggle('golden-aura', Boolean(run.goldenAura));
+        }
         if (elHudAct) {
             if (run.isPracticeDrill) {
                 elHudAct.textContent = 'DRILL';
@@ -1245,6 +1307,7 @@
         }
         drawBolt(run.cameraX);
         drawParticles();
+        drawCallouts();
     }
 
     function triggerCommitFeedback() {
@@ -1252,6 +1315,8 @@
         if (run.phase === 'mach_boost') {
             playSparkSfx('spark_mach');
             spawnParticles(px, run.player.y, 18, ['#fde047', '#38f0e8', '#34d399']);
+            spawnCallout(px + 20, run.player.y - 52, `+${C.machBoostRings} ◎ / +${C.machBoostRings * C.ringScore}`, '#fde047');
+            pulseRingsHud();
         } else if (run.phase === 'detour') {
             if (sound) sound.playError();
             spawnParticles(px, run.player.y, 8, ['#f87171', '#fca5a5'], { essential: true });
@@ -1316,6 +1381,7 @@
         elEndScore.textContent = String(summary.score);
         elEndAcc.textContent = `${summary.accuracy}%`;
         elEndRings.textContent = String(summary.rings);
+        if (elEndRingBonus) elEndRingBonus.textContent = `+${summary.ringBonus || 0}`;
         if (elEndStreak) elEndStreak.textContent = String(summary.maxStreak || 0);
 
         const serializedMissed = summary.missedItems.map((m) => ({
@@ -1415,6 +1481,7 @@
         const prevDetourSec = run.mode === 'timed' && run.phase === 'detour' ? Math.ceil(run.detourTimer) : null;
         Engine.step(run, dt);
         updateParticles(dt);
+        updateCallouts(dt);
 
         if (bossRetreatTimer > 0) {
             bossRetreatTimer = Math.max(0, bossRetreatTimer - dt);
@@ -1436,8 +1503,13 @@
         }
 
         if (run.rings > lastRingCount) {
+            const gained = run.rings - lastRingCount;
             const px = Math.max(90, Math.min(300, run.player.x - run.cameraX));
             spawnParticles(px + 12, run.player.y - 6, 6, ['#fde047', '#fef08a']);
+            if (prevPhase !== 'focus_cruise') {
+                spawnCallout(px + 18, run.player.y - 40, `+${gained * C.ringScore}`, '#fde047');
+            }
+            pulseRingsHud();
             lastRingCount = run.rings;
         }
 
@@ -1498,6 +1570,12 @@
         hoveredTier = -1;
         particles = [];
         afterimages = [];
+        floatingCallouts = [];
+        if (ringPopTimer !== null) {
+            window.clearTimeout(ringPopTimer);
+            ringPopTimer = null;
+        }
+        if (elRingsPill) elRingsPill.classList.remove('ring-pop', 'golden-aura');
         lastRingCount = 0;
         lastBurstEventId = 0;
         bossRetreatTimer = 0;
@@ -1778,6 +1856,12 @@
             run = null;
             particles = [];
             afterimages = [];
+            floatingCallouts = [];
+            if (ringPopTimer !== null) {
+                window.clearTimeout(ringPopTimer);
+                ringPopTimer = null;
+            }
+            if (elRingsPill) elRingsPill.classList.remove('ring-pop', 'golden-aura');
             lastBurstEventId = 0;
             bossRetreatTimer = 0;
             if (elHudAct) {

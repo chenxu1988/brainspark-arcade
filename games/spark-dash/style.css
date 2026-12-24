@@ -86,6 +86,18 @@ body {
 .hud-rings {
     color: #fde047;
     border-color: #ca8a04;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.hud-rings.golden-aura {
+    border: 2px solid #fde047;
+    background: rgba(113, 63, 18, 0.72);
+    color: #fef08a;
+    box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.45);
+}
+
+.hud-rings.ring-pop {
+    transform: scale(1.12);
 }
 
 .hud-mode-badge {
@@ -251,7 +263,7 @@ body {
 }
 
 .dash-modal-card {
-    max-width: 560px;
+    max-width: 620px;
     width: 92%;
     background: linear-gradient(165deg, #0b1f33 0%, #0d2b3b 100%);
     border: 2px solid #14b8a6;
@@ -341,7 +353,7 @@ body {
 
 .end-stats {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     gap: 8px;
     margin-bottom: 14px;
 }

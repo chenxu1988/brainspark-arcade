@@ -16,6 +16,8 @@
         clankbotScore: 100,
         clankbotHitRadius: 36,
         ringScore: 10,
+        ringBonusScore: 20,
+        machBoostRings: 5,
         hitSpeedDip: 185,
         stumbleSec: 0.35,
         ringScatterLife: 1.4,
@@ -416,6 +418,7 @@
             detour: null,
             score: 0,
             rings: 0,
+            ringBonus: 0,
             goldenAura: false,
             correct: 0,
             attempts: 0,
@@ -512,6 +515,7 @@
         state.victory = false;
         state.defeat = true;
         state.endReason = 'timeout';
+        state.ringBonus = 0;
         state.activePrompt = null;
         state.detour = null;
         state.detourTimer = 0;
@@ -522,6 +526,17 @@
         state.loop = null;
     }
 
+    function applyEndOfRunRingBonus(state) {
+        if (!state || state.isPracticeDrill || state.defeat || !state.completed) {
+            if (state) state.ringBonus = 0;
+            return 0;
+        }
+        const bonus = Math.max(0, state.rings) * ENGINE_CONSTANTS.ringBonusScore;
+        state.ringBonus = bonus;
+        state.score += bonus;
+        return bonus;
+    }
+
     function advanceAfterFork(state) {
         if (state.bossDefeated) {
             state.phase = 'ended';
@@ -530,6 +545,7 @@
             state.victory = true;
             state.defeat = false;
             state.endReason = 'victory';
+            applyEndOfRunRingBonus(state);
             state.bossActive = false;
             state.activePrompt = null;
             state.detour = null;
@@ -546,9 +562,11 @@
                 state.bossDefeated = false;
                 state.bossActive = false;
                 state.victory = false;
+                state.ringBonus = 0;
                 state.endReason = 'practice_drill';
             } else {
                 state.endReason = state.victory ? 'victory' : 'completed';
+                applyEndOfRunRingBonus(state);
             }
             state.activePrompt = null;
             state.detour = null;
@@ -1124,9 +1142,10 @@
             state.correct += 1;
             state.streak += 1;
             if (state.streak > state.maxStreak) state.maxStreak = state.streak;
-            state.rings += 5;
+            const earnedRings = ENGINE_CONSTANTS.machBoostRings;
+            state.rings += earnedRings;
             state.goldenAura = state.rings >= ENGINE_CONSTANTS.goldenAuraRings;
-            state.score += 150 + state.streak * 25;
+            state.score += 150 + state.streak * 25 + earnedRings * ENGINE_CONSTANTS.ringScore;
             state.machBoostTimer = ENGINE_CONSTANTS.machBoostSec;
             state.phase = 'mach_boost';
 
@@ -1221,6 +1240,7 @@
             splicedBossForks: state.splicedBossForks || 0,
             score: state.score,
             rings: state.rings,
+            ringBonus: state.ringBonus || 0,
             goldenAura: state.rings >= ENGINE_CONSTANTS.goldenAuraRings,
             clankbotsDefeated: state.clankbotsDefeated || 0,
             ringScatterCount: Array.isArray(state.ringScatter) ? state.ringScatter.length : 0,
