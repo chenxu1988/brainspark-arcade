@@ -1765,6 +1765,63 @@ test('Jump supports coyote time, jump buffer, and variable jump height', () => {
     assert.strictEqual(run.player.vy, Engine.ENGINE_CONSTANTS.jumpVy);
 });
 
+test('Correct answer at gateX before a loop enters the loop and keeps running time before the next fork', () => {
+    const prompts = Curriculum.buildMathQueue({ grade: 3, count: 3, seed: 515, db: sb.ArcadeDB });
+    const run = Engine.createRun({ prompts, mode: 'relaxed', grade: 3 });
+    const fork0 = run.segments.find((s) => s.type === 'fork' && s.forkIndex === 0);
+    const loopSeg = run.segments.find((s) => s.type === 'loop');
+    const fork1 = run.segments.find((s) => s.type === 'fork' && s.forkIndex === 1);
+    assert.ok(loopSeg && loopSeg.forkIndex === 1, 'fork 1 must be preceded by a loop segment');
+    assert.ok(fork1, 'expected fork 1 segment');
+
+    // Teleport Bolt to fork 0's Decision Gate in focus_cruise and answer correctly there
+    run.currentForkIndex = 0;
+    run.phase = 'focus_cruise';
+    run.activePrompt = fork0.promptItem;
+    run.activeTiers = fork0.tiers;
+    run.player.x = fork0.gateX;
+    run.player.y = Engine.groundY(run, run.player.x) - Engine.ENGINE_CONSTANTS.boltHalfHeight;
+    run.player.onGround = true;
+    run.player.pendingCommitTier = null;
+    assert.strictEqual(Engine.commitTier(run, fork0.promptItem.answerIndex), true);
+    assert.strictEqual(run.phase, 'mach_boost');
+
+    const loopEntryX = loopSeg.startX + loopSeg.loopCenter.dx;
+    const clearance = Engine.ENGINE_CONSTANTS.machBoostLoopClearancePx;
+    let sawRunningAfterBoost = false;
+    let enteredLoop = false;
+    let runningSecBeforeNextFork = 0;
+    const dt = 1 / 60;
+
+    for (let i = 0; i < 60 * 20; i++) {
+        const wasBoost = run.phase === 'mach_boost';
+        Engine.step(run, dt);
+        if (wasBoost && run.phase === 'running' && !sawRunningAfterBoost) {
+            sawRunningAfterBoost = true;
+            assert.ok(
+                run.player.x <= loopEntryX - clearance + 1e-6,
+                `Mach-Boost must end at least ${clearance}px before loop entry, ended at x=${run.player.x}`
+            );
+        }
+        if (run.loop) enteredLoop = true;
+        if (run.phase === 'running' && run.currentForkIndex === 1 && !run.loop) {
+            runningSecBeforeNextFork += dt;
+        }
+        if (run.phase === 'focus_cruise' && run.currentForkIndex === 1) break;
+    }
+
+    assert.strictEqual(sawRunningAfterBoost, true, 'Mach-Boost must hand control back to running');
+    assert.strictEqual(enteredLoop, true, 'correct answer at gateX must still enter the following loop');
+    assert.strictEqual(loopSeg.loopCompleted, true, 'loop must complete before the next fork');
+    assert.strictEqual(run.loopsCompleted, 1);
+    assert.strictEqual(run.phase, 'focus_cruise', 'next fork must eventually be reached');
+    assert.strictEqual(run.currentForkIndex, 1);
+    assert.ok(
+        runningSecBeforeNextFork >= 2.0,
+        `expected >= 2.0s of running time before the next fork, got ${runningSecBeforeNextFork.toFixed(2)}s`
+    );
+});
+
 // --- Runner ---
 let failed = 0;
 for (const t of tests) {

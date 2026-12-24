@@ -47,9 +47,11 @@
         loopRadius: 110,
         speedPadWidth: 72,
         flatSegmentLength: 620,
-        hillSegmentLength: 780,
+        hillSegmentLength: 1400,
         hillAmplitude: 68,
-        loopSegmentLength: 520,
+        loopSegmentLength: 1100,
+        machBoostLoopClearancePx: 180,
+        machBoostForkClearancePx: 240,
         forkSegmentLength: 520,
         detourSegmentLength: 420
     });
@@ -458,6 +460,27 @@
             if (seg.type === 'fork' && seg.forkIndex === index) return seg;
         }
         return null;
+    }
+
+    // Furthest x Mach-Boost may carry Bolt, so it always hands control back to
+    // `running` before the next loop's entry or the next fork's focus start.
+    function getMachBoostLimitX(state) {
+        const curFork = getForkSegment(state, state.currentForkIndex);
+        if (!curFork) return Infinity;
+        const segs = getSegmentsArray(state);
+        let limit = Infinity;
+        for (let i = 0; i < segs.length; i++) {
+            const seg = segs[i];
+            if (seg.startX < curFork.endX) continue;
+            if (seg.type === 'loop' && seg.loopCenter && !seg.loopCompleted) {
+                const entryX = seg.startX + seg.loopCenter.dx - ENGINE_CONSTANTS.machBoostLoopClearancePx;
+                limit = Math.min(limit, entryX);
+            } else if (seg.type === 'fork' && typeof seg.focusStartX === 'number') {
+                const focusX = seg.focusStartX - ENGINE_CONSTANTS.machBoostForkClearancePx;
+                limit = Math.min(limit, focusX);
+            }
+        }
+        return limit;
     }
 
     function recordBreakdown(map, key, isCorrect) {
@@ -967,9 +990,17 @@
             state.player.tilt = 0;
             state.player.vy = 0;
             state.player.speed = ENGINE_CONSTANTS.machBoostSpeed;
-            state.player.x += state.player.speed * dt;
+            const boostStepX = state.player.speed * dt;
+            const boostLimitX = getMachBoostLimitX(state);
+            if (state.player.x + boostStepX >= boostLimitX) {
+                // Stop short of the next loop/fork and resume running so the loop is entered normally
+                state.player.x = Math.max(state.player.x, boostLimitX);
+                state.machBoostTimer = 0;
+            } else {
+                state.player.x += boostStepX;
+                state.machBoostTimer -= dt;
+            }
             state.player.runCycle += dt * 20;
-            state.machBoostTimer -= dt;
             if (state.machBoostTimer <= 0) {
                 advanceAfterFork(state);
             }
