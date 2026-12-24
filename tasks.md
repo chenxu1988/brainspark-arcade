@@ -1,9 +1,10 @@
-﻿# LAUSD Grade 3+ Arcade — Active Task Tracker
+# LAUSD Grade 3+ Arcade — Active Task Tracker
 
 **Source of Truth:** [Linear — LAUSD Grade 3+ Arcade](https://linear.app/fengyan-studio/project/lausd-grade-3-arcade-69c47bf92ea8) (`FEN-*`) | Platform Spec: `./requirements.md` & `./design.md` | Release History: `./CHANGELOG.md`
 **Scope Strategy:** Expandable **Grades 1–12** vision | **Active Focus:** **Grades 3–5** core | **Next Band:** **Grades 6–8** *(builds on `PERF-2` `grade6_plus` pilot)*
 **Status Legend:** `TODO` | `IN_PROGRESS` | `BLOCKED` *(completed items move to `CHANGELOG.md` on each release)*
 **Priority Legend:** `P0` (Critical) | `P1` (Core) | `P2` (Polish / Future)
+**Linear vs Local:** Linear (`FEN-*`) = parent epics only (feature, release, bug/audit batch). Detail items = local rows below with local IDs (`AUDIT-n`, `BUG-n`, `TODO-n`), each tagged with its parent `FEN-n`. Update Linear only when the parent status changes. Free tier cap: 250 active issues.
 **Workflow:** Pick ticket -> Spec (`specs/<slug>/` for big features) -> Implement -> Verify (`node scripts/check-all.js`) -> Release to `CHANGELOG.md`.
 
 ---
