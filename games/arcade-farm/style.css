@@ -4451,6 +4451,323 @@ html[data-graphics="performance"] .npc-emote-badge.is-pop {
     gap: 12px;
 }
 
+/* ---- Living Habitat Stage (ADR 0015 / #33) ---- */
+.habitat-room-frame {
+    gap: 10px;
+}
+
+.habitat-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 290px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 2px solid rgba(255, 248, 220, 0.65);
+    background: linear-gradient(180deg, rgba(255, 252, 240, 0.06) 0%, rgba(45, 32, 16, 0.14) 100%);
+    box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.16);
+}
+
+.habitat-stage.is-pond {
+    background: linear-gradient(180deg, rgba(14, 165, 233, 0.06) 0%, rgba(2, 132, 199, 0.16) 100%);
+}
+
+.habitat-stage.is-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.habitat-empty-card {
+    max-width: 440px;
+}
+
+.habitat-animal {
+    position: absolute;
+    transform: translate(-50%, -78%);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    z-index: 4;
+    transition: filter 0.15s ease;
+}
+
+.habitat-animal:hover,
+.habitat-animal:focus-visible {
+    filter: drop-shadow(0 0 10px rgba(254, 240, 138, 0.9));
+    outline: none;
+    z-index: 8;
+}
+
+.habitat-animal.is-selected {
+    z-index: 9;
+    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.95));
+}
+
+.habitat-animal-sprite {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    pointer-events: none;
+    transform-origin: center bottom;
+    filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.25));
+}
+
+.habitat-animal.is-baby .habitat-animal-sprite {
+    width: 68px;
+    height: 68px;
+}
+
+.habitat-animal[data-facing="left"] .habitat-animal-sprite {
+    transform: scaleX(-1);
+}
+
+.habitat-animal-shadow {
+    position: absolute;
+    bottom: 20px;
+    width: 64px;
+    height: 16px;
+    border-radius: 50%;
+    background: rgba(30, 20, 10, 0.28);
+    pointer-events: none;
+}
+
+.habitat-animal.is-baby .habitat-animal-shadow {
+    width: 42px;
+    height: 12px;
+}
+
+.habitat-stage.is-pond .habitat-animal-shadow {
+    background: rgba(186, 230, 253, 0.38);
+    border: 1px solid rgba(224, 242, 254, 0.65);
+}
+
+.habitat-stage.is-pond .habitat-animal[data-behavior="run"] .habitat-animal-shadow {
+    animation: habitat-ripple 0.9s ease-out infinite;
+}
+
+.habitat-animal[data-behavior="walk"] .habitat-animal-sprite {
+    animation: habitat-walk 0.9s ease-in-out infinite;
+}
+
+.habitat-animal[data-behavior="walk"][data-facing="left"] .habitat-animal-sprite {
+    animation: habitat-walk-left 0.9s ease-in-out infinite;
+}
+
+.habitat-animal[data-behavior="run"] .habitat-animal-sprite {
+    animation: habitat-run 0.38s ease-in-out infinite;
+}
+
+.habitat-animal[data-behavior="run"][data-facing="left"] .habitat-animal-sprite {
+    animation: habitat-run-left 0.38s ease-in-out infinite;
+}
+
+.habitat-animal[data-behavior="rest"] .habitat-animal-sprite {
+    animation: habitat-rest 2.4s ease-in-out infinite;
+}
+
+.habitat-animal[data-behavior="rest"][data-facing="left"] .habitat-animal-sprite {
+    animation: habitat-rest-left 2.4s ease-in-out infinite;
+}
+
+@keyframes habitat-walk {
+    0%, 100% { transform: translateY(0) rotate(-2deg); }
+    50% { transform: translateY(-4px) rotate(2deg); }
+}
+@keyframes habitat-walk-left {
+    0%, 100% { transform: scaleX(-1) translateY(0) rotate(-2deg); }
+    50% { transform: scaleX(-1) translateY(-4px) rotate(2deg); }
+}
+@keyframes habitat-run {
+    0%, 100% { transform: translateY(0) scaleY(0.95); }
+    50% { transform: translateY(-11px) scaleY(1.06); }
+}
+@keyframes habitat-run-left {
+    0%, 100% { transform: scaleX(-1) translateY(0) scaleY(0.95); }
+    50% { transform: scaleX(-1) translateY(-11px) scaleY(1.06); }
+}
+@keyframes habitat-rest {
+    0%, 100% { transform: translateY(5px) scale(1.03, 0.9); }
+    50% { transform: translateY(7px) scale(1.06, 0.87); }
+}
+@keyframes habitat-rest-left {
+    0%, 100% { transform: scaleX(-1) translateY(5px) scale(1.03, 0.9); }
+    50% { transform: scaleX(-1) translateY(7px) scale(1.06, 0.87); }
+}
+@keyframes habitat-ripple {
+    0% { transform: scale(0.9); opacity: 0.75; }
+    100% { transform: scale(1.55); opacity: 0; }
+}
+
+.habitat-nameplate {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fffdf7;
+    background: rgba(66, 38, 16, 0.78);
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.habitat-zzz {
+    position: absolute;
+    top: -10px;
+    right: -4px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fef3c7;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    animation: habitat-zzz-float 2s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes habitat-zzz-float {
+    0%, 100% { transform: translateY(0); opacity: 0.45; }
+    50% { transform: translateY(-9px); opacity: 1; }
+}
+
+.habitat-ready-ring {
+    position: absolute;
+    inset: -6px -8px 14px -8px;
+    border-radius: 50%;
+    border: 2.5px solid #fde047;
+    box-shadow: 0 0 14px rgba(253, 224, 71, 0.75);
+    pointer-events: none;
+    animation: habitat-ready-pulse 1.6s ease-in-out infinite;
+}
+
+.habitat-ready-badge {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #facc15;
+    color: #422006;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+}
+
+@keyframes habitat-ready-pulse {
+    0%, 100% { opacity: 0.65; transform: scale(0.96); }
+    50% { opacity: 1; transform: scale(1.04); }
+}
+
+.habitat-popover {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 290px;
+    max-width: calc(100% - 24px);
+    z-index: 20;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: rgba(255, 250, 240, 0.97);
+    border: 2px solid #d8c29d;
+    border-radius: 14px;
+    box-shadow: 0 12px 28px rgba(45, 32, 16, 0.28);
+}
+
+.habitat-popover-close {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #d8c29d;
+    background: #fff;
+    color: #583214;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.habitat-roster-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.habitat-roster-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 2px solid #d8c29d;
+    background: rgba(255, 250, 240, 0.94);
+    color: #3f2812;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.habitat-roster-chip.is-selected {
+    border-color: #d97706;
+    background: #fef3c7;
+}
+
+.habitat-roster-chip.is-ready {
+    border-color: #eab308;
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.55);
+}
+
+.habitat-roster-chip.is-done {
+    border-color: #16a34a;
+}
+
+.habitat-roster-icon {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+
+.habitat-roster-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.habitat-roster-dot.is-baby {
+    background: #f472b6;
+}
+
+.habitat-roster-dot.is-adult {
+    background: #16a34a;
+}
+
+.habitat-roster-badge {
+    font-size: 12px;
+    color: #7c4a21;
+}
+
+.chore-chip.is-cosmetic-pet {
+    opacity: 0.9;
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .habitat-animal-sprite,
+    .habitat-zzz,
+    .habitat-ready-ring,
+    .habitat-animal-shadow {
+        animation: none !important;
+    }
+}
+
 .leo-shift-bar {
     display: flex;
     align-items: center;

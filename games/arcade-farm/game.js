@@ -52,6 +52,8 @@
         toolPulseTimer: null,
         seedTargetPlotIdx: null,
         activePopover: null, // { type: 'plot', id }
+        selectedAnimalId: null,
+        habitatPositions: {},
         upgradesTab: 'plots',
         activeNeighbor: 'rosa',
         visitingNeighborId: null,
@@ -345,10 +347,12 @@
         onStopSpeech: () => sound.stopSpeech(),
         onOpenRoom(scene) {
             ui.activeRoom = scene;
+            ui.selectedAnimalId = null;
             if (isoYard) isoYard.pause();
             if (npcUI) npcUI.clearFarewellToast();
             sound.playClick();
             renderAll();
+            syncHabitatLoop();
             if (npcEngine && npcUI && els.npcHostCol) {
                 const entry = npcEngine.enterRoom(farm, scene.id, { playerName: getActivePlayerName() });
                 if (entry) {
@@ -362,6 +366,8 @@
         onCloseRoom(info) {
             const closingInfo = info || {};
             ui.activeRoom = null;
+            ui.selectedAnimalId = null;
+            stopHabitatLoop();
             sound.playClick();
             if (npcUI) npcUI.cleanup();
             if (isoYard && !ui.isPaused) isoYard.resume();
@@ -1206,6 +1212,20 @@
                 }
                 return;
             }
+            const selectAnimalBtn = e.target.closest('[data-select-animal]');
+            if (selectAnimalBtn) {
+                const nextId = selectAnimalBtn.dataset.selectAnimal || null;
+                ui.selectedAnimalId = (ui.selectedAnimalId === nextId) ? null : nextId;
+                sound.playClick();
+                renderAll();
+                return;
+            }
+            if (e.target.closest('[data-close-animal-popover]')) {
+                ui.selectedAnimalId = null;
+                sound.playClick();
+                renderAll();
+                return;
+            }
             const feedAnimalBtn = e.target.closest('[data-feed-animal]');
             if (feedAnimalBtn) {
                 const [penId, animalId] = String(feedAnimalBtn.dataset.feedAnimal || '').split('|');
@@ -1215,12 +1235,15 @@
                 if (res.ok) {
                     commitFarm();
                     sound.playAction('farm_animal');
+                    const isFavOrMilled = res.isMilled || res.isFavorite;
                     if (FX) {
-                        FX.burstAtElement(feedAnimalBtn, res.matured ? 'sparkle' : 'plant', { count: res.matured ? 20 : 10 });
+                        FX.burstAtElement(feedAnimalBtn, res.matured || isFavOrMilled ? 'sparkle' : 'plant', { count: res.matured ? 20 : (isFavOrMilled ? 14 : 10) });
                         FX.floatAtElement(feedAnimalBtn, res.matured ? 'Grew up! 🎉' : `+${res.bondGain} ♥`, { color: res.matured ? '#fde047' : '#f472b6' });
                     }
-                    showToast(res.matured ? `🎉 Your animal grew up into an adult! (+${res.bondGain} Bond)` : `Fed! (+${res.bondGain} Animal Bond${res.isMilled ? ', -25% timer!' : ''})`);
+                    const tierNote = res.isMilled ? ' · Milled -25% timer!' : (res.isFavorite ? ' · Favorite crop!' : '');
+                    showToast(res.matured ? `🎉 Your animal grew up into an adult! (+${res.bondGain} Bond)` : `Fed! (+${res.bondGain} Animal Bond${tierNote})`);
                     renderAll();
+                    if (isFavOrMilled) triggerHabitatBurst(animalId, 2600);
                     triggerHostRoomAction('feed', res.matured ? 'grown animal' : 'animal');
                 } else {
                     sound.playError();
@@ -1253,14 +1276,23 @@
                 const [penId, animalId] = String(petAnimalBtn.dataset.petAnimal || '').split('|');
                 const res = LOGIC.petAnimal(farm, penId, animalId, nowMs, CAT);
                 if (res.ok) {
-                    commitFarm();
                     sound.playAction('farm_animal');
-                    if (FX) {
-                        FX.burstAtElement(petAnimalBtn, 'sparkle', { count: 12 });
-                        FX.floatAtElement(petAnimalBtn, `💖 +${res.bondGain}`, { color: '#fb7185' });
+                    if (res.cosmetic) {
+                        if (FX) {
+                            FX.burstAtElement(petAnimalBtn, 'sparkle', { count: 10 });
+                            FX.floatAtElement(petAnimalBtn, '💖 Happy!', { color: '#fb7185' });
+                        }
+                        showToast('Happy pet! (Already earned daily Animal Bond today)');
+                    } else {
+                        commitFarm();
+                        if (FX) {
+                            FX.burstAtElement(petAnimalBtn, 'sparkle', { count: 12 });
+                            FX.floatAtElement(petAnimalBtn, `💖 +${res.bondGain}`, { color: '#fb7185' });
+                        }
+                        showToast(`Petted happily! (+${res.bondGain} Animal Bond)`);
+                        renderAll();
                     }
-                    showToast(`Petted happily! (+${res.bondGain} Animal Bond)`);
-                    renderAll();
+                    triggerHabitatBurst(animalId, 1600);
                 } else {
                     sound.playError();
                     if (res.reason) showToast(res.reason);
@@ -1673,6 +1705,13 @@
                 MODALS.hideFactTooltip(getCtx());
                 return;
             }
+            if (ui.selectedAnimalId) {
+                e.preventDefault();
+                e.stopPropagation();
+                ui.selectedAnimalId = null;
+                renderAll();
+                return;
+            }
             if (roomRouter.handleEscape()) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -1927,7 +1966,141 @@
         }
     });
 
+    // ---- Living Habitat roaming controller (Room View only) ----
+    const habitatState = {
+        timerId: null,
+        lastTick: 0,
+        bursts: {}
+    };
+
+    function prefersReducedMotion() {
+        return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function stopHabitatLoop() {
+        if (habitatState.timerId) {
+            clearInterval(habitatState.timerId);
+            habitatState.timerId = null;
+        }
+        habitatState.lastTick = 0;
+    }
+
+    function triggerHabitatBurst(animalId, durationMs = 2000) {
+        if (!animalId) return;
+        habitatState.bursts[animalId] = Date.now() + durationMs;
+        const pos = ui.habitatPositions[animalId];
+        if (pos) {
+            pos.behavior = 'run';
+            pos.stateUntil = Date.now() + durationMs;
+        }
+    }
+
+    function ensureHabitatEntry(a, idx, bounds, nowMs) {
+        if (!ui.habitatPositions[a.id]) {
+            const slots = [{ x: 28, y: 58 }, { x: 52, y: 48 }, { x: 74, y: 60 }];
+            const s = slots[idx % slots.length];
+            ui.habitatPositions[a.id] = {
+                x: Math.max(bounds.minX, Math.min(bounds.maxX, s.x)),
+                y: Math.max(bounds.minY, Math.min(bounds.maxY, s.y)),
+                tx: s.x,
+                ty: s.y,
+                facing: idx % 2 === 1 ? 'left' : 'right',
+                behavior: (!a.readyQuality && a.fedToday && a.pettedToday) ? 'rest' : 'walk',
+                stateUntil: nowMs + 2500 + (idx * 900)
+            };
+        }
+        return ui.habitatPositions[a.id];
+    }
+
+    function tickHabitat() {
+        const scene = ui.activeRoom;
+        if (!scene || scene.archetype !== 'animal' || !LOGIC.isLivestockPen(scene.targetId, CAT) || ui.isPaused) {
+            stopHabitatLoop();
+            return;
+        }
+        if (prefersReducedMotion()) return;
+        const stage = els.roomBody ? els.roomBody.querySelector('[data-habitat-stage]') : null;
+        if (!stage) return;
+        const penId = scene.targetId;
+        const spCfg = CAT.LIVESTOCK_CONFIG.SPECIES[penId];
+        const bounds = (spCfg && spCfg.bounds) || { minX: 14, maxX: 86, minY: 36, maxY: 74 };
+        const nowMs = Date.now();
+        const dt = Math.min(0.25, Math.max(0.016, habitatState.lastTick ? (nowMs - habitatState.lastTick) / 1000 : 0.08));
+        habitatState.lastTick = nowMs;
+        const list = LOGIC.ensureLivestockList(farm, penId, nowMs, CAT);
+
+        list.forEach((a, idx) => {
+            const p = ensureHabitatEntry(a, idx, bounds, nowMs);
+            const el = stage.querySelector(`[data-habitat-animal="${a.id}"]`);
+            if (!el) return;
+            if (ui.selectedAnimalId === a.id) {
+                el.dataset.behavior = 'paused';
+                return;
+            }
+            const isBurst = (habitatState.bursts[a.id] || 0) > nowMs;
+            if (isBurst) {
+                p.behavior = 'run';
+            } else if (nowMs >= p.stateUntil) {
+                const preferRest = !a.readyQuality && a.fedToday && a.pettedToday;
+                const r = Math.random();
+                if (preferRest && r < 0.55) p.behavior = 'rest';
+                else if (r < 0.22) p.behavior = 'run';
+                else if (r < 0.36 && !a.readyQuality) p.behavior = 'rest';
+                else p.behavior = 'walk';
+                p.stateUntil = nowMs + (p.behavior === 'run' ? 2200 + Math.random() * 1600 : (p.behavior === 'rest' ? 4200 + Math.random() * 3500 : 3500 + Math.random() * 3500));
+                if (p.behavior !== 'rest') {
+                    p.tx = bounds.minX + Math.random() * (bounds.maxX - bounds.minX);
+                    p.ty = bounds.minY + Math.random() * (bounds.maxY - bounds.minY);
+                }
+            }
+
+            if (p.behavior === 'walk' || p.behavior === 'run') {
+                const dx = p.tx - p.x;
+                const dy = p.ty - p.y;
+                const dist = Math.hypot(dx, dy);
+                const speed = p.behavior === 'run' ? 18 : 7.5;
+                if (dist > 1.2) {
+                    const step = Math.min(dist, speed * dt);
+                    p.x = Math.max(bounds.minX, Math.min(bounds.maxX, p.x + (dx / dist) * step));
+                    p.y = Math.max(bounds.minY, Math.min(bounds.maxY, p.y + (dy / dist) * step));
+                    if (Math.abs(dx) > 0.2) p.facing = dx < 0 ? 'left' : 'right';
+                } else {
+                    p.tx = bounds.minX + Math.random() * (bounds.maxX - bounds.minX);
+                    p.ty = bounds.minY + Math.random() * (bounds.maxY - bounds.minY);
+                }
+            }
+
+            el.style.left = `${p.x.toFixed(2)}%`;
+            el.style.top = `${p.y.toFixed(2)}%`;
+            el.dataset.facing = p.facing;
+            el.dataset.behavior = p.behavior;
+            const zzz = el.querySelector('.habitat-zzz');
+            if (p.behavior === 'rest' && !zzz) {
+                const span = document.createElement('span');
+                span.className = 'habitat-zzz';
+                span.setAttribute('aria-hidden', 'true');
+                span.textContent = 'zzz';
+                el.appendChild(span);
+            } else if (p.behavior !== 'rest' && zzz) {
+                zzz.remove();
+            }
+        });
+    }
+
+    function syncHabitatLoop() {
+        const scene = ui.activeRoom;
+        if (!scene || scene.archetype !== 'animal' || !LOGIC.isLivestockPen(scene.targetId, CAT) || prefersReducedMotion()) {
+            stopHabitatLoop();
+            return;
+        }
+        if (!habitatState.timerId) {
+            habitatState.lastTick = Date.now();
+            habitatState.timerId = setInterval(tickHabitat, 80);
+        }
+    }
+
     window.addEventListener('beforeunload', () => {
+        stopHabitatLoop();
         shell.clearAllTimers();
         teardown();
         if (isoYard) isoYard.destroy();

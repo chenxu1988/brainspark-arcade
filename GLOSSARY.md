@@ -120,6 +120,14 @@ _Avoid_: Plot level, dirt grade, fertile tile
 A dedicated **Arcade Farm** habitat (such as a Chicken Coop, Cow Barn, Bee Apiary, or Golden Duck Pond) housing livestock that produce goods when fed and nap happily without penalty when idle.
 _Avoid_: Animal Pasture, barn slot, ranch cage, livestock building
 
+**Living Habitat**:
+The interactive interior floor or pond scene inside a livestock **Animal Pen** **Room View** where individual animals walk, run, and rest autonomously and can be tapped directly to pet, feed, water, rename, or collect products.
+_Avoid_: Animal stage, roaming canvas, barn simulator
+
+**Favorite Crop**:
+A species-preferred raw crop or forage item in **Arcade Farm** that grants bonus **Animal Bond** and a happy reaction when fed to that animal, sitting between **Feed Mill** feed (highest) and other raw crops (lowest).
+_Avoid_: Preferred food, snack, treat
+
 **Workshop**:
 A processing station in **Arcade Farm** (such as a Feed Mill, Dairy, Bakery, or Juice & Jam Press) that transforms harvested crops and animal products into feed or higher-value goods through a queued crafting timer.
 _Avoid_: Factory, machine, crafting bench

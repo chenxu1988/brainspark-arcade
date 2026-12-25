@@ -2210,7 +2210,7 @@ test('FarmLogic livestock care: baby growth stages, daily care reset, bond-to-qu
     assert.strictEqual(FarmLogic.renameAnimal(farm, 'chicken', chick.id, 'Nugget', T0).ok, true);
     assert.strictEqual(chick.name, 'Nugget');
 
-    // Day 1 care: water (0 energy, +2), pet (0 energy, +4), feed raw wheat (1 energy, +4, growth 1/2)
+    // Day 1 care: water (0 energy, +2), pet (0 energy, +4), feed favorite wheat (1 energy, +6, growth 1/2)
     farm.energy.current = 10;
     assert.strictEqual(FarmLogic.waterAnimal(farm, 'chicken', chick.id, T0).bondGain, 2);
     assert.strictEqual(farm.energy.current, 10, 'Water costs 0 energy');
@@ -2218,22 +2218,24 @@ test('FarmLogic livestock care: baby growth stages, daily care reset, bond-to-qu
     assert.strictEqual(farm.energy.current, 10, 'Pet costs 0 energy');
     const f1 = FarmLogic.feedAnimal(farm, 'chicken', chick.id, 'wheat', T0);
     assert.strictEqual(f1.ok, true);
+    assert.strictEqual(f1.feedTier, 'favorite');
+    assert.strictEqual(f1.bondGain, 6);
     assert.strictEqual(f1.matured, false);
     assert.strictEqual(f1.growthDays, 1);
     assert.strictEqual(f1.energySpent, 1);
-    assert.strictEqual(chick.bond, 10);
+    assert.strictEqual(chick.bond, 12);
 
     // Second feed same day blocked
     assert.strictEqual(FarmLogic.feedAnimal(farm, 'chicken', chick.id, 'wheat', T0).ok, false);
 
-    // Day 2: flags reset, bond stays 10 (zero decay), milled feed promotes Chick -> Hen (+8 bond)
+    // Day 2: flags reset, bond stays 12 (zero decay), milled feed promotes Chick -> Hen (+8 bond)
     const T1 = T0 + DAY;
     farm.barn.chicken_feed = 3;
     const f2 = FarmLogic.feedAnimal(farm, 'chicken', chick.id, 'chicken_feed', T1);
     assert.strictEqual(f2.ok, true);
     assert.strictEqual(f2.matured, true);
     assert.strictEqual(chick.stage, 'adult');
-    assert.strictEqual(chick.bond, 18);
+    assert.strictEqual(chick.bond, 20);
 
     // Day 3: adult produces 1 egg, milled feed is -25% faster (15m instead of 20m)
     const T2 = T1 + DAY;
@@ -2264,8 +2266,7 @@ test('FarmLogic livestock care: baby growth stages, daily care reset, bond-to-qu
     // Ranger Leo daily shift costs 25 coins, waters/pets/feeds at 0 Energy, notes missing feed
     const T3 = T2 + DAY;
     FarmLogic.ensureEnergyDay(farm, T3);
-    farm.barn.chicken_feed = 0;
-    farm.barn.wheat = 0;
+    farm.barn = {};
     const coinsBeforeLeo = farm.coins;
     const energyBeforeLeo = farm.energy.current;
     const leo1 = FarmLogic.hireRanchLeoShift(farm, T3);
@@ -2289,6 +2290,100 @@ test('FarmLogic livestock care: baby growth stages, daily care reset, bond-to-qu
     assert.strictEqual(leo2.costCoins, 0);
     assert.strictEqual(leo2.waivedByBell, true);
     assert.strictEqual(farm.coins, coinsBeforeBellLeo);
+});
+
+test('Living Habitat (#33 / ADR 0015): 3-tier crop feeding, exotic sort, cosmetic repeat pet & Room View markup', () => {
+    const { FarmLogic, FARM_CATALOG, ArcadeProfile, ArcadeFarmViews } = loadFarmEnv({ loadLogic: true, loadProfile: true, loadViews: true });
+    const T0 = Date.UTC(2026, 11, 25, 16, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 15;
+    farm.coins = 5000;
+    farm.energy.current = 20;
+    farm.animals.chicken.unlocked = true;
+    farm.animals.bee.unlocked = true;
+    farm.animals.bee.count = 1;
+    assert.strictEqual(FarmLogic.buyAnimal(farm, 'chicken', T0).ok, true);
+    const chick = farm.animals.chicken.list[0];
+
+    // 3-tier classification
+    assert.strictEqual(FarmLogic.getFeedTier('chicken', 'chicken_feed'), 'milled');
+    assert.strictEqual(FarmLogic.getFeedTier('chicken', 'wheat'), 'favorite');
+    assert.strictEqual(FarmLogic.getFeedTier('chicken', 'strawberry'), 'favorite');
+    assert.strictEqual(FarmLogic.getFeedTier('chicken', 'potato'), 'other');
+    assert.strictEqual(FarmLogic.getFeedTier('cow', 'carrot'), 'favorite');
+    assert.strictEqual(FarmLogic.getFeedTier('golden_duck', 'blueberry'), 'favorite');
+    assert.strictEqual(FarmLogic.getFeedTier('golden_duck', 'pumpkin'), 'favorite');
+
+    // Feed option ordering: Milled -> Favorite -> Other -> Rare/Exotic last
+    const opts = FarmLogic.getFeedOptionsForSpecies(farm, 'chicken');
+    assert.strictEqual(opts[0].tier, 'milled');
+    assert.strictEqual(opts[1].tier, 'favorite');
+    const firstRareIdx = opts.findIndex((o) => o.isRare);
+    assert.ok(firstRareIdx > 0, 'Exotic crops must be present in picker');
+    assert.ok(opts.slice(firstRareIdx).every((o) => o.isRare), 'All exotic crops must sort last');
+
+    // Feed any non-favorite crop (+3 bond)
+    farm.barn.potato = 2;
+    const fOther = FarmLogic.feedAnimal(farm, 'chicken', chick.id, 'potato', T0);
+    assert.strictEqual(fOther.ok, true);
+    assert.strictEqual(fOther.feedTier, 'other');
+    assert.strictEqual(fOther.bondGain, 3);
+    assert.strictEqual(chick.bond, 3);
+
+    // Repeat pet returns cosmetic ok with +0 bond
+    const p1 = FarmLogic.petAnimal(farm, 'chicken', chick.id, T0);
+    assert.strictEqual(p1.ok, true);
+    assert.strictEqual(p1.bondGain, 4);
+    assert.strictEqual(Boolean(p1.cosmetic), false);
+    const p2 = FarmLogic.petAnimal(farm, 'chicken', chick.id, T0);
+    assert.strictEqual(p2.ok, true);
+    assert.strictEqual(p2.cosmetic, true);
+    assert.strictEqual(p2.bondGain, 0);
+    assert.strictEqual(chick.bond, 7);
+
+    // Room View markup: Living Habitat + baby sprite + roster strip + popover when selected
+    const views = ArcadeFarmViews;
+    const { document } = createMockDom();
+    const makeNode = (id) => {
+        const el = document.createElement('div');
+        el.id = id;
+        return el;
+    };
+    const els = {
+        roomView: makeNode('room-view'),
+        farmYardView: makeNode('farm-yard-view'),
+        roomBg: makeNode('room-bg'),
+        roomTitle: makeNode('room-title'),
+        roomSubtitle: makeNode('room-subtitle'),
+        roomHeaderExtra: makeNode('room-header-extra'),
+        roomBody: makeNode('room-body')
+    };
+    const baseCtx = {
+        farm,
+        currentStars: 100,
+        els,
+        CAT: FARM_CATALOG,
+        LOGIC: FarmLogic,
+        PROFILE: ArcadeProfile,
+        ui: { activeRoom: FARM_CATALOG.ROOM_SCENES.pen_chicken, selectedAnimalId: null, habitatPositions: {} }
+    };
+    views.renderRoomView(baseCtx, T0);
+    assert.ok(els.roomBody.innerHTML.includes('data-habitat-stage="1"'), 'Chicken room renders Living Habitat stage');
+    assert.ok(els.roomBody.innerHTML.includes('animal-chick.svg'), 'Baby chick uses dedicated baby sprite');
+    assert.ok(els.roomBody.innerHTML.includes('data-habitat-roster="1"'), 'Roster strip renders');
+    assert.ok(!els.roomBody.innerHTML.includes('data-habitat-popover='), 'No popover when unselected');
+
+    baseCtx.ui.selectedAnimalId = chick.id;
+    views.renderRoomView(baseCtx, T0);
+    assert.ok(els.roomBody.innerHTML.includes(`data-habitat-popover="${chick.id}"`), 'Popover renders when animal selected');
+    assert.ok(els.roomBody.innerHTML.includes('Pet Again'), 'Repeat cosmetic pet button stays interactive');
+    assert.ok(els.roomBody.innerHTML.includes('(Rare)'), 'Exotic crops tagged (Rare) in picker');
+
+    // Bee Apiary remains unchanged (no Living Habitat stage)
+    baseCtx.ui.activeRoom = FARM_CATALOG.ROOM_SCENES.pen_bee;
+    baseCtx.ui.selectedAnimalId = null;
+    views.renderRoomView(baseCtx, T0);
+    assert.ok(!els.roomBody.innerHTML.includes('data-habitat-stage="1"'), 'Bee Apiary stays exempt from Living Habitat');
 });
 
 (async () => {

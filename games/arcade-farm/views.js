@@ -393,7 +393,7 @@
             return;
         }
 
-        // Individual livestock care UI (chicken, cow, golden_duck); Bee Apiary stays nectar-fed below
+        // Living Habitat UI (chicken, cow, golden_duck); Bee Apiary stays nectar-fed below
         if (LOGIC && typeof LOGIC.isLivestockPen === 'function' && LOGIC.isLivestockPen(spec.id, CAT)) {
             const list = LOGIC.ensureLivestockList(farm, spec.id, nowMs, CAT);
             const spCfg = CAT.LIVESTOCK_CONFIG.SPECIES[spec.id];
@@ -401,7 +401,28 @@
             const shiftActive = LOGIC.isRanchShiftActive(farm, nowMs);
             const shiftCost = hasBell ? 0 : (CAT.CONSTANTS.RANCH_SHIFT_COST || 25);
             const canHire = shiftActive || farm.coins >= shiftCost;
-            const feedChoices = [spCfg.milledFeed, ...spCfg.rawFeeds];
+            const feedOpts = typeof LOGIC.getFeedOptionsForSpecies === 'function'
+                ? LOGIC.getFeedOptionsForSpecies(farm, spec.id, CAT)
+                : [spCfg.milledFeed, ...spCfg.rawFeeds].map((fid) => ({
+                    id: fid,
+                    name: (CAT.ITEM_MAP[fid] && CAT.ITEM_MAP[fid].name) || fid,
+                    qty: Math.floor((farm.barn && Number(farm.barn[fid])) || 0),
+                    tier: fid === spCfg.milledFeed ? 'milled' : 'favorite',
+                    isMilled: fid === spCfg.milledFeed,
+                    isFavorite: fid !== spCfg.milledFeed,
+                    isRare: false,
+                    bondGain: fid === spCfg.milledFeed ? 8 : 6
+                }));
+            const hasAnyFeed = feedOpts.some((o) => o.qty > 0);
+            const selectedAnimalId = (ctx.ui && ctx.ui.selectedAnimalId) || null;
+            const selectedAnimal = list.find((a) => a.id === selectedAnimalId) || null;
+            const positions = (ctx.ui && ctx.ui.habitatPositions) || {};
+            const bounds = spCfg.bounds || { minX: 14, maxX: 86, minY: 36, maxY: 74 };
+            const defaultSlots = [
+                { x: 28, y: 58 },
+                { x: 52, y: 48 },
+                { x: 74, y: 60 }
+            ];
 
             const leoBannerHtml = `
                 <div class="leo-shift-bar">
@@ -419,22 +440,66 @@
                 </div>
             `;
 
-            let cardsHtml = '';
+            let stageHtml = '';
+            let rosterHtml = '';
             if (list.length === 0) {
-                cardsHtml = `
-                    <div class="room-card room-pen-main">
-                        <div class="room-feed-row">
-                            <div class="room-timer-banner">
-                                <span>This ${escapeHtml(spec.name)} is ready for its first <strong>${escapeHtml(spCfg.babyName)}</strong>!</span>
+                stageHtml = `
+                    <div class="habitat-stage is-empty" data-habitat-stage="1" data-habitat-pen="${spec.id}" data-habitat-effect="${spCfg.effect || 'dust'}">
+                        <div class="room-card room-pen-main habitat-empty-card">
+                            <div class="room-feed-row">
+                                <div class="room-timer-banner">
+                                    <span>This ${escapeHtml(spec.name)} is ready for its first <strong>${escapeHtml(spCfg.babyName)}</strong>!</span>
+                                </div>
+                                <button type="button" class="btn-primary-farm room-big-btn" data-go-shop="animals">
+                                    Go to Farm Shop (Buy ${escapeHtml(spec.animalName)}) →
+                                </button>
                             </div>
-                            <button type="button" class="btn-primary-farm room-big-btn" data-go-shop="animals">
-                                Go to Farm Shop (Buy ${escapeHtml(spec.animalName)}) →
-                            </button>
                         </div>
                     </div>
                 `;
             } else {
-                cardsHtml = `<div class="livestock-grid">${list.map((a) => {
+                const spritesHtml = list.map((a, idx) => {
+                    const isBaby = a.stage === 'baby';
+                    const isReadyA = Boolean(a.readyQuality);
+                    const isSelected = Boolean(selectedAnimal && selectedAnimal.id === a.id);
+                    const spriteFile = isBaby
+                        ? (spCfg.babySprite || spec.idleSprite)
+                        : (spCfg.adultSprite || spec.idleSprite);
+                    const pos = positions[a.id] || {
+                        x: defaultSlots[idx % defaultSlots.length].x,
+                        y: defaultSlots[idx % defaultSlots.length].y,
+                        facing: idx % 2 === 1 ? 'left' : 'right',
+                        behavior: (!isReadyA && a.fedToday && a.pettedToday) ? 'rest' : 'walk'
+                    };
+                    const behavior = isSelected ? 'paused' : (pos.behavior || 'walk');
+                    const clampedX = Math.max(bounds.minX, Math.min(bounds.maxX, Number(pos.x) || 50));
+                    const clampedY = Math.max(bounds.minY, Math.min(bounds.maxY, Number(pos.y) || 56));
+                    const qualityLabel = a.readyQuality === 'gold' ? 'Gold' : (a.readyQuality === 'silver' ? 'Silver' : 'Normal');
+
+                    return `
+                        <button type="button"
+                                class="habitat-animal ${isBaby ? 'is-baby' : 'is-adult'} ${isReadyA ? 'is-ready' : ''} ${isSelected ? 'is-selected' : ''}"
+                                style="left: ${clampedX}%; top: ${clampedY}%;"
+                                data-select-animal="${escapeHtml(a.id)}"
+                                data-habitat-animal="${escapeHtml(a.id)}"
+                                data-habitat-sprite="${escapeHtml(spriteFile)}"
+                                data-stage="${isBaby ? 'baby' : 'adult'}"
+                                data-facing="${pos.facing === 'left' ? 'left' : 'right'}"
+                                data-behavior="${behavior}"
+                                data-ready="${isReadyA ? '1' : '0'}"
+                                aria-label="${escapeHtml(a.name)}${isBaby ? ` (${escapeHtml(spCfg.babyName)})` : ''}${isReadyA ? `, ${qualityLabel} ${escapeHtml(spec.productName)} ready` : ''}. Click to care.">
+                            ${isReadyA ? '<span class="habitat-ready-ring" aria-hidden="true"></span><span class="habitat-ready-badge" aria-hidden="true">★</span>' : ''}
+                            ${behavior === 'rest' ? '<span class="habitat-zzz" aria-hidden="true">zzz</span>' : ''}
+                            <span class="habitat-animal-shadow" aria-hidden="true"></span>
+                            <img src="${assetUrl(spriteFile)}" alt="" class="habitat-animal-sprite">
+                            <span class="habitat-nameplate">${escapeHtml(a.name)}${a.fedToday && a.pettedToday && !isReadyA ? ' ✓' : ''}</span>
+                        </button>
+                    `;
+                }).join('');
+
+                let popoverHtml = '';
+                if (selectedAnimal) {
+                    const a = selectedAnimal;
                     const isBaby = a.stage === 'baby';
                     const hearts = LOGIC.getBondHearts(a.bond, CAT);
                     const heartStr = '♥'.repeat(hearts) + '♡'.repeat(Math.max(0, 5 - hearts));
@@ -442,21 +507,27 @@
                     const remA = Math.max(0, (Number(a.readyAt) || 0) - nowMs);
                     const isProd = remA > 0;
                     const isReadyA = Boolean(a.readyQuality);
-                    const feedOptionsHtml = feedChoices.map((fid) => {
-                        const qty = Math.floor((farm.barn && Number(farm.barn[fid])) || 0);
-                        const meta = CAT.ITEM_MAP[fid] || { name: fid };
-                        const tag = fid === spCfg.milledFeed ? '★' : '';
-                        return `<option value="${fid}" ${qty > 0 ? '' : 'data-empty="1"'}>${escapeHtml(meta.name)}${tag} (×${qty})</option>`;
-                    }).join('');
-                    const hasAnyFeed = feedChoices.some((fid) => ((farm.barn && Number(farm.barn[fid])) || 0) > 0);
+                    const spriteFile = isBaby
+                        ? (spCfg.babySprite || spec.idleSprite)
+                        : (spCfg.adultSprite || spec.idleSprite);
                     const qualityLabel = a.readyQuality === 'gold' ? 'Gold' : (a.readyQuality === 'silver' ? 'Silver' : 'Normal');
-                    const qBadge = isReadyA ? `<span class="quality-pill is-${a.readyQuality}">${qualityLabel} ${escapeHtml(spec.productName)} Ready!</span>` : '';
+                    const feedOptionsHtml = feedOpts.map((o) => {
+                        const tag = o.isMilled
+                            ? ' ★ Milled'
+                            : (o.isFavorite ? ' ♥ Fav' : (o.isRare ? ' (Rare)' : ''));
+                        return `<option value="${escapeHtml(o.id)}" ${o.qty > 0 ? '' : 'data-empty="1"'}>${escapeHtml(o.name)}${tag} (×${o.qty})</option>`;
+                    }).join('');
+                    const firstOwned = feedOpts.find((o) => !o.isRare && o.qty > 0) || feedOpts.find((o) => o.qty > 0);
+                    const selectedFeedOptionsHtml = firstOwned
+                        ? feedOptionsHtml.replace(`value="${escapeHtml(firstOwned.id)}"`, `value="${escapeHtml(firstOwned.id)}" selected`)
+                        : feedOptionsHtml;
 
-                    return `
-                        <article class="room-card livestock-card ${isBaby ? 'is-baby' : 'is-adult'} ${isReadyA ? 'is-ready' : ''}" data-animal-card="${escapeHtml(a.id)}">
+                    popoverHtml = `
+                        <aside class="habitat-popover room-card ${isBaby ? 'is-baby' : 'is-adult'} ${isReadyA ? 'is-ready' : ''}" data-habitat-popover="${escapeHtml(a.id)}" role="dialog" aria-label="Care for ${escapeHtml(a.name)}">
+                            <button type="button" class="habitat-popover-close" data-close-animal-popover="1" aria-label="Close care panel">×</button>
                             <div class="livestock-head">
                                 <div class="livestock-sprite-wrap">
-                                    <img src="${assetUrl(isReadyA ? spec.readySprite : spec.idleSprite)}" alt="${escapeHtml(a.name)}" class="livestock-sprite ${isBaby ? 'is-baby-scale' : ''}">
+                                    <img src="${assetUrl(spriteFile)}" alt="${escapeHtml(a.name)}" class="livestock-sprite ${isBaby ? 'is-baby-scale' : ''}">
                                 </div>
                                 <div class="livestock-meta">
                                     <div class="livestock-name-row">
@@ -474,7 +545,7 @@
                                     </div>
                                 </div>
                             </div>
-                            ${qBadge}
+                            ${isReadyA ? `<span class="quality-pill is-${a.readyQuality}">${qualityLabel} ${escapeHtml(spec.productName)} Ready!</span>` : ''}
                             ${isProd ? `<div class="livestock-timer">Producing · Ready in <strong>${formatDuration(remA)}</strong></div>` : ''}
                             ${isReadyA ? `
                                 <button type="button" class="btn-primary-farm livestock-collect-btn" data-collect-animal="${spec.id}|${escapeHtml(a.id)}">
@@ -485,7 +556,7 @@
                             <div class="livestock-chores">
                                 <div class="livestock-feed-row">
                                     <select class="livestock-feed-select" data-feed-select="${escapeHtml(a.id)}" aria-label="Choose feed for ${escapeHtml(a.name)}" ${a.fedToday || isProd ? 'disabled' : ''}>
-                                        ${feedOptionsHtml}
+                                        ${selectedFeedOptionsHtml}
                                     </select>
                                     <button type="button" class="chore-chip ${a.fedToday ? 'is-done' : ''}" data-feed-animal="${spec.id}|${escapeHtml(a.id)}" ${a.fedToday || isProd || !hasAnyFeed ? 'disabled' : ''}>
                                         ${a.fedToday ? '✓ Fed' : 'Feed'}
@@ -495,22 +566,53 @@
                                     <button type="button" class="chore-chip ${a.wateredToday ? 'is-done' : ''}" data-water-animal="${spec.id}|${escapeHtml(a.id)}" ${a.wateredToday ? 'disabled' : ''}>
                                         ${a.wateredToday ? '✓ Watered' : '💧 Water'}
                                     </button>
-                                    <button type="button" class="chore-chip ${a.pettedToday ? 'is-done' : ''}" data-pet-animal="${spec.id}|${escapeHtml(a.id)}" ${a.pettedToday ? 'disabled' : ''}>
-                                        ${a.pettedToday ? '✓ Petted' : '💖 Pet'}
+                                    <button type="button" class="chore-chip ${a.pettedToday ? 'is-done is-cosmetic-pet' : ''}" data-pet-animal="${spec.id}|${escapeHtml(a.id)}">
+                                        ${a.pettedToday ? '💖 Pet Again' : '💖 Pet'}
                                     </button>
                                 </div>
                             </div>
-                        </article>
+                        </aside>
                     `;
-                }).join('')}</div>`;
+                }
+
+                rosterHtml = `
+                    <div class="habitat-roster-strip" data-habitat-roster="1" role="group" aria-label="Animals in ${escapeHtml(spec.name)}">
+                        ${list.map((a) => {
+                            const isBaby = a.stage === 'baby';
+                            const isReadyA = Boolean(a.readyQuality);
+                            const isDone = a.fedToday && a.pettedToday && a.wateredToday;
+                            const isSelected = Boolean(selectedAnimal && selectedAnimal.id === a.id);
+                            const spriteFile = isBaby
+                                ? (spCfg.babySprite || spec.idleSprite)
+                                : (spCfg.adultSprite || spec.idleSprite);
+                            const statusBadge = isReadyA ? '★' : (isDone ? '✓' : '•');
+                            return `
+                                <button type="button" class="habitat-roster-chip ${isSelected ? 'is-selected' : ''} ${isReadyA ? 'is-ready' : (isDone ? 'is-done' : '')}" data-select-animal="${escapeHtml(a.id)}">
+                                    <img src="${assetUrl(spriteFile)}" alt="" class="habitat-roster-icon ${isBaby ? 'is-baby-scale' : ''}">
+                                    <span class="habitat-roster-name">${escapeHtml(a.name)}</span>
+                                    <span class="habitat-roster-dot ${isBaby ? 'is-baby' : 'is-adult'}" title="${isBaby ? escapeHtml(spCfg.babyName) : escapeHtml(spec.animalName)}"></span>
+                                    <span class="habitat-roster-badge" aria-hidden="true">${statusBadge}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+
+                stageHtml = `
+                    <div class="habitat-stage ${spCfg.effect === 'ripple' ? 'is-pond' : ''}" data-habitat-stage="1" data-habitat-pen="${spec.id}" data-habitat-effect="${spCfg.effect || 'dust'}">
+                        ${spritesHtml}
+                        ${popoverHtml}
+                    </div>
+                `;
             }
 
             els.roomBody.innerHTML = `
-                <div class="room-stage-frame livestock-room-frame">
+                <div class="room-stage-frame livestock-room-frame habitat-room-frame">
                     ${leoBannerHtml}
-                    ${cardsHtml}
+                    ${stageHtml}
+                    ${rosterHtml}
                     <div class="livestock-footer-row">
-                        <span class="livestock-hint">★ Milled feed gives +8 bond &amp; -25% timer. Raw feed/forage gives +4 bond. Zero sickness or decay!</span>
+                        <span class="livestock-hint">Tap an animal to pet, water, or feed! ★ Milled (+8♥, -25% timer) · ♥ Favorite (+6♥) · Other crops (+3♥).</span>
                         <div class="livestock-footer-btns">
                             ${list.length < spec.maxCount ? `<button type="button" class="btn-secondary-farm" data-go-shop="animals">Buy ${escapeHtml(spCfg.babyName)} in Farm Shop →</button>` : ''}
                             <button type="button" class="btn-secondary-farm" data-go-feed-mill="1">Feed Mill →</button>

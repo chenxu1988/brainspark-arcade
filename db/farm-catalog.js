@@ -530,6 +530,8 @@
         PET_BOND: 4,
         WATER_BOND: 2,
         RAW_FEED_BOND: 4,
+        FAVORITE_FEED_BOND: 6,
+        OTHER_FEED_BOND: 3,
         MILLED_FEED_BOND: 8,
         MILLED_TIME_MULT: 0.75,
         QUALITY_MULT: Object.freeze({ normal: 1.0, silver: 1.25, gold: 1.5 }),
@@ -540,21 +542,37 @@
                 babyName: 'Chick',
                 growthDays: 2,
                 rawFeeds: Object.freeze(['wheat']),
+                favoriteFeeds: Object.freeze(['wheat', 'corn', 'strawberry']),
                 milledFeed: 'chicken_feed',
+                // CC0 Openclipart stand-ins (swap for final storybook PNGs later)
+                babySprite: 'animal-chick.svg',
+                adultSprite: 'animal-hen.svg',
+                effect: 'dust',
+                bounds: Object.freeze({ minX: 12, maxX: 88, minY: 36, maxY: 74 }),
                 defaultNames: Object.freeze(['Clucky', 'Pip', 'Sunny'])
             }),
             cow: Object.freeze({
                 babyName: 'Calf',
                 growthDays: 4,
                 rawFeeds: Object.freeze(['hay', 'wheat_straw', 'corn_stover']),
+                favoriteFeeds: Object.freeze(['hay', 'wheat_straw', 'corn_stover', 'carrot', 'lettuce']),
                 milledFeed: 'cow_feed',
+                babySprite: 'animal-calf.svg',
+                adultSprite: 'animal-cow.svg',
+                effect: 'dust',
+                bounds: Object.freeze({ minX: 14, maxX: 86, minY: 36, maxY: 74 }),
                 defaultNames: Object.freeze(['Daisy', 'Buttercup', 'Clover'])
             }),
             golden_duck: Object.freeze({
                 babyName: 'Duckling',
                 growthDays: 3,
                 rawFeeds: Object.freeze(['corn', 'wheat']),
+                favoriteFeeds: Object.freeze(['corn', 'lettuce', 'blueberry', 'pumpkin']),
                 milledFeed: 'duck_feed',
+                babySprite: 'animal-duckling.svg',
+                adultSprite: 'animal-duck.svg',
+                effect: 'ripple',
+                bounds: Object.freeze({ minX: 16, maxX: 84, minY: 34, maxY: 74 }),
                 defaultNames: Object.freeze(['Goldie', 'Waddles', 'Daffy'])
             })
         })

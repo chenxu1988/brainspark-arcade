@@ -941,16 +941,73 @@
         return { ok: true, name: cleaned };
     }
 
-    function pickBestFeedForSpecies(farm, penId, cat) {
+    function getFeedTier(penId, itemId, catalog = null) {
+        const cat = getCatalog(catalog);
         const cfg = getLivestockCfg(cat);
-        const sp = cfg.SPECIES[penId];
-        if (!sp) return null;
-        if (((farm.barn && Number(farm.barn[sp.milledFeed])) || 0) > 0) return sp.milledFeed;
-        for (let i = 0; i < sp.rawFeeds.length; i++) {
-            const rid = sp.rawFeeds[i];
-            if (((farm.barn && Number(farm.barn[rid])) || 0) > 0) return rid;
-        }
+        const sp = cfg.SPECIES && cfg.SPECIES[penId];
+        if (!sp || !itemId) return null;
+        if (itemId === sp.milledFeed) return 'milled';
+        const favs = Array.isArray(sp.favoriteFeeds) ? sp.favoriteFeeds : (Array.isArray(sp.rawFeeds) ? sp.rawFeeds : []);
+        if (favs.includes(itemId)) return 'favorite';
+        if (cat.FORAGE_MAP && cat.FORAGE_MAP[itemId]) return 'other';
+        if (cat.CROP_MAP && cat.CROP_MAP[itemId]) return 'other';
         return null;
+    }
+
+    function getFeedOptionsForSpecies(farm, penId, catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getLivestockCfg(cat);
+        const sp = cfg.SPECIES && cfg.SPECIES[penId];
+        if (!sp) return [];
+        const barn = (farm && farm.barn) || {};
+        const favs = Array.isArray(sp.favoriteFeeds) ? sp.favoriteFeeds : (Array.isArray(sp.rawFeeds) ? sp.rawFeeds : []);
+        const milledBond = cfg.MILLED_FEED_BOND || 8;
+        const favBond = cfg.FAVORITE_FEED_BOND || 6;
+        const otherBond = cfg.OTHER_FEED_BOND || 3;
+
+        const seen = new Set();
+        const milled = [];
+        const favorites = [];
+        const other = [];
+        const rare = [];
+
+        function pushOpt(id) {
+            if (!id || seen.has(id)) return;
+            seen.add(id);
+            const meta = cat.ITEM_MAP[id] || { name: id };
+            const crop = cat.CROP_MAP && cat.CROP_MAP[id];
+            const isRare = Boolean(crop && crop.exotic);
+            const qty = Math.floor(Number(barn[id]) || 0);
+            const tier = getFeedTier(penId, id, cat);
+            if (!tier) return;
+            const entry = {
+                id,
+                name: meta.name,
+                qty,
+                tier,
+                isMilled: tier === 'milled',
+                isFavorite: tier === 'favorite',
+                isRare,
+                bondGain: tier === 'milled' ? milledBond : (tier === 'favorite' ? favBond : otherBond)
+            };
+            if (tier === 'milled') milled.push(entry);
+            else if (tier === 'favorite') favorites.push(entry);
+            else if (isRare) rare.push(entry);
+            else other.push(entry);
+        }
+
+        pushOpt(sp.milledFeed);
+        favs.forEach(pushOpt);
+        (cat.FORAGE_ITEMS || []).forEach((f) => pushOpt(f.id));
+        (cat.CROPS || []).forEach((c) => pushOpt(c.id));
+
+        return [...milled, ...favorites, ...other, ...rare];
+    }
+
+    function pickBestFeedForSpecies(farm, penId, cat) {
+        const opts = getFeedOptionsForSpecies(farm, penId, cat);
+        const preferred = opts.find((o) => !o.isRare && o.qty > 0);
+        return preferred ? preferred.id : null;
     }
 
     function isRanchShiftActive(farm, nowMs = Date.now()) {
@@ -977,10 +1034,10 @@
         if (animal.fedToday) return { ok: false, reason: `${animal.name} was already fed today!` };
         if (animal.readyAt > nowMs) return { ok: false, reason: `${animal.name} is still producing.` };
 
-        const allowedFeeds = [sp.milledFeed, ...sp.rawFeeds];
         const chosen = feedId || pickBestFeedForSpecies(farm, penId, cat);
-        if (!chosen || !allowedFeeds.includes(chosen)) {
-            return { ok: false, reason: `Need feed (${allowedFeeds.join(', ')})` };
+        const feedTier = chosen ? getFeedTier(penId, chosen, cat) : null;
+        if (!chosen || !feedTier) {
+            return { ok: false, reason: 'Pick a crop, forage item, or milled feed from your Storage Barn.' };
         }
         if (((farm.barn && Number(farm.barn[chosen])) || 0) < 1) {
             const label = (cat.ITEM_MAP[chosen] && cat.ITEM_MAP[chosen].name) || chosen;
@@ -992,10 +1049,13 @@
         const energyRes = freeEnergy ? { ok: true, spent: 0 } : spendEnergy(farm, feedCost, nowMs, cat);
         if (!energyRes.ok) return energyRes;
 
-        const isMilled = chosen === sp.milledFeed;
+        const isMilled = feedTier === 'milled';
+        const bondDelta = isMilled
+            ? (cfg.MILLED_FEED_BOND || 8)
+            : (feedTier === 'favorite' ? (cfg.FAVORITE_FEED_BOND || 6) : (cfg.OTHER_FEED_BOND || 3));
         addBarnItem(farm, chosen, -1);
         animal.fedToday = true;
-        const bondGain = addAnimalBond(animal, isMilled ? cfg.MILLED_FEED_BOND : cfg.RAW_FEED_BOND, cat);
+        const bondGain = addAnimalBond(animal, bondDelta, cat);
 
         let matured = false;
         if (animal.stage === 'baby') {
@@ -1017,7 +1077,9 @@
             ok: true,
             animalId: animal.id,
             feedId: chosen,
+            feedTier,
             isMilled,
+            isFavorite: feedTier === 'favorite',
             bondGain,
             matured,
             stage: animal.stage,
@@ -1047,7 +1109,9 @@
         if (!isLivestockPen(penId, cat)) return { ok: false, reason: 'Not a livestock pen' };
         const { animal } = findAnimal(farm, penId, animalId, nowMs, cat);
         if (!animal) return { ok: false, reason: 'Animal not found' };
-        if (animal.pettedToday) return { ok: false, reason: `${animal.name} was already petted today!` };
+        if (animal.pettedToday) {
+            return { ok: true, cosmetic: true, animalId: animal.id, bondGain: 0, bond: animal.bond };
+        }
         const cfg = getLivestockCfg(cat);
         animal.pettedToday = true;
         const bondGain = addAnimalBond(animal, cfg.PET_BOND, cat);
@@ -2380,6 +2444,8 @@
         getQualityForBond,
         getQualityProductId,
         getAvailableQualityTotal,
+        getFeedTier,
+        getFeedOptionsForSpecies,
         ensureLivestockList,
         buyHay,
         renameAnimal,
