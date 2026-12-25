@@ -2,7 +2,7 @@
 
 - **Spec:** `./requirements.md`
 - **Status:** `Done`
-- **ADR:** `docs/adr/0014-arcade-farm-livestock-care-growth-and-quality.md`
+- **ADR:** `docs/adr/0014-arcade-farm-livestock-care-growth-and-quality.md`, `docs/adr/0016-open-floor-living-habitat-ranch-tools-and-unified-host.md`
 
 ## Architecture Overview
 
@@ -15,7 +15,7 @@ Extends the zero-build, IIFE-wrapped **Arcade Farm** (`games/arcade-farm/`, `db/
 | `db/farm-catalog.js` | Modify | Add livestock care config (`growthDays`, `rawFeeds`, `milledFeed`, default names, bond deltas, quality multipliers), `hay` forage item (**Farm Shop** buyable), `wheat_straw` & `corn_stover` harvest byproducts, `6` quality item IDs (`egg_silver`, `egg_gold`, `milk_silver`, `milk_gold`, `golden_egg_silver`, `golden_egg_gold`), **Farm Almanac** wheat straw / corn stover science note, and `RANCH_SHIFT_COST` (`25`). |
 | `shared/profile.js` | Modify | Add `animals[penId].list` (array of up to 3 compact animal records) and `farm.ranchShift = { date, hiredBy }` normalization in `createDefaultFarm()` / `normalizeFarm()`, adult migration for legacy `pen.count`, and safe `mergeProfiles()` handling within the `< 12 KB` payload cap. |
 | `games/arcade-farm/logic.js` | Modify | Add `ensureLivestockDay()`, `renameAnimal()`, `feedAnimal()`, `waterAnimal()`, `petAnimal()`, `collectAnimal()`, `hireRanchLeoShift()`, crop harvest byproduct drop (`wheat` → `wheat_straw`, `corn` → `corn_stover`), quality-aware **Workshop** input auto-pick (`Normal` → `Silver` → `Gold`), and **Order Board** quality value bonus. Keep `bee` on existing pen methods. |
-| `games/arcade-farm/views.js` | Modify | Update `renderAnimalRoom()` to display individual livestock cards (scaled baby sprite, name + rename pencil, growth pill, `0–5` heart **Animal Bond** bar, `Feed` / `Water` / `Pet` daily chips, Raw vs Milled feed picker, collect badge) plus **Hire Ranger Leo** button (`25 🪙/day` or `FREE` with **Ranch Bell**). Update **Farm Shop** to sell `hay`, **Storage Barn** to show quality badges, and **Almanac** for forage fact. |
+| `games/arcade-farm/views.js` | Modify | Render unlocked livestock pens as open-floor **Living Habitat** scenes (trapezoid floor/pond bounds, `Y`-depth scaling/sorting, floor egg drops for `ground_drop` species, free **`🪣 Milk Pail`** **Ranch Tool** dock pill for `tool` species, animal-anchored care popover with horizontal visual feed pills, explicit stage + `🌾`/`💧`/`💖` roster chips, header `ℹ️ Science Note` + `🔊`, and **Ranch Chore Shift** docked inside **Ranger Leo**'s **Room Host** card). Update **Farm Shop** to sell `hay`, **Storage Barn** to show quality badges, and **Almanac** for forage fact. |
 | `games/arcade-farm/game.js` | Modify | Wire action handlers for `rename-animal`, `feed-animal`, `water-animal`, `pet-animal`, `collect-animal`, `hire-leo-shift`, FX heart/sparkle bursts, `Farm Audio` cues, and live status ticks. |
 | `games/arcade-farm/style.css` | Modify | Style per-animal livestock cards, baby sprite scale (`transform: scale(0.72)` + soft pill), `0–5` heart bar, Silver/Gold quality tint badges in **Storage Barn** / cards, chore checkmarks, and **Ranger Leo** shift banner inside the `1280×720` **Room View**. |
 | `scripts/test-farm.js` | Modify | Add unit tests covering legacy adult migration, baby-to-adult growth gating, daily care reset, zero decay, bond-to-quality mapping, byproducts, Workshop lowest-quality-first consumption, and **Ranger Leo** shift (+ **Ranch Bell** waiver). |

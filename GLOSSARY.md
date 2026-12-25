@@ -121,8 +121,8 @@ A dedicated **Arcade Farm** habitat (such as a Chicken Coop, Cow Barn, Bee Apiar
 _Avoid_: Animal Pasture, barn slot, ranch cage, livestock building
 
 **Living Habitat**:
-The interactive interior floor or pond scene inside a livestock **Animal Pen** **Room View** where individual animals walk, run, and rest autonomously and can be tapped directly to pet, feed, water, rename, or collect products.
-_Avoid_: Animal stage, roaming canvas, barn simulator
+The unframed, open interior floor or pond scene inside an unlocked livestock **Animal Pen** **Room View** where individual animals walk, run, and rest directly across the illustrated ground with depth perspective, where ground-dropped eggs are picked up directly, and where animals can be tapped for care or harvested with **Ranch Tools**.
+_Avoid_: Animal stage, roaming canvas, barn simulator, pen modal, framed animal box
 
 **Favorite Crop**:
 A species-preferred raw crop or forage item in **Arcade Farm** that grants bonus **Animal Bond** and a happy reaction when fed to that animal, sitting between **Feed Mill** feed (highest) and other raw crops (lowest).
@@ -187,6 +187,10 @@ _Avoid_: Fast harvest, auto-farm, free bulk buttons
 **Hand Tools**:
 The free manual plot tools in **Arcade Farm** (Hoe, Seeds, Watering Can, and Sickle) used directly on **Farm Yard** plots to clear stubble, till soil, plant, water, and harvest crops.
 _Avoid_: Farm tools (for manual tools), plot buttons, cursor modes
+
+**Ranch Tools**:
+The free in-room livestock harvest tools inside **Living Habitat** **Room Views** (such as the Milk Pail in the Cow Barn, or future Shears) used to collect goods directly from ready animals whose products do not drop on the ground, distinct from **Hand Tools** and **Stars**-unlocked **Farm Tools**.
+_Avoid_: Farm tools, hand tools, shop buckets, consumable tools
 
 **Field-as-Answer**:
 An arcade interaction pattern where candidate answers appear as live, interactive entities in the playfield so performing the core game mechanic directly submits an answer, without pausing for modal multiple-choice popups.
@@ -285,5 +289,5 @@ The value tier (`Normal`, `Silver`, or `Gold`) of a collected livestock good in 
 _Avoid_: Item rarity, star grade, crop tier
 
 **Ranch Chore Shift**:
-A daily hireable **Arcade Farm** service staffed by **Ranger Leo** (`25` **Farm Coins**/day, waived by **Ranch Bell**) that automatically feeds, waters, and pets all unlocked livestock pens at `0` **Farm Energy** using available feed in the **Storage Barn**.
-_Avoid_: Care all button, auto-feeder, farmhand subscription
+A daily hireable **Arcade Farm** service offered directly through **Ranger Leo**'s **Room Host** presence (`25` **Farm Coins**/day, waived by **Ranch Bell**) that automatically feeds, waters, and pets all unlocked livestock pens at `0` **Farm Energy** using available feed in the **Storage Barn**.
+_Avoid_: Care all button, auto-feeder, farmhand subscription, detached shift banner

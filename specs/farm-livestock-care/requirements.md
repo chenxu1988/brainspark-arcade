@@ -2,7 +2,7 @@
 
 - **Slug:** `farm-livestock-care`
 - **Status:** `Done`
-- **Tracking:** GitHub Issue (`#29`), ADR `0014` (`docs/adr/0014-arcade-farm-livestock-care-growth-and-quality.md`)
+- **Tracking:** GitHub Issue (`#29`), ADR `0014` (`docs/adr/0014-arcade-farm-livestock-care-growth-and-quality.md`), ADR `0016` (`docs/adr/0016-open-floor-living-habitat-ranch-tools-and-unified-host.md`)
 
 ## Goal
 
@@ -32,15 +32,15 @@ Add cozy, kid-safe daily livestock care to **Arcade Farm** (**Chicken Coop**, **
     - **Feed:** `1` **Farm Energy** per animal (waived during **Ranch Chore Shift**).
     - **Water:** `0` **Farm Energy**.
     - **Pet:** `0` **Farm Energy**.
-  - For adult animals, feeding starts that day's single production cycle (`20m` Hen, `45m` Dairy Cow, `2h` Golden Duck; `-25%` when using **Feed Mill** feed) and produces `1` item per day once the timer completes.
+  - For adult animals, feeding requires any previous ready product (`readyQuality`) to be collected first (preventing silent overwrite), starts that day's single production cycle (`20m` Hen, `45m` Dairy Cow, `2h` Golden Duck; `-25%` when using **Feed Mill** feed), and produces `1` item per cycle once the timer completes.
   - Missing a day leaves animals napping happily with zero **Animal Bond** decay, zero sickness, and zero death.
 
-- **REQ-4 (Raw Feed, Milled Feed & Crop Harvest Byproducts):**
-  - Allow both raw crops/forage and **Feed Mill** feed for each livestock species:
-    - **Chicken:** `wheat` (raw) or `chicken_feed` (milled).
-    - **Cow:** `hay` (**Farm Shop** forage), `wheat_straw` (bonus `1` byproduct when harvesting **Wheat**), `corn_stover` (bonus `1` byproduct when harvesting **Corn**), or `cow_feed` (milled).
-    - **Golden Duck:** `corn` or `wheat` (raw) or `duck_feed` (milled).
-  - Milled feed grants double feeding **Animal Bond** (`+8` vs `+4` raw) and `-25%` production cycle duration.
+- **REQ-4 (Open-Choice Crop Feeding, Milled Feed & Crop Harvest Byproducts — ADR `0016`):**
+  - Allow **Feed Mill** feed, species **Favorite Crops**/forage, and any other harvested crop or forage item in **Storage Barn** across 3 bond tiers:
+    - **Milled Feed** (`chicken_feed`, `cow_feed`, `duck_feed`): `+8` **Animal Bond** and `-25%` production cycle duration.
+    - **Favorite Crops / Forage**: `+6` **Animal Bond** + happy hop reaction (`wheat`/`corn`/`strawberry` for Chicken; `hay`/`wheat_straw`/`corn_stover`/`carrot`/`lettuce` for Cow; `corn`/`lettuce`/`blueberry`/`pumpkin` for Golden Duck).
+    - **Other Barn Crops / Forage**: `+3` **Animal Bond** (exotic crops tagged `(Rare)` and protected by `2`-tap confirmation).
+  - Harvesting **Wheat** awards `+1 wheat_straw` and harvesting **Corn** awards `+1 corn_stover` in **Storage Barn**; **Farm Shop** sells `hay`.
   - Add a non-blocking **Farm Almanac** California dairy science fact explaining **wheat straw** and **corn stover** roughage.
 
 - **REQ-5 (Animal Bond & Split Product Quality):**
@@ -63,8 +63,11 @@ Add cozy, kid-safe daily livestock care to **Arcade Farm** (**Chicken Coop**, **
   - If **Storage Barn** lacks feed for an animal, Leo still waters and pets that animal and shows a friendly notice listing the missing feed.
   - Owning the permanent **Ranch Bell** (`80 ⭐`) **Farm Tool** waives **Ranger Leo**'s `25` **Farm Coins**/day fee permanently.
 
-- **REQ-7 (Animal Pen Room View UI & Save Budget):**
-  - Render up to `3` individual animal cards inside each livestock **Animal Pen** **Room View** showing: species sprite (scaled smaller when `baby`), name + rename pencil button, growth progress pill when `baby` (e.g. `Chick • Day 1/2`), `0–5` heart **Animal Bond** bar, daily chore buttons (`Feed`, `Water`, `Pet`) with checkmarks, raw vs milled feed selector, and heart/sparkle FX on care.
+- **REQ-7 (Open-Floor Living Habitat, Ranch Tools & Anchored Care UI — ADR `0016`):**
+  - Render unlocked livestock **Animal Pen** **Room Views** (`chicken`, `cow`, `golden_duck`) as an unframed open-floor **Living Habitat** directly over the illustrated floor/pond (no opaque `.room-stage-frame` box), with per-scene perspective trapezoid roam bounds, `Y`-depth sprite scaling (`0.84x–1.08x`), `Y`-sorted `z-index`, right-edge clearance for **Ranger Leo**'s **Room Host** column, and a compact translucent welcome prompt when `0` animals are owned.
+  - Split tactile product collection by `collectMode`: birds (`ground_drop`: `chicken`, `golden_duck`) spawn collectible eggs directly on the floor/shore (`click` or `drag-sweep` pickup), while mammals (`tool`: `cow`) provide a free in-room **`🪣 Milk Pail`** **Ranch Tool** on the bottom dock (cursor follower + accessible popover button).
+  - Display at most one calm, non-punitive overhead status cue on roaming animals (`★`/`🪣` ready, `🌾` hungry when idle & unfed, `zzz` resting), explicit stage label + `🌾`/`💧`/`💖` completion pips on bottom roster chips, a header `ℹ️ Science Note` + `🔊` read-aloud button, and an animal-anchored care popover with horizontal visual feed pills (`Milled`, `Favorite`, owned crops, `2`-tap `(Rare)` confirm).
+  - Dock **Ranger Leo**'s **Ranch Chore Shift** trigger inside his **Room Host** card rather than a detached center-stage banner (shift contract mechanics tracked separately).
   - Keep `profile.farm` compact and well under the `12 KB` cloud sync cap, with `mergeProfiles()` preserving per-animal records safely.
 
 ## Non-Goals (Out of Scope)
