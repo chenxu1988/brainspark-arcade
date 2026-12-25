@@ -2598,6 +2598,8 @@ test('Seam 3 (#34 / ADR 0016): Open-Floor Living Habitat, ground drops vs Milk P
     assert.ok(!popHtml.includes('<select'), 'Native <select> removed from care popover');
     assert.ok(!popHtml.includes('-25% timer'), 'Raw bond/timer math removed from footer');
     assert.ok(popHtml.includes('data-popover-side='), 'Care popover is anchored beside selected animal');
+    assert.ok(popHtml.includes('calc(100% - 316px)'), 'Care popover clamps right edge inside habitat-stage');
+    assert.ok(popHtml.includes('★ Fastest · Best Bond'), 'Milled feed pill uses warm tier badge');
     assert.ok(popHtml.includes('data-empty-feed="chicken_feed"') && popHtml.includes('Feed Mill'), '0-stock Milled feed stays visible with Feed Mill hint');
     assert.ok(popHtml.includes('data-empty-feed="corn"'), '0-stock Favorite crop stays visible with hint');
     assert.ok(!popHtml.includes('potato'), '0-stock non-favorite filler crops hidden from feed strip');
@@ -2621,6 +2623,7 @@ test('Seam 3 (#34 / ADR 0016): Open-Floor Living Habitat, ground drops vs Milk P
     const cowHtml = els.roomBody.innerHTML;
     assert.ok(!cowHtml.includes('data-ground-drop='), 'Cow Barn does not drop milk on floor');
     assert.ok(cowHtml.includes('data-ranch-tool="milk_pail"') && cowHtml.includes('aria-pressed="true"'), 'Cow Barn docks free Milk Pail Ranch Tool toggle');
+    assert.ok(cowHtml.includes('habitat-roster-ready') && cowHtml.includes('🪣'), 'Cow roster chip shows explicit tool ready indicator');
     assert.ok(cowHtml.includes(`data-collect-animal="cow|${cow.id}"`) && cowHtml.includes('Milk Daisy'), 'Cow popover includes accessible Milk button');
     const cowCueMatches = cowHtml.match(/data-animal-cue="/g) || [];
     assert.strictEqual(cowCueMatches.length, 1, 'At most one calm overhead cue on cow');
@@ -2657,6 +2660,14 @@ test('Seam 3 (#34 / ADR 0016): Open-Floor Living Habitat, ground drops vs Milk P
     assert.ok(hostHtml.includes('data-npc-supply-chips="1"'), 'needsSupply renders contextual destination chips in Room Host card');
     assert.ok(hostHtml.includes('data-go-feed-mill="1"') && hostHtml.includes('data-go-shop="seeds"'), 'Pen needsSupply offers Feed Mill and Farm Shop 1-click chips');
     assert.ok(hostHtml.includes('npc-emote-thinking'), 'Thinking emote carries high-contrast thinking modifier class');
+
+    // syncRoomContext preserves current expression (does not clobber thinking -> happy) while updating shift button
+    npcUi.syncRoomContext(els.npcHostCol, farm, engine, {
+        roomId: 'pen_cow',
+        ranchShift: { active: true, hasBell: false, costCoins: 0, canHire: true }
+    });
+    assert.ok(els.npcHostCol.innerHTML.includes('npc-emote-thinking'), 'syncRoomContext preserves non-happy host expression');
+    assert.ok(els.npcHostCol.innerHTML.includes('Run Leo Shift (0 🪙)'), 'syncRoomContext refreshes docked Ranch Chore Shift button');
 });
 
 (async () => {

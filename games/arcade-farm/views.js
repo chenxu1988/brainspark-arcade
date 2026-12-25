@@ -356,6 +356,12 @@
 
     // ---- Illustrated Room View Archetypes ----
 
+    const DEFAULT_HABITAT_SLOTS = Object.freeze([
+        Object.freeze({ x: 34, y: 74 }),
+        Object.freeze({ x: 52, y: 62 }),
+        Object.freeze({ x: 68, y: 76 })
+    ]);
+
     function projectHabitatPoint(spCfg, rawX, rawY) {
         const trap = spCfg && spCfg.trapezoid;
         if (trap) {
@@ -481,11 +487,7 @@
             const selectedAnimalId = uiState.selectedAnimalId || null;
             const selectedAnimal = list.find((a) => a.id === selectedAnimalId) || null;
             const positions = uiState.habitatPositions || {};
-            const defaultSlots = [
-                { x: 34, y: 74 },
-                { x: 52, y: 62 },
-                { x: 68, y: 76 }
-            ];
+            const defaultSlots = DEFAULT_HABITAT_SLOTS;
 
             if (list.length === 0) {
                 els.roomBody.innerHTML = `
@@ -606,7 +608,7 @@
                     const itemMeta = (CAT.ITEM_MAP && CAT.ITEM_MAP[o.id]) || {};
                     const itemSprite = itemMeta.sprite || 'crop-wheat.png';
                     const tierBadge = o.isMilled
-                        ? '★ Milled'
+                        ? '★ Fastest · Best Bond'
                         : (o.isFavorite ? '♥ Favorite' : (o.isRare ? '(Rare)' : 'Crop'));
                     if (o.qty <= 0) {
                         const hint = getFeedSourceHint(o, CAT);
@@ -670,7 +672,7 @@
 
                 popoverHtml = `
                     <aside class="habitat-popover room-card ${isBaby ? 'is-baby' : 'is-adult'} ${isReadyA ? 'is-ready' : ''}"
-                           style="left: ${popLeft.toFixed(1)}%; top: ${popTop.toFixed(1)}%;"
+                           style="left: max(8px, min(${popLeft.toFixed(1)}%, calc(100% - 316px))); top: ${popTop.toFixed(1)}%;"
                            data-habitat-popover="${escapeHtml(a.id)}"
                            data-popover-side="${side}"
                            role="dialog"
@@ -745,6 +747,9 @@
                             ? (spCfg.babySprite || spec.idleSprite)
                             : (spCfg.adultSprite || spec.idleSprite);
                         const stageLabel = isBaby ? spCfg.babyName : spec.animalName;
+                        const toolReadyBadge = (isReadyA && collectMode === 'tool' && ranchTool)
+                            ? `<span class="habitat-roster-ready" title="${escapeHtml(ranchTool.actionVerb)} ready" aria-label="${escapeHtml(ranchTool.actionVerb)} ready">${escapeHtml(ranchTool.icon)}</span>`
+                            : '';
                         return `
                             <button type="button"
                                     class="habitat-roster-chip ${isSelected ? 'is-selected' : ''} ${isReadyA ? 'is-ready' : (isDone ? 'is-done' : '')}"
@@ -754,6 +759,7 @@
                                     <span class="habitat-roster-name">${escapeHtml(a.name)}</span>
                                     <span class="habitat-roster-stage">${escapeHtml(stageLabel)}</span>
                                 </span>
+                                ${toolReadyBadge}
                                 <span class="habitat-roster-pips" aria-label="Fed: ${a.fedToday ? 'yes' : 'no'}, Watered: ${a.wateredToday ? 'yes' : 'no'}, Petted: ${a.pettedToday ? 'yes' : 'no'}">
                                     <span class="care-pip ${a.fedToday ? 'is-done' : ''}" aria-hidden="true">🌾</span>
                                     <span class="care-pip ${a.wateredToday ? 'is-done' : ''}" aria-hidden="true">💧</span>
@@ -1682,6 +1688,7 @@
         assetUrl,
         escapeHtml,
         formatDuration,
+        DEFAULT_HABITAT_SLOTS,
         projectHabitatPoint,
         getCropStageSprite,
         canFulfillOrder,

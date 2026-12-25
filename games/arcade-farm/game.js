@@ -204,20 +204,10 @@
 
     function syncHostColumnContext() {
         if (!npcEngine || !npcUI || !ui.activeRoom || !els.npcHostCol) return;
-        const hostId = npcUI.getCurrentHostId();
-        if (!hostId || !NPC_DB || !NPC_DB.HOSTS[hostId]) return;
         const roomCtx = buildHostRoomContext(ui.activeRoom, Date.now());
-        const roomState = typeof npcEngine.detectRoomState === 'function'
-            ? npcEngine.detectRoomState(farm, ui.activeRoom.id)
-            : 'idle';
-        npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, {
-            hostId,
-            host: NPC_DB.HOSTS[hostId],
-            expr: 'happy',
-            text: (els.npcHostCol.querySelector('#npc-dialogue-text') && els.npcHostCol.querySelector('#npc-dialogue-text').textContent) || '',
-            locked: !npcEngine.isRoomUnlocked(farm, ui.activeRoom.id),
-            roomState
-        }, false, roomCtx);
+        if (typeof npcUI.syncRoomContext === 'function') {
+            npcUI.syncRoomContext(els.npcHostCol, farm, npcEngine, roomCtx);
+        }
     }
 
     function hideRanchToolCursor() {
@@ -231,6 +221,11 @@
         ui.activeRanchTool = null;
         ui.confirmRareFeedKey = null;
         ui.scienceNoteOpen = false;
+        if (typeof habitatState !== 'undefined' && habitatState) {
+            habitatState.sweepActive = false;
+            habitatState.sweptKeys.clear();
+            habitatState.justSweptKeys.clear();
+        }
         hideRanchToolCursor();
     }
 
@@ -1119,7 +1114,6 @@
             showToast(msg);
             renderAll();
             triggerHostRoomAction('feed', 'your animals');
-            syncHostColumnContext();
         } else {
             sound.playError();
             if (res.reason) showToast(res.reason);
@@ -1140,7 +1134,6 @@
             showToast(`Collected ${meta.name}! (+${res.xpEarned} XP)`);
             renderAll();
             triggerHostRoomAction('collect', meta.name);
-            syncHostColumnContext();
             return true;
         }
         sound.playError();
@@ -1164,7 +1157,6 @@
             renderAll();
             if (isFavOrMilled) triggerHabitatBurst(animalId, 2600);
             triggerHostRoomAction('feed', res.matured ? 'grown animal' : 'animal');
-            syncHostColumnContext();
         } else {
             sound.playError();
             if (res.reason) showToast(res.reason);
@@ -1329,15 +1321,9 @@
                     renderAll();
                     syncHabitatLoop();
                     triggerHostRoomAction('unlock', spec.name);
-                    syncHostColumnContext();
                 } else {
                     triggerHostRoomAction('error_hint');
                 }
-                return;
-            }
-            const hireLeoBtn = e.target.closest('[data-hire-leo]');
-            if (hireLeoBtn) {
-                handleHireLeo(hireLeoBtn, nowMs);
                 return;
             }
             const ranchToolBtn = e.target.closest('[data-ranch-tool]');
@@ -1410,14 +1396,6 @@
                     return;
                 }
                 executeAnimalFeed(penId, animalId, feedId, feedPillBtn, nowMs);
-                return;
-            }
-            const feedAnimalBtn = e.target.closest('[data-feed-animal]');
-            if (feedAnimalBtn) {
-                const [penId, animalId] = String(feedAnimalBtn.dataset.feedAnimal || '').split('|');
-                const selectEl = els.roomBody ? els.roomBody.querySelector(`[data-feed-select="${animalId}"]`) : null;
-                const feedId = selectEl ? selectEl.value : null;
-                executeAnimalFeed(penId, animalId, feedId, feedAnimalBtn, nowMs);
                 return;
             }
             const waterAnimalBtn = e.target.closest('[data-water-animal]');
@@ -2093,11 +2071,15 @@
         ui.dragLowEnergyNotified = false;
         habitatState.sweepActive = false;
         habitatState.sweptKeys.clear();
+        if (habitatState.justSweptKeys.size > 0) {
+            setTimeout(() => { habitatState.justSweptKeys.clear(); }, 0);
+        }
     });
     window.addEventListener('pointercancel', () => {
         ui.dragLowEnergyNotified = false;
         habitatState.sweepActive = false;
         habitatState.sweptKeys.clear();
+        habitatState.justSweptKeys.clear();
     });
 
     // ---- Audio Toggles ----
@@ -2260,6 +2242,7 @@
         habitatState.lastTick = 0;
         habitatState.sweepActive = false;
         habitatState.sweptKeys.clear();
+        habitatState.justSweptKeys.clear();
     }
 
     function triggerHabitatBurst(animalId, durationMs = 2000) {
@@ -2289,7 +2272,7 @@
 
     function ensureHabitatEntry(a, idx, spCfg, nowMs) {
         if (!ui.habitatPositions[a.id]) {
-            const slots = [{ x: 34, y: 74 }, { x: 52, y: 62 }, { x: 68, y: 76 }];
+            const slots = VIEWS.DEFAULT_HABITAT_SLOTS || [{ x: 34, y: 74 }, { x: 52, y: 62 }, { x: 68, y: 76 }];
             const s = slots[idx % slots.length];
             const proj = VIEWS.projectHabitatPoint(spCfg, s.x, s.y);
             ui.habitatPositions[a.id] = {

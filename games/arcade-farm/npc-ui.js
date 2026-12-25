@@ -291,6 +291,28 @@
             }, false, currentRoomCtx);
         }
 
+        function syncRoomContext(container, farm, engine, roomCtx) {
+            if (!container || !currentHostId) return;
+            const host = engine.getHost(currentHostId);
+            if (!host) return;
+            currentRoomCtx = roomCtx;
+            const activeRoomId = (roomCtx && roomCtx.roomId) || (host.rooms && host.rooms[0]) || '';
+            const nextLocked = typeof engine.isRoomUnlocked === 'function'
+                ? !engine.isRoomUnlocked(farm, activeRoomId)
+                : currentLocked;
+            const nextState = !nextLocked && typeof engine.detectRoomState === 'function'
+                ? engine.detectRoomState(farm, activeRoomId)
+                : 'idle';
+            renderHostColumn(container, farm, engine, {
+                hostId: currentHostId,
+                host,
+                expr: currentExpr,
+                text: currentSpeechText,
+                locked: nextLocked,
+                roomState: nextState
+            }, false, roomCtx);
+        }
+
         function toggleGiftPicker(container, farm, engine, forceState) {
             giftPickerOpen = typeof forceState === 'boolean' ? forceState : !giftPickerOpen;
             refreshHostHeartsAndPicker(container, farm, engine);
@@ -435,6 +457,7 @@
         return {
             renderHostColumn,
             refreshHostHeartsAndPicker,
+            syncRoomContext,
             toggleGiftPicker,
             showFarewellToast,
             clearFarewellToast,
