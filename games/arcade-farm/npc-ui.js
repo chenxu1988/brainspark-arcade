@@ -34,6 +34,8 @@
         let currentHostId = null;
         let currentExpr = 'neutral';
         let currentLocked = false;
+        let currentRoomState = 'idle';
+        let currentRoomCtx = null;
         let blipCtx = null;
 
         function playBlip(host) {
@@ -160,7 +162,42 @@
             `;
         }
 
-        function renderHostColumn(container, farm, engine, result, playAudio) {
+        function renderSupplyChipsHtml(roomId, roomState, locked) {
+            if (locked || roomState !== 'needsSupply') return '';
+            const chips = [];
+            if (roomId && roomId.startsWith('pen_')) {
+                chips.push('<button type="button" class="npc-supply-chip" data-go-feed-mill="1">⚙️ Feed Mill →</button>');
+                chips.push('<button type="button" class="npc-supply-chip" data-go-shop="seeds">🛒 Farm Shop →</button>');
+            } else if (roomId === 'order_board' || roomId === 'storage_barn') {
+                chips.push('<button type="button" class="npc-supply-chip" data-go-shop="seeds">🛒 Farm Shop →</button>');
+                chips.push('<button type="button" class="npc-supply-chip" data-npc-go-yard="1">🌾 Farm Yard →</button>');
+            } else if (roomId === 'farm_shop') {
+                chips.push('<button type="button" class="npc-supply-chip" data-npc-go-yard="1">🌾 Farm Yard →</button>');
+            }
+            if (chips.length === 0) return '';
+            return `<div class="npc-supply-chips" data-npc-supply-chips="1">${chips.join('')}</div>`;
+        }
+
+        function renderRanchShiftDockHtml(hostId, locked, roomCtx) {
+            if (locked || hostId !== 'leo' || !roomCtx || !roomCtx.ranchShift) return '';
+            const rs = roomCtx.ranchShift;
+            const btnLabel = rs.active
+                ? 'Run Leo Shift (0 🪙)'
+                : (rs.hasBell ? 'Call Leo Shift (FREE)' : `Hire Ranch Shift (${rs.costCoins} 🪙)`);
+            const subLabel = rs.active
+                ? 'Ranch Chore Shift active today (0 ⚡)'
+                : (rs.hasBell ? 'Free with Ranch Bell · 0 ⚡' : 'Auto-feed, water & pet all pens (0 ⚡)');
+            return `
+                <div class="npc-ranch-shift-dock" data-npc-ranch-shift="1">
+                    <span class="npc-shift-caption">${escapeHtml(subLabel)}</span>
+                    <button type="button" class="npc-shift-btn ${rs.hasBell ? 'is-bell' : ''}" data-hire-leo="1" ${rs.canHire ? '' : 'disabled'}>
+                        🤠 ${escapeHtml(btnLabel)}
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderHostColumn(container, farm, engine, result, playAudio, roomCtx) {
             if (!container || !result || !result.host) return;
             const host = result.host;
             const hostId = result.hostId;
@@ -171,10 +208,17 @@
             const todayKey = global.ArcadeFarmNpcEngine.getLocalDateKey(new Date());
             const giftedToday = Boolean(f && f.lastGiftDate === todayKey);
 
+            if (roomCtx !== undefined) currentRoomCtx = roomCtx;
+            const activeRoomId = (currentRoomCtx && currentRoomCtx.roomId) || (host.rooms && host.rooms[0]) || '';
+            const resolvedState = result.roomState !== undefined
+                ? result.roomState
+                : (typeof engine.detectRoomState === 'function' ? engine.detectRoomState(farm, activeRoomId) : 'idle');
+
             currentHostId = hostId;
             currentExpr = expr;
             currentSpeechText = result.text || '';
             currentLocked = locked;
+            currentRoomState = resolvedState;
 
             const flairClass = heartInfo.heart >= 5
                 ? 'flair-best-friend'
@@ -188,7 +232,7 @@
             container.innerHTML = `
                 <div class="npc-host-stage ${flairClass}">
                     <div class="npc-bust-wrap">
-                        <span id="npc-emote-badge" class="npc-emote-badge is-pop" aria-hidden="true">${emote}</span>
+                        <span id="npc-emote-badge" class="npc-emote-badge npc-emote-${escapeHtml(expr)} is-pop" data-emote-expr="${escapeHtml(expr)}" aria-hidden="true">${emote}</span>
                         <button type="button" class="npc-bust-btn" data-npc-chat="1" aria-label="Chat with ${escapeHtml(host.name)}">
                             <img id="npc-bust-img" src="${assetUrl(bustFile)}" alt="${escapeHtml(host.name)}" class="npc-bust-img npc-expr-${escapeHtml(expr)}">
                         </button>
@@ -203,6 +247,8 @@
                             ${!locked ? `<span class="npc-heart-bar" title="${heartInfo.points} / ${heartInfo.nextThreshold} friendship"><span class="npc-heart-bar-fill" style="width:${heartInfo.pct}%"></span></span>` : '<span class="npc-locked-chip">Preview</span>'}
                         </div>
                         <p id="npc-dialogue-text" class="npc-dialogue-text" aria-live="polite">${escapeHtml(currentSpeechText)}</p>
+                        ${renderSupplyChipsHtml(activeRoomId, currentRoomState, locked)}
+                        ${renderRanchShiftDockHtml(hostId, locked, currentRoomCtx)}
                         <div class="npc-dialogue-actions">
                             <button type="button" class="npc-act-btn" data-npc-chat="1" title="Chat with ${escapeHtml(host.name)}">💬 Chat</button>
                             ${!locked ? `<button type="button" class="npc-act-btn ${giftedToday ? 'is-done' : ''}" data-npc-toggle-gift="1" ${giftedToday ? 'disabled' : ''}>${giftedToday ? 'Gifted ✓' : '🎁 Gift'}</button>` : ''}
@@ -240,8 +286,9 @@
                 host,
                 expr: currentExpr,
                 text: currentSpeechText,
-                locked: currentLocked
-            }, false);
+                locked: currentLocked,
+                roomState: currentRoomState
+            }, false, currentRoomCtx);
         }
 
         function toggleGiftPicker(container, farm, engine, forceState) {
@@ -303,7 +350,10 @@
                 const host = npcsDb.HOSTS[mb.friendLetter.hostId];
                 const letters = (npcsDb.DIALOGUE[host.id] && npcsDb.DIALOGUE[host.id].letters) || [];
                 const tpl = letters.find((l) => l.id === mb.friendLetter.templateId) || letters[0];
-                const text = engine.interpolate(tpl ? tpl.text : 'Thinking of you, {player}!', { player: playerName });
+                const safeLetterPlayer = typeof engine.resolvePlayerName === 'function'
+                    ? engine.resolvePlayerName(host.id, playerName)
+                    : playerName;
+                const text = engine.interpolate(tpl ? tpl.text : 'Thinking of you, {player}!', { player: safeLetterPlayer });
                 const g = mb.friendLetter.gift || {};
                 let giftText = '🪙 +15 Farm Coins';
                 if (g.type === 'seeds') giftText = `🌾 +${g.amount || 2} ${engine.getItemDisplayName(g.seedId || 'wheat')} Seeds`;
@@ -379,6 +429,7 @@
             clearTimers();
             clearFarewellToast();
             giftPickerOpen = false;
+            currentRoomCtx = null;
         }
 
         return {

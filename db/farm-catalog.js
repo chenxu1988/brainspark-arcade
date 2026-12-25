@@ -548,7 +548,14 @@
                 babySprite: 'animal-chick.svg',
                 adultSprite: 'animal-hen.svg',
                 effect: 'dust',
-                bounds: Object.freeze({ minX: 12, maxX: 88, minY: 36, maxY: 74 }),
+                collectMode: 'ground_drop',
+                trapezoid: Object.freeze({ minY: 58, maxY: 84, topMinX: 30, topMaxX: 72, botMinX: 18, botMaxX: 78 }),
+                bounds: Object.freeze({ minX: 18, maxX: 78, minY: 58, maxY: 84 }),
+                dropSlots: Object.freeze([
+                    Object.freeze({ x: 34, y: 66 }),
+                    Object.freeze({ x: 54, y: 64 }),
+                    Object.freeze({ x: 68, y: 74 })
+                ]),
                 defaultNames: Object.freeze(['Clucky', 'Pip', 'Sunny'])
             }),
             cow: Object.freeze({
@@ -560,7 +567,15 @@
                 babySprite: 'animal-calf.svg',
                 adultSprite: 'animal-cow.svg',
                 effect: 'dust',
-                bounds: Object.freeze({ minX: 14, maxX: 86, minY: 36, maxY: 74 }),
+                collectMode: 'tool',
+                ranchTool: Object.freeze({
+                    id: 'milk_pail',
+                    label: 'Milk Pail',
+                    icon: '🪣',
+                    actionVerb: 'Milk'
+                }),
+                trapezoid: Object.freeze({ minY: 54, maxY: 84, topMinX: 40, topMaxX: 70, botMinX: 24, botMaxX: 78 }),
+                bounds: Object.freeze({ minX: 24, maxX: 78, minY: 54, maxY: 84 }),
                 defaultNames: Object.freeze(['Daisy', 'Buttercup', 'Clover'])
             }),
             golden_duck: Object.freeze({
@@ -572,7 +587,14 @@
                 babySprite: 'animal-duckling.svg',
                 adultSprite: 'animal-duck.svg',
                 effect: 'ripple',
-                bounds: Object.freeze({ minX: 16, maxX: 84, minY: 34, maxY: 74 }),
+                collectMode: 'ground_drop',
+                trapezoid: Object.freeze({ minY: 48, maxY: 84, topMinX: 36, topMaxX: 72, botMinX: 22, botMaxX: 78 }),
+                bounds: Object.freeze({ minX: 22, maxX: 78, minY: 48, maxY: 84 }),
+                dropSlots: Object.freeze([
+                    Object.freeze({ x: 24, y: 58 }),
+                    Object.freeze({ x: 38, y: 50 }),
+                    Object.freeze({ x: 72, y: 56 })
+                ]),
                 defaultNames: Object.freeze(['Goldie', 'Waddles', 'Daffy'])
             })
         })

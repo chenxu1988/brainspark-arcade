@@ -356,9 +356,52 @@
 
     // ---- Illustrated Room View Archetypes ----
 
+    function projectHabitatPoint(spCfg, rawX, rawY) {
+        const trap = spCfg && spCfg.trapezoid;
+        if (trap) {
+            const minY = Number(trap.minY) || 48;
+            const maxY = Math.max(minY + 1, Number(trap.maxY) || 84);
+            const y = Math.max(minY, Math.min(maxY, Number(rawY) || ((minY + maxY) / 2)));
+            const t = Math.max(0, Math.min(1, (y - minY) / (maxY - minY)));
+            const rowMinX = trap.topMinX + (trap.botMinX - trap.topMinX) * t;
+            const rowMaxX = trap.topMaxX + (trap.botMaxX - trap.topMaxX) * t;
+            const x = Math.max(rowMinX, Math.min(rowMaxX, Number(rawX) || ((rowMinX + rowMaxX) / 2)));
+            const depthScale = Number((0.84 + 0.24 * t).toFixed(3));
+            const zIndex = 10 + Math.round(y);
+            return { x, y, t, rowMinX, rowMaxX, depthScale, zIndex };
+        }
+        const b = (spCfg && spCfg.bounds) || { minX: 18, maxX: 78, minY: 48, maxY: 84 };
+        const y = Math.max(b.minY, Math.min(b.maxY, Number(rawY) || 64));
+        const x = Math.max(b.minX, Math.min(b.maxX, Number(rawX) || 50));
+        const t = Math.max(0, Math.min(1, (y - b.minY) / Math.max(1, b.maxY - b.minY)));
+        return {
+            x,
+            y,
+            t,
+            rowMinX: b.minX,
+            rowMaxX: b.maxX,
+            depthScale: Number((0.84 + 0.24 * t).toFixed(3)),
+            zIndex: 10 + Math.round(y)
+        };
+    }
+
+    function getFeedSourceHint(opt, CAT) {
+        if (opt.isMilled) return 'Feed Mill';
+        if (CAT && CAT.FORAGE_MAP && CAT.FORAGE_MAP[opt.id]) {
+            return opt.id === 'hay' ? 'Farm Shop' : 'Harvest Crop';
+        }
+        return 'Farm Shop';
+    }
+
     function renderAnimalRoom(ctx, spec, nowMs) {
         const { farm, currentStars, els, CAT, LOGIC } = ctx;
         const pen = farm.animals[spec.id];
+        const isUnlockedLivestock = Boolean(
+            pen && pen.unlocked && LOGIC && typeof LOGIC.isLivestockPen === 'function' && LOGIC.isLivestockPen(spec.id, CAT)
+        );
+        if (els.roomView) {
+            els.roomView.classList.toggle('is-open-habitat', isUnlockedLivestock);
+        }
         els.roomTitle.textContent = spec.name;
         els.roomSubtitle.textContent = pen && pen.unlocked
             ? `${pen.count} / ${spec.maxCount} ${spec.animalName}s · Produces ${spec.productName}`
@@ -393,14 +436,35 @@
             return;
         }
 
-        // Living Habitat UI (chicken, cow, golden_duck); Bee Apiary stays nectar-fed below
-        if (LOGIC && typeof LOGIC.isLivestockPen === 'function' && LOGIC.isLivestockPen(spec.id, CAT)) {
+        // Open-Floor Living Habitat UI (chicken, cow, golden_duck); Bee Apiary stays nectar-fed below
+        if (isUnlockedLivestock) {
             const list = LOGIC.ensureLivestockList(farm, spec.id, nowMs, CAT);
             const spCfg = CAT.LIVESTOCK_CONFIG.SPECIES[spec.id];
-            const hasBell = LOGIC.hasTool(farm, 'ranchBell');
-            const shiftActive = LOGIC.isRanchShiftActive(farm, nowMs);
-            const shiftCost = hasBell ? 0 : (CAT.CONSTANTS.RANCH_SHIFT_COST || 25);
-            const canHire = shiftActive || farm.coins >= shiftCost;
+            const collectMode = spCfg.collectMode || 'ground_drop';
+            const ranchTool = collectMode === 'tool' ? spCfg.ranchTool : null;
+            const uiState = ctx.ui || {};
+            const scienceOpen = Boolean(uiState.scienceNoteOpen);
+
+            if (spec.fact) {
+                els.roomHeaderExtra.innerHTML = `
+                    <div class="habitat-science-wrap">
+                        <button type="button" class="toolbar-btn habitat-science-toggle ${scienceOpen ? 'is-open' : ''}"
+                                data-toggle-science-note="1"
+                                aria-expanded="${scienceOpen ? 'true' : 'false'}"
+                                title="California Science Note">
+                            ℹ️ Science Note
+                        </button>
+                        <button type="button" class="toolbar-btn fact-speak-btn"
+                                data-speak-fact="${escapeHtml(`${spec.name}. ${spec.fact}`)}"
+                                aria-label="Read ${escapeHtml(spec.name)} science note aloud"
+                                title="Read science note aloud">🔊</button>
+                        <div class="habitat-science-popover ${scienceOpen ? '' : 'hidden'}" data-science-popover="1" role="region" aria-label="${escapeHtml(spec.name)} California Science Note">
+                            <p><strong>California Science Note:</strong> ${escapeHtml(spec.fact)}</p>
+                        </div>
+                    </div>
+                `;
+            }
+
             const feedOpts = typeof LOGIC.getFeedOptionsForSpecies === 'function'
                 ? LOGIC.getFeedOptionsForSpecies(farm, spec.id, CAT)
                 : [spCfg.milledFeed, ...spCfg.rawFeeds].map((fid) => ({
@@ -413,209 +477,311 @@
                     isRare: false,
                     bondGain: fid === spCfg.milledFeed ? 8 : 6
                 }));
-            const hasAnyFeed = feedOpts.some((o) => o.qty > 0);
-            const selectedAnimalId = (ctx.ui && ctx.ui.selectedAnimalId) || null;
+            const visibleFeedOpts = feedOpts.filter((o) => o.isMilled || o.isFavorite || o.qty > 0);
+            const selectedAnimalId = uiState.selectedAnimalId || null;
             const selectedAnimal = list.find((a) => a.id === selectedAnimalId) || null;
-            const positions = (ctx.ui && ctx.ui.habitatPositions) || {};
-            const bounds = spCfg.bounds || { minX: 14, maxX: 86, minY: 36, maxY: 74 };
+            const positions = uiState.habitatPositions || {};
             const defaultSlots = [
-                { x: 28, y: 58 },
-                { x: 52, y: 48 },
-                { x: 74, y: 60 }
+                { x: 34, y: 74 },
+                { x: 52, y: 62 },
+                { x: 68, y: 76 }
             ];
 
-            const leoBannerHtml = `
-                <div class="leo-shift-bar">
-                    <div class="leo-shift-info">
-                        <strong>Ranger Leo · Daily Ranch Shift</strong>
-                        <span>${shiftActive
-                            ? 'Active today! Tap to tend any new or rested animals (0 Energy).'
-                            : (hasBell
-                                ? 'Free with your Ranch Bell! Auto-feeds, waters & pets all livestock (0 Energy).'
-                                : `Auto-feed, water & pet all unlocked livestock pens today (0 Energy, ${shiftCost} 🪙).`)}</span>
-                    </div>
-                    <button type="button" class="${hasBell ? 'btn-star-farm' : 'btn-primary-farm'}" data-hire-leo="1" ${canHire ? '' : 'disabled'}>
-                        ${shiftActive ? 'Run Leo Shift (0 🪙)' : (hasBell ? 'Call Ranger Leo (FREE)' : `Hire Leo (${shiftCost} 🪙/day)`)}
-                    </button>
-                </div>
-            `;
-
-            let stageHtml = '';
-            let rosterHtml = '';
             if (list.length === 0) {
-                stageHtml = `
-                    <div class="habitat-stage is-empty" data-habitat-stage="1" data-habitat-pen="${spec.id}" data-habitat-effect="${spCfg.effect || 'dust'}">
-                        <div class="room-card room-pen-main habitat-empty-card">
-                            <div class="room-feed-row">
-                                <div class="room-timer-banner">
-                                    <span>This ${escapeHtml(spec.name)} is ready for its first <strong>${escapeHtml(spCfg.babyName)}</strong>!</span>
-                                </div>
-                                <button type="button" class="btn-primary-farm room-big-btn" data-go-shop="animals">
-                                    Go to Farm Shop (Buy ${escapeHtml(spec.animalName)}) →
+                els.roomBody.innerHTML = `
+                    <div class="habitat-open-layout is-empty">
+                        <div class="habitat-stage is-open-floor is-empty ${spCfg.effect === 'ripple' ? 'is-pond' : ''}" data-habitat-stage="1" data-habitat-pen="${spec.id}" data-habitat-effect="${spCfg.effect || 'dust'}">
+                            <div class="habitat-welcome-float">
+                                <p class="habitat-welcome-text">This <strong>${escapeHtml(spec.name)}</strong> is ready for its first <strong>${escapeHtml(spCfg.babyName)}</strong>!</p>
+                                <button type="button" class="btn-primary-farm" data-go-shop="animals">
+                                    Adopt ${escapeHtml(spCfg.babyName)} in Farm Shop →
                                 </button>
                             </div>
                         </div>
                     </div>
                 `;
-            } else {
-                const spritesHtml = list.map((a, idx) => {
-                    const isBaby = a.stage === 'baby';
-                    const isReadyA = Boolean(a.readyQuality);
-                    const isSelected = Boolean(selectedAnimal && selectedAnimal.id === a.id);
-                    const spriteFile = isBaby
-                        ? (spCfg.babySprite || spec.idleSprite)
-                        : (spCfg.adultSprite || spec.idleSprite);
-                    const pos = positions[a.id] || {
-                        x: defaultSlots[idx % defaultSlots.length].x,
-                        y: defaultSlots[idx % defaultSlots.length].y,
-                        facing: idx % 2 === 1 ? 'left' : 'right',
-                        behavior: (!isReadyA && a.fedToday && a.pettedToday) ? 'rest' : 'walk'
-                    };
-                    const behavior = isSelected ? 'paused' : (pos.behavior || 'walk');
-                    const clampedX = Math.max(bounds.minX, Math.min(bounds.maxX, Number(pos.x) || 50));
-                    const clampedY = Math.max(bounds.minY, Math.min(bounds.maxY, Number(pos.y) || 56));
-                    const qualityLabel = a.readyQuality === 'gold' ? 'Gold' : (a.readyQuality === 'silver' ? 'Silver' : 'Normal');
+                return;
+            }
 
+            const projectedMap = {};
+            const spritesHtml = list.map((a, idx) => {
+                const isBaby = a.stage === 'baby';
+                const isReadyA = Boolean(a.readyQuality);
+                const isSelected = Boolean(selectedAnimal && selectedAnimal.id === a.id);
+                const isProducingA = (Number(a.readyAt) || 0) > nowMs;
+                const spriteFile = isBaby
+                    ? (spCfg.babySprite || spec.idleSprite)
+                    : (spCfg.adultSprite || spec.idleSprite);
+                const pos = positions[a.id] || {
+                    x: defaultSlots[idx % defaultSlots.length].x,
+                    y: defaultSlots[idx % defaultSlots.length].y,
+                    facing: idx % 2 === 1 ? 'left' : 'right',
+                    behavior: (!isReadyA && a.fedToday && a.pettedToday) ? 'rest' : 'walk'
+                };
+                const behavior = isSelected ? 'paused' : (pos.behavior || 'walk');
+                const proj = projectHabitatPoint(spCfg, pos.x, pos.y);
+                projectedMap[a.id] = proj;
+                const qualityLabel = a.readyQuality === 'gold' ? 'Gold' : (a.readyQuality === 'silver' ? 'Silver' : 'Normal');
+
+                // At most ONE calm, non-punitive overhead cue
+                let cueHtml = '';
+                if (isReadyA && collectMode === 'tool') {
+                    const toolIcon = (ranchTool && ranchTool.icon) || '🪣';
+                    cueHtml = `<span class="habitat-ready-ring" aria-hidden="true"></span><span class="habitat-cue habitat-ready-badge is-ready" data-animal-cue="ready" aria-hidden="true">${escapeHtml(toolIcon)}</span>`;
+                } else if (!isReadyA && !a.fedToday && !isProducingA) {
+                    cueHtml = '<span class="habitat-cue is-hungry" data-animal-cue="hungry" aria-hidden="true">🌾</span>';
+                } else if (behavior === 'rest') {
+                    cueHtml = '<span class="habitat-cue habitat-zzz is-rest" data-animal-cue="rest" aria-hidden="true">zzz</span>';
+                }
+
+                const zVal = isSelected ? 115 : proj.zIndex;
+                return `
+                    <button type="button"
+                            class="habitat-animal ${isBaby ? 'is-baby' : 'is-adult'} ${isReadyA && collectMode === 'tool' ? 'is-ready' : ''} ${isSelected ? 'is-selected' : ''}"
+                            style="left: ${proj.x.toFixed(2)}%; top: ${proj.y.toFixed(2)}%; z-index: ${zVal}; --depth-scale: ${proj.depthScale};"
+                            data-select-animal="${escapeHtml(a.id)}"
+                            data-habitat-animal="${escapeHtml(a.id)}"
+                            data-habitat-sprite="${escapeHtml(spriteFile)}"
+                            data-depth-scale="${proj.depthScale}"
+                            data-depth-z="${proj.zIndex}"
+                            data-stage="${isBaby ? 'baby' : 'adult'}"
+                            data-facing="${pos.facing === 'left' ? 'left' : 'right'}"
+                            data-behavior="${behavior}"
+                            data-ready="${isReadyA ? '1' : '0'}"
+                            aria-label="${escapeHtml(a.name)} (${escapeHtml(isBaby ? spCfg.babyName : spec.animalName)})${isReadyA && collectMode === 'tool' ? `, ${qualityLabel} ${escapeHtml(spec.productName)} ready to ${(ranchTool && ranchTool.actionVerb ? ranchTool.actionVerb.toLowerCase() : 'collect')}` : ''}. Click to care.">
+                        ${cueHtml}
+                        <span class="habitat-animal-shadow" aria-hidden="true"></span>
+                        <img src="${assetUrl(spriteFile)}" alt="" class="habitat-animal-sprite">
+                        <span class="habitat-nameplate">${escapeHtml(a.name)}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const groundDropsHtml = collectMode === 'ground_drop'
+                ? list.map((a, idx) => {
+                    if (!a.readyQuality) return '';
+                    const dropSlots = spCfg.dropSlots || defaultSlots;
+                    const slot = dropSlots[idx % dropSlots.length] || { x: 46, y: 68 };
+                    const qualityLabel = a.readyQuality === 'gold' ? 'Gold' : (a.readyQuality === 'silver' ? 'Silver' : 'Normal');
+                    const dropZ = 9 + Math.round(slot.y);
                     return `
                         <button type="button"
-                                class="habitat-animal ${isBaby ? 'is-baby' : 'is-adult'} ${isReadyA ? 'is-ready' : ''} ${isSelected ? 'is-selected' : ''}"
-                                style="left: ${clampedX}%; top: ${clampedY}%;"
-                                data-select-animal="${escapeHtml(a.id)}"
-                                data-habitat-animal="${escapeHtml(a.id)}"
-                                data-habitat-sprite="${escapeHtml(spriteFile)}"
-                                data-stage="${isBaby ? 'baby' : 'adult'}"
-                                data-facing="${pos.facing === 'left' ? 'left' : 'right'}"
-                                data-behavior="${behavior}"
-                                data-ready="${isReadyA ? '1' : '0'}"
-                                aria-label="${escapeHtml(a.name)}${isBaby ? ` (${escapeHtml(spCfg.babyName)})` : ''}${isReadyA ? `, ${qualityLabel} ${escapeHtml(spec.productName)} ready` : ''}. Click to care.">
-                            ${isReadyA ? '<span class="habitat-ready-ring" aria-hidden="true"></span><span class="habitat-ready-badge" aria-hidden="true">★</span>' : ''}
-                            ${behavior === 'rest' ? '<span class="habitat-zzz" aria-hidden="true">zzz</span>' : ''}
-                            <span class="habitat-animal-shadow" aria-hidden="true"></span>
-                            <img src="${assetUrl(spriteFile)}" alt="" class="habitat-animal-sprite">
-                            <span class="habitat-nameplate">${escapeHtml(a.name)}${a.fedToday && a.pettedToday && !isReadyA ? ' ✓' : ''}</span>
+                                class="habitat-ground-drop is-${escapeHtml(a.readyQuality)}"
+                                style="left: ${Number(slot.x).toFixed(2)}%; top: ${Number(slot.y).toFixed(2)}%; z-index: ${dropZ};"
+                                data-ground-drop="${escapeHtml(spec.id)}|${escapeHtml(a.id)}"
+                                data-collect-animal="${escapeHtml(spec.id)}|${escapeHtml(a.id)}"
+                                data-quality="${escapeHtml(a.readyQuality)}"
+                                aria-label="Pick up ${escapeHtml(a.name)}'s ${qualityLabel} ${escapeHtml(spec.productName)}">
+                            <span class="ground-drop-glow" aria-hidden="true"></span>
+                            <img src="${assetUrl(spec.productSprite)}" alt="" class="ground-drop-sprite">
+                            <span class="ground-drop-badge" aria-hidden="true">${a.readyQuality === 'gold' ? '★ Gold' : (a.readyQuality === 'silver' ? '✦ Silver' : 'Egg')}</span>
+                        </button>
+                    `;
+                }).join('')
+                : '';
+
+            let popoverHtml = '';
+            if (selectedAnimal) {
+                const a = selectedAnimal;
+                const isBaby = a.stage === 'baby';
+                const hearts = LOGIC.getBondHearts(a.bond, CAT);
+                const heartStr = '♥'.repeat(hearts) + '♡'.repeat(Math.max(0, 5 - hearts));
+                const qTier = LOGIC.getQualityForBond(a.bond, CAT);
+                const remA = Math.max(0, (Number(a.readyAt) || 0) - nowMs);
+                const isProd = remA > 0;
+                const isReadyA = Boolean(a.readyQuality);
+                const spriteFile = isBaby
+                    ? (spCfg.babySprite || spec.idleSprite)
+                    : (spCfg.adultSprite || spec.idleSprite);
+                const qualityLabel = a.readyQuality === 'gold' ? 'Gold' : (a.readyQuality === 'silver' ? 'Silver' : 'Normal');
+                const anchorProj = projectedMap[a.id] || projectHabitatPoint(spCfg, 50, 68);
+                const side = anchorProj.x <= 52 ? 'right' : 'left';
+                const popLeft = side === 'right'
+                    ? Math.min(60, Math.max(8, anchorProj.x + 9))
+                    : Math.max(4, Math.min(58, anchorProj.x - 36));
+                const popTop = Math.max(6, Math.min(44, anchorProj.y - 38));
+
+                const canFeedNow = !a.fedToday && !isProd && !(a.stage === 'adult' && isReadyA);
+                const feedPillsHtml = visibleFeedOpts.map((o) => {
+                    const itemMeta = (CAT.ITEM_MAP && CAT.ITEM_MAP[o.id]) || {};
+                    const itemSprite = itemMeta.sprite || 'crop-wheat.png';
+                    const tierBadge = o.isMilled
+                        ? '★ Milled'
+                        : (o.isFavorite ? '♥ Favorite' : (o.isRare ? '(Rare)' : 'Crop'));
+                    if (o.qty <= 0) {
+                        const hint = getFeedSourceHint(o, CAT);
+                        return `
+                            <div class="feed-pill is-${escapeHtml(o.tier)} is-empty" data-empty-feed="${escapeHtml(o.id)}" title="${escapeHtml(o.name)} — get more at ${escapeHtml(hint)}">
+                                <img src="${assetUrl(itemSprite)}" alt="" class="feed-pill-icon">
+                                <span class="feed-pill-copy">
+                                    <span class="feed-pill-name">${escapeHtml(o.name)} <small>×0</small></span>
+                                    <span class="feed-pill-hint">${escapeHtml(tierBadge)} · ${escapeHtml(hint)}</span>
+                                </span>
+                            </div>
+                        `;
+                    }
+                    const rareKey = `${a.id}|${o.id}`;
+                    const isArmed = Boolean(o.isRare && uiState.confirmRareFeedKey === rareKey);
+                    return `
+                        <button type="button"
+                                class="feed-pill is-${escapeHtml(o.tier)} ${o.isRare ? 'is-rare' : ''} ${isArmed ? 'is-confirming' : ''}"
+                                data-feed-pill="${escapeHtml(spec.id)}|${escapeHtml(a.id)}|${escapeHtml(o.id)}"
+                                data-rare-feed="${o.isRare ? '1' : '0'}"
+                                data-rare-armed="${isArmed ? '1' : '0'}"
+                                ${canFeedNow ? '' : 'disabled'}>
+                            <img src="${assetUrl(itemSprite)}" alt="" class="feed-pill-icon">
+                            <span class="feed-pill-copy">
+                                <span class="feed-pill-name">${escapeHtml(o.name)} <small>×${o.qty}</small></span>
+                                <span class="feed-pill-tag">${isArmed ? 'Tap again to feed (Rare)' : escapeHtml(tierBadge)}</span>
+                            </span>
                         </button>
                     `;
                 }).join('');
 
-                let popoverHtml = '';
-                if (selectedAnimal) {
-                    const a = selectedAnimal;
-                    const isBaby = a.stage === 'baby';
-                    const hearts = LOGIC.getBondHearts(a.bond, CAT);
-                    const heartStr = '♥'.repeat(hearts) + '♡'.repeat(Math.max(0, 5 - hearts));
-                    const qTier = LOGIC.getQualityForBond(a.bond, CAT);
-                    const remA = Math.max(0, (Number(a.readyAt) || 0) - nowMs);
-                    const isProd = remA > 0;
-                    const isReadyA = Boolean(a.readyQuality);
-                    const spriteFile = isBaby
-                        ? (spCfg.babySprite || spec.idleSprite)
-                        : (spCfg.adultSprite || spec.idleSprite);
-                    const qualityLabel = a.readyQuality === 'gold' ? 'Gold' : (a.readyQuality === 'silver' ? 'Silver' : 'Normal');
-                    const feedOptionsHtml = feedOpts.map((o) => {
-                        const tag = o.isMilled
-                            ? ' ★ Milled'
-                            : (o.isFavorite ? ' ♥ Fav' : (o.isRare ? ' (Rare)' : ''));
-                        return `<option value="${escapeHtml(o.id)}" ${o.qty > 0 ? '' : 'data-empty="1"'}>${escapeHtml(o.name)}${tag} (×${o.qty})</option>`;
-                    }).join('');
-                    const firstOwned = feedOpts.find((o) => !o.isRare && o.qty > 0) || feedOpts.find((o) => o.qty > 0);
-                    const selectedFeedOptionsHtml = firstOwned
-                        ? feedOptionsHtml.replace(`value="${escapeHtml(firstOwned.id)}"`, `value="${escapeHtml(firstOwned.id)}" selected`)
-                        : feedOptionsHtml;
-
-                    popoverHtml = `
-                        <aside class="habitat-popover room-card ${isBaby ? 'is-baby' : 'is-adult'} ${isReadyA ? 'is-ready' : ''}" data-habitat-popover="${escapeHtml(a.id)}" role="dialog" aria-label="Care for ${escapeHtml(a.name)}">
-                            <button type="button" class="habitat-popover-close" data-close-animal-popover="1" aria-label="Close care panel">×</button>
-                            <div class="livestock-head">
-                                <div class="livestock-sprite-wrap">
-                                    <img src="${assetUrl(spriteFile)}" alt="${escapeHtml(a.name)}" class="livestock-sprite ${isBaby ? 'is-baby-scale' : ''}">
-                                </div>
-                                <div class="livestock-meta">
-                                    <div class="livestock-name-row">
-                                        <h3>${escapeHtml(a.name)}</h3>
-                                        <button type="button" class="livestock-rename-btn" data-rename-animal="${spec.id}|${escapeHtml(a.id)}|${escapeHtml(a.name)}" title="Rename ${escapeHtml(a.name)}" aria-label="Rename ${escapeHtml(a.name)}">✏️</button>
-                                    </div>
-                                    <div class="livestock-stage-row">
-                                        ${isBaby
-                                            ? `<span class="stage-pill is-baby">${escapeHtml(spCfg.babyName)} · Day ${a.growthDays}/${spCfg.growthDays}</span>`
-                                            : `<span class="stage-pill is-adult">${escapeHtml(spec.animalName)} · ${qTier.toUpperCase()}</span>`}
-                                    </div>
-                                    <div class="livestock-bond-row" title="Animal Bond: ${a.bond}/100">
-                                        <span class="bond-hearts">${heartStr}</span>
-                                        <span class="bond-pts">${a.bond}/100</span>
-                                    </div>
-                                </div>
-                            </div>
-                            ${isReadyA ? `<span class="quality-pill is-${a.readyQuality}">${qualityLabel} ${escapeHtml(spec.productName)} Ready!</span>` : ''}
-                            ${isProd ? `<div class="livestock-timer">Producing · Ready in <strong>${formatDuration(remA)}</strong></div>` : ''}
-                            ${isReadyA ? `
-                                <button type="button" class="btn-primary-farm livestock-collect-btn" data-collect-animal="${spec.id}|${escapeHtml(a.id)}">
-                                    <img src="${assetUrl(spec.productSprite)}" alt="" class="btn-inline-sprite">
-                                    Collect ${qualityLabel} ${escapeHtml(spec.productName)}
-                                </button>
-                            ` : ''}
-                            <div class="livestock-chores">
-                                <div class="livestock-feed-row">
-                                    <select class="livestock-feed-select" data-feed-select="${escapeHtml(a.id)}" aria-label="Choose feed for ${escapeHtml(a.name)}" ${a.fedToday || isProd ? 'disabled' : ''}>
-                                        ${selectedFeedOptionsHtml}
-                                    </select>
-                                    <button type="button" class="chore-chip ${a.fedToday ? 'is-done' : ''}" data-feed-animal="${spec.id}|${escapeHtml(a.id)}" ${a.fedToday || isProd || !hasAnyFeed ? 'disabled' : ''}>
-                                        ${a.fedToday ? '✓ Fed' : 'Feed'}
-                                    </button>
-                                </div>
-                                <div class="livestock-care-pair">
-                                    <button type="button" class="chore-chip ${a.wateredToday ? 'is-done' : ''}" data-water-animal="${spec.id}|${escapeHtml(a.id)}" ${a.wateredToday ? 'disabled' : ''}>
-                                        ${a.wateredToday ? '✓ Watered' : '💧 Water'}
-                                    </button>
-                                    <button type="button" class="chore-chip ${a.pettedToday ? 'is-done is-cosmetic-pet' : ''}" data-pet-animal="${spec.id}|${escapeHtml(a.id)}">
-                                        ${a.pettedToday ? '💖 Pet Again' : '💖 Pet'}
-                                    </button>
-                                </div>
-                            </div>
-                        </aside>
+                let collectBlockHtml = '';
+                if (isReadyA && collectMode === 'tool') {
+                    const verb = (ranchTool && ranchTool.actionVerb) || 'Collect';
+                    const icon = (ranchTool && ranchTool.icon) || '🪣';
+                    collectBlockHtml = `
+                        <button type="button" class="btn-primary-farm livestock-collect-btn" data-collect-animal="${escapeHtml(spec.id)}|${escapeHtml(a.id)}">
+                            <span aria-hidden="true">${escapeHtml(icon)}</span>
+                            ${escapeHtml(verb)} ${escapeHtml(a.name)} (${qualityLabel} ${escapeHtml(spec.productName)})
+                        </button>
+                    `;
+                } else if (isReadyA && collectMode === 'ground_drop') {
+                    collectBlockHtml = `
+                        <div class="habitat-floor-egg-note">
+                            <span>🥚 ${qualityLabel} ${escapeHtml(spec.productName)} waiting on the floor!</span>
+                            <button type="button" class="btn-secondary-farm btn-compact-collect" data-collect-animal="${escapeHtml(spec.id)}|${escapeHtml(a.id)}">Pick up</button>
+                        </div>
                     `;
                 }
 
-                rosterHtml = `
-                    <div class="habitat-roster-strip" data-habitat-roster="1" role="group" aria-label="Animals in ${escapeHtml(spec.name)}">
-                        ${list.map((a) => {
-                            const isBaby = a.stage === 'baby';
-                            const isReadyA = Boolean(a.readyQuality);
-                            const isDone = a.fedToday && a.pettedToday && a.wateredToday;
-                            const isSelected = Boolean(selectedAnimal && selectedAnimal.id === a.id);
-                            const spriteFile = isBaby
-                                ? (spCfg.babySprite || spec.idleSprite)
-                                : (spCfg.adultSprite || spec.idleSprite);
-                            const statusBadge = isReadyA ? '★' : (isDone ? '✓' : '•');
-                            return `
-                                <button type="button" class="habitat-roster-chip ${isSelected ? 'is-selected' : ''} ${isReadyA ? 'is-ready' : (isDone ? 'is-done' : '')}" data-select-animal="${escapeHtml(a.id)}">
-                                    <img src="${assetUrl(spriteFile)}" alt="" class="habitat-roster-icon ${isBaby ? 'is-baby-scale' : ''}">
-                                    <span class="habitat-roster-name">${escapeHtml(a.name)}</span>
-                                    <span class="habitat-roster-dot ${isBaby ? 'is-baby' : 'is-adult'}" title="${isBaby ? escapeHtml(spCfg.babyName) : escapeHtml(spec.animalName)}"></span>
-                                    <span class="habitat-roster-badge" aria-hidden="true">${statusBadge}</span>
-                                </button>
-                            `;
-                        }).join('')}
-                    </div>
-                `;
+                let feedStatusLabel = 'Feed today (1 ⚡):';
+                if (a.stage === 'adult' && isReadyA) {
+                    feedStatusLabel = collectMode === 'tool' && ranchTool
+                        ? `${ranchTool.actionVerb} ${a.name} before feeding!`
+                        : `Pick up ${a.name}'s ${spec.productName} before feeding!`;
+                } else if (a.fedToday) {
+                    feedStatusLabel = '✓ Fed today';
+                } else if (isProd) {
+                    feedStatusLabel = `Producing · Ready in ${formatDuration(remA)}`;
+                }
 
-                stageHtml = `
-                    <div class="habitat-stage ${spCfg.effect === 'ripple' ? 'is-pond' : ''}" data-habitat-stage="1" data-habitat-pen="${spec.id}" data-habitat-effect="${spCfg.effect || 'dust'}">
-                        ${spritesHtml}
-                        ${popoverHtml}
-                    </div>
+                popoverHtml = `
+                    <aside class="habitat-popover room-card ${isBaby ? 'is-baby' : 'is-adult'} ${isReadyA ? 'is-ready' : ''}"
+                           style="left: ${popLeft.toFixed(1)}%; top: ${popTop.toFixed(1)}%;"
+                           data-habitat-popover="${escapeHtml(a.id)}"
+                           data-popover-side="${side}"
+                           role="dialog"
+                           aria-label="Care for ${escapeHtml(a.name)}">
+                        <button type="button" class="habitat-popover-close" data-close-animal-popover="1" aria-label="Close care panel">×</button>
+                        <div class="livestock-head">
+                            <div class="livestock-sprite-wrap">
+                                <img src="${assetUrl(spriteFile)}" alt="${escapeHtml(a.name)}" class="livestock-sprite ${isBaby ? 'is-baby-scale' : ''}">
+                            </div>
+                            <div class="livestock-meta">
+                                <div class="livestock-name-row">
+                                    <h3>${escapeHtml(a.name)}</h3>
+                                    <button type="button" class="livestock-rename-btn" data-rename-animal="${spec.id}|${escapeHtml(a.id)}|${escapeHtml(a.name)}" title="Rename ${escapeHtml(a.name)}" aria-label="Rename ${escapeHtml(a.name)}">✏️</button>
+                                </div>
+                                <div class="livestock-stage-row">
+                                    ${isBaby
+                                        ? `<span class="stage-pill is-baby">${escapeHtml(spCfg.babyName)} · Day ${a.growthDays}/${spCfg.growthDays}</span>`
+                                        : `<span class="stage-pill is-adult">${escapeHtml(spec.animalName)} · ${qTier.toUpperCase()}</span>`}
+                                </div>
+                                <div class="livestock-bond-row" title="Animal Bond: ${a.bond}/100">
+                                    <span class="bond-hearts">${heartStr}</span>
+                                    <span class="bond-pts">${a.bond}/100</span>
+                                </div>
+                            </div>
+                        </div>
+                        ${collectBlockHtml}
+                        <div class="livestock-chores">
+                            <div class="livestock-feed-section">
+                                <span class="livestock-feed-label">${escapeHtml(feedStatusLabel)}</span>
+                                <div class="livestock-feed-strip" data-feed-strip="${escapeHtml(a.id)}" role="group" aria-label="Feed choices for ${escapeHtml(a.name)}">
+                                    ${feedPillsHtml}
+                                </div>
+                            </div>
+                            <div class="livestock-care-pair">
+                                <button type="button" class="chore-chip ${a.wateredToday ? 'is-done' : ''}" data-water-animal="${spec.id}|${escapeHtml(a.id)}" ${a.wateredToday ? 'disabled' : ''}>
+                                    ${a.wateredToday ? '✓ Watered' : '💧 Water'}
+                                </button>
+                                <button type="button" class="chore-chip ${a.pettedToday ? 'is-done is-cosmetic-pet' : ''}" data-pet-animal="${spec.id}|${escapeHtml(a.id)}">
+                                    ${a.pettedToday ? '💖 Pet Again' : '💖 Pet'}
+                                </button>
+                            </div>
+                        </div>
+                    </aside>
                 `;
             }
 
+            const readyToolCount = collectMode === 'tool' ? list.filter((a) => Boolean(a.readyQuality)).length : 0;
+            const isToolEquipped = Boolean(ranchTool && uiState.activeRanchTool === ranchTool.id);
+            const ranchToolHtml = ranchTool
+                ? `
+                    <button type="button"
+                            class="ranch-tool-btn ${isToolEquipped ? 'is-active' : ''} ${readyToolCount > 0 ? 'has-ready' : ''}"
+                            data-ranch-tool="${escapeHtml(ranchTool.id)}"
+                            aria-pressed="${isToolEquipped ? 'true' : 'false'}"
+                            title="${escapeHtml(ranchTool.label)} (1) — Tap ready ${escapeHtml(spec.animalName)} to ${escapeHtml(ranchTool.actionVerb.toLowerCase())}">
+                        <span class="tool-key-badge" aria-hidden="true">1</span>
+                        <span class="ranch-tool-icon" aria-hidden="true">${escapeHtml(ranchTool.icon)}</span>
+                        <span class="ranch-tool-label">${escapeHtml(ranchTool.label)}</span>
+                        ${readyToolCount > 0 ? `<span class="ranch-tool-ready-count">${readyToolCount}</span>` : ''}
+                    </button>
+                `
+                : '';
+
+            const rosterHtml = `
+                <div class="habitat-roster-strip" data-habitat-roster="1" role="group" aria-label="Animals in ${escapeHtml(spec.name)}">
+                    ${list.map((a) => {
+                        const isBaby = a.stage === 'baby';
+                        const isReadyA = Boolean(a.readyQuality);
+                        const isDone = a.fedToday && a.pettedToday && a.wateredToday;
+                        const isSelected = Boolean(selectedAnimal && selectedAnimal.id === a.id);
+                        const spriteFile = isBaby
+                            ? (spCfg.babySprite || spec.idleSprite)
+                            : (spCfg.adultSprite || spec.idleSprite);
+                        const stageLabel = isBaby ? spCfg.babyName : spec.animalName;
+                        return `
+                            <button type="button"
+                                    class="habitat-roster-chip ${isSelected ? 'is-selected' : ''} ${isReadyA ? 'is-ready' : (isDone ? 'is-done' : '')}"
+                                    data-select-animal="${escapeHtml(a.id)}">
+                                <img src="${assetUrl(spriteFile)}" alt="" class="habitat-roster-icon ${isBaby ? 'is-baby-scale' : ''}">
+                                <span class="habitat-roster-copy">
+                                    <span class="habitat-roster-name">${escapeHtml(a.name)}</span>
+                                    <span class="habitat-roster-stage">${escapeHtml(stageLabel)}</span>
+                                </span>
+                                <span class="habitat-roster-pips" aria-label="Fed: ${a.fedToday ? 'yes' : 'no'}, Watered: ${a.wateredToday ? 'yes' : 'no'}, Petted: ${a.pettedToday ? 'yes' : 'no'}">
+                                    <span class="care-pip ${a.fedToday ? 'is-done' : ''}" aria-hidden="true">🌾</span>
+                                    <span class="care-pip ${a.wateredToday ? 'is-done' : ''}" aria-hidden="true">💧</span>
+                                    <span class="care-pip ${a.pettedToday ? 'is-done' : ''}" aria-hidden="true">💖</span>
+                                </span>
+                            </button>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
             els.roomBody.innerHTML = `
-                <div class="room-stage-frame livestock-room-frame habitat-room-frame">
-                    ${leoBannerHtml}
-                    ${stageHtml}
-                    ${rosterHtml}
-                    <div class="livestock-footer-row">
-                        <span class="livestock-hint">Tap an animal to pet, water, or feed! ★ Milled (+8♥, -25% timer) · ♥ Favorite (+6♥) · Other crops (+3♥).</span>
-                        <div class="livestock-footer-btns">
-                            ${list.length < spec.maxCount ? `<button type="button" class="btn-secondary-farm" data-go-shop="animals">Buy ${escapeHtml(spCfg.babyName)} in Farm Shop →</button>` : ''}
-                            <button type="button" class="btn-secondary-farm" data-go-feed-mill="1">Feed Mill →</button>
+                <div class="habitat-open-layout">
+                    <div class="habitat-stage is-open-floor ${spCfg.effect === 'ripple' ? 'is-pond' : ''} ${isToolEquipped ? 'is-ranch-tool-active' : ''}"
+                         data-habitat-stage="1"
+                         data-habitat-pen="${spec.id}"
+                         data-collect-mode="${escapeHtml(collectMode)}"
+                         data-habitat-effect="${spCfg.effect || 'dust'}">
+                        ${groundDropsHtml}
+                        ${spritesHtml}
+                        ${popoverHtml}
+                    </div>
+                    <div class="habitat-bottom-dock" data-habitat-dock="1">
+                        ${ranchToolHtml}
+                        ${rosterHtml}
+                        <div class="habitat-dock-actions">
+                            ${list.length < spec.maxCount ? `<button type="button" class="btn-secondary-farm btn-dock-nav" data-go-shop="animals">+ ${escapeHtml(spCfg.babyName)}</button>` : ''}
+                            <button type="button" class="btn-secondary-farm btn-dock-nav" data-go-feed-mill="1">Feed Mill →</button>
                         </div>
                     </div>
                 </div>
@@ -1378,6 +1544,9 @@
         els.farmYardView.classList.add('hidden');
         els.roomView.classList.remove('hidden');
         els.roomView.setAttribute('data-room-archetype', scene.archetype || '');
+        if (scene.archetype !== 'animal') {
+            els.roomView.classList.remove('is-open-habitat');
+        }
         if (els.roomBg && scene.bg) {
             els.roomBg.style.backgroundImage = `url('${assetUrl(scene.bg)}')`;
         }
@@ -1385,7 +1554,7 @@
         // Preserve keyboard focus across 1-second ticker refreshes inside Room View
         let focusSelector = null;
         const activeEl = document.activeElement;
-        if (activeEl && els.roomView.contains(activeEl) && !ctx.hasOpenModal()) {
+        if (activeEl && els.roomView.contains(activeEl) && (typeof ctx.hasOpenModal !== 'function' || !ctx.hasOpenModal())) {
             const attrs = [
                 'data-filter', 'data-go-orders', 'data-go-shop', 'data-go-barn', 'data-go-pen',
                 'data-shop-tab', 'data-buy-seed', 'data-shop-buy-animal', 'data-shop-unlock-exotic', 'data-claim-emergency-seeds',
@@ -1393,7 +1562,8 @@
                 'data-deliver-order', 'data-discard-order', 'data-craft-recipe', 'data-sell-item',
                 'data-room-collect-pen', 'data-room-feed-pen', 'data-buy-pen', 'data-buy-ws',
                 'data-collect-ws', 'data-slot-ws', 'data-fert-ws', 'data-instant-ws',
-                'data-pen-fert', 'data-pen-instant', 'data-pen-add', 'data-speak-fact'
+                'data-pen-fert', 'data-pen-instant', 'data-pen-add', 'data-speak-fact',
+                'data-select-animal', 'data-ground-drop', 'data-ranch-tool', 'data-feed-pill', 'data-toggle-science-note'
             ];
             for (let i = 0; i < attrs.length; i++) {
                 const val = activeEl.getAttribute(attrs[i]);
@@ -1512,6 +1682,7 @@
         assetUrl,
         escapeHtml,
         formatDuration,
+        projectHabitatPoint,
         getCropStageSprite,
         canFulfillOrder,
         buildBarnViewModel,

@@ -10,6 +10,9 @@ const catalogPath = path.join(rootDir, 'db', 'farm-catalog.js');
 const logicPath = path.join(rootDir, 'games', 'arcade-farm', 'logic.js');
 const routerPath = path.join(rootDir, 'games', 'arcade-farm', 'room-router.js');
 const viewsPath = path.join(rootDir, 'games', 'arcade-farm', 'views.js');
+const npcsDbPath = path.join(rootDir, 'db', 'farm-npcs.js');
+const npcEnginePath = path.join(rootDir, 'games', 'arcade-farm', 'npc-engine.js');
+const npcUiPath = path.join(rootDir, 'games', 'arcade-farm', 'npc-ui.js');
 const profilePath = path.join(rootDir, 'shared', 'profile.js');
 const shellPath = path.join(rootDir, 'shared', 'game-shell.js');
 
@@ -134,6 +137,9 @@ function loadFarmEnv(options = {}) {
         JSON,
         Error,
         TypeError,
+        setTimeout: () => 1,
+        clearTimeout: () => {},
+        requestAnimationFrame: (cb) => { if (typeof cb === 'function') cb(); return 1; },
         console
     };
     sandbox.window = sandbox;
@@ -153,9 +159,14 @@ function loadFarmEnv(options = {}) {
         vm.runInContext(fs.readFileSync(routerPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/room-router.js' });
     }
     let mockDom = null;
-    if (options.loadShell || options.loadViews) {
+    if (options.loadShell || options.loadViews || options.loadNpcs) {
         mockDom = createMockDom();
         sandbox.document = mockDom.document;
+    }
+    if (options.loadNpcs) {
+        vm.runInContext(fs.readFileSync(npcsDbPath, 'utf8'), sandbox, { filename: 'db/farm-npcs.js' });
+        vm.runInContext(fs.readFileSync(npcEnginePath, 'utf8'), sandbox, { filename: 'games/arcade-farm/npc-engine.js' });
+        vm.runInContext(fs.readFileSync(npcUiPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/npc-ui.js' });
     }
     if (options.loadViews) {
         vm.runInContext(fs.readFileSync(viewsPath, 'utf8'), sandbox, { filename: 'games/arcade-farm/views.js' });
@@ -171,6 +182,8 @@ function loadFarmEnv(options = {}) {
         FarmLogic: sandbox.FarmLogic,
         ArcadeFarmRoomRouter: sandbox.ArcadeFarmRoomRouter,
         ArcadeFarmViews: sandbox.ArcadeFarmViews,
+        ArcadeFarmNpcEngine: sandbox.ArcadeFarmNpcEngine,
+        ArcadeFarmNpcUI: sandbox.ArcadeFarmNpcUI,
         ArcadeShell: sandbox.ArcadeShell,
         mockDom,
         localStorage
@@ -2374,16 +2387,276 @@ test('Living Habitat (#33 / ADR 0015): 3-tier crop feeding, exotic sort, cosmeti
     assert.ok(!els.roomBody.innerHTML.includes('data-habitat-popover='), 'No popover when unselected');
 
     baseCtx.ui.selectedAnimalId = chick.id;
+    farm.barn.golden_apple = 1;
     views.renderRoomView(baseCtx, T0);
     assert.ok(els.roomBody.innerHTML.includes(`data-habitat-popover="${chick.id}"`), 'Popover renders when animal selected');
     assert.ok(els.roomBody.innerHTML.includes('Pet Again'), 'Repeat cosmetic pet button stays interactive');
-    assert.ok(els.roomBody.innerHTML.includes('(Rare)'), 'Exotic crops tagged (Rare) in picker');
+    assert.ok(els.roomBody.innerHTML.includes('(Rare)'), 'Owned exotic crops tagged (Rare) in picker');
 
     // Bee Apiary remains unchanged (no Living Habitat stage)
     baseCtx.ui.activeRoom = FARM_CATALOG.ROOM_SCENES.pen_bee;
     baseCtx.ui.selectedAnimalId = null;
     views.renderRoomView(baseCtx, T0);
     assert.ok(!els.roomBody.innerHTML.includes('data-habitat-stage="1"'), 'Bee Apiary stays exempt from Living Habitat');
+});
+
+test('Seam 1 (#34 / ADR 0016): declarative collectMode/trapezoid config & uncollected readyQuality overwrite guard', () => {
+    const { FarmLogic, FARM_CATALOG } = loadFarmEnv({ loadLogic: true, loadProfile: true });
+    const DAY = 24 * 60 * 60 * 1000;
+    const T0 = Date.UTC(2026, 11, 25, 16, 0, 0);
+
+    // Declarative collectMode, perspective trapezoid bounds (clear of right-side Room Host), dropSlots & ranchTool
+    const spChicken = FARM_CATALOG.LIVESTOCK_CONFIG.SPECIES.chicken;
+    const spDuck = FARM_CATALOG.LIVESTOCK_CONFIG.SPECIES.golden_duck;
+    const spCow = FARM_CATALOG.LIVESTOCK_CONFIG.SPECIES.cow;
+
+    assert.strictEqual(spChicken.collectMode, 'ground_drop');
+    assert.strictEqual(spDuck.collectMode, 'ground_drop');
+    assert.strictEqual(spCow.collectMode, 'tool');
+    assert.ok(spCow.ranchTool && spCow.ranchTool.id === 'milk_pail' && spCow.ranchTool.actionVerb === 'Milk');
+    assert.strictEqual(Array.isArray(spChicken.dropSlots) && spChicken.dropSlots.length, 3);
+    assert.strictEqual(Array.isArray(spDuck.dropSlots) && spDuck.dropSlots.length, 3);
+
+    for (const [id, sp] of [['chicken', spChicken], ['cow', spCow], ['golden_duck', spDuck]]) {
+        assert.ok(sp.trapezoid, `${id} must declare perspective trapezoid bounds`);
+        assert.ok(sp.trapezoid.minY < sp.trapezoid.maxY, `${id} minY < maxY`);
+        assert.ok(sp.trapezoid.topMaxX <= 76 && sp.trapezoid.botMaxX <= 80, `${id} trapezoid must stay clear of right Room Host column`);
+    }
+    assert.ok(spDuck.trapezoid.minY >= 44, 'Golden Duck trapezoid must stay off hilltop grass (y >= 44%)');
+
+    // Setup adult hen & adult cow with finished uncollected products across midnight
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 15;
+    farm.coins = 1000;
+    farm.energy.current = 20;
+    farm.animals.chicken.unlocked = true;
+    farm.animals.cow.unlocked = true;
+    farm.animals.chicken.count = 1;
+    farm.animals.cow.count = 1;
+    const [hen] = FarmLogic.ensureLivestockList(farm, 'chicken', T0);
+    const [cow] = FarmLogic.ensureLivestockList(farm, 'cow', T0);
+    hen.name = 'Clucky';
+    hen.bond = 85; // Gold
+    cow.name = 'Daisy';
+    cow.bond = 50; // Silver
+
+    farm.barn = { wheat: 3, hay: 3 };
+    assert.strictEqual(FarmLogic.feedAnimal(farm, 'chicken', hen.id, 'wheat', T0).ok, true);
+    assert.strictEqual(FarmLogic.feedAnimal(farm, 'cow', cow.id, 'hay', T0).ok, true);
+
+    // Next local day: timers long finished -> gold egg & silver milk waiting uncollected
+    const T1 = T0 + DAY;
+    FarmLogic.ensureEnergyDay(farm, T1);
+    const energyBefore = farm.energy.current;
+    const wheatBefore = farm.barn.wheat;
+    const hayBefore = farm.barn.hay;
+
+    const blockedHen = FarmLogic.feedAnimal(farm, 'chicken', hen.id, 'wheat', T1);
+    assert.strictEqual(blockedHen.ok, false, 'Must block feeding adult bird with uncollected egg');
+    assert.strictEqual(blockedHen.code, 'COLLECT_FIRST');
+    assert.strictEqual(blockedHen.reason, "Pick up Clucky's Egg first!");
+    assert.strictEqual(hen.readyQuality, 'gold', 'Gold egg preserved');
+    assert.strictEqual(hen.fedToday, false);
+    assert.strictEqual(farm.barn.wheat, wheatBefore, 'No wheat consumed');
+    assert.strictEqual(farm.energy.current, energyBefore, '0 Farm Energy spent');
+
+    const blockedCow = FarmLogic.feedAnimal(farm, 'cow', cow.id, 'hay', T1);
+    assert.strictEqual(blockedCow.ok, false, 'Must block feeding adult cow with uncollected milk');
+    assert.strictEqual(blockedCow.code, 'COLLECT_FIRST');
+    assert.strictEqual(blockedCow.reason, 'Milk Daisy first!');
+    assert.strictEqual(cow.readyQuality, 'silver', 'Silver milk preserved');
+    assert.strictEqual(farm.barn.hay, hayBefore, 'No hay consumed');
+
+    // Ranger Leo shift waters & pets ready-product adults without overwriting readyQuality or flagging missingFeeds
+    const leoRes = FarmLogic.hireRanchLeoShift(farm, T1);
+    assert.strictEqual(leoRes.ok, true);
+    assert.strictEqual(leoRes.wateredCount, 2);
+    assert.strictEqual(leoRes.pettedCount, 2);
+    assert.strictEqual(leoRes.fedCount, 0);
+    assert.deepStrictEqual(Array.from(leoRes.missingFeeds), []);
+    assert.strictEqual(hen.readyQuality, 'gold');
+    assert.strictEqual(cow.readyQuality, 'silver');
+
+    // After collecting Clucky's egg, feeding succeeds normally
+    const colHen = FarmLogic.collectAnimal(farm, 'chicken', hen.id, T1);
+    assert.strictEqual(colHen.ok, true);
+    assert.strictEqual(colHen.productId, 'egg_gold');
+    const feedAfterCol = FarmLogic.feedAnimal(farm, 'chicken', hen.id, 'wheat', T1);
+    assert.strictEqual(feedAfterCol.ok, true);
+});
+
+test('Seam 3 (#34 / ADR 0016): Open-Floor Living Habitat, ground drops vs Milk Pail Ranch Tool, anchored popover & Unified Room Host UI', () => {
+    const {
+        FarmLogic,
+        FARM_CATALOG,
+        ArcadeDB,
+        ArcadeProfile,
+        ArcadeFarmViews,
+        ArcadeFarmNpcEngine,
+        ArcadeFarmNpcUI,
+        mockDom
+    } = loadFarmEnv({ loadLogic: true, loadProfile: true, loadViews: true, loadNpcs: true });
+    const T0 = Date.UTC(2026, 11, 25, 16, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 15;
+    farm.coins = 2000;
+    farm.energy.current = 25;
+
+    const makeNode = (id) => {
+        const el = mockDom.document.createElement('div');
+        el.id = id;
+        return el;
+    };
+    const els = {
+        roomView: makeNode('room-view'),
+        farmYardView: makeNode('farm-yard-view'),
+        roomBg: makeNode('room-bg'),
+        roomTitle: makeNode('room-title'),
+        roomSubtitle: makeNode('room-subtitle'),
+        roomHeaderExtra: makeNode('room-header-extra'),
+        roomBody: makeNode('room-body'),
+        npcHostCol: makeNode('npc-host-col')
+    };
+    const ui = {
+        activeRoom: FARM_CATALOG.ROOM_SCENES.pen_chicken,
+        selectedAnimalId: null,
+        activeRanchTool: null,
+        confirmRareFeedKey: null,
+        scienceNoteOpen: false,
+        habitatPositions: {}
+    };
+    const ctx = {
+        farm,
+        currentStars: 100,
+        els,
+        CAT: FARM_CATALOG,
+        LOGIC: FarmLogic,
+        PROFILE: ArcadeProfile,
+        ui,
+        hasOpenModal: () => false
+    };
+
+    // 1. Locked livestock pen keeps .room-stage-frame and does NOT turn on is-open-habitat
+    farm.animals.chicken.unlocked = false;
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.ok(els.roomBody.innerHTML.includes('room-stage-frame'), 'Locked pen keeps .room-stage-frame');
+    assert.strictEqual(els.roomView.classList.contains('is-open-habitat'), false);
+
+    // 2. Unlocked empty livestock pen (0 animals): unframed open-floor welcome card + Science Note in header + no detached Leo banner
+    farm.animals.chicken.unlocked = true;
+    farm.animals.chicken.count = 0;
+    farm.animals.chicken.list = [];
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.strictEqual(els.roomView.classList.contains('is-open-habitat'), true, 'Unlocked livestock pen activates open-floor mode');
+    assert.ok(!els.roomBody.innerHTML.includes('room-stage-frame'), 'Unlocked livestock pen omits opaque .room-stage-frame');
+    assert.ok(!els.roomBody.innerHTML.includes('leo-shift-bar'), 'Detached top Leo banner removed from roomBody');
+    assert.ok(els.roomBody.innerHTML.includes('habitat-welcome-float'), '0-animal pen renders floating welcome prompt');
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('data-toggle-science-note="1"'), 'Header Science Note button restored');
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('data-speak-fact='), 'Header Science Note read-aloud button restored');
+
+    // 3. Chicken Coop (ground_drop): perspective trapezoid clamping, Y-depth scale/z-index, floor egg drop, single calm cue, roster pips
+    farm.animals.chicken.count = 2;
+    const hens = FarmLogic.ensureLivestockList(farm, 'chicken', T0);
+    hens[0].name = 'Clucky';
+    hens[0].readyQuality = 'gold';
+    hens[0].fedToday = false;
+    hens[1].name = 'Pip';
+    hens[1].stage = 'baby';
+    hens[1].fedToday = true;
+    hens[1].wateredToday = true;
+    hens[1].pettedToday = false;
+    ui.habitatPositions = {
+        [hens[0].id]: { x: 95, y: 50, facing: 'right', behavior: 'walk' }, // back & way too far right -> clamped into top trapezoid
+        [hens[1].id]: { x: 10, y: 90, facing: 'left', behavior: 'rest' }   // front -> clamped to maxY=84, higher scale & z-index
+    };
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    const chickenHtml = els.roomBody.innerHTML;
+    assert.ok(chickenHtml.includes(`data-ground-drop="chicken|${hens[0].id}"`), 'Ready bird spawns collectible floor egg drop');
+    assert.ok(chickenHtml.includes('is-gold'), 'Floor egg carries Gold quality class');
+    assert.ok(!chickenHtml.includes('data-ranch-tool='), 'Chicken Coop has no Milk Pail Ranch Tool');
+
+    // Extract depth scales & z-index for back hen vs front chick
+    const backMatch = chickenHtml.match(new RegExp(`data-habitat-animal="${hens[0].id}"[^>]*data-depth-scale="([0-9.]+)"[^>]*data-depth-z="([0-9]+)"`));
+    const frontMatch = chickenHtml.match(new RegExp(`data-habitat-animal="${hens[1].id}"[^>]*data-depth-scale="([0-9.]+)"[^>]*data-depth-z="([0-9]+)"`));
+    assert.ok(backMatch && frontMatch, 'Sprites expose depth scale and z-index attributes');
+    assert.strictEqual(Number(backMatch[1]), 0.84, 'Back minY sprite scales to 0.84x');
+    assert.strictEqual(Number(frontMatch[1]), 1.08, 'Front maxY sprite scales to 1.08x');
+    assert.ok(Number(frontMatch[2]) > Number(backMatch[2]), 'Foreground animal sorts above background animal');
+    assert.ok(!chickenHtml.includes('left: 95'), 'Right-side X is clamped inside trapezoid clear of Room Host');
+
+    // Roster chips show explicit stage labels ("Hen", "Chick") + 🌾 💧 💖 completion pips (no .habitat-roster-dot)
+    assert.ok(chickenHtml.includes('habitat-roster-stage'), 'Roster chips show explicit stage label');
+    assert.ok(!chickenHtml.includes('habitat-roster-dot'), 'Ambiguous green stage dot removed from roster chips');
+    assert.ok(chickenHtml.includes('🌾') && chickenHtml.includes('💧') && chickenHtml.includes('💖'), 'Roster chips render 3 care pips');
+
+    // 4. Anchored Care Popover & Visual Feed Strip (no <select>, 0-stock filler hidden, 0-stock Milled/Fav hinted, 2-tap Rare confirm)
+    hens[0].readyQuality = null; // ready to feed
+    farm.barn = { wheat: 2, golden_apple: 1 }; // chicken_feed=0, corn=0, potato=0, golden_apple=1
+    ui.selectedAnimalId = hens[0].id;
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    const popHtml = els.roomBody.innerHTML;
+    assert.ok(!popHtml.includes('<select'), 'Native <select> removed from care popover');
+    assert.ok(!popHtml.includes('-25% timer'), 'Raw bond/timer math removed from footer');
+    assert.ok(popHtml.includes('data-popover-side='), 'Care popover is anchored beside selected animal');
+    assert.ok(popHtml.includes('data-empty-feed="chicken_feed"') && popHtml.includes('Feed Mill'), '0-stock Milled feed stays visible with Feed Mill hint');
+    assert.ok(popHtml.includes('data-empty-feed="corn"'), '0-stock Favorite crop stays visible with hint');
+    assert.ok(!popHtml.includes('potato'), '0-stock non-favorite filler crops hidden from feed strip');
+    assert.ok(popHtml.includes(`data-feed-pill="chicken|${hens[0].id}|golden_apple"`), 'Owned Rare exotic crop shown in feed strip');
+    assert.ok(!popHtml.includes('Tap again to feed'), 'Rare crop not yet in confirm state on 0 taps');
+
+    ui.confirmRareFeedKey = `${hens[0].id}|golden_apple`;
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.ok(els.roomBody.innerHTML.includes('Tap again to feed'), 'Armed Rare crop displays 2-tap confirmation prompt');
+
+    // 5. Cow Barn (tool): free Milk Pail Ranch Tool dock toggle + accessible popover Milk button + single 🪣 cue
+    farm.animals.cow.unlocked = true;
+    farm.animals.cow.count = 1;
+    const [cow] = FarmLogic.ensureLivestockList(farm, 'cow', T0);
+    cow.name = 'Daisy';
+    cow.readyQuality = 'silver';
+    ui.activeRoom = FARM_CATALOG.ROOM_SCENES.pen_cow;
+    ui.selectedAnimalId = cow.id;
+    ui.activeRanchTool = 'milk_pail';
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    const cowHtml = els.roomBody.innerHTML;
+    assert.ok(!cowHtml.includes('data-ground-drop='), 'Cow Barn does not drop milk on floor');
+    assert.ok(cowHtml.includes('data-ranch-tool="milk_pail"') && cowHtml.includes('aria-pressed="true"'), 'Cow Barn docks free Milk Pail Ranch Tool toggle');
+    assert.ok(cowHtml.includes(`data-collect-animal="cow|${cow.id}"`) && cowHtml.includes('Milk Daisy'), 'Cow popover includes accessible Milk button');
+    const cowCueMatches = cowHtml.match(/data-animal-cue="/g) || [];
+    assert.strictEqual(cowCueMatches.length, 1, 'At most one calm overhead cue on cow');
+
+    // 6. Bee Apiary keeps .room-stage-frame
+    farm.animals.bee.unlocked = true;
+    farm.animals.bee.count = 1;
+    ui.activeRoom = FARM_CATALOG.ROOM_SCENES.pen_bee;
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.ok(els.roomBody.innerHTML.includes('room-stage-frame'), 'Bee Apiary keeps .room-stage-frame');
+    assert.strictEqual(els.roomView.classList.contains('is-open-habitat'), false);
+
+    // 7. Unified Room Host UI: docked Ranch Chore Shift on Ranger Leo, needsSupply destination chips, high-contrast thinking emote
+    const engine = ArcadeFarmNpcEngine.create({
+        catalog: FARM_CATALOG,
+        npcs: ArcadeDB.FARM_NPCS,
+        now: () => new Date('2026-06-15T10:00:00Z'),
+        rng: () => 0.2
+    });
+    const npcUi = ArcadeFarmNpcUI.create({ getPlayerName: () => 'Mia' });
+    farm.npcs.metHosts.push('leo');
+    farm.barn = {}; // trigger needsSupply on unfed cow once readyQuality cleared
+    cow.readyQuality = null;
+    cow.fedToday = false;
+    const enterRes = engine.enterRoom(farm, 'pen_cow', { playerName: 'Mia' });
+    // Force thinking expression check alongside needsSupply + docked Ranch Chore Shift
+    enterRes.expr = 'thinking';
+    npcUi.renderHostColumn(els.npcHostCol, farm, engine, enterRes, false, {
+        roomId: 'pen_cow',
+        ranchShift: { active: false, hasBell: false, costCoins: 25, canHire: true }
+    });
+    const hostHtml = els.npcHostCol.innerHTML;
+    assert.ok(hostHtml.includes('data-hire-leo="1"'), 'Ranger Leo card docks Ranch Chore Shift button in unlocked livestock pens');
+    assert.ok(hostHtml.includes('data-npc-supply-chips="1"'), 'needsSupply renders contextual destination chips in Room Host card');
+    assert.ok(hostHtml.includes('data-go-feed-mill="1"') && hostHtml.includes('data-go-shop="seeds"'), 'Pen needsSupply offers Feed Mill and Farm Shop 1-click chips');
+    assert.ok(hostHtml.includes('npc-emote-thinking'), 'Thinking emote carries high-contrast thinking modifier class');
 });
 
 (async () => {

@@ -396,6 +396,31 @@
             return { sessionAbsenceDays, activeHoliday: activeHol, mailbox: n.mailbox };
         }
 
+        function hasValidLivestockFeed(farm, penId) {
+            const sp = catalog && catalog.LIVESTOCK_CONFIG && catalog.LIVESTOCK_CONFIG.SPECIES && catalog.LIVESTOCK_CONFIG.SPECIES[penId];
+            if (!sp || !farm || !farm.barn) return false;
+            const barn = farm.barn;
+            if (sp.milledFeed && (Number(barn[sp.milledFeed]) || 0) >= 1) return true;
+            const favs = Array.isArray(sp.favoriteFeeds) ? sp.favoriteFeeds : [];
+            const raws = Array.isArray(sp.rawFeeds) ? sp.rawFeeds : [];
+            for (let i = 0; i < favs.length; i++) {
+                if ((Number(barn[favs[i]]) || 0) >= 1) return true;
+            }
+            for (let i = 0; i < raws.length; i++) {
+                if ((Number(barn[raws[i]]) || 0) >= 1) return true;
+            }
+            const forageMap = (catalog && catalog.FORAGE_MAP) || {};
+            const cropMap = (catalog && catalog.CROP_MAP) || {};
+            const barnKeys = Object.keys(barn);
+            for (let i = 0; i < barnKeys.length; i++) {
+                const id = barnKeys[i];
+                if ((Number(barn[id]) || 0) >= 1 && (forageMap[id] || cropMap[id])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         function detectRoomState(farm, roomId) {
             if (!farm || !roomId) return 'idle';
             if (roomId === 'farm_shop') {
@@ -403,11 +428,25 @@
                 return seedTotal <= 0 ? 'needsSupply' : 'ready';
             }
             if (roomId.startsWith('pen_')) {
-                const pen = farm.animals && farm.animals[roomId.slice(4)];
+                const penId = roomId.slice(4);
+                const pen = farm.animals && farm.animals[penId];
                 if (!pen || !pen.unlocked) return 'idle';
                 const nowMs = getNow().getTime();
+                const sp = catalog && catalog.LIVESTOCK_CONFIG && catalog.LIVESTOCK_CONFIG.SPECIES && catalog.LIVESTOCK_CONFIG.SPECIES[penId];
+                if (sp) {
+                    const list = Array.isArray(pen.list) ? pen.list : [];
+                    const count = Math.max(list.length, Number(pen.count) || 0);
+                    const anyReady = (pen.readyCount || 0) > 0
+                        || (pen.readyAt > 0 && pen.readyAt <= nowMs)
+                        || list.some((a) => a && (Boolean(a.readyQuality) || (a.readyAt > 0 && a.readyAt <= nowMs)));
+                    if (anyReady) return 'ready';
+                    if (count <= 0) return 'idle';
+                    if (list.length > 0 && list.every((a) => a && (a.fedToday || (a.readyAt > nowMs)))) return 'idle';
+                    return hasValidLivestockFeed(farm, penId) ? 'idle' : 'needsSupply';
+                }
                 if ((pen.readyCount || 0) > 0 || (pen.readyAt > 0 && pen.readyAt <= nowMs)) return 'ready';
-                const animal = catalog && catalog.ANIMAL_MAP && catalog.ANIMAL_MAP[roomId.slice(4)];
+                if ((Number(pen.count) || 0) <= 0) return 'idle';
+                const animal = catalog && catalog.ANIMAL_MAP && catalog.ANIMAL_MAP[penId];
                 const feedQty = animal && farm.barn ? (Number(farm.barn[animal.feedId]) || 0) : 0;
                 return feedQty <= 0 ? 'needsSupply' : 'idle';
             }
@@ -431,12 +470,28 @@
             return 'idle';
         }
 
+        function resolvePlayerName(hostId, rawName) {
+            const cleaned = String(rawName || '').trim();
+            if (!cleaned) return FALLBACKS.player;
+            const host = hostId && npcs && npcs.HOSTS ? npcs.HOSTS[hostId] : null;
+            if (host) {
+                const norm = cleaned.toLowerCase();
+                const hostIdNorm = String(host.id || '').toLowerCase();
+                const hostNameNorm = String(host.name || '').toLowerCase();
+                const hostTokens = hostNameNorm.split(/\s+/).filter(Boolean);
+                if (norm === hostIdNorm || norm === hostNameNorm || hostTokens.includes(norm)) {
+                    return FALLBACKS.player;
+                }
+            }
+            return cleaned;
+        }
+
         function makeTokenCtx(farm, hostId, roomId, ctx) {
             const c = ctx || {};
             const scene = catalog && catalog.ROOM_SCENES && catalog.ROOM_SCENES[roomId];
             const cravingId = getWeeklyCraving(farm, hostId);
             return {
-                player: c.playerName || c.player || FALLBACKS.player,
+                player: resolvePlayerName(hostId, c.playerName || c.player),
                 item: c.itemName || (c.itemId ? getItemDisplayName(c.itemId) : c.item) || FALLBACKS.item,
                 room: c.room || (scene && scene.title) || FALLBACKS.room,
                 game: c.game || FALLBACKS.game,
@@ -456,12 +511,15 @@
             const now = getNow();
             const todayKey = getLocalDateKey(now);
             const tCtx = makeTokenCtx(farm, hostId, roomId, ctx);
+            const stateHint = unlocked
+                ? ((ctx && ctx.roomState !== undefined) ? ctx.roomState : detectRoomState(farm, roomId))
+                : 'idle';
 
             // Tier 1: Locked room preview
             if (!unlocked) {
                 const picked = pickNoRepeat(hostId, dlg.lockedPreview) || dlg.firstMeeting;
                 return {
-                    hostId, host, locked: true, tier: 'locked_preview',
+                    hostId, host, locked: true, tier: 'locked_preview', roomState: 'idle',
                     id: picked.id, expr: picked.expr, text: interpolate(picked.text, tCtx),
                     heartUp: 0, rewards: []
                 };
@@ -483,7 +541,7 @@
                 n.metHosts.push(hostId);
                 const picked = dlg.firstMeeting;
                 return {
-                    hostId, host, locked: false, tier: 'first_meeting',
+                    hostId, host, locked: false, tier: 'first_meeting', roomState: stateHint,
                     id: picked.id, expr: picked.expr, text: interpolate(picked.text, tCtx),
                     heartUp, rewards
                 };
@@ -505,7 +563,7 @@
                     badge: hl.label || tCtx.badge
                 };
                 return {
-                    hostId, host, locked: false, tier: 'learning_celebration',
+                    hostId, host, locked: false, tier: 'learning_celebration', roomState: stateHint,
                     id: picked.id, expr: picked.expr, text: interpolate(picked.text, hlCtx),
                     heartUp, rewards
                 };
@@ -518,7 +576,7 @@
                 const absPool = days >= 7 ? dlg.absence.long : dlg.absence.short;
                 const picked = pickNoRepeat(hostId, absPool);
                 return {
-                    hostId, host, locked: false, tier: 'absence',
+                    hostId, host, locked: false, tier: 'absence', roomState: stateHint,
                     id: picked.id, expr: picked.expr, text: interpolate(picked.text, { ...tCtx, days: String(days) }),
                     heartUp, rewards
                 };
@@ -535,7 +593,7 @@
                     const picked = dlg.holiday && dlg.holiday[activeHol.holidayId];
                     if (picked) {
                         return {
-                            hostId, host, locked: false, tier: 'holiday',
+                            hostId, host, locked: false, tier: 'holiday', roomState: stateHint,
                             id: picked.id, expr: picked.expr, text: interpolate(picked.text, tCtx),
                             heartUp, rewards
                         };
@@ -544,13 +602,12 @@
             }
 
             // Tier 6: Room-state cue (ready / needsSupply)
-            const stateHint = (ctx && ctx.roomState !== undefined) ? ctx.roomState : detectRoomState(farm, roomId);
             if (stateHint === 'ready' || stateHint === 'needsSupply') {
                 const statePool = dlg.roomState && dlg.roomState[stateHint];
                 if (statePool && statePool.length > 0) {
                     const picked = pickNoRepeat(hostId, statePool);
                     return {
-                        hostId, host, locked: false, tier: 'room_state',
+                        hostId, host, locked: false, tier: 'room_state', roomState: stateHint,
                         id: picked.id, expr: picked.expr, text: interpolate(picked.text, tCtx),
                         heartUp, rewards
                     };
@@ -567,7 +624,7 @@
             const combinedPool = heartChatPool.length > 0 ? [...todPool, ...heartChatPool] : todPool;
             const picked = pickNoRepeat(hostId, combinedPool);
             return {
-                hostId, host, locked: false, tier: 'time_of_day',
+                hostId, host, locked: false, tier: 'time_of_day', roomState: stateHint,
                 id: picked.id, expr: picked.expr, text: interpolate(picked.text, tCtx),
                 heartUp, rewards
             };
@@ -860,6 +917,8 @@
             getWeeklyCraving,
             getGiftableInventory,
             getItemDisplayName,
+            resolvePlayerName,
+            detectRoomState,
             interpolate,
             onFarmEnter,
             enterRoom,

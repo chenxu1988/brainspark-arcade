@@ -2675,6 +2675,10 @@ html[data-graphics="performance"] .workshop-queue-item.active {
     z-index: 1;
 }
 
+.room-view.is-open-habitat .room-scrim {
+    background: linear-gradient(180deg, rgba(35, 22, 10, 0.30) 0%, rgba(35, 22, 10, 0.04) 24%, rgba(35, 22, 10, 0.02) 76%, rgba(35, 22, 10, 0.22) 100%);
+}
+
 .room-header {
     position: relative;
     z-index: 2;
@@ -3918,8 +3922,8 @@ html[data-graphics="performance"] .workshop-queue-item.active {
 }
 
 .npc-host-col {
-    flex: 0 0 264px;
-    width: 264px;
+    flex: 0 0 clamp(272px, 21vw, 350px);
+    width: clamp(272px, 21vw, 350px);
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -3939,8 +3943,8 @@ html[data-graphics="performance"] .workshop-queue-item.active {
 
 .npc-bust-wrap {
     position: relative;
-    width: 230px;
-    height: 256px;
+    width: min(100%, 268px);
+    height: clamp(232px, 32vh, 286px);
     display: flex;
     align-items: flex-end;
     justify-content: center;
@@ -4012,6 +4016,82 @@ html[data-graphics="performance"] .workshop-queue-item.active {
     font-size: 1.05rem;
     z-index: 4;
     pointer-events: none;
+}
+
+.npc-emote-badge.npc-emote-thinking {
+    background: linear-gradient(180deg, #312e81 0%, #1e1b4b 100%);
+    border-color: #c7d2fe;
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.45);
+}
+
+.npc-supply-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 2px 0;
+}
+
+.npc-supply-chip {
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1.5px solid #d97706;
+    background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+    color: #451a03;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(45, 24, 8, 0.18);
+}
+
+.npc-supply-chip:hover,
+.npc-supply-chip:focus-visible {
+    background: #fde047;
+    outline: 2px solid #92400e;
+    outline-offset: 1px;
+}
+
+.npc-ranch-shift-dock {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: rgba(254, 243, 199, 0.68);
+    border: 1.5px solid #d4a359;
+}
+
+.npc-shift-caption {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #6b3e1b;
+}
+
+.npc-shift-btn {
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 8px;
+    border: 1.5px solid #15803d;
+    background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+.npc-shift-btn.is-bell {
+    border-color: #b45309;
+    background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+    color: #451a03;
+    text-shadow: none;
+}
+
+.npc-shift-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 .npc-emote-badge.is-pop {
@@ -4451,39 +4531,103 @@ html[data-graphics="performance"] .npc-emote-badge.is-pop {
     gap: 12px;
 }
 
-/* ---- Living Habitat Stage (ADR 0015 / #33) ---- */
-.habitat-room-frame {
-    gap: 10px;
+/* ---- Open-Floor Living Habitat Stage (ADR 0016 / #34) ---- */
+.habitat-open-layout {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
 }
 
 .habitat-stage {
     position: relative;
+    width: 100%;
     flex: 1 1 auto;
     min-height: 290px;
-    border-radius: 16px;
-    overflow: hidden;
-    border: 2px solid rgba(255, 248, 220, 0.65);
-    background: linear-gradient(180deg, rgba(255, 252, 240, 0.06) 0%, rgba(45, 32, 16, 0.14) 100%);
-    box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.16);
+    overflow: visible;
 }
 
-.habitat-stage.is-pond {
-    background: linear-gradient(180deg, rgba(14, 165, 233, 0.06) 0%, rgba(2, 132, 199, 0.16) 100%);
+.habitat-stage.is-open-floor {
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+}
+
+.habitat-stage.is-ranch-tool-active,
+.habitat-stage.is-ranch-tool-active .habitat-animal {
+    cursor: crosshair;
 }
 
 .habitat-stage.is-empty {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
+    padding-bottom: 36px;
 }
 
-.habitat-empty-card {
+.habitat-welcome-float {
     max-width: 440px;
+    padding: 14px 20px;
+    border-radius: 16px;
+    background: rgba(255, 250, 240, 0.88);
+    backdrop-filter: blur(6px);
+    border: 2px solid rgba(212, 163, 89, 0.9);
+    box-shadow: 0 10px 26px rgba(28, 16, 6, 0.3);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+    color: #3d220a;
+}
+
+.habitat-welcome-text {
+    margin: 0;
+    font-size: 0.92rem;
+}
+
+.habitat-science-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.habitat-science-toggle.is-open {
+    background: #fef3c7;
+    color: #451a03;
+    border-color: #f59e0b;
+}
+
+.habitat-science-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: min(360px, 78vw);
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 250, 240, 0.97);
+    border: 2px solid #c9975a;
+    box-shadow: 0 10px 24px rgba(28, 16, 6, 0.36);
+    color: #3d220a;
+    font-size: 0.8rem;
+    line-height: 1.38;
+    z-index: 60;
+}
+
+.habitat-science-popover p {
+    margin: 0;
 }
 
 .habitat-animal {
     position: absolute;
-    transform: translate(-50%, -78%);
+    transform: translate(-50%, -78%) scale(var(--depth-scale, 1));
+    transform-origin: center bottom;
     display: inline-flex;
     flex-direction: column;
     align-items: center;
@@ -4492,20 +4636,78 @@ html[data-graphics="performance"] .npc-emote-badge.is-pop {
     border: none;
     background: transparent;
     cursor: pointer;
-    z-index: 4;
+    z-index: 14;
     transition: filter 0.15s ease;
 }
 
 .habitat-animal:hover,
 .habitat-animal:focus-visible {
-    filter: drop-shadow(0 0 10px rgba(254, 240, 138, 0.9));
+    filter: drop-shadow(0 0 10px rgba(254, 240, 138, 0.95));
     outline: none;
-    z-index: 8;
 }
 
 .habitat-animal.is-selected {
-    z-index: 9;
-    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.95));
+    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.98));
+}
+
+.habitat-ground-drop {
+    position: absolute;
+    transform: translate(-50%, -65%);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.ground-drop-sprite {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 5px rgba(24, 12, 4, 0.42));
+}
+
+.ground-drop-glow {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(254, 249, 195, 0.72) 0%, rgba(254, 249, 195, 0) 70%);
+    pointer-events: none;
+    animation: habitat-ready-pulse 1.8s ease-in-out infinite;
+}
+
+.habitat-ground-drop.is-silver .ground-drop-glow {
+    background: radial-gradient(circle, rgba(226, 232, 240, 0.88) 0%, rgba(148, 163, 184, 0) 72%);
+}
+
+.habitat-ground-drop.is-gold .ground-drop-glow {
+    background: radial-gradient(circle, rgba(253, 224, 71, 0.92) 0%, rgba(234, 179, 8, 0) 74%);
+}
+
+.ground-drop-badge {
+    font-size: 0.64rem;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(66, 38, 16, 0.82);
+    color: #fffbeb;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.habitat-ground-drop.is-silver .ground-drop-badge {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+.habitat-ground-drop.is-gold .ground-drop-badge {
+    background: #fde047;
+    color: #422006;
 }
 
 .habitat-animal-sprite {
@@ -4661,21 +4863,227 @@ html[data-graphics="performance"] .npc-emote-badge.is-pop {
     50% { opacity: 1; transform: scale(1.04); }
 }
 
+.habitat-cue.is-hungry {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(255, 251, 235, 0.9);
+    border: 1.5px solid #d97706;
+    font-size: 11px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+    pointer-events: none;
+}
+
 .habitat-popover {
     position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 290px;
-    max-width: calc(100% - 24px);
-    z-index: 20;
+    width: min(312px, calc(100% - 16px));
+    z-index: 140;
     padding: 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    background: rgba(255, 250, 240, 0.97);
-    border: 2px solid #d8c29d;
+    background: rgba(255, 250, 240, 0.96);
+    backdrop-filter: blur(4px);
+    border: 2px solid #c9975a;
     border-radius: 14px;
-    box-shadow: 0 12px 28px rgba(45, 32, 16, 0.28);
+    box-shadow: 0 14px 30px rgba(28, 16, 6, 0.34);
+    overflow: visible;
+}
+
+.habitat-floor-egg-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 9px;
+    background: #fef9c3;
+    border: 1.5px solid #eab308;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #422006;
+}
+
+.btn-compact-collect {
+    padding: 3px 8px;
+    font-size: 0.72rem;
+}
+
+.livestock-feed-section {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.livestock-feed-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #6b3e1b;
+}
+
+.livestock-feed-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 3px;
+}
+
+.feed-pill {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 10px;
+    border: 1.5px solid #c9975a;
+    background: #fffdf7;
+    color: #3d220a;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.feed-pill:hover:not(:disabled):not(.is-empty) {
+    background: #fef3c7;
+    border-color: #d97706;
+}
+
+.feed-pill.is-milled {
+    border-color: #d97706;
+    background: #fffbeb;
+}
+
+.feed-pill.is-favorite {
+    border-color: #f43f5e;
+}
+
+.feed-pill.is-rare {
+    border-color: #8b5cf6;
+    background: #faf5ff;
+}
+
+.feed-pill.is-confirming {
+    border-color: #dc2626;
+    background: #fef2f2;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+}
+
+.feed-pill.is-empty {
+    opacity: 0.68;
+    border-style: dashed;
+    background: rgba(255, 248, 235, 0.65);
+    cursor: default;
+}
+
+.feed-pill:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+}
+
+.feed-pill-icon {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.feed-pill-copy {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+}
+
+.feed-pill-name {
+    font-size: 0.74rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.feed-pill-tag,
+.feed-pill-hint {
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #7c4a1d;
+    white-space: nowrap;
+}
+
+.feed-pill.is-confirming .feed-pill-tag {
+    color: #b91c1c;
+    font-weight: 800;
+}
+
+.habitat-bottom-dock {
+    position: relative;
+    z-index: 30;
+    align-self: center;
+    max-width: 98%;
+    margin-bottom: 4px;
+    padding: 6px 10px;
+    border-radius: 16px;
+    background: rgba(48, 27, 11, 0.62);
+    backdrop-filter: blur(6px);
+    border: 1.5px solid rgba(255, 232, 194, 0.38);
+    box-shadow: 0 8px 20px rgba(18, 9, 3, 0.32);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ranch-tool-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 2px solid #f59e0b;
+    background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+    color: #451a03;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.ranch-tool-btn.is-active {
+    background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+    border-color: #fffbeb;
+    box-shadow: 0 0 0 2px #f59e0b, 0 3px 10px rgba(245, 158, 11, 0.5);
+}
+
+.ranch-tool-ready-count {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 800;
+}
+
+.ranch-tool-cursor {
+    position: absolute;
+    z-index: 180;
+    pointer-events: none;
+    font-size: 1.45rem;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
+    transition: transform 0.06s linear;
+}
+
+.habitat-dock-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-dock-nav {
+    padding: 5px 10px;
+    font-size: 0.75rem;
+    border-radius: 999px;
 }
 
 .habitat-popover-close {
@@ -4735,23 +5143,40 @@ html[data-graphics="performance"] .npc-emote-badge.is-pop {
     object-fit: contain;
 }
 
-.habitat-roster-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+.habitat-roster-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.1;
 }
 
-.habitat-roster-dot.is-baby {
-    background: #f472b6;
+.habitat-roster-name {
+    font-size: 0.76rem;
+    font-weight: 800;
 }
 
-.habitat-roster-dot.is-adult {
-    background: #16a34a;
+.habitat-roster-stage {
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #7c4a1d;
 }
 
-.habitat-roster-badge {
-    font-size: 12px;
-    color: #7c4a21;
+.habitat-roster-pips {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 2px;
+}
+
+.care-pip {
+    font-size: 0.72rem;
+    opacity: 0.32;
+    filter: grayscale(1);
+}
+
+.care-pip.is-done {
+    opacity: 1;
+    filter: none;
 }
 
 .chore-chip.is-cosmetic-pet {
@@ -4759,11 +5184,20 @@ html[data-graphics="performance"] .npc-emote-badge.is-pop {
     cursor: pointer;
 }
 
+html[data-graphics="performance"] .habitat-animal-sprite,
+html[data-graphics="performance"] .habitat-zzz,
+html[data-graphics="performance"] .habitat-ready-ring,
+html[data-graphics="performance"] .habitat-animal-shadow,
+html[data-graphics="performance"] .ground-drop-glow {
+    animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .habitat-animal-sprite,
     .habitat-zzz,
     .habitat-ready-ring,
-    .habitat-animal-shadow {
+    .habitat-animal-shadow,
+    .ground-drop-glow {
         animation: none !important;
     }
 }

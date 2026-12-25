@@ -1031,6 +1031,12 @@
         if (!spec || !sp) return { ok: false, reason: 'Not a livestock pen' };
         const { animal } = findAnimal(farm, penId, animalId, nowMs, cat);
         if (!animal) return { ok: false, reason: 'Animal not found' };
+        if (animal.stage === 'adult' && animal.readyQuality) {
+            const reason = sp.collectMode === 'tool' && sp.ranchTool && sp.ranchTool.actionVerb
+                ? `${sp.ranchTool.actionVerb} ${animal.name} first!`
+                : `Pick up ${animal.name}'s ${spec.productName} first!`;
+            return { ok: false, code: 'COLLECT_FIRST', reason };
+        }
         if (animal.fedToday) return { ok: false, reason: `${animal.name} was already fed today!` };
         if (animal.readyAt > nowMs) return { ok: false, reason: `${animal.name} is still producing.` };
 
@@ -1182,7 +1188,7 @@
                     const pr = petAnimal(farm, penId, a.id, nowMs, cat);
                     if (pr.ok) pettedCount += 1;
                 }
-                if (!a.fedToday && a.readyAt <= nowMs) {
+                if (!a.fedToday && a.readyAt <= nowMs && !(a.stage === 'adult' && a.readyQuality)) {
                     const feedChoice = pickBestFeedForSpecies(farm, penId, cat);
                     if (feedChoice) {
                         const fr = feedAnimal(farm, penId, a.id, feedChoice, nowMs, cat, { freeEnergy: true });

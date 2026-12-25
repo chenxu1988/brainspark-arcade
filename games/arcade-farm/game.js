@@ -53,6 +53,9 @@
         seedTargetPlotIdx: null,
         activePopover: null, // { type: 'plot', id }
         selectedAnimalId: null,
+        activeRanchTool: null,
+        confirmRareFeedKey: null,
+        scienceNoteOpen: false,
         habitatPositions: {},
         upgradesTab: 'plots',
         activeNeighbor: 'rosa',
@@ -85,6 +88,7 @@
         roomHeaderExtra: $('#room-header-extra'),
         roomBody: $('#room-body'),
         npcHostCol: $('#npc-host-col'),
+        ranchToolCursor: $('#ranch-tool-cursor'),
         btnBackToYard: $('#btn-back-to-yard'),
         levelBadge: $('#hud-level-badge'),
         xpTrack: $('#hud-xp-track'),
@@ -173,6 +177,63 @@
         }
     }
 
+    function buildHostRoomContext(scene, nowMs) {
+        const activeScene = scene || ui.activeRoom;
+        if (!activeScene) return null;
+        const t = nowMs || Date.now();
+        let ranchShift = null;
+        if (activeScene.archetype === 'animal' && LOGIC.isLivestockPen(activeScene.targetId, CAT)) {
+            const pen = farm && farm.animals && farm.animals[activeScene.targetId];
+            if (pen && pen.unlocked) {
+                const hasBell = LOGIC.hasTool(farm, 'ranchBell');
+                const active = LOGIC.isRanchShiftActive(farm, t);
+                const costCoins = hasBell ? 0 : (CAT.CONSTANTS.RANCH_SHIFT_COST || 25);
+                ranchShift = {
+                    active,
+                    hasBell,
+                    costCoins,
+                    canHire: active || hasBell || (Number(farm.coins) || 0) >= costCoins
+                };
+            }
+        }
+        return {
+            roomId: activeScene.id,
+            ranchShift
+        };
+    }
+
+    function syncHostColumnContext() {
+        if (!npcEngine || !npcUI || !ui.activeRoom || !els.npcHostCol) return;
+        const hostId = npcUI.getCurrentHostId();
+        if (!hostId || !NPC_DB || !NPC_DB.HOSTS[hostId]) return;
+        const roomCtx = buildHostRoomContext(ui.activeRoom, Date.now());
+        const roomState = typeof npcEngine.detectRoomState === 'function'
+            ? npcEngine.detectRoomState(farm, ui.activeRoom.id)
+            : 'idle';
+        npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, {
+            hostId,
+            host: NPC_DB.HOSTS[hostId],
+            expr: 'happy',
+            text: (els.npcHostCol.querySelector('#npc-dialogue-text') && els.npcHostCol.querySelector('#npc-dialogue-text').textContent) || '',
+            locked: !npcEngine.isRoomUnlocked(farm, ui.activeRoom.id),
+            roomState
+        }, false, roomCtx);
+    }
+
+    function hideRanchToolCursor() {
+        if (els.ranchToolCursor) {
+            els.ranchToolCursor.classList.add('hidden');
+        }
+    }
+
+    function resetHabitatTransientUi() {
+        ui.selectedAnimalId = null;
+        ui.activeRanchTool = null;
+        ui.confirmRareFeedKey = null;
+        ui.scienceNoteOpen = false;
+        hideRanchToolCursor();
+    }
+
     function triggerHostRoomAction(actionType, itemName) {
         if (!npcEngine || !npcUI || !ui.activeRoom || !els.npcHostCol) return;
         roomRouter.recordRoomAction();
@@ -183,10 +244,11 @@
         if (!res) return;
         if (res.pointsAdded > 0 || res.heartUp > 0) commitFarm();
         announceHeartUp(res);
+        const roomCtx = buildHostRoomContext(ui.activeRoom, Date.now());
         if (!res.throttled && res.text) {
-            npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, res, true);
-        } else if (res.pointsAdded > 0) {
-            npcUI.refreshHostHeartsAndPicker(els.npcHostCol, farm, npcEngine);
+            npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, res, true, roomCtx);
+        } else {
+            syncHostColumnContext();
         }
     }
 
@@ -347,7 +409,7 @@
         onStopSpeech: () => sound.stopSpeech(),
         onOpenRoom(scene) {
             ui.activeRoom = scene;
-            ui.selectedAnimalId = null;
+            resetHabitatTransientUi();
             if (isoYard) isoYard.pause();
             if (npcUI) npcUI.clearFarewellToast();
             sound.playClick();
@@ -358,7 +420,7 @@
                 if (entry) {
                     commitFarm();
                     announceHeartUp(entry);
-                    npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, entry, true);
+                    npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, entry, true, buildHostRoomContext(scene, Date.now()));
                 }
             }
             if (els.btnBackToYard) els.btnBackToYard.focus({ preventScroll: true });
@@ -366,7 +428,7 @@
         onCloseRoom(info) {
             const closingInfo = info || {};
             ui.activeRoom = null;
-            ui.selectedAnimalId = null;
+            resetHabitatTransientUi();
             stopHabitatLoop();
             sound.playClick();
             if (npcUI) npcUI.cleanup();
@@ -1002,6 +1064,13 @@
     // Room View Header & Body Delegated Events (all 5 archetypes)
     if (els.roomHeaderExtra) {
         els.roomHeaderExtra.addEventListener('click', (e) => {
+            if (e.target.closest('[data-toggle-science-note]')) {
+                ui.scienceNoteOpen = !ui.scienceNoteOpen;
+                if (!ui.scienceNoteOpen) sound.stopSpeech();
+                sound.playClick();
+                VIEWS.renderRoomView(getCtx(), Date.now());
+                return;
+            }
             if (e.target.closest('[data-go-orders]')) {
                 roomRouter.openRoom('order_board');
                 return;
@@ -1027,6 +1096,103 @@
             sound.playClick();
             VIEWS.renderRoomView(getCtx(), Date.now());
         });
+    }
+
+    function handleHireLeo(hireLeoBtn, nowMs) {
+        const res = LOGIC.hireRanchLeoShift(farm, nowMs, CAT);
+        if (res.ok) {
+            commitFarm();
+            sound.playAction('farm_animal');
+            if (FX && hireLeoBtn) FX.burstAtElement(hireLeoBtn, 'sparkle', { count: 16 });
+            const parts = [];
+            if (res.fedCount > 0) parts.push(`fed ${res.fedCount}`);
+            if (res.wateredCount > 0) parts.push(`watered ${res.wateredCount}`);
+            if (res.pettedCount > 0) parts.push(`petted ${res.pettedCount}`);
+            let msg = parts.length > 0
+                ? `Ranger Leo ${parts.join(', ')} animal(s)!`
+                : 'Ranger Leo checked in — all animals are already cared for!';
+            if (res.maturedCount > 0) msg += ` 🎉 ${res.maturedCount} grew up!`;
+            if (res.missingFeeds && res.missingFeeds.length > 0) {
+                const names = res.missingFeeds.map((pid) => (CAT.ANIMAL_MAP[pid] && CAT.ANIMAL_MAP[pid].name) || pid).join(', ');
+                msg += ` Missing feed for: ${names}.`;
+            }
+            showToast(msg);
+            renderAll();
+            triggerHostRoomAction('feed', 'your animals');
+            syncHostColumnContext();
+        } else {
+            sound.playError();
+            if (res.reason) showToast(res.reason);
+        }
+    }
+
+    function collectAnimalWithFeedback(penId, animalId, sourceEl, nowMs) {
+        const res = LOGIC.collectAnimal(farm, penId, animalId, nowMs, CAT);
+        if (res.ok) {
+            commitFarm();
+            sound.playAction('farm_animal');
+            const meta = CAT.ITEM_MAP[res.productId] || { name: res.productId };
+            if (FX && sourceEl) {
+                FX.burstAtElement(sourceEl, 'sparkle', { count: 16 });
+                FX.floatAtElement(sourceEl, `+1 ${meta.name} (+${res.xpEarned} XP)`, { color: res.quality === 'gold' ? '#fde047' : '#86efac' });
+            }
+            announceLevelUp(res);
+            showToast(`Collected ${meta.name}! (+${res.xpEarned} XP)`);
+            renderAll();
+            triggerHostRoomAction('collect', meta.name);
+            syncHostColumnContext();
+            return true;
+        }
+        sound.playError();
+        if (res.reason) showToast(res.reason);
+        return false;
+    }
+
+    function executeAnimalFeed(penId, animalId, feedId, sourceEl, nowMs) {
+        const res = LOGIC.feedAnimal(farm, penId, animalId, feedId, nowMs, CAT);
+        if (res.ok) {
+            ui.confirmRareFeedKey = null;
+            commitFarm();
+            sound.playAction('farm_animal');
+            const isFavOrMilled = res.isMilled || res.isFavorite;
+            if (FX && sourceEl) {
+                FX.burstAtElement(sourceEl, res.matured || isFavOrMilled ? 'sparkle' : 'plant', { count: res.matured ? 20 : (isFavOrMilled ? 14 : 10) });
+                FX.floatAtElement(sourceEl, res.matured ? 'Grew up! 🎉' : `+${res.bondGain} ♥`, { color: res.matured ? '#fde047' : '#f472b6' });
+            }
+            const tierNote = res.isMilled ? ' · Milled fast boost!' : (res.isFavorite ? ' · Favorite crop!' : '');
+            showToast(res.matured ? `🎉 Your animal grew up into an adult! (+${res.bondGain} Bond)` : `Fed! (+${res.bondGain} Animal Bond${tierNote})`);
+            renderAll();
+            if (isFavOrMilled) triggerHabitatBurst(animalId, 2600);
+            triggerHostRoomAction('feed', res.matured ? 'grown animal' : 'animal');
+            syncHostColumnContext();
+        } else {
+            sound.playError();
+            if (res.reason) showToast(res.reason);
+            triggerHostRoomAction('error_hint');
+        }
+    }
+
+    function toggleRanchTool(toolId) {
+        if (!toolId) {
+            ui.activeRanchTool = null;
+            hideRanchToolCursor();
+            VIEWS.renderRoomView(getCtx(), Date.now());
+            return;
+        }
+        const nextTool = ui.activeRanchTool === toolId ? null : toolId;
+        ui.activeRanchTool = nextTool;
+        if (nextTool) {
+            ui.selectedAnimalId = null;
+            ui.confirmRareFeedKey = null;
+            const penId = ui.activeRoom && ui.activeRoom.targetId;
+            const spCfg = penId && CAT.LIVESTOCK_CONFIG && CAT.LIVESTOCK_CONFIG.SPECIES && CAT.LIVESTOCK_CONFIG.SPECIES[penId];
+            if (els.ranchToolCursor && spCfg && spCfg.ranchTool) {
+                els.ranchToolCursor.textContent = spCfg.ranchTool.icon || '🪣';
+            }
+        } else {
+            hideRanchToolCursor();
+        }
+        VIEWS.renderRoomView(getCtx(), Date.now());
     }
 
     if (els.roomBody) {
@@ -1161,7 +1327,9 @@
                     showToast(`Built ${spec.name}!`);
                     if (FX) FX.burstAtElement(buyPenBtn, 'confetti', { count: 22 });
                     renderAll();
+                    syncHabitatLoop();
                     triggerHostRoomAction('unlock', spec.name);
+                    syncHostColumnContext();
                 } else {
                     triggerHostRoomAction('error_hint');
                 }
@@ -1169,30 +1337,13 @@
             }
             const hireLeoBtn = e.target.closest('[data-hire-leo]');
             if (hireLeoBtn) {
-                const res = LOGIC.hireRanchLeoShift(farm, nowMs, CAT);
-                if (res.ok) {
-                    commitFarm();
-                    sound.playAction('farm_animal');
-                    if (FX) FX.burstAtElement(hireLeoBtn, 'sparkle', { count: 16 });
-                    const parts = [];
-                    if (res.fedCount > 0) parts.push(`fed ${res.fedCount}`);
-                    if (res.wateredCount > 0) parts.push(`watered ${res.wateredCount}`);
-                    if (res.pettedCount > 0) parts.push(`petted ${res.pettedCount}`);
-                    let msg = parts.length > 0
-                        ? `Ranger Leo ${parts.join(', ')} animal(s)!`
-                        : 'Ranger Leo checked in — all animals are already cared for!';
-                    if (res.maturedCount > 0) msg += ` 🎉 ${res.maturedCount} grew up!`;
-                    if (res.missingFeeds && res.missingFeeds.length > 0) {
-                        const names = res.missingFeeds.map((pid) => (CAT.ANIMAL_MAP[pid] && CAT.ANIMAL_MAP[pid].name) || pid).join(', ');
-                        msg += ` Missing feed for: ${names}.`;
-                    }
-                    showToast(msg);
-                    renderAll();
-                    triggerHostRoomAction('feed', 'your animals');
-                } else {
-                    sound.playError();
-                    if (res.reason) showToast(res.reason);
-                }
+                handleHireLeo(hireLeoBtn, nowMs);
+                return;
+            }
+            const ranchToolBtn = e.target.closest('[data-ranch-tool]');
+            if (ranchToolBtn) {
+                sound.playClick();
+                toggleRanchTool(ranchToolBtn.dataset.ranchTool);
                 return;
             }
             const renameBtn = e.target.closest('[data-rename-animal]');
@@ -1215,6 +1366,24 @@
             const selectAnimalBtn = e.target.closest('[data-select-animal]');
             if (selectAnimalBtn) {
                 const nextId = selectAnimalBtn.dataset.selectAnimal || null;
+                const scene = ui.activeRoom;
+                const penId = scene && scene.archetype === 'animal' ? scene.targetId : null;
+                const spCfg = penId && CAT.LIVESTOCK_CONFIG.SPECIES && CAT.LIVESTOCK_CONFIG.SPECIES[penId];
+                // When Ranch Tool (e.g., Milk Pail) is equipped on a tool-mode habitat, tapping animal harvests or nudges
+                if (ui.activeRanchTool && spCfg && spCfg.collectMode === 'tool' && selectAnimalBtn.classList.contains('habitat-animal')) {
+                    const list = LOGIC.ensureLivestockList(farm, penId, nowMs, CAT);
+                    const targetAnimal = list.find((a) => a && a.id === nextId);
+                    if (targetAnimal && targetAnimal.readyQuality) {
+                        collectAnimalWithFeedback(penId, nextId, selectAnimalBtn, nowMs);
+                    } else if (targetAnimal) {
+                        sound.playClick();
+                        const spec = CAT.ANIMAL_MAP[penId];
+                        const prodName = (spec && spec.productName) || 'Milk';
+                        showToast(`${targetAnimal.name} has no ${prodName} ready right now — tap ${spCfg.ranchTool ? spCfg.ranchTool.label : 'tool'} again to care!`);
+                    }
+                    return;
+                }
+                ui.confirmRareFeedKey = null;
                 ui.selectedAnimalId = (ui.selectedAnimalId === nextId) ? null : nextId;
                 sound.playClick();
                 renderAll();
@@ -1222,8 +1391,25 @@
             }
             if (e.target.closest('[data-close-animal-popover]')) {
                 ui.selectedAnimalId = null;
+                ui.confirmRareFeedKey = null;
                 sound.playClick();
                 renderAll();
+                return;
+            }
+            const feedPillBtn = e.target.closest('[data-feed-pill]');
+            if (feedPillBtn) {
+                const [penId, animalId, feedId] = String(feedPillBtn.dataset.feedPill || '').split('|');
+                const isRare = feedPillBtn.dataset.rareFeed === '1';
+                const rareKey = `${animalId}|${feedId}`;
+                if (isRare && ui.confirmRareFeedKey !== rareKey) {
+                    ui.confirmRareFeedKey = rareKey;
+                    sound.playClick();
+                    const meta = (CAT.ITEM_MAP && CAT.ITEM_MAP[feedId]) || { name: feedId };
+                    showToast(`Tap ${meta.name} once more to confirm feeding a Rare crop!`);
+                    VIEWS.renderRoomView(getCtx(), nowMs);
+                    return;
+                }
+                executeAnimalFeed(penId, animalId, feedId, feedPillBtn, nowMs);
                 return;
             }
             const feedAnimalBtn = e.target.closest('[data-feed-animal]');
@@ -1231,25 +1417,7 @@
                 const [penId, animalId] = String(feedAnimalBtn.dataset.feedAnimal || '').split('|');
                 const selectEl = els.roomBody ? els.roomBody.querySelector(`[data-feed-select="${animalId}"]`) : null;
                 const feedId = selectEl ? selectEl.value : null;
-                const res = LOGIC.feedAnimal(farm, penId, animalId, feedId, nowMs, CAT);
-                if (res.ok) {
-                    commitFarm();
-                    sound.playAction('farm_animal');
-                    const isFavOrMilled = res.isMilled || res.isFavorite;
-                    if (FX) {
-                        FX.burstAtElement(feedAnimalBtn, res.matured || isFavOrMilled ? 'sparkle' : 'plant', { count: res.matured ? 20 : (isFavOrMilled ? 14 : 10) });
-                        FX.floatAtElement(feedAnimalBtn, res.matured ? 'Grew up! 🎉' : `+${res.bondGain} ♥`, { color: res.matured ? '#fde047' : '#f472b6' });
-                    }
-                    const tierNote = res.isMilled ? ' · Milled -25% timer!' : (res.isFavorite ? ' · Favorite crop!' : '');
-                    showToast(res.matured ? `🎉 Your animal grew up into an adult! (+${res.bondGain} Bond)` : `Fed! (+${res.bondGain} Animal Bond${tierNote})`);
-                    renderAll();
-                    if (isFavOrMilled) triggerHabitatBurst(animalId, 2600);
-                    triggerHostRoomAction('feed', res.matured ? 'grown animal' : 'animal');
-                } else {
-                    sound.playError();
-                    if (res.reason) showToast(res.reason);
-                    triggerHostRoomAction('error_hint');
-                }
+                executeAnimalFeed(penId, animalId, feedId, feedAnimalBtn, nowMs);
                 return;
             }
             const waterAnimalBtn = e.target.closest('[data-water-animal]');
@@ -1301,24 +1469,13 @@
             }
             const collectAnimalBtn = e.target.closest('[data-collect-animal]');
             if (collectAnimalBtn) {
-                const [penId, animalId] = String(collectAnimalBtn.dataset.collectAnimal || '').split('|');
-                const res = LOGIC.collectAnimal(farm, penId, animalId, nowMs, CAT);
-                if (res.ok) {
-                    commitFarm();
-                    sound.playAction('farm_animal');
-                    const meta = CAT.ITEM_MAP[res.productId] || { name: res.productId };
-                    if (FX) {
-                        FX.burstAtElement(collectAnimalBtn, 'sparkle', { count: 16 });
-                        FX.floatAtElement(collectAnimalBtn, `+1 ${meta.name} (+${res.xpEarned} XP)`, { color: res.quality === 'gold' ? '#fde047' : '#86efac' });
-                    }
-                    announceLevelUp(res);
-                    showToast(`Collected ${meta.name}! (+${res.xpEarned} XP)`);
-                    renderAll();
-                    triggerHostRoomAction('collect', meta.name);
-                } else {
-                    sound.playError();
-                    if (res.reason) showToast(res.reason);
+                const key = String(collectAnimalBtn.dataset.collectAnimal || '');
+                if (habitatState.justSweptKeys && habitatState.justSweptKeys.has(key)) {
+                    habitatState.justSweptKeys.delete(key);
+                    return;
                 }
+                const [penId, animalId] = key.split('|');
+                collectAnimalWithFeedback(penId, animalId, collectAnimalBtn, nowMs);
                 return;
             }
             const collectPenBtn = e.target.closest('[data-room-collect-pen]');
@@ -1534,10 +1691,74 @@
                 }
             }
         });
+        els.roomBody.addEventListener('contextmenu', (e) => {
+            if (ui.activeRanchTool) {
+                e.preventDefault();
+                sound.playClick();
+                toggleRanchTool(null);
+            }
+        });
+
+        els.roomBody.addEventListener('pointerdown', (e) => {
+            if (e.button && e.button !== 0) return;
+            const stage = e.target.closest('[data-habitat-stage]');
+            if (!stage || stage.dataset.collectMode !== 'ground_drop') return;
+            if (e.target.closest('[data-habitat-popover]') || e.target.closest('[data-habitat-dock]')) return;
+            habitatState.sweepActive = true;
+            habitatState.sweptKeys.clear();
+            habitatState.sweepOriginX = e.clientX;
+            habitatState.sweepOriginY = e.clientY;
+        });
+
+        els.roomBody.addEventListener('pointermove', (e) => {
+            if (ui.activeRanchTool && els.ranchToolCursor && e.pointerType !== 'touch' && !isMotionReduced()) {
+                const roomRect = els.roomView ? els.roomView.getBoundingClientRect() : null;
+                if (roomRect) {
+                    els.ranchToolCursor.style.left = `${Math.round(e.clientX - roomRect.left + 14)}px`;
+                    els.ranchToolCursor.style.top = `${Math.round(e.clientY - roomRect.top + 12)}px`;
+                    els.ranchToolCursor.classList.remove('hidden');
+                }
+            }
+            if (!habitatState.sweepActive) return;
+            const movedDist = Math.hypot(e.clientX - habitatState.sweepOriginX, e.clientY - habitatState.sweepOriginY);
+            if (movedDist < 8) return;
+            const hit = document.elementFromPoint(e.clientX, e.clientY);
+            const dropBtn = hit && hit.closest ? hit.closest('[data-ground-drop]') : null;
+            if (!dropBtn) return;
+            const key = String(dropBtn.dataset.groundDrop || '');
+            if (!key || habitatState.sweptKeys.has(key)) return;
+            habitatState.sweptKeys.add(key);
+            habitatState.justSweptKeys.add(key);
+            const [penId, animalId] = key.split('|');
+            collectAnimalWithFeedback(penId, animalId, dropBtn, Date.now());
+        });
+
+        els.roomBody.addEventListener('pointerleave', () => {
+            hideRanchToolCursor();
+        });
     }
 
     if (els.npcHostCol && npcEngine && npcUI) {
         els.npcHostCol.addEventListener('click', (e) => {
+            const hireLeoBtn = e.target.closest('[data-hire-leo]');
+            if (hireLeoBtn) {
+                handleHireLeo(hireLeoBtn, Date.now());
+                return;
+            }
+            if (e.target.closest('[data-go-feed-mill]')) {
+                roomRouter.openRoom('ws_feed_mill');
+                return;
+            }
+            const hostShopBtn = e.target.closest('[data-go-shop]');
+            if (hostShopBtn) {
+                ui.shopTab = hostShopBtn.dataset.goShop === 'animals' ? 'animals' : 'seeds';
+                roomRouter.openRoom('farm_shop');
+                return;
+            }
+            if (e.target.closest('[data-npc-go-yard]')) {
+                roomRouter.closeRoom();
+                return;
+            }
             const hostId = npcUI.getCurrentHostId();
             if (!hostId) return;
             if (e.target.closest('[data-npc-hear]')) {
@@ -1571,7 +1792,7 @@
                         expr: res.expr,
                         text: res.text,
                         locked: false
-                    }, true);
+                    }, true, buildHostRoomContext(ui.activeRoom, Date.now()));
                 } else if (res && res.reason) {
                     sound.playError();
                     showToast(res.reason);
@@ -1584,7 +1805,7 @@
                 if (chatRes) {
                     if (chatRes.heartUp > 0) commitFarm();
                     announceHeartUp(chatRes);
-                    npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, chatRes, true);
+                    npcUI.renderHostColumn(els.npcHostCol, farm, npcEngine, chatRes, true, buildHostRoomContext(ui.activeRoom, Date.now()));
                 }
             }
         });
@@ -1705,10 +1926,27 @@
                 MODALS.hideFactTooltip(getCtx());
                 return;
             }
+            if (ui.scienceNoteOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+                ui.scienceNoteOpen = false;
+                sound.stopSpeech();
+                sound.playClick();
+                VIEWS.renderRoomView(getCtx(), Date.now());
+                return;
+            }
+            if (ui.activeRanchTool) {
+                e.preventDefault();
+                e.stopPropagation();
+                sound.playClick();
+                toggleRanchTool(null);
+                return;
+            }
             if (ui.selectedAnimalId) {
                 e.preventDefault();
                 e.stopPropagation();
                 ui.selectedAnimalId = null;
+                ui.confirmRareFeedKey = null;
                 renderAll();
                 return;
             }
@@ -1769,6 +2007,21 @@
                 }
             }
             return;
+        }
+
+        if (!hasOpenModal() && ui.activeRoom && ui.activeRoom.archetype === 'animal' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const tag = active.tagName ? active.tagName.toLowerCase() : '';
+            if (e.key === '1' && tag !== 'input' && tag !== 'textarea') {
+                const penId = ui.activeRoom.targetId;
+                const pen = farm && farm.animals && farm.animals[penId];
+                const spCfg = CAT.LIVESTOCK_CONFIG && CAT.LIVESTOCK_CONFIG.SPECIES && CAT.LIVESTOCK_CONFIG.SPECIES[penId];
+                if (pen && pen.unlocked && spCfg && spCfg.collectMode === 'tool' && spCfg.ranchTool) {
+                    e.preventDefault();
+                    sound.playClick();
+                    toggleRanchTool(spCfg.ranchTool.id);
+                    return;
+                }
+            }
         }
 
         if (hasOpenModal() || ui.activeRoom) return;
@@ -1836,8 +2089,16 @@
             renderAll();
         });
     }
-    window.addEventListener('pointerup', () => { ui.dragLowEnergyNotified = false; });
-    window.addEventListener('pointercancel', () => { ui.dragLowEnergyNotified = false; });
+    window.addEventListener('pointerup', () => {
+        ui.dragLowEnergyNotified = false;
+        habitatState.sweepActive = false;
+        habitatState.sweptKeys.clear();
+    });
+    window.addEventListener('pointercancel', () => {
+        ui.dragLowEnergyNotified = false;
+        habitatState.sweepActive = false;
+        habitatState.sweptKeys.clear();
+    });
 
     // ---- Audio Toggles ----
     if (els.soundToggle) {
@@ -1928,6 +2189,8 @@
             ui.toastTimer = null;
         }
         clearToolPulse();
+        stopHabitatLoop();
+        resetHabitatTransientUi();
         if (npcUI) npcUI.cleanup();
         if (sound.bgmController) sound.bgmController.stop();
         sound.stopSpeech();
@@ -1947,6 +2210,7 @@
             if (FX) FX.resume();
             startTicker();
             renderAll();
+            syncHabitatLoop();
         },
         onReturnToMenu: teardown,
         onHubExit: teardown
@@ -1970,11 +2234,22 @@
     const habitatState = {
         timerId: null,
         lastTick: 0,
-        bursts: {}
+        bursts: {},
+        sweepActive: false,
+        sweepOriginX: 0,
+        sweepOriginY: 0,
+        sweptKeys: new Set(),
+        justSweptKeys: new Set()
     };
 
     function prefersReducedMotion() {
         return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function isMotionReduced() {
+        if (prefersReducedMotion()) return true;
+        if (FX && typeof FX.getMode === 'function' && FX.getMode() === 'performance') return true;
+        return Boolean(document.documentElement && document.documentElement.getAttribute('data-graphics') === 'performance');
     }
 
     function stopHabitatLoop() {
@@ -1983,6 +2258,8 @@
             habitatState.timerId = null;
         }
         habitatState.lastTick = 0;
+        habitatState.sweepActive = false;
+        habitatState.sweptKeys.clear();
     }
 
     function triggerHabitatBurst(animalId, durationMs = 2000) {
@@ -1995,15 +2272,31 @@
         }
     }
 
-    function ensureHabitatEntry(a, idx, bounds, nowMs) {
+    function randomPointInTrapezoid(spCfg) {
+        const trap = spCfg && spCfg.trapezoid;
+        if (trap) {
+            const y = trap.minY + Math.random() * (trap.maxY - trap.minY);
+            const proj = VIEWS.projectHabitatPoint(spCfg, 50, y);
+            const x = proj.rowMinX + Math.random() * (proj.rowMaxX - proj.rowMinX);
+            return { x, y };
+        }
+        const b = (spCfg && spCfg.bounds) || { minX: 18, maxX: 78, minY: 48, maxY: 84 };
+        return {
+            x: b.minX + Math.random() * (b.maxX - b.minX),
+            y: b.minY + Math.random() * (b.maxY - b.minY)
+        };
+    }
+
+    function ensureHabitatEntry(a, idx, spCfg, nowMs) {
         if (!ui.habitatPositions[a.id]) {
-            const slots = [{ x: 28, y: 58 }, { x: 52, y: 48 }, { x: 74, y: 60 }];
+            const slots = [{ x: 34, y: 74 }, { x: 52, y: 62 }, { x: 68, y: 76 }];
             const s = slots[idx % slots.length];
+            const proj = VIEWS.projectHabitatPoint(spCfg, s.x, s.y);
             ui.habitatPositions[a.id] = {
-                x: Math.max(bounds.minX, Math.min(bounds.maxX, s.x)),
-                y: Math.max(bounds.minY, Math.min(bounds.maxY, s.y)),
-                tx: s.x,
-                ty: s.y,
+                x: proj.x,
+                y: proj.y,
+                tx: proj.x,
+                ty: proj.y,
                 facing: idx % 2 === 1 ? 'left' : 'right',
                 behavior: (!a.readyQuality && a.fedToday && a.pettedToday) ? 'rest' : 'walk',
                 stateUntil: nowMs + 2500 + (idx * 900)
@@ -2018,19 +2311,22 @@
             stopHabitatLoop();
             return;
         }
-        if (prefersReducedMotion()) return;
+        if (isMotionReduced()) {
+            hideRanchToolCursor();
+            return;
+        }
         const stage = els.roomBody ? els.roomBody.querySelector('[data-habitat-stage]') : null;
         if (!stage) return;
         const penId = scene.targetId;
         const spCfg = CAT.LIVESTOCK_CONFIG.SPECIES[penId];
-        const bounds = (spCfg && spCfg.bounds) || { minX: 14, maxX: 86, minY: 36, maxY: 74 };
+        const collectMode = (spCfg && spCfg.collectMode) || 'ground_drop';
         const nowMs = Date.now();
         const dt = Math.min(0.25, Math.max(0.016, habitatState.lastTick ? (nowMs - habitatState.lastTick) / 1000 : 0.08));
         habitatState.lastTick = nowMs;
         const list = LOGIC.ensureLivestockList(farm, penId, nowMs, CAT);
 
         list.forEach((a, idx) => {
-            const p = ensureHabitatEntry(a, idx, bounds, nowMs);
+            const p = ensureHabitatEntry(a, idx, spCfg, nowMs);
             const el = stage.querySelector(`[data-habitat-animal="${a.id}"]`);
             if (!el) return;
             if (ui.selectedAnimalId === a.id) {
@@ -2049,8 +2345,9 @@
                 else p.behavior = 'walk';
                 p.stateUntil = nowMs + (p.behavior === 'run' ? 2200 + Math.random() * 1600 : (p.behavior === 'rest' ? 4200 + Math.random() * 3500 : 3500 + Math.random() * 3500));
                 if (p.behavior !== 'rest') {
-                    p.tx = bounds.minX + Math.random() * (bounds.maxX - bounds.minX);
-                    p.ty = bounds.minY + Math.random() * (bounds.maxY - bounds.minY);
+                    const nextPt = randomPointInTrapezoid(spCfg);
+                    p.tx = nextPt.x;
+                    p.ty = nextPt.y;
                 }
             }
 
@@ -2061,35 +2358,51 @@
                 const speed = p.behavior === 'run' ? 18 : 7.5;
                 if (dist > 1.2) {
                     const step = Math.min(dist, speed * dt);
-                    p.x = Math.max(bounds.minX, Math.min(bounds.maxX, p.x + (dx / dist) * step));
-                    p.y = Math.max(bounds.minY, Math.min(bounds.maxY, p.y + (dy / dist) * step));
+                    const proj = VIEWS.projectHabitatPoint(spCfg, p.x + (dx / dist) * step, p.y + (dy / dist) * step);
+                    p.x = proj.x;
+                    p.y = proj.y;
                     if (Math.abs(dx) > 0.2) p.facing = dx < 0 ? 'left' : 'right';
                 } else {
-                    p.tx = bounds.minX + Math.random() * (bounds.maxX - bounds.minX);
-                    p.ty = bounds.minY + Math.random() * (bounds.maxY - bounds.minY);
+                    const nextPt = randomPointInTrapezoid(spCfg);
+                    p.tx = nextPt.x;
+                    p.ty = nextPt.y;
                 }
             }
 
-            el.style.left = `${p.x.toFixed(2)}%`;
-            el.style.top = `${p.y.toFixed(2)}%`;
+            const proj = VIEWS.projectHabitatPoint(spCfg, p.x, p.y);
+            p.x = proj.x;
+            p.y = proj.y;
+            el.style.left = `${proj.x.toFixed(2)}%`;
+            el.style.top = `${proj.y.toFixed(2)}%`;
+            el.style.zIndex = String(proj.zIndex);
+            el.style.setProperty('--depth-scale', String(proj.depthScale));
+            el.dataset.depthScale = String(proj.depthScale);
+            el.dataset.depthZ = String(proj.zIndex);
             el.dataset.facing = p.facing;
             el.dataset.behavior = p.behavior;
-            const zzz = el.querySelector('.habitat-zzz');
-            if (p.behavior === 'rest' && !zzz) {
-                const span = document.createElement('span');
-                span.className = 'habitat-zzz';
-                span.setAttribute('aria-hidden', 'true');
-                span.textContent = 'zzz';
-                el.appendChild(span);
-            } else if (p.behavior !== 'rest' && zzz) {
-                zzz.remove();
+
+            // Maintain at most ONE calm overhead cue during live roaming
+            const isReadyTool = Boolean(a.readyQuality) && collectMode === 'tool';
+            const isHungryIdle = !a.readyQuality && !a.fedToday && !((Number(a.readyAt) || 0) > nowMs);
+            if (!isReadyTool && !isHungryIdle) {
+                const existingCue = el.querySelector('[data-animal-cue]');
+                if (p.behavior === 'rest' && !existingCue) {
+                    const span = document.createElement('span');
+                    span.className = 'habitat-cue habitat-zzz is-rest';
+                    span.dataset.animalCue = 'rest';
+                    span.setAttribute('aria-hidden', 'true');
+                    span.textContent = 'zzz';
+                    el.insertBefore(span, el.firstChild);
+                } else if (p.behavior !== 'rest' && existingCue && existingCue.dataset.animalCue === 'rest') {
+                    existingCue.remove();
+                }
             }
         });
     }
 
     function syncHabitatLoop() {
         const scene = ui.activeRoom;
-        if (!scene || scene.archetype !== 'animal' || !LOGIC.isLivestockPen(scene.targetId, CAT) || prefersReducedMotion()) {
+        if (!scene || scene.archetype !== 'animal' || !LOGIC.isLivestockPen(scene.targetId, CAT) || isMotionReduced()) {
             stopHabitatLoop();
             return;
         }

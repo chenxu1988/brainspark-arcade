@@ -416,6 +416,77 @@ test('Regression: absence drift does not block return-day +5 visit, non-consecut
     assert.ok(merged.farm.npcs.mailbox.holidayCard, 'Per-slot merge must keep remote holidayCard');
 });
 
+test('Seam 2 (#34 / ADR 0016): pen_* livestock ready/open-choice feed detection, roomState exposure & self-name guard', () => {
+    const { env, engine, profile } = loadEngine('2026-06-15T10:00:00Z');
+    const farm = profile.farm;
+    const leoDlg = env.ArcadeDB.FARM_NPCS.DIALOGUE.leo;
+    const readyIds = new Set(leoDlg.roomState.ready.map((l) => l.id));
+    const supplyIds = new Set(leoDlg.roomState.needsSupply.map((l) => l.id));
+
+    farm.npcs.metHosts.push('leo', 'rosa');
+    farm.animals.chicken.unlocked = true;
+    farm.animals.cow.unlocked = true;
+    farm.animals.bee.unlocked = true;
+
+    // 1. Empty unlocked livestock pen (0 animals) must stay 'idle', not false 'needsSupply'
+    farm.animals.chicken.count = 0;
+    farm.animals.chicken.list = [];
+    farm.barn = {};
+    const rEmpty = engine.enterRoom(farm, 'pen_chicken', { playerName: 'Mia' });
+    assert.strictEqual(rEmpty.roomState, 'idle', '0-animal unlocked pen should be idle, not needsSupply');
+    assert.ok(!supplyIds.has(rEmpty.id));
+
+    // 2. Ready livestock item (readyQuality) takes precedence even when barn has 0 feed
+    farm.animals.chicken.count = 1;
+    farm.animals.chicken.list = [{
+        id: 'chicken_1', name: 'Clucky', stage: 'adult', growthDays: 2, bond: 80,
+        careDate: '2026-06-15', fedToday: false, wateredToday: false, pettedToday: false,
+        startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyQuality: 'gold'
+    }];
+    const rReady = engine.enterRoom(farm, 'pen_chicken', { playerName: 'Mia' });
+    assert.strictEqual(rReady.tier, 'room_state');
+    assert.strictEqual(rReady.roomState, 'ready');
+    assert.ok(readyIds.has(rReady.id), 'Must speak ready line when pen.list has readyQuality');
+
+    // 3. Open-choice crop or forage in Storage Barn suppresses false needsSupply on livestock pens
+    farm.animals.cow.count = 1;
+    farm.animals.cow.list = [{
+        id: 'cow_1', name: 'Daisy', stage: 'adult', growthDays: 4, bond: 20,
+        careDate: '2026-06-15', fedToday: false, wateredToday: false, pettedToday: false,
+        startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyQuality: null
+    }];
+    farm.barn = { potato: 2 }; // non-favorite crop, 0 cow_feed
+    const rCrop = engine.enterRoom(farm, 'pen_cow', { playerName: 'Mia' });
+    assert.strictEqual(rCrop.roomState, 'idle', 'Open-choice crop in barn must satisfy livestock feed check');
+    assert.ok(!supplyIds.has(rCrop.id));
+
+    farm.barn = { wheat_straw: 1 }; // forage byproduct, 0 cow_feed
+    const rForage = engine.enterRoom(farm, 'pen_cow', { playerName: 'Mia' });
+    assert.strictEqual(rForage.roomState, 'idle', 'Forage byproduct in barn must satisfy livestock feed check');
+
+    // 4. Non-feed items only (egg) -> needsSupply triggers properly
+    farm.barn = { egg: 3 };
+    const rNoFeed = engine.enterRoom(farm, 'pen_cow', { playerName: 'Mia' });
+    assert.strictEqual(rNoFeed.tier, 'room_state');
+    assert.strictEqual(rNoFeed.roomState, 'needsSupply');
+    assert.ok(supplyIds.has(rNoFeed.id));
+
+    // 5. Bee Apiary (non-livestock) still requires bee_nectar even if crops exist
+    farm.animals.bee.count = 1;
+    farm.barn = { potato: 5 };
+    const rBee = engine.enterRoom(farm, 'pen_bee', { playerName: 'Mia' });
+    assert.strictEqual(rBee.roomState, 'needsSupply');
+
+    // 6. Self-name guard: player named "Leo" talking to Ranger Leo avoids self-talk, while Sunny Rosa keeps "Leo"
+    farm.npcs.metHosts = []; // force firstMeeting lines which contain {player}
+    const rLeoSelf = engine.enterRoom(farm, 'pen_chicken', { playerName: 'Leo' });
+    assert.ok(!/\bLeo\b/.test(rLeoSelf.text.replace(/Ranger Leo/g, '')), `Ranger Leo must not self-address player as Leo: "${rLeoSelf.text}"`);
+    assert.ok(/friend/i.test(rLeoSelf.text), `Expected fallback "friend" in: "${rLeoSelf.text}"`);
+
+    const rRosaToLeo = engine.enterRoom(farm, 'farm_shop', { playerName: 'Leo' });
+    assert.ok(/\bLeo\b/.test(rRosaToLeo.text), `Sunny Rosa should still greet player named Leo by name: "${rRosaToLeo.text}"`);
+});
+
 if (!process.exitCode) {
     console.log(`test-farm-npcs OK: ${passed} tests passed.`);
 }

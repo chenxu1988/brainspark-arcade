@@ -16,9 +16,12 @@
         if (lm.kind === 'animal') {
             const pen = farm.animals && farm.animals[lm.targetId];
             if (!pen || !pen.unlocked) return 0;
+            const listReady = Array.isArray(pen.list)
+                ? pen.list.filter((a) => a && (Boolean(a.readyQuality) || (a.readyAt > 0 && a.readyAt <= now))).length
+                : 0;
             const ready = Number(pen.readyCount) || 0;
             const finished = (pen.readyAt > 0 && pen.readyAt <= now) ? Math.max(1, Number(pen.count) || 1) : 0;
-            return ready + finished;
+            return listReady + ready + finished;
         }
         if (lm.kind === 'workshop') {
             const ws = farm.workshops && farm.workshops[lm.targetId];
