@@ -385,11 +385,11 @@ for (const dir of gameDirs) {
         if (!isSanctuary && hubBackCount < 2) {
             fail(`games/${slug}/index.html: expected at least 2 "🏠 Back to Arcade Hub" buttons (start menu + end modal), found ${hubBackCount} (UI-1)`);
         }
-        if (!/shared\/profile\.js/.test(html)) {
+        const profilePos = html.search(/<script\b[^>]*\bsrc=["'][^"']*shared\/profile\.js["']/i);
+        if (profilePos === -1) {
             fail(`games/${slug}/index.html: missing shared/profile.js script include`);
         } else {
-            const profilePos = html.search(/<script\b[^>]*shared\/profile\.js/i);
-            const dependentPos = html.search(/<script\b[^>]*?(?:shared\/(?:cloud-adapter|game-shell)\.js|db\/[^"']+\.js)/i);
+            const dependentPos = html.search(/<script\b[^>]*\bsrc=["'][^"']*(?:shared\/(?:cloud-adapter|game-shell)\.js|db\/[^"']+\.js)["']/i);
             if (dependentPos !== -1 && profilePos > dependentPos) {
                 fail(`games/${slug}/index.html: shared/profile.js must load before cloud-adapter.js, game-shell.js, and db/*.js`);
             }
