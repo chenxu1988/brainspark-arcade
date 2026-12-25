@@ -5205,11 +5205,11 @@ html[data-graphics="performance"] .ground-drop-glow {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .habitat-animal-sprite,
-    .habitat-zzz,
-    .habitat-ready-ring,
-    .habitat-animal-shadow,
-    .ground-drop-glow {
+    html:not([data-graphics="rich"]) .habitat-animal-sprite,
+    html:not([data-graphics="rich"]) .habitat-zzz,
+    html:not([data-graphics="rich"]) .habitat-ready-ring,
+    html:not([data-graphics="rich"]) .habitat-animal-shadow,
+    html:not([data-graphics="rich"]) .ground-drop-glow {
         animation: none !important;
     }
 }

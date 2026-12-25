@@ -525,15 +525,15 @@
                 projectedMap[a.id] = proj;
                 const qualityLabel = a.readyQuality === 'gold' ? 'Gold' : (a.readyQuality === 'silver' ? 'Silver' : 'Normal');
 
-                // At most ONE calm, non-punitive overhead cue
+                // At most ONE calm, non-punitive overhead cue (ready tool > rest zzz > hungry idle)
                 let cueHtml = '';
                 if (isReadyA && collectMode === 'tool') {
                     const toolIcon = (ranchTool && ranchTool.icon) || '🪣';
                     cueHtml = `<span class="habitat-ready-ring" aria-hidden="true"></span><span class="habitat-cue habitat-ready-badge is-ready" data-animal-cue="ready" aria-hidden="true">${escapeHtml(toolIcon)}</span>`;
-                } else if (!isReadyA && !a.fedToday && !isProducingA) {
-                    cueHtml = '<span class="habitat-cue is-hungry" data-animal-cue="hungry" aria-hidden="true">🌾</span>';
                 } else if (behavior === 'rest') {
                     cueHtml = '<span class="habitat-cue habitat-zzz is-rest" data-animal-cue="rest" aria-hidden="true">zzz</span>';
+                } else if (!isReadyA && !a.fedToday && !isProducingA) {
+                    cueHtml = '<span class="habitat-cue is-hungry" data-animal-cue="hungry" aria-hidden="true">🌾</span>';
                 }
 
                 const zVal = isSelected ? 115 : proj.zIndex;

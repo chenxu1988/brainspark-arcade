@@ -474,7 +474,8 @@
         }
     });
 
-    function renderAll() {
+    function renderAll(opts) {
+        const skipRoomView = Boolean(opts && opts.skipRoomView);
         const nowMs = Date.now();
         LOGIC.tickFarm(farm, nowMs, CAT);
         LOGIC.refreshOrders(farm, nowMs, PROFILE.getLocalDateKey(new Date(nowMs)), CAT);
@@ -484,7 +485,9 @@
         VIEWS.renderPlots(ctx, nowMs);
         VIEWS.renderLandmarksA11y(ctx, nowMs);
         syncNeighborVisitView(nowMs);
-        VIEWS.renderRoomView(ctx, nowMs);
+        if (!skipRoomView) {
+            VIEWS.renderRoomView(ctx, nowMs);
+        }
         if (isoYard && typeof isoYard.setActiveTool === 'function') {
             isoYard.setActiveTool(ui.activeHandTool, buildActiveToolMeta());
         }
@@ -2146,13 +2149,48 @@
         }
     }
 
+    function getLivestockReadySignature(penId) {
+        const pen = farm && farm.animals && farm.animals[penId];
+        if (!pen || !pen.unlocked || !Array.isArray(pen.list)) return '';
+        return pen.list.map((a) => `${a.id}:${a.readyQuality || ''}:${a.readyAt > 0 ? 1 : 0}`).join(',');
+    }
+
     function startTicker() {
         if (ui.tickerId !== null) return;
         lastActiveEventTickMs = Date.now();
         ui.tickerId = shell.setInterval(() => {
             if (!ui.isPaused) {
                 runActivePlotEventStep();
-                renderAll();
+                const inOpenHabitat = Boolean(
+                    ui.activeRoom
+                    && ui.activeRoom.archetype === 'animal'
+                    && LOGIC.isLivestockPen(ui.activeRoom.targetId, CAT)
+                    && farm && farm.animals && farm.animals[ui.activeRoom.targetId]
+                    && farm.animals[ui.activeRoom.targetId].unlocked
+                );
+                if (inOpenHabitat) {
+                    const penId = ui.activeRoom.targetId;
+                    const beforeSig = getLivestockReadySignature(penId);
+                    const nowMs = Date.now();
+                    LOGIC.tickFarm(farm, nowMs, CAT);
+                    const afterSig = getLivestockReadySignature(penId);
+                    const sel = ui.selectedAnimalId
+                        && farm.animals[penId].list
+                        && farm.animals[penId].list.find((a) => a && a.id === ui.selectedAnimalId);
+                    const selProducing = Boolean(sel && (Number(sel.readyAt) || 0) > nowMs);
+                    if (beforeSig !== afterSig) {
+                        renderAll();
+                        syncHostColumnContext();
+                    } else {
+                        renderAll({ skipRoomView: true });
+                        if (selProducing && els.roomBody) {
+                            const lbl = els.roomBody.querySelector('.livestock-feed-label');
+                            if (lbl) lbl.textContent = `Producing · Ready in ${VIEWS.formatDuration(sel.readyAt - nowMs)}`;
+                        }
+                    }
+                } else {
+                    renderAll();
+                }
             }
         }, 1000);
     }
@@ -2229,9 +2267,16 @@
     }
 
     function isMotionReduced() {
-        if (prefersReducedMotion()) return true;
-        if (FX && typeof FX.getMode === 'function' && FX.getMode() === 'performance') return true;
-        return Boolean(document.documentElement && document.documentElement.getAttribute('data-graphics') === 'performance');
+        if (FX && typeof FX.getMode === 'function') {
+            return FX.getMode() === 'performance';
+        }
+        if (document.documentElement && document.documentElement.getAttribute('data-graphics') === 'rich') {
+            return false;
+        }
+        if (document.documentElement && document.documentElement.getAttribute('data-graphics') === 'performance') {
+            return true;
+        }
+        return prefersReducedMotion();
     }
 
     function stopHabitatLoop() {
@@ -2364,20 +2409,30 @@
             el.dataset.facing = p.facing;
             el.dataset.behavior = p.behavior;
 
-            // Maintain at most ONE calm overhead cue during live roaming
+            // Maintain at most ONE calm overhead cue during live roaming (ready tool > rest zzz > hungry idle)
             const isReadyTool = Boolean(a.readyQuality) && collectMode === 'tool';
             const isHungryIdle = !a.readyQuality && !a.fedToday && !((Number(a.readyAt) || 0) > nowMs);
-            if (!isReadyTool && !isHungryIdle) {
+            if (!isReadyTool) {
+                const desiredCue = p.behavior === 'rest' ? 'rest' : (isHungryIdle ? 'hungry' : '');
                 const existingCue = el.querySelector('[data-animal-cue]');
-                if (p.behavior === 'rest' && !existingCue) {
-                    const span = document.createElement('span');
-                    span.className = 'habitat-cue habitat-zzz is-rest';
-                    span.dataset.animalCue = 'rest';
-                    span.setAttribute('aria-hidden', 'true');
-                    span.textContent = 'zzz';
-                    el.insertBefore(span, el.firstChild);
-                } else if (p.behavior !== 'rest' && existingCue && existingCue.dataset.animalCue === 'rest') {
-                    existingCue.remove();
+                const existingType = existingCue ? existingCue.dataset.animalCue : '';
+                if (existingType !== desiredCue) {
+                    if (existingCue) existingCue.remove();
+                    if (desiredCue === 'rest') {
+                        const span = document.createElement('span');
+                        span.className = 'habitat-cue habitat-zzz is-rest';
+                        span.dataset.animalCue = 'rest';
+                        span.setAttribute('aria-hidden', 'true');
+                        span.textContent = 'zzz';
+                        el.insertBefore(span, el.firstChild);
+                    } else if (desiredCue === 'hungry') {
+                        const span = document.createElement('span');
+                        span.className = 'habitat-cue is-hungry';
+                        span.dataset.animalCue = 'hungry';
+                        span.setAttribute('aria-hidden', 'true');
+                        span.textContent = '🌾';
+                        el.insertBefore(span, el.firstChild);
+                    }
                 }
             }
         });
@@ -2411,6 +2466,9 @@
     }
     if (FX && els.graphicsToggle) {
         FX.bindToggle(els.graphicsToggle, { compact: true });
+        if (typeof FX.onModeChange === 'function') {
+            FX.onModeChange(() => syncHabitatLoop());
+        }
     }
     if (ISO_YARD && els.isoCanvas) {
         isoYard = ISO_YARD.create({
