@@ -145,7 +145,8 @@ test('Seam 2: getFarmHudSummary exposes unreadMailCount (0-2)', () => {
 });
 
 test('Seam 2: mergeProfiles merges farm.npcs monotonically (unions, max floorHeart, holidayClaimed drops card)', () => {
-    const env = loadEnv(['shared/profile.js']);
+    const mergeNowIso = '2026-12-22T12:00:00Z';
+    const env = loadEnv(['shared/profile.js'], mergeNowIso);
     const local = env.ArcadeProfile.loadProfile();
     local.updatedAt = '2026-12-22T10:00:00Z';
     local.farm.updatedAt = '2026-12-22T10:00:00Z';
@@ -164,7 +165,7 @@ test('Seam 2: mergeProfiles merges farm.npcs monotonically (unions, max floorHea
     remote.farm.npcs.holidayClaimed = ['2026:christmas'];
     remote.farm.npcs.mailbox.holidayCard = null;
 
-    const merged = env.ArcadeProfile.mergeProfiles(local, remote);
+    const merged = env.ArcadeProfile.mergeProfiles(local, remote, new Date(mergeNowIso));
     assert.deepStrictEqual(merged.farm.npcs.metHosts.slice().sort(), ['leo', 'rosa']);
     assert.strictEqual(merged.farm.npcs.friendship.rosa.floorHeart, 2);
     assert.strictEqual(merged.farm.npcs.friendship.rosa.points, 120);
@@ -177,8 +178,9 @@ test('Seam 2: mergeProfiles merges farm.npcs monotonically (unions, max floorHea
 // =========================================================================
 
 function loadEngine(nowIso, rngVal) {
-    const env = loadEnv(['shared/profile.js', 'db/farm-catalog.js', 'db/farm-npcs.js', 'games/arcade-farm/npc-engine.js']);
-    let currentNow = new Date(nowIso || '2026-06-15T10:00:00Z');
+    const startIso = nowIso || '2026-06-15T10:00:00Z';
+    const env = loadEnv(['shared/profile.js', 'db/farm-catalog.js', 'db/farm-npcs.js', 'games/arcade-farm/npc-engine.js'], startIso);
+    let currentNow = new Date(startIso);
     let nextRng = typeof rngVal === 'number' ? rngVal : 0.1;
     const engine = env.ArcadeFarmNpcEngine.create({
         catalog: env.ArcadeDB.FARM_CATALOG,
@@ -411,7 +413,7 @@ test('Regression: absence drift does not block return-day +5 visit, non-consecut
     remote.farm.npcs.mailbox.friendLetter = null;
     remote.farm.npcs.mailbox.holidayCard = { year: 2026, holidayId: 'christmas', createdDate: '2026-12-22', gift: { coins: 30, fertilizer: 1 } };
 
-    const merged = env.ArcadeProfile.mergeProfiles(local, remote);
+    const merged = env.ArcadeProfile.mergeProfiles(local, remote, new Date('2026-12-22T12:00:00Z'));
     assert.ok(merged.farm.npcs.mailbox.friendLetter, 'Per-slot merge must keep local friendLetter');
     assert.ok(merged.farm.npcs.mailbox.holidayCard, 'Per-slot merge must keep remote holidayCard');
 });
