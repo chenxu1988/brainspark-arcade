@@ -4442,3 +4442,279 @@ html[data-graphics="performance"] .npc-emote-badge.is-pop {
         transition: none !important;
     }
 }
+
+/* ---- Individual Livestock Care, Growth Stages & Quality Badges ---- */
+
+.livestock-room-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.leo-shift-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(255, 248, 232, 0.94);
+    border: 2px solid #d4a359;
+    box-shadow: 0 3px 10px rgba(74, 40, 13, 0.1);
+}
+
+.leo-shift-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.85rem;
+    color: #4a280d;
+}
+
+.leo-shift-info span {
+    font-size: 0.78rem;
+    color: #6f4b2a;
+}
+
+.livestock-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.livestock-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+}
+
+.livestock-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.livestock-sprite-wrap {
+    width: 72px;
+    height: 72px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.livestock-sprite {
+    max-width: 68px;
+    max-height: 68px;
+    object-fit: contain;
+    border: none;
+    transition: transform 0.2s ease;
+}
+
+.livestock-sprite.is-baby-scale {
+    transform: scale(0.72);
+    transform-origin: bottom center;
+}
+
+.livestock-meta {
+    flex: 1;
+    min-width: 0;
+}
+
+.livestock-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.livestock-name-row h3 {
+    margin: 0;
+    font-size: 1rem;
+    color: #3d220a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.livestock-rename-btn {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.82rem;
+    padding: 2px 4px;
+    border-radius: 6px;
+}
+
+.livestock-rename-btn:hover {
+    background: rgba(212, 163, 89, 0.22);
+}
+
+.stage-pill {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-top: 2px;
+}
+
+.stage-pill.is-baby {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.stage-pill.is-adult {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.livestock-bond-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+}
+
+.bond-hearts {
+    color: #e11d48;
+    letter-spacing: 1px;
+    font-size: 0.9rem;
+}
+
+.bond-pts {
+    font-size: 0.72rem;
+    color: #6f4b2a;
+    font-weight: 700;
+}
+
+.quality-pill {
+    align-self: flex-start;
+    font-size: 0.74rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.quality-pill.is-normal {
+    background: #f3f4f6;
+    color: #374151;
+}
+
+.quality-pill.is-silver {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.quality-pill.is-gold {
+    background: #fef08a;
+    color: #854d0e;
+}
+
+.livestock-timer {
+    font-size: 0.78rem;
+    color: #4a280d;
+    background: rgba(254, 243, 199, 0.7);
+    padding: 5px 8px;
+    border-radius: 8px;
+}
+
+.livestock-chores {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: auto;
+}
+
+.livestock-feed-row {
+    display: flex;
+    gap: 6px;
+}
+
+.livestock-feed-select {
+    flex: 1;
+    min-width: 0;
+    border-radius: 8px;
+    border: 1.5px solid #c9975a;
+    background: #fffdf7;
+    color: #3d220a;
+    font-size: 0.76rem;
+    padding: 4px 6px;
+}
+
+.livestock-care-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.chore-chip {
+    border: 1.5px solid #c9975a;
+    background: #fff7e6;
+    color: #3d220a;
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.chore-chip:hover:not(:disabled) {
+    background: #ffefc8;
+}
+
+.chore-chip.is-done {
+    background: #dcfce7;
+    border-color: #4ade80;
+    color: #166534;
+    cursor: default;
+}
+
+.chore-chip:disabled:not(.is-done) {
+    opacity: 0.52;
+    cursor: not-allowed;
+}
+
+.livestock-footer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    color: #fff8e8;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.livestock-footer-btns {
+    display: flex;
+    gap: 8px;
+}
+
+.barn-quality-pip {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 999px;
+}
+
+.barn-quality-pip.is-silver {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.barn-quality-pip.is-gold {
+    background: #fde047;
+    color: #713f12;
+}
+
+.barn-crate.is-quality-silver {
+    box-shadow: inset 0 0 0 2px #94a3b8;
+}
+
+.barn-crate.is-quality-gold {
+    box-shadow: inset 0 0 0 2px #eab308;
+}

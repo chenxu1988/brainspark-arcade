@@ -267,3 +267,15 @@ _Avoid_: Ring payout, coin bonus, finish bonus
 **Golden Aura**:
 A cosmetic glow state activated in **Spark Dash** while Bolt holds enough **Rings**, signaling high ring protection without altering **Stars** or **Farm Coins**.
 _Avoid_: Super mode, gold shield, hyper glow
+
+**Animal Bond**:
+A per-animal friendship level (`0–5` hearts) built through daily feeding, watering, and petting inside livestock **Animal Pens**, with zero decay and zero sickness on missed days.
+_Avoid_: Pet level, happiness meter, NPC friendship (reserved for **Room Hosts**)
+
+**Product Quality**:
+The value tier (`Normal`, `Silver`, or `Gold`) of a collected livestock good in **Arcade Farm**, determined by the producing animal's **Animal Bond** and stored as distinct items in the **Storage Barn**.
+_Avoid_: Item rarity, star grade, crop tier
+
+**Ranch Chore Shift**:
+A daily hireable **Arcade Farm** service staffed by **Ranger Leo** (`25` **Farm Coins**/day, waived by **Ranch Bell**) that automatically feeds, waters, and pets all unlocked livestock pens at `0` **Farm Energy** using available feed in the **Storage Barn**.
+_Avoid_: Care all button, auto-feeder, farmhand subscription

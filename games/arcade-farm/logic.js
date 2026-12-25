@@ -41,7 +41,8 @@
             readyAt: 0,
             durationMs: 0,
             fertilized: false,
-            readyCount: 0
+            readyCount: 0,
+            list: []
         };
     }
 
@@ -86,6 +87,7 @@
                 bee: createEmptyAnimalPen(),
                 golden_duck: createEmptyAnimalPen()
             },
+            ranchShift: { date: today, active: false },
             workshops: {
                 feed_mill: createEmptyWorkshop(),
                 dairy: createEmptyWorkshop(),
@@ -436,11 +438,35 @@
             }
         }
 
-        // 2. Clamp & advance animal pens
+        // 2. Clamp & advance animal pens (individual livestock + bee hive)
         if (farm.animals && typeof farm.animals === 'object') {
+            const today = getLocalDateKey(nowMs);
             Object.keys(farm.animals).forEach((penId) => {
                 const pen = farm.animals[penId];
                 if (!pen || !pen.unlocked) return;
+                if (isLivestockPen(penId, cat) && Array.isArray(pen.list)) {
+                    for (let i = 0; i < pen.list.length; i++) {
+                        const a = pen.list[i];
+                        if (!a) continue;
+                        if (a.careDate !== today) {
+                            a.careDate = today;
+                            a.fedToday = false;
+                            a.wateredToday = false;
+                            a.pettedToday = false;
+                        }
+                        if (a.readyAt > 0 && a.durationMs > 0) {
+                            clampTimerEntry(a, nowMs);
+                            if (nowMs >= a.readyAt) {
+                                a.readyQuality = getQualityForBond(a.bond, cat);
+                                a.startedAt = 0;
+                                a.readyAt = 0;
+                                a.durationMs = 0;
+                                a.fertilized = false;
+                            }
+                        }
+                    }
+                    pen.count = pen.list.length;
+                }
                 if (pen.readyAt > 0 && pen.durationMs > 0) {
                     clampTimerEntry(pen, nowMs);
                     if (nowMs >= pen.readyAt) {
@@ -660,6 +686,12 @@
 
         // Unified Barn stack + immediate Soil Tier Coin bonus on base harvest net profit
         addBarnItem(farm, crop.id, 1);
+        const byproductId = cat.LIVESTOCK_CONFIG && cat.LIVESTOCK_CONFIG.HARVEST_BYPRODUCTS
+            ? cat.LIVESTOCK_CONFIG.HARVEST_BYPRODUCTS[crop.id]
+            : null;
+        if (byproductId) {
+            addBarnItem(farm, byproductId, 1);
+        }
         let soilBonusCoins = 0;
         if (tier.tier > 0) {
             const baseNetPerHarvest = Math.max(0, crop.baseSell - (crop.seedCost / crop.harvests));
@@ -694,6 +726,7 @@
         return {
             ok: true,
             cropId: crop.id,
+            byproductId: byproductId || null,
             soilBonusCoins,
             xpEarned: crop.baseXp,
             leveledUp: xpRes.leveledUp,
@@ -764,6 +797,355 @@
         return { ok: true, starCost: crop.starUnlock };
     }
 
+    // ---- Individual Livestock Care, Growth Stages & Quality ----
+
+    function getLivestockCfg(cat) {
+        return (cat && cat.LIVESTOCK_CONFIG) || {
+            MAX_BOND: 100,
+            POINTS_PER_HEART: 20,
+            SILVER_THRESHOLD: 40,
+            GOLD_THRESHOLD: 80,
+            PET_BOND: 4,
+            WATER_BOND: 2,
+            RAW_FEED_BOND: 4,
+            MILLED_FEED_BOND: 8,
+            MILLED_TIME_MULT: 0.75,
+            SPECIES: {}
+        };
+    }
+
+    function isLivestockPen(penId, catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getLivestockCfg(cat);
+        return Boolean(cfg && cfg.SPECIES && cfg.SPECIES[penId]);
+    }
+
+    function getBondHearts(bond, catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getLivestockCfg(cat);
+        const pts = Math.max(0, Math.min(cfg.MAX_BOND, Number(bond) || 0));
+        return Math.floor(pts / (cfg.POINTS_PER_HEART || 20));
+    }
+
+    function getQualityForBond(bond, catalog = null) {
+        const cat = getCatalog(catalog);
+        const cfg = getLivestockCfg(cat);
+        const pts = Math.max(0, Number(bond) || 0);
+        if (pts >= (cfg.GOLD_THRESHOLD || 80)) return 'gold';
+        if (pts >= (cfg.SILVER_THRESHOLD || 40)) return 'silver';
+        return 'normal';
+    }
+
+    function getQualityProductId(baseProductId, quality) {
+        if (quality === 'gold') return `${baseProductId}_gold`;
+        if (quality === 'silver') return `${baseProductId}_silver`;
+        return baseProductId;
+    }
+
+    function getAvailableQualityTotal(farm, itemId, catalog = null) {
+        const cat = getCatalog(catalog);
+        const barn = (farm && farm.barn) || {};
+        const variants = (cat.QUALITY_VARIANTS && cat.QUALITY_VARIANTS[itemId]) || [itemId];
+        return variants.reduce((sum, id) => sum + Math.max(0, Math.floor(Number(barn[id]) || 0)), 0);
+    }
+
+    function consumeLowestQualityFirst(farm, itemId, qty, catalog = null) {
+        const cat = getCatalog(catalog);
+        const variants = (cat.QUALITY_VARIANTS && cat.QUALITY_VARIANTS[itemId]) || [itemId];
+        let remaining = Math.max(0, Math.floor(Number(qty) || 0));
+        const consumed = [];
+        for (let i = 0; i < variants.length && remaining > 0; i++) {
+            const vid = variants[i];
+            const have = Math.max(0, Math.floor((farm.barn && Number(farm.barn[vid])) || 0));
+            if (have <= 0) continue;
+            const take = Math.min(have, remaining);
+            addBarnItem(farm, vid, -take);
+            consumed.push({ id: vid, qty: take });
+            remaining -= take;
+        }
+        return consumed;
+    }
+
+    function ensureLivestockList(farm, penId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const pen = farm && farm.animals ? farm.animals[penId] : null;
+        if (!pen || !isLivestockPen(penId, cat)) return [];
+        const cfg = getLivestockCfg(cat);
+        const sp = cfg.SPECIES[penId];
+        const today = getLocalDateKey(nowMs);
+        if (!Array.isArray(pen.list)) pen.list = [];
+        // Migrate legacy pen.count entries as adults with 0 bond
+        while (pen.list.length < (Number(pen.count) || 0) && pen.list.length < cat.CONSTANTS.MAX_ANIMALS_PER_PEN) {
+            const idx = pen.list.length;
+            pen.list.push({
+                id: `${penId}_${idx + 1}`,
+                name: (sp.defaultNames && sp.defaultNames[idx]) || `Buddy ${idx + 1}`,
+                stage: 'adult',
+                growthDays: sp.growthDays,
+                bond: 0,
+                careDate: today,
+                fedToday: false,
+                wateredToday: false,
+                pettedToday: false,
+                startedAt: 0,
+                readyAt: 0,
+                durationMs: 0,
+                fertilized: false,
+                readyQuality: null
+            });
+        }
+        pen.list.forEach((a) => {
+            if (!a) return;
+            if (a.careDate !== today) {
+                a.careDate = today;
+                a.fedToday = false;
+                a.wateredToday = false;
+                a.pettedToday = false;
+            }
+        });
+        pen.count = pen.list.length;
+        return pen.list;
+    }
+
+    function buyHay(farm, qty = 1, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        const amount = Math.floor(Number(qty) || 0);
+        if (amount <= 0) return { ok: false, reason: 'Invalid quantity' };
+        const haySpec = cat.FORAGE_MAP && cat.FORAGE_MAP.hay;
+        if (!haySpec) return { ok: false, reason: 'Hay is not available' };
+        const costCoins = haySpec.shopCost * amount;
+        if ((Number(farm.coins) || 0) < costCoins) {
+            return { ok: false, reason: 'Not enough Farm Coins', costCoins };
+        }
+        farm.coins -= costCoins;
+        addBarnItem(farm, 'hay', amount);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, qty: amount, costCoins };
+    }
+
+    function findAnimal(farm, penId, animalId, nowMs, cat) {
+        const list = ensureLivestockList(farm, penId, nowMs, cat);
+        const animal = list.find((a) => a && a.id === animalId) || null;
+        return { list, animal };
+    }
+
+    function renameAnimal(farm, penId, animalId, newName, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        if (!isLivestockPen(penId, cat)) return { ok: false, reason: 'Not a livestock pen' };
+        const { animal } = findAnimal(farm, penId, animalId, nowMs, cat);
+        if (!animal) return { ok: false, reason: 'Animal not found' };
+        const cleaned = String(newName || '').trim().slice(0, 18);
+        if (!cleaned) return { ok: false, reason: 'Enter a name' };
+        animal.name = cleaned;
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, name: cleaned };
+    }
+
+    function pickBestFeedForSpecies(farm, penId, cat) {
+        const cfg = getLivestockCfg(cat);
+        const sp = cfg.SPECIES[penId];
+        if (!sp) return null;
+        if (((farm.barn && Number(farm.barn[sp.milledFeed])) || 0) > 0) return sp.milledFeed;
+        for (let i = 0; i < sp.rawFeeds.length; i++) {
+            const rid = sp.rawFeeds[i];
+            if (((farm.barn && Number(farm.barn[rid])) || 0) > 0) return rid;
+        }
+        return null;
+    }
+
+    function isRanchShiftActive(farm, nowMs = Date.now()) {
+        const today = getLocalDateKey(nowMs);
+        return Boolean(farm && farm.ranchShift && farm.ranchShift.date === today && farm.ranchShift.active);
+    }
+
+    function addAnimalBond(animal, delta, cat) {
+        const cfg = getLivestockCfg(cat);
+        const prev = Math.max(0, Math.min(cfg.MAX_BOND, Number(animal.bond) || 0));
+        animal.bond = Math.min(cfg.MAX_BOND, prev + Math.max(0, Math.round(Number(delta) || 0)));
+        return animal.bond - prev;
+    }
+
+    function feedAnimal(farm, penId, animalId, feedId = null, nowMs = Date.now(), catalog = null, opts = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const spec = cat.ANIMAL_MAP[penId];
+        const cfg = getLivestockCfg(cat);
+        const sp = cfg.SPECIES && cfg.SPECIES[penId];
+        if (!spec || !sp) return { ok: false, reason: 'Not a livestock pen' };
+        const { animal } = findAnimal(farm, penId, animalId, nowMs, cat);
+        if (!animal) return { ok: false, reason: 'Animal not found' };
+        if (animal.fedToday) return { ok: false, reason: `${animal.name} was already fed today!` };
+        if (animal.readyAt > nowMs) return { ok: false, reason: `${animal.name} is still producing.` };
+
+        const allowedFeeds = [sp.milledFeed, ...sp.rawFeeds];
+        const chosen = feedId || pickBestFeedForSpecies(farm, penId, cat);
+        if (!chosen || !allowedFeeds.includes(chosen)) {
+            return { ok: false, reason: `Need feed (${allowedFeeds.join(', ')})` };
+        }
+        if (((farm.barn && Number(farm.barn[chosen])) || 0) < 1) {
+            const label = (cat.ITEM_MAP[chosen] && cat.ITEM_MAP[chosen].name) || chosen;
+            return { ok: false, reason: `Need 1 ${label}` };
+        }
+
+        const freeEnergy = Boolean((opts && opts.freeEnergy) || isRanchShiftActive(farm, nowMs) || hasTool(farm, 'ranchBell'));
+        const feedCost = getEnergyConfig(cat).COSTS.feedAnimal || 1;
+        const energyRes = freeEnergy ? { ok: true, spent: 0 } : spendEnergy(farm, feedCost, nowMs, cat);
+        if (!energyRes.ok) return energyRes;
+
+        const isMilled = chosen === sp.milledFeed;
+        addBarnItem(farm, chosen, -1);
+        animal.fedToday = true;
+        const bondGain = addAnimalBond(animal, isMilled ? cfg.MILLED_FEED_BOND : cfg.RAW_FEED_BOND, cat);
+
+        let matured = false;
+        if (animal.stage === 'baby') {
+            animal.growthDays = (Number(animal.growthDays) || 0) + 1;
+            if (animal.growthDays >= sp.growthDays) {
+                animal.stage = 'adult';
+                matured = true;
+            }
+        } else {
+            const dur = Math.max(1000, Math.round(spec.cycleMs * (isMilled ? cfg.MILLED_TIME_MULT : 1)));
+            animal.startedAt = nowMs;
+            animal.durationMs = dur;
+            animal.readyAt = nowMs + dur;
+            animal.fertilized = false;
+        }
+
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return {
+            ok: true,
+            animalId: animal.id,
+            feedId: chosen,
+            isMilled,
+            bondGain,
+            matured,
+            stage: animal.stage,
+            growthDays: animal.growthDays,
+            energySpent: energyRes.spent,
+            readyAt: animal.readyAt
+        };
+    }
+
+    function waterAnimal(farm, penId, animalId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        if (!isLivestockPen(penId, cat)) return { ok: false, reason: 'Not a livestock pen' };
+        const { animal } = findAnimal(farm, penId, animalId, nowMs, cat);
+        if (!animal) return { ok: false, reason: 'Animal not found' };
+        if (animal.wateredToday) return { ok: false, reason: `${animal.name} already has fresh water!` };
+        const cfg = getLivestockCfg(cat);
+        animal.wateredToday = true;
+        const bondGain = addAnimalBond(animal, cfg.WATER_BOND, cat);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, animalId: animal.id, bondGain, bond: animal.bond };
+    }
+
+    function petAnimal(farm, penId, animalId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        if (!isLivestockPen(penId, cat)) return { ok: false, reason: 'Not a livestock pen' };
+        const { animal } = findAnimal(farm, penId, animalId, nowMs, cat);
+        if (!animal) return { ok: false, reason: 'Animal not found' };
+        if (animal.pettedToday) return { ok: false, reason: `${animal.name} was already petted today!` };
+        const cfg = getLivestockCfg(cat);
+        animal.pettedToday = true;
+        const bondGain = addAnimalBond(animal, cfg.PET_BOND, cat);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return { ok: true, animalId: animal.id, bondGain, bond: animal.bond };
+    }
+
+    function collectAnimal(farm, penId, animalId, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const spec = cat.ANIMAL_MAP[penId];
+        if (!spec || !isLivestockPen(penId, cat)) return { ok: false, reason: 'Not a livestock pen' };
+        const { animal } = findAnimal(farm, penId, animalId, nowMs, cat);
+        if (!animal) return { ok: false, reason: 'Animal not found' };
+        if (!animal.readyQuality) return { ok: false, reason: 'Nothing ready to collect' };
+        const quality = animal.readyQuality;
+        const productId = getQualityProductId(spec.productId, quality);
+        addBarnItem(farm, productId, 1);
+        animal.readyQuality = null;
+        const xpEarned = Math.ceil(spec.baseXp * (quality === 'gold' ? 1.5 : (quality === 'silver' ? 1.25 : 1)));
+        const xpRes = addFarmXp(farm, xpEarned, cat);
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return {
+            ok: true,
+            animalId: animal.id,
+            productId,
+            quality,
+            qty: 1,
+            xpEarned,
+            leveledUp: xpRes.leveledUp,
+            newLevel: xpRes.newLevel,
+            levelBonusCoins: xpRes.bonusCoins
+        };
+    }
+
+    function hireRanchLeoShift(farm, nowMs = Date.now(), catalog = null) {
+        const cat = getCatalog(catalog);
+        tickFarm(farm, nowMs, cat);
+        const today = getLocalDateKey(nowMs);
+        const hasBell = hasTool(farm, 'ranchBell');
+        const costCoins = hasBell ? 0 : (cat.CONSTANTS.RANCH_SHIFT_COST || 25);
+        const alreadyActive = isRanchShiftActive(farm, nowMs);
+        if (!alreadyActive) {
+            if ((Number(farm.coins) || 0) < costCoins) {
+                return { ok: false, reason: `Need ${costCoins} Farm Coins to hire Ranger Leo!`, costCoins };
+            }
+            farm.coins -= costCoins;
+            farm.ranchShift = { date: today, active: true };
+        }
+
+        let fedCount = 0;
+        let wateredCount = 0;
+        let pettedCount = 0;
+        let maturedCount = 0;
+        const missingFeeds = [];
+        const cfg = getLivestockCfg(cat);
+
+        (cfg.LIVESTOCK_IDS || ['chicken', 'cow', 'golden_duck']).forEach((penId) => {
+            const pen = farm.animals && farm.animals[penId];
+            if (!pen || !pen.unlocked) return;
+            const list = ensureLivestockList(farm, penId, nowMs, cat);
+            list.forEach((a) => {
+                if (!a.wateredToday) {
+                    const wr = waterAnimal(farm, penId, a.id, nowMs, cat);
+                    if (wr.ok) wateredCount += 1;
+                }
+                if (!a.pettedToday) {
+                    const pr = petAnimal(farm, penId, a.id, nowMs, cat);
+                    if (pr.ok) pettedCount += 1;
+                }
+                if (!a.fedToday && a.readyAt <= nowMs) {
+                    const feedChoice = pickBestFeedForSpecies(farm, penId, cat);
+                    if (feedChoice) {
+                        const fr = feedAnimal(farm, penId, a.id, feedChoice, nowMs, cat, { freeEnergy: true });
+                        if (fr.ok) {
+                            fedCount += 1;
+                            if (fr.matured) maturedCount += 1;
+                        }
+                    } else if (!missingFeeds.includes(penId)) {
+                        missingFeeds.push(penId);
+                    }
+                }
+            });
+        });
+
+        farm.updatedAt = new Date(nowMs).toISOString();
+        return {
+            ok: true,
+            costCoins: alreadyActive ? 0 : costCoins,
+            waivedByBell: hasBell,
+            fedCount,
+            wateredCount,
+            pettedCount,
+            maturedCount,
+            missingFeeds
+        };
+    }
+
     // ---- Animal Pens ----
 
     function buyAnimalPen(farm, penId, starBalance = 0, nowMs = Date.now(), catalog = null) {
@@ -799,6 +1181,38 @@
         const spec = cat.ANIMAL_MAP[penId];
         const pen = farm && farm.animals ? farm.animals[penId] : null;
         if (!spec || !pen || !pen.unlocked) return { ok: false, reason: 'Pen not built' };
+        if (isLivestockPen(penId, cat)) {
+            const list = ensureLivestockList(farm, penId, nowMs, cat);
+            if (list.length >= spec.maxCount) return { ok: false, reason: 'Pen is full' };
+            if ((Number(farm.coins) || 0) < spec.extraAnimalCoinCost) {
+                return { ok: false, reason: 'Not enough Farm Coins', coinCost: spec.extraAnimalCoinCost };
+            }
+            farm.coins -= spec.extraAnimalCoinCost;
+            const cfg = getLivestockCfg(cat);
+            const sp = cfg.SPECIES[penId];
+            const idx = list.length;
+            const newId = `${penId}_${Date.now().toString(36)}_${idx + 1}`;
+            const today = getLocalDateKey(nowMs);
+            list.push({
+                id: newId,
+                name: (sp.defaultNames && sp.defaultNames[idx]) || `Buddy ${idx + 1}`,
+                stage: 'baby',
+                growthDays: 0,
+                bond: 0,
+                careDate: today,
+                fedToday: false,
+                wateredToday: false,
+                pettedToday: false,
+                startedAt: 0,
+                readyAt: 0,
+                durationMs: 0,
+                fertilized: false,
+                readyQuality: null
+            });
+            pen.count = list.length;
+            farm.updatedAt = new Date(nowMs).toISOString();
+            return { ok: true, count: pen.count, animalId: newId, stage: 'baby', coinCost: spec.extraAnimalCoinCost };
+        }
         if ((Number(pen.count) || 0) >= spec.maxCount) return { ok: false, reason: 'Pen is full' };
         if ((Number(farm.coins) || 0) < spec.extraAnimalCoinCost) {
             return { ok: false, reason: 'Not enough Farm Coins', coinCost: spec.extraAnimalCoinCost };
@@ -948,14 +1362,14 @@
         for (let i = 0; i < inputKeys.length; i++) {
             const k = inputKeys[i];
             const need = recipe.inputs[k];
-            const have = (farm.barn && Number(farm.barn[k])) || 0;
+            const have = getAvailableQualityTotal(farm, k, cat);
             if (have < need) return { ok: false, reason: `Not enough ${k}` };
         }
 
         const energyRes = spendEnergy(farm, getEnergyConfig(cat).COSTS.craft, nowMs, cat);
         if (!energyRes.ok) return energyRes;
 
-        inputKeys.forEach((k) => addBarnItem(farm, k, -recipe.inputs[k]));
+        inputKeys.forEach((k) => consumeLowestQualityFirst(farm, k, recipe.inputs[k], cat));
 
         const prev = ws.queue.length > 0 ? ws.queue[ws.queue.length - 1] : null;
         const startedAt = prev ? prev.readyAt : nowMs;
@@ -1201,12 +1615,22 @@
         }
         for (let i = 0; i < slot.items.length; i++) {
             const req = slot.items[i];
-            const have = (farm.barn && Number(farm.barn[req.id])) || 0;
+            const have = getAvailableQualityTotal(farm, req.id, cat);
             if (have < req.qty) return { ok: false, reason: `Need ${req.qty} ${req.id}` };
         }
 
-        slot.items.forEach((req) => addBarnItem(farm, req.id, -req.qty));
-        const coinsEarned = Math.max(0, Number(slot.rewardCoins) || 0);
+        let qualityBonusCoins = 0;
+        slot.items.forEach((req) => {
+            const consumed = consumeLowestQualityFirst(farm, req.id, req.qty, cat);
+            const baseSell = (cat.ITEM_MAP[req.id] && cat.ITEM_MAP[req.id].baseSell) || 0;
+            consumed.forEach((c) => {
+                if (c.id !== req.id) {
+                    const tierSell = (cat.ITEM_MAP[c.id] && cat.ITEM_MAP[c.id].baseSell) || baseSell;
+                    qualityBonusCoins += Math.max(0, tierSell - baseSell) * c.qty;
+                }
+            });
+        });
+        const coinsEarned = Math.max(0, Number(slot.rewardCoins) || 0) + qualityBonusCoins;
         const xpEarned = Math.max(0, Number(slot.rewardXp) || 0);
         farm.coins = Math.max(0, Number(farm.coins) || 0) + coinsEarned;
         const xpRes = addFarmXp(farm, xpEarned, cat);
@@ -1573,6 +1997,21 @@
             };
         }
         if (kind === 'animal') {
+            if (isLivestockPen(targetId, cat)) {
+                const list = ensureLivestockList(farm, targetId, nowMs, cat);
+                let collectedCount = 0;
+                let xpEarned = 0;
+                list.forEach((a) => {
+                    if (a.readyQuality) {
+                        const r = collectAnimal(farm, targetId, a.id, nowMs, cat);
+                        if (r.ok) {
+                            collectedCount += 1;
+                            xpEarned += r.xpEarned || 0;
+                        }
+                    }
+                });
+                if (collectedCount > 0) return { ok: true, collectedCount, xpEarned };
+            }
             const res = collectAnimalPen(farm, targetId, nowMs, cat);
             return res.ok ? { ...res, collectedCount: res.qty || 0 } : res;
         }
@@ -1847,8 +2286,13 @@
 
         let readyAnimals = 0;
         if (farm.animals && typeof farm.animals === 'object') {
-            Object.values(farm.animals).forEach((pen) => {
+            Object.entries(farm.animals).forEach(([penId, pen]) => {
                 if (!pen || !pen.unlocked) return;
+                if (isLivestockPen(penId, cat) && Array.isArray(pen.list)) {
+                    const hasReady = pen.list.some((a) => a && (a.readyQuality || (a.readyAt > 0 && a.readyAt <= nowMs)));
+                    if (hasReady) readyAnimals += 1;
+                    return;
+                }
                 const alreadyReady = Number(pen.readyCount) || 0;
                 const finishedNow = (pen.readyAt > 0 && pen.readyAt <= nowMs) ? Math.max(1, Number(pen.count) || 1) : 0;
                 if (alreadyReady + finishedNow > 0) readyAnimals += 1;
@@ -1931,6 +2375,20 @@
         buyAnimalPen,
         buyAnimal,
         buyExtraAnimal: buyAnimal,
+        isLivestockPen,
+        getBondHearts,
+        getQualityForBond,
+        getQualityProductId,
+        getAvailableQualityTotal,
+        ensureLivestockList,
+        buyHay,
+        renameAnimal,
+        feedAnimal,
+        waterAnimal,
+        petAnimal,
+        collectAnimal,
+        isRanchShiftActive,
+        hireRanchLeoShift,
         feedAnimalPen,
         fertilizeAnimalPen,
         instantFinishAnimalPen,

@@ -6,6 +6,11 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ## Unreleased
 
+- **`#29` — Arcade Farm Daily Livestock Care, Growth Stages, Animal Bond & Product Quality (`specs/farm-livestock-care/`, ADR `0014`):**
+  - Added individual named livestock records (max 3/pen) for **Chicken Coop**, **Cow Barn**, and **Golden Duck Pond** while keeping **Bee Apiary** on its slower nectar-fed hive cycle. Legacy saved animals migrate cleanly as adults with `0` Animal Bond.
+  - Added baby-to-adult growth stages (Chick `2`, Calf `4`, Duckling `3` fed days) using scaled-down existing sprites in v1 (dedicated sprites tracked in `#30`), daily `Feed` (`1` Farm Energy), `Water` (`0`), and `Pet` (`0`) chores resetting at local midnight with zero decay/sickness.
+  - Added raw forage (`hay` in **Farm Shop**) and crop harvest byproducts (**Wheat Straw** from Wheat, **Corn Stover** from Corn) with a **Farm Almanac** California dairy science fact, plus **Feed Mill** bonuses (`+8` bond, `-25%` timer).
+  - Added `0–5` heart **Animal Bond** (`0–100` pts) mapping to split **Storage Barn** **Product Quality** items (`Normal`, `Silver +25%`, `Gold +50%`), **Workshop** lowest-quality-first auto-pick, **Order Board** tier value bonus, and hireable **Ranger Leo** daily **Ranch Chore Shift** (`25 🪙/day`, permanently waived by `80 ⭐` **Ranch Bell**).
 - **`SPEED-1` (`FEN-167` / `FEN-171` / `FEN-188`) — Spark Dash Multi-Subject Speed Runner (`specs/spark-dash/`):**
   - Added `games/spark-dash/` (`curriculum-adapter.js`, `engine.js`, `game.js`, `index.html`, `style.css`), an IP-safe 2D side-scrolling Canvas speed runner (`1280×600`) starring Bolt vs. Dr. Static and Clankbots across 5 Zones (`math` Emerald Circuit, `ela` Cloudspire Library, `science` Volt Canyon, `history` Sunstone Ruins, `mixed` Starlight Speedway).
   - Implemented strict Grade 3–5 isolation, Variant B tiered Fork Zones with `1–4`/click Homing Dash, Focus Cruise-to-Mach-Boost pacing, slopes/springs/loops, 3-Act 10-fork sprints + 3-HP Boss Chase, Timed Dash (`150s` with Detour clock pause) vs. Relaxed mode, `PLAT-8` Detour banner, Smart Review (`?practice=missed`), Practice Drill, Weakness Focus, Fast Track, and live `Rich`/`Performance` Graphics Mode toggle.

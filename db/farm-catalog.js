@@ -33,7 +33,8 @@
         DECOR_SLOTS: 8,
         MAX_ANIMALS_PER_PEN: 3,
         BASE_WORKSHOP_SLOTS: 2,
-        MAX_WORKSHOP_SLOTS: 5
+        MAX_WORKSHOP_SLOTS: 5,
+        RANCH_SHIFT_COST: 25
     });
 
     const SOIL_TIERS = Object.freeze([
@@ -511,8 +512,91 @@
             title: 'Smart California Irrigation',
             sprite: 'icon-water-can.png',
             text: 'Watering near the roots in the cool morning saves water by cutting down evaporation in sunny weather.'
+        }),
+        Object.freeze({
+            id: 'livestock_forage_byproducts',
+            category: 'Animals',
+            title: 'Wheat Straw & Corn Stover',
+            sprite: 'crop-wheat.png',
+            text: 'After harvesting wheat kernels or corn ears, California dairy farmers recycle leftover wheat straw and corn stover (stalks and leaves) as fiber-rich roughage for cows.'
         })
     ]);
+
+    const LIVESTOCK_CONFIG = Object.freeze({
+        MAX_BOND: 100,
+        POINTS_PER_HEART: 20,
+        SILVER_THRESHOLD: 40,
+        GOLD_THRESHOLD: 80,
+        PET_BOND: 4,
+        WATER_BOND: 2,
+        RAW_FEED_BOND: 4,
+        MILLED_FEED_BOND: 8,
+        MILLED_TIME_MULT: 0.75,
+        QUALITY_MULT: Object.freeze({ normal: 1.0, silver: 1.25, gold: 1.5 }),
+        HARVEST_BYPRODUCTS: Object.freeze({ wheat: 'wheat_straw', corn: 'corn_stover' }),
+        LIVESTOCK_IDS: Object.freeze(['chicken', 'cow', 'golden_duck']),
+        SPECIES: Object.freeze({
+            chicken: Object.freeze({
+                babyName: 'Chick',
+                growthDays: 2,
+                rawFeeds: Object.freeze(['wheat']),
+                milledFeed: 'chicken_feed',
+                defaultNames: Object.freeze(['Clucky', 'Pip', 'Sunny'])
+            }),
+            cow: Object.freeze({
+                babyName: 'Calf',
+                growthDays: 4,
+                rawFeeds: Object.freeze(['hay', 'wheat_straw', 'corn_stover']),
+                milledFeed: 'cow_feed',
+                defaultNames: Object.freeze(['Daisy', 'Buttercup', 'Clover'])
+            }),
+            golden_duck: Object.freeze({
+                babyName: 'Duckling',
+                growthDays: 3,
+                rawFeeds: Object.freeze(['corn', 'wheat']),
+                milledFeed: 'duck_feed',
+                defaultNames: Object.freeze(['Goldie', 'Waddles', 'Daffy'])
+            })
+        })
+    });
+
+    const FORAGE_ITEMS = Object.freeze([
+        Object.freeze({
+            id: 'hay',
+            name: 'Hay',
+            kind: 'feed',
+            shopCost: 3,
+            unlockLv: 1,
+            baseSell: 2,
+            baseXp: 1,
+            sprite: 'crop-wheat.png',
+            fact: 'Sun-dried hay is rich in fiber and keeps dairy cows chewing happily all day.'
+        }),
+        Object.freeze({
+            id: 'wheat_straw',
+            name: 'Wheat Straw',
+            kind: 'feed',
+            shopCost: 0,
+            unlockLv: 1,
+            baseSell: 2,
+            baseXp: 1,
+            sprite: 'crop-wheat.png',
+            fact: 'Wheat straw is the dry golden stalk left after wheat kernels are harvested — great roughage for cows.'
+        }),
+        Object.freeze({
+            id: 'corn_stover',
+            name: 'Corn Stover',
+            kind: 'feed',
+            shopCost: 0,
+            unlockLv: 1,
+            baseSell: 2,
+            baseXp: 1,
+            sprite: 'crop-corn.png',
+            fact: 'Corn stover is the leftover stalks and leaves after corn harvest, recycled on farms as cow forage.'
+        })
+    ]);
+
+    const FORAGE_MAP = Object.freeze(Object.fromEntries(FORAGE_ITEMS.map((f) => [f.id, f])));
 
     const ENERGY_CONFIG = Object.freeze({
         BASE_MAX: 30,
@@ -526,6 +610,7 @@
             plant: 1,
             water: 1,
             feed: 2,
+            feedAnimal: 1,
             craft: 2,
             clearEvent: 1
         })
@@ -672,11 +757,47 @@
             name: a.productName,
             kind: 'animal',
             animalId: a.id,
+            quality: 'normal',
+            baseProductId: a.productId,
             baseSell: a.productSell,
             baseXp: a.baseXp,
             sprite: a.productSprite,
             fact: a.fact
         });
+        if (LIVESTOCK_CONFIG.SPECIES[a.id]) {
+            ['silver', 'gold'].forEach((tier) => {
+                const qId = `${a.productId}_${tier}`;
+                const label = tier === 'silver' ? 'Silver' : 'Gold';
+                ITEM_MAP[qId] = Object.freeze({
+                    id: qId,
+                    name: `${label} ${a.productName}`,
+                    kind: 'animal',
+                    animalId: a.id,
+                    quality: tier,
+                    baseProductId: a.productId,
+                    baseSell: Math.ceil(a.productSell * LIVESTOCK_CONFIG.QUALITY_MULT[tier]),
+                    baseXp: Math.ceil(a.baseXp * (tier === 'gold' ? 1.5 : 1.25)),
+                    sprite: a.productSprite,
+                    fact: a.fact
+                });
+            });
+        }
+    });
+    FORAGE_ITEMS.forEach((f) => {
+        ITEM_MAP[f.id] = Object.freeze({
+            id: f.id,
+            name: f.name,
+            kind: 'feed',
+            baseSell: f.baseSell,
+            baseXp: f.baseXp,
+            sprite: f.sprite,
+            fact: f.fact
+        });
+    });
+    const QUALITY_VARIANTS = Object.freeze({
+        egg: Object.freeze(['egg', 'egg_silver', 'egg_gold']),
+        milk: Object.freeze(['milk', 'milk_silver', 'milk_gold']),
+        golden_egg: Object.freeze(['golden_egg', 'golden_egg_silver', 'golden_egg_gold'])
     });
     RECIPES.forEach((r) => {
         ITEM_MAP[r.outputId] = Object.freeze({
@@ -699,6 +820,10 @@
         ENERGY_CONFIG,
         PLOT_EVENT_CONFIG,
         EDIBLE_ITEMS,
+        LIVESTOCK_CONFIG,
+        FORAGE_ITEMS,
+        FORAGE_MAP,
+        QUALITY_VARIANTS,
         SOIL_TIERS,
         CROPS,
         PLOTS,

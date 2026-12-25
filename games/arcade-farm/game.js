@@ -794,6 +794,9 @@
                     commitFarm();
                     sound.playAction('farm_harvest');
                     const crop = CAT.CROP_MAP[res.cropId];
+                    if (res.byproductId && CAT.ITEM_MAP[res.byproductId]) {
+                        showToast(`Bonus: +1 ${CAT.ITEM_MAP[res.byproductId].name} for cows!`);
+                    }
                     const pt = isoYard ? isoYard.getPlotScreenPoint(plotIdx) : null;
                     if (FX && pt) {
                         FX.burst(pt.x, pt.y, 'harvest');
@@ -1044,6 +1047,26 @@
                 return;
             }
 
+            const buyHayBtn = e.target.closest('[data-buy-hay]');
+            if (buyHayBtn) {
+                const qty = Number(buyHayBtn.dataset.buyHay) || 1;
+                const res = LOGIC.buyHay(farm, qty, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('coin');
+                    if (FX) {
+                        FX.burstAtElement(buyHayBtn, 'sparkle', { count: 8 });
+                        FX.floatAtElement(buyHayBtn, `+${qty} Hay`, { color: '#fde68a' });
+                    }
+                    showToast(`Bought ×${qty} Hay for your cows!`);
+                    renderAll();
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
+                }
+                return;
+            }
+
             // Farm Shop Room actions
             const buySeedBtn = e.target.closest('[data-buy-seed]');
             if (buySeedBtn) {
@@ -1135,6 +1158,134 @@
                     triggerHostRoomAction('unlock', spec.name);
                 } else {
                     triggerHostRoomAction('error_hint');
+                }
+                return;
+            }
+            const hireLeoBtn = e.target.closest('[data-hire-leo]');
+            if (hireLeoBtn) {
+                const res = LOGIC.hireRanchLeoShift(farm, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_animal');
+                    if (FX) FX.burstAtElement(hireLeoBtn, 'sparkle', { count: 16 });
+                    const parts = [];
+                    if (res.fedCount > 0) parts.push(`fed ${res.fedCount}`);
+                    if (res.wateredCount > 0) parts.push(`watered ${res.wateredCount}`);
+                    if (res.pettedCount > 0) parts.push(`petted ${res.pettedCount}`);
+                    let msg = parts.length > 0
+                        ? `Ranger Leo ${parts.join(', ')} animal(s)!`
+                        : 'Ranger Leo checked in — all animals are already cared for!';
+                    if (res.maturedCount > 0) msg += ` 🎉 ${res.maturedCount} grew up!`;
+                    if (res.missingFeeds && res.missingFeeds.length > 0) {
+                        const names = res.missingFeeds.map((pid) => (CAT.ANIMAL_MAP[pid] && CAT.ANIMAL_MAP[pid].name) || pid).join(', ');
+                        msg += ` Missing feed for: ${names}.`;
+                    }
+                    showToast(msg);
+                    renderAll();
+                    triggerHostRoomAction('feed', 'your animals');
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
+                }
+                return;
+            }
+            const renameBtn = e.target.closest('[data-rename-animal]');
+            if (renameBtn) {
+                const [penId, animalId, currentName] = String(renameBtn.dataset.renameAnimal || '').split('|');
+                const nextName = window.prompt('Give your animal a friendly name (max 18 letters):', currentName || '');
+                if (nextName !== null) {
+                    const res = LOGIC.renameAnimal(farm, penId, animalId, nextName, nowMs, CAT);
+                    if (res.ok) {
+                        commitFarm();
+                        sound.playAction('click');
+                        showToast(`Renamed to ${res.name}!`);
+                        renderAll();
+                    } else if (res.reason) {
+                        showToast(res.reason);
+                    }
+                }
+                return;
+            }
+            const feedAnimalBtn = e.target.closest('[data-feed-animal]');
+            if (feedAnimalBtn) {
+                const [penId, animalId] = String(feedAnimalBtn.dataset.feedAnimal || '').split('|');
+                const selectEl = els.roomBody ? els.roomBody.querySelector(`[data-feed-select="${animalId}"]`) : null;
+                const feedId = selectEl ? selectEl.value : null;
+                const res = LOGIC.feedAnimal(farm, penId, animalId, feedId, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_animal');
+                    if (FX) {
+                        FX.burstAtElement(feedAnimalBtn, res.matured ? 'sparkle' : 'plant', { count: res.matured ? 20 : 10 });
+                        FX.floatAtElement(feedAnimalBtn, res.matured ? 'Grew up! 🎉' : `+${res.bondGain} ♥`, { color: res.matured ? '#fde047' : '#f472b6' });
+                    }
+                    showToast(res.matured ? `🎉 Your animal grew up into an adult! (+${res.bondGain} Bond)` : `Fed! (+${res.bondGain} Animal Bond${res.isMilled ? ', -25% timer!' : ''})`);
+                    renderAll();
+                    triggerHostRoomAction('feed', res.matured ? 'grown animal' : 'animal');
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
+                    triggerHostRoomAction('error_hint');
+                }
+                return;
+            }
+            const waterAnimalBtn = e.target.closest('[data-water-animal]');
+            if (waterAnimalBtn) {
+                const [penId, animalId] = String(waterAnimalBtn.dataset.waterAnimal || '').split('|');
+                const res = LOGIC.waterAnimal(farm, penId, animalId, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_water');
+                    if (FX) {
+                        FX.burstAtElement(waterAnimalBtn, 'sparkle', { count: 8 });
+                        FX.floatAtElement(waterAnimalBtn, `+${res.bondGain} ♥`, { color: '#7dd3fc' });
+                    }
+                    showToast(`Fresh water given! (+${res.bondGain} Animal Bond)`);
+                    renderAll();
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
+                }
+                return;
+            }
+            const petAnimalBtn = e.target.closest('[data-pet-animal]');
+            if (petAnimalBtn) {
+                const [penId, animalId] = String(petAnimalBtn.dataset.petAnimal || '').split('|');
+                const res = LOGIC.petAnimal(farm, penId, animalId, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_animal');
+                    if (FX) {
+                        FX.burstAtElement(petAnimalBtn, 'sparkle', { count: 12 });
+                        FX.floatAtElement(petAnimalBtn, `💖 +${res.bondGain}`, { color: '#fb7185' });
+                    }
+                    showToast(`Petted happily! (+${res.bondGain} Animal Bond)`);
+                    renderAll();
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
+                }
+                return;
+            }
+            const collectAnimalBtn = e.target.closest('[data-collect-animal]');
+            if (collectAnimalBtn) {
+                const [penId, animalId] = String(collectAnimalBtn.dataset.collectAnimal || '').split('|');
+                const res = LOGIC.collectAnimal(farm, penId, animalId, nowMs, CAT);
+                if (res.ok) {
+                    commitFarm();
+                    sound.playAction('farm_animal');
+                    const meta = CAT.ITEM_MAP[res.productId] || { name: res.productId };
+                    if (FX) {
+                        FX.burstAtElement(collectAnimalBtn, 'sparkle', { count: 16 });
+                        FX.floatAtElement(collectAnimalBtn, `+1 ${meta.name} (+${res.xpEarned} XP)`, { color: res.quality === 'gold' ? '#fde047' : '#86efac' });
+                    }
+                    announceLevelUp(res);
+                    showToast(`Collected ${meta.name}! (+${res.xpEarned} XP)`);
+                    renderAll();
+                    triggerHostRoomAction('collect', meta.name);
+                } else {
+                    sound.playError();
+                    if (res.reason) showToast(res.reason);
                 }
                 return;
             }

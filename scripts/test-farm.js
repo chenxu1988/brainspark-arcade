@@ -703,9 +703,9 @@ test('FarmLogic Scenic Decor (8 fixed slots, Coin & Star Prestige) and Backdrop 
 test('FarmLogic Almanac helpers: getAlmanacEntries category filtering and getItemFact lookup', () => {
     const { FarmLogic } = loadFarmEnv({ loadLogic: true });
     const allFacts = FarmLogic.getAlmanacEntries('all');
-    assert.strictEqual(allFacts.length, 21, '15 crops + 4 animals + 2 soil/water = 21 facts');
+    assert.strictEqual(allFacts.length, 22, '15 crops + 4 animals + 1 forage byproduct fact + 2 soil/water = 22 facts');
     assert.strictEqual(FarmLogic.getAlmanacEntries('Crops').length, 15);
-    assert.strictEqual(FarmLogic.getAlmanacEntries('Animals').length, 4);
+    assert.strictEqual(FarmLogic.getAlmanacEntries('Animals').length, 5);
     assert.strictEqual(FarmLogic.getAlmanacEntries('Soil & Water').length, 2);
 
     const wheatFact = FarmLogic.getItemFact('wheat');
@@ -2169,6 +2169,126 @@ test('Hand Tool Dock dynamic field-anchor positioning & bottom toast clearance',
     const gameJs = fs.readFileSync(path.join(rootDir, 'games', 'arcade-farm', 'game.js'), 'utf8');
     assert.ok(gameJs.includes('dockEl: els.handToolDock'), 'game.js injects dockEl: els.handToolDock into ISO_YARD.create');
     assert.strictEqual(isoJs.includes("querySelector('#hand-tool-dock')"), false, 'iso-yard.js avoids parentElement.querySelector DOM crawl');
+});
+
+test('FarmLogic livestock care: baby growth stages, daily care reset, bond-to-quality, byproducts, Workshop lowest-quality-first, and Ranger Leo shift', () => {
+    const { FarmLogic, FARM_CATALOG } = loadFarmEnv({ loadLogic: true });
+    const DAY = 24 * 60 * 60 * 1000;
+    const MIN = 60 * 1000;
+    const T0 = new Date(2026, 11, 24, 9, 0, 0).getTime();
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 6;
+    farm.coins = 2000;
+
+    // Harvest wheat -> wheat + bonus wheat_straw; corn -> corn + bonus corn_stover
+    farm.plots[0].soilState = 'tilled';
+    farm.seeds.wheat = 2;
+    farm.seeds.corn = 2;
+    FarmLogic.plantCrop(farm, 0, 'wheat', T0);
+    const whRes = FarmLogic.harvestPlot(farm, 0, T0 + 10 * MIN);
+    assert.strictEqual(whRes.ok, true);
+    assert.strictEqual(whRes.byproductId, 'wheat_straw');
+    assert.strictEqual(farm.barn.wheat_straw, 1);
+
+    farm.plots[1].soilState = 'tilled';
+    FarmLogic.plantCrop(farm, 1, 'corn', T0);
+    const cornRes = FarmLogic.harvestPlot(farm, 1, T0 + 40 * MIN);
+    assert.strictEqual(cornRes.ok, true);
+    assert.strictEqual(cornRes.byproductId, 'corn_stover');
+    assert.strictEqual(farm.barn.corn_stover, 1);
+
+    // Buy Chicken Coop + 1st chicken -> starts as baby Chick (0/2 days)
+    FarmLogic.buyAnimalPen(farm, 'chicken', 0, T0);
+    const buyChick = FarmLogic.buyAnimal(farm, 'chicken', T0);
+    assert.strictEqual(buyChick.ok, true);
+    assert.strictEqual(buyChick.stage, 'baby');
+    const chick = farm.animals.chicken.list[0];
+    assert.strictEqual(chick.stage, 'baby');
+    assert.strictEqual(chick.growthDays, 0);
+
+    // Rename works
+    assert.strictEqual(FarmLogic.renameAnimal(farm, 'chicken', chick.id, 'Nugget', T0).ok, true);
+    assert.strictEqual(chick.name, 'Nugget');
+
+    // Day 1 care: water (0 energy, +2), pet (0 energy, +4), feed raw wheat (1 energy, +4, growth 1/2)
+    farm.energy.current = 10;
+    assert.strictEqual(FarmLogic.waterAnimal(farm, 'chicken', chick.id, T0).bondGain, 2);
+    assert.strictEqual(farm.energy.current, 10, 'Water costs 0 energy');
+    assert.strictEqual(FarmLogic.petAnimal(farm, 'chicken', chick.id, T0).bondGain, 4);
+    assert.strictEqual(farm.energy.current, 10, 'Pet costs 0 energy');
+    const f1 = FarmLogic.feedAnimal(farm, 'chicken', chick.id, 'wheat', T0);
+    assert.strictEqual(f1.ok, true);
+    assert.strictEqual(f1.matured, false);
+    assert.strictEqual(f1.growthDays, 1);
+    assert.strictEqual(f1.energySpent, 1);
+    assert.strictEqual(chick.bond, 10);
+
+    // Second feed same day blocked
+    assert.strictEqual(FarmLogic.feedAnimal(farm, 'chicken', chick.id, 'wheat', T0).ok, false);
+
+    // Day 2: flags reset, bond stays 10 (zero decay), milled feed promotes Chick -> Hen (+8 bond)
+    const T1 = T0 + DAY;
+    farm.barn.chicken_feed = 3;
+    const f2 = FarmLogic.feedAnimal(farm, 'chicken', chick.id, 'chicken_feed', T1);
+    assert.strictEqual(f2.ok, true);
+    assert.strictEqual(f2.matured, true);
+    assert.strictEqual(chick.stage, 'adult');
+    assert.strictEqual(chick.bond, 18);
+
+    // Day 3: adult produces 1 egg, milled feed is -25% faster (15m instead of 20m)
+    const T2 = T1 + DAY;
+    const f3 = FarmLogic.feedAnimal(farm, 'chicken', chick.id, 'chicken_feed', T2);
+    assert.strictEqual(f3.ok, true);
+    assert.strictEqual(f3.isMilled, true);
+    assert.strictEqual(chick.readyAt - T2, Math.round(FARM_CATALOG.ANIMAL_MAP.chicken.cycleMs * 0.75));
+    // Boost bond to Silver (40+) before collecting
+    chick.bond = 45;
+    const colSilver = FarmLogic.collectAnimal(farm, 'chicken', chick.id, T2 + 16 * MIN);
+    assert.strictEqual(colSilver.ok, true);
+    assert.strictEqual(colSilver.quality, 'silver');
+    assert.strictEqual(colSilver.productId, 'egg_silver');
+    assert.strictEqual(farm.barn.egg_silver, 1);
+
+    // Workshop auto-consumes lowest quality first (egg before egg_silver before egg_gold)
+    farm.barn.egg = 1;
+    farm.barn.egg_gold = 1;
+    farm.barn.wheat = 5;
+    farm.workshops.bakery.unlocked = true;
+    farm.level = 10;
+    const qCraft = FarmLogic.queueCraft(farm, 'bakery', 'country_bread', T2 + 20 * MIN);
+    assert.strictEqual(qCraft.ok, true);
+    assert.strictEqual(farm.barn.egg, undefined, 'Normal egg consumed first');
+    assert.strictEqual(farm.barn.egg_silver, 1, 'Silver egg preserved');
+    assert.strictEqual(farm.barn.egg_gold, 1, 'Gold egg preserved');
+
+    // Ranger Leo daily shift costs 25 coins, waters/pets/feeds at 0 Energy, notes missing feed
+    const T3 = T2 + DAY;
+    FarmLogic.ensureEnergyDay(farm, T3);
+    farm.barn.chicken_feed = 0;
+    farm.barn.wheat = 0;
+    const coinsBeforeLeo = farm.coins;
+    const energyBeforeLeo = farm.energy.current;
+    const leo1 = FarmLogic.hireRanchLeoShift(farm, T3);
+    assert.strictEqual(leo1.ok, true);
+    assert.strictEqual(leo1.costCoins, 25);
+    assert.strictEqual(farm.coins, coinsBeforeLeo - 25);
+    assert.strictEqual(farm.energy.current, energyBeforeLeo, 'Leo shift costs 0 energy');
+    assert.strictEqual(leo1.wateredCount, 1);
+    assert.strictEqual(leo1.pettedCount, 1);
+    assert.strictEqual(leo1.fedCount, 0);
+    assert.deepStrictEqual(Array.from(leo1.missingFeeds), ['chicken']);
+
+    // Ranch Bell waives Ranger Leo daily fee permanently
+    const T4 = T3 + DAY;
+    farm.tools.ranchBell = true;
+    farm.barn.hay = 5;
+    FarmLogic.buyHay(farm, 2, T4);
+    const coinsBeforeBellLeo = farm.coins;
+    const leo2 = FarmLogic.hireRanchLeoShift(farm, T4);
+    assert.strictEqual(leo2.ok, true);
+    assert.strictEqual(leo2.costCoins, 0);
+    assert.strictEqual(leo2.waivedByBell, true);
+    assert.strictEqual(farm.coins, coinsBeforeBellLeo);
 });
 
 (async () => {

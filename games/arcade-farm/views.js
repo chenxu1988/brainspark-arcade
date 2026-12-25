@@ -393,6 +393,134 @@
             return;
         }
 
+        // Individual livestock care UI (chicken, cow, golden_duck); Bee Apiary stays nectar-fed below
+        if (LOGIC && typeof LOGIC.isLivestockPen === 'function' && LOGIC.isLivestockPen(spec.id, CAT)) {
+            const list = LOGIC.ensureLivestockList(farm, spec.id, nowMs, CAT);
+            const spCfg = CAT.LIVESTOCK_CONFIG.SPECIES[spec.id];
+            const hasBell = LOGIC.hasTool(farm, 'ranchBell');
+            const shiftActive = LOGIC.isRanchShiftActive(farm, nowMs);
+            const shiftCost = hasBell ? 0 : (CAT.CONSTANTS.RANCH_SHIFT_COST || 25);
+            const canHire = shiftActive || farm.coins >= shiftCost;
+            const feedChoices = [spCfg.milledFeed, ...spCfg.rawFeeds];
+
+            const leoBannerHtml = `
+                <div class="leo-shift-bar">
+                    <div class="leo-shift-info">
+                        <strong>Ranger Leo · Daily Ranch Shift</strong>
+                        <span>${shiftActive
+                            ? 'Active today! Tap to tend any new or rested animals (0 Energy).'
+                            : (hasBell
+                                ? 'Free with your Ranch Bell! Auto-feeds, waters & pets all livestock (0 Energy).'
+                                : `Auto-feed, water & pet all unlocked livestock pens today (0 Energy, ${shiftCost} 🪙).`)}</span>
+                    </div>
+                    <button type="button" class="${hasBell ? 'btn-star-farm' : 'btn-primary-farm'}" data-hire-leo="1" ${canHire ? '' : 'disabled'}>
+                        ${shiftActive ? 'Run Leo Shift (0 🪙)' : (hasBell ? 'Call Ranger Leo (FREE)' : `Hire Leo (${shiftCost} 🪙/day)`)}
+                    </button>
+                </div>
+            `;
+
+            let cardsHtml = '';
+            if (list.length === 0) {
+                cardsHtml = `
+                    <div class="room-card room-pen-main">
+                        <div class="room-feed-row">
+                            <div class="room-timer-banner">
+                                <span>This ${escapeHtml(spec.name)} is ready for its first <strong>${escapeHtml(spCfg.babyName)}</strong>!</span>
+                            </div>
+                            <button type="button" class="btn-primary-farm room-big-btn" data-go-shop="animals">
+                                Go to Farm Shop (Buy ${escapeHtml(spec.animalName)}) →
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                cardsHtml = `<div class="livestock-grid">${list.map((a) => {
+                    const isBaby = a.stage === 'baby';
+                    const hearts = LOGIC.getBondHearts(a.bond, CAT);
+                    const heartStr = '♥'.repeat(hearts) + '♡'.repeat(Math.max(0, 5 - hearts));
+                    const qTier = LOGIC.getQualityForBond(a.bond, CAT);
+                    const remA = Math.max(0, (Number(a.readyAt) || 0) - nowMs);
+                    const isProd = remA > 0;
+                    const isReadyA = Boolean(a.readyQuality);
+                    const feedOptionsHtml = feedChoices.map((fid) => {
+                        const qty = Math.floor((farm.barn && Number(farm.barn[fid])) || 0);
+                        const meta = CAT.ITEM_MAP[fid] || { name: fid };
+                        const tag = fid === spCfg.milledFeed ? '★' : '';
+                        return `<option value="${fid}" ${qty > 0 ? '' : 'data-empty="1"'}>${escapeHtml(meta.name)}${tag} (×${qty})</option>`;
+                    }).join('');
+                    const hasAnyFeed = feedChoices.some((fid) => ((farm.barn && Number(farm.barn[fid])) || 0) > 0);
+                    const qualityLabel = a.readyQuality === 'gold' ? 'Gold' : (a.readyQuality === 'silver' ? 'Silver' : 'Normal');
+                    const qBadge = isReadyA ? `<span class="quality-pill is-${a.readyQuality}">${qualityLabel} ${escapeHtml(spec.productName)} Ready!</span>` : '';
+
+                    return `
+                        <article class="room-card livestock-card ${isBaby ? 'is-baby' : 'is-adult'} ${isReadyA ? 'is-ready' : ''}" data-animal-card="${escapeHtml(a.id)}">
+                            <div class="livestock-head">
+                                <div class="livestock-sprite-wrap">
+                                    <img src="${assetUrl(isReadyA ? spec.readySprite : spec.idleSprite)}" alt="${escapeHtml(a.name)}" class="livestock-sprite ${isBaby ? 'is-baby-scale' : ''}">
+                                </div>
+                                <div class="livestock-meta">
+                                    <div class="livestock-name-row">
+                                        <h3>${escapeHtml(a.name)}</h3>
+                                        <button type="button" class="livestock-rename-btn" data-rename-animal="${spec.id}|${escapeHtml(a.id)}|${escapeHtml(a.name)}" title="Rename ${escapeHtml(a.name)}" aria-label="Rename ${escapeHtml(a.name)}">✏️</button>
+                                    </div>
+                                    <div class="livestock-stage-row">
+                                        ${isBaby
+                                            ? `<span class="stage-pill is-baby">${escapeHtml(spCfg.babyName)} · Day ${a.growthDays}/${spCfg.growthDays}</span>`
+                                            : `<span class="stage-pill is-adult">${escapeHtml(spec.animalName)} · ${qTier.toUpperCase()}</span>`}
+                                    </div>
+                                    <div class="livestock-bond-row" title="Animal Bond: ${a.bond}/100">
+                                        <span class="bond-hearts">${heartStr}</span>
+                                        <span class="bond-pts">${a.bond}/100</span>
+                                    </div>
+                                </div>
+                            </div>
+                            ${qBadge}
+                            ${isProd ? `<div class="livestock-timer">Producing · Ready in <strong>${formatDuration(remA)}</strong></div>` : ''}
+                            ${isReadyA ? `
+                                <button type="button" class="btn-primary-farm livestock-collect-btn" data-collect-animal="${spec.id}|${escapeHtml(a.id)}">
+                                    <img src="${assetUrl(spec.productSprite)}" alt="" class="btn-inline-sprite">
+                                    Collect ${qualityLabel} ${escapeHtml(spec.productName)}
+                                </button>
+                            ` : ''}
+                            <div class="livestock-chores">
+                                <div class="livestock-feed-row">
+                                    <select class="livestock-feed-select" data-feed-select="${escapeHtml(a.id)}" aria-label="Choose feed for ${escapeHtml(a.name)}" ${a.fedToday || isProd ? 'disabled' : ''}>
+                                        ${feedOptionsHtml}
+                                    </select>
+                                    <button type="button" class="chore-chip ${a.fedToday ? 'is-done' : ''}" data-feed-animal="${spec.id}|${escapeHtml(a.id)}" ${a.fedToday || isProd || !hasAnyFeed ? 'disabled' : ''}>
+                                        ${a.fedToday ? '✓ Fed' : 'Feed'}
+                                    </button>
+                                </div>
+                                <div class="livestock-care-pair">
+                                    <button type="button" class="chore-chip ${a.wateredToday ? 'is-done' : ''}" data-water-animal="${spec.id}|${escapeHtml(a.id)}" ${a.wateredToday ? 'disabled' : ''}>
+                                        ${a.wateredToday ? '✓ Watered' : '💧 Water'}
+                                    </button>
+                                    <button type="button" class="chore-chip ${a.pettedToday ? 'is-done' : ''}" data-pet-animal="${spec.id}|${escapeHtml(a.id)}" ${a.pettedToday ? 'disabled' : ''}>
+                                        ${a.pettedToday ? '✓ Petted' : '💖 Pet'}
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    `;
+                }).join('')}</div>`;
+            }
+
+            els.roomBody.innerHTML = `
+                <div class="room-stage-frame livestock-room-frame">
+                    ${leoBannerHtml}
+                    ${cardsHtml}
+                    <div class="livestock-footer-row">
+                        <span class="livestock-hint">★ Milled feed gives +8 bond &amp; -25% timer. Raw feed/forage gives +4 bond. Zero sickness or decay!</span>
+                        <div class="livestock-footer-btns">
+                            ${list.length < spec.maxCount ? `<button type="button" class="btn-secondary-farm" data-go-shop="animals">Buy ${escapeHtml(spCfg.babyName)} in Farm Shop →</button>` : ''}
+                            <button type="button" class="btn-secondary-farm" data-go-feed-mill="1">Feed Mill →</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
         const rem = Math.max(0, pen.readyAt - nowMs);
         const isProducing = rem > 0;
         const isReady = pen.readyCount > 0;
@@ -782,9 +910,12 @@
         const emptyCount = Math.max(0, minSlots - vm.items.length);
         const filledCratesHtml = vm.items.map((item) => {
             const isSelected = vm.selected && vm.selected.id === item.id;
+            const qTier = (item.meta && (item.meta.quality === 'silver' || item.meta.quality === 'gold')) ? item.meta.quality : '';
+            const qPip = qTier ? `<span class="barn-quality-pip is-${qTier}">${qTier === 'gold' ? '★ Gold' : '◆ Silver'}</span>` : '';
             return `
-                <button type="button" class="barn-crate${isSelected ? ' is-selected' : ''}" data-barn-select="${item.id}" role="option" aria-selected="${isSelected ? 'true' : 'false'}">
+                <button type="button" class="barn-crate${isSelected ? ' is-selected' : ''}${qTier ? ` is-quality-${qTier}` : ''}" data-barn-select="${item.id}" role="option" aria-selected="${isSelected ? 'true' : 'false'}">
                     ${item.orderNeed > 0 ? `<span class="barn-order-pip" title="Needed for Order Board (${item.orderNeed})">📋</span>` : ''}
+                    ${qPip}
                     <img src="${assetUrl(item.meta.sprite)}" alt="${escapeHtml(item.meta.name)}" class="barn-crate-img">
                     <span class="barn-crate-name">${escapeHtml(item.meta.name)}</span>
                     <span class="barn-qty-badge">×${item.qty}</span>
@@ -1027,9 +1158,32 @@
                 `;
             }).join('');
 
+            const haySpec = CAT.FORAGE_MAP && CAT.FORAGE_MAP.hay;
+            const hayOwned = (farm.barn && Number(farm.barn.hay)) || 0;
+            const hayCardHtml = haySpec ? `
+                <article class="room-card shop-item-card shop-hay-card">
+                    <div class="shop-card-head">
+                        <img src="${assetUrl(haySpec.sprite)}" alt="Hay" class="shop-card-img">
+                        <div class="shop-card-info">
+                            <div class="shop-title-row">
+                                <h3>Hay Forage</h3>
+                                <span class="shop-owned-pill ${hayOwned > 0 ? 'has-stock' : ''}">Owned: ×${hayOwned}</span>
+                            </div>
+                            <div class="shop-card-meta">Raw cow forage · +4 Animal Bond (also collect Wheat Straw &amp; Corn Stover free from harvests!)</div>
+                        </div>
+                    </div>
+                    <div class="shop-card-actions">
+                        <div class="shop-buy-row">
+                            <button type="button" class="btn-primary-farm" data-buy-hay="1" ${farm.coins >= haySpec.shopCost ? '' : 'disabled'}>Buy ×1 (${haySpec.shopCost} 🪙)</button>
+                            <button type="button" class="btn-secondary-farm" data-buy-hay="5" ${farm.coins >= haySpec.shopCost * 5 ? '' : 'disabled'}>Buy ×5 (${haySpec.shopCost * 5} 🪙)</button>
+                        </div>
+                    </div>
+                </article>
+            ` : '';
+
             els.roomBody.innerHTML = `
                 <div class="room-stage-frame">
-                    <div class="shop-animals-grid">${cardsHtml}</div>
+                    <div class="shop-animals-grid">${cardsHtml}${hayCardHtml}</div>
                 </div>
             `;
             return;

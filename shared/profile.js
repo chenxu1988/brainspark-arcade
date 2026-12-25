@@ -642,7 +642,7 @@
         }
         const animals = {};
         FARM_DEFAULTS.ANIMAL_IDS.forEach((id) => {
-            animals[id] = { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0 };
+            animals[id] = { unlocked: false, count: 0, startedAt: 0, readyAt: 0, durationMs: 0, fertilized: false, readyCount: 0, list: [] };
         });
         const workshops = {};
         FARM_DEFAULTS.WORKSHOP_IDS.forEach((id) => {
@@ -698,6 +698,7 @@
                 date: today,
                 done: neighborDone
             },
+            ranchShift: { date: today, active: false },
             npcs: createDefaultFarmNpcs(true)
         };
     }
@@ -976,6 +977,63 @@
         return out;
     }
 
+    const LIVESTOCK_DEFAULTS = Object.freeze({
+        chicken: Object.freeze({ growthDays: 2, names: Object.freeze(['Clucky', 'Pip', 'Sunny']) }),
+        cow: Object.freeze({ growthDays: 4, names: Object.freeze(['Daisy', 'Buttercup', 'Clover']) }),
+        golden_duck: Object.freeze({ growthDays: 3, names: Object.freeze(['Goldie', 'Waddles', 'Daffy']) })
+    });
+
+    function normalizeLivestockList(penId, rawList, count, today) {
+        const spec = LIVESTOCK_DEFAULTS[penId];
+        if (!spec) return [];
+        const maxC = Math.max(0, Math.min(FARM_DEFAULTS.MAX_ANIMALS_PER_PEN, count));
+        if (maxC <= 0) return [];
+        const src = Array.isArray(rawList) ? rawList : [];
+        const list = [];
+        for (let i = 0; i < maxC; i++) {
+            const ra = (src[i] && typeof src[i] === 'object') ? src[i] : null;
+            if (ra) {
+                const stage = ra.stage === 'baby' ? 'baby' : 'adult';
+                const q = ra.readyQuality === 'silver' || ra.readyQuality === 'gold' || ra.readyQuality === 'normal' ? ra.readyQuality : null;
+                list.push({
+                    id: String(ra.id || `${penId}_${i + 1}`),
+                    name: String(ra.name || spec.names[i] || `Buddy ${i + 1}`).slice(0, 18),
+                    stage,
+                    growthDays: Math.max(0, Math.min(spec.growthDays, Math.floor(Number(ra.growthDays) || (stage === 'adult' ? spec.growthDays : 0)))),
+                    bond: Math.max(0, Math.min(100, Math.floor(Number(ra.bond) || 0))),
+                    careDate: ra.careDate ? String(ra.careDate) : today,
+                    fedToday: ra.careDate === today ? Boolean(ra.fedToday) : false,
+                    wateredToday: ra.careDate === today ? Boolean(ra.wateredToday) : false,
+                    pettedToday: ra.careDate === today ? Boolean(ra.pettedToday) : false,
+                    startedAt: Math.max(0, Number(ra.startedAt) || 0),
+                    readyAt: Math.max(0, Number(ra.readyAt) || 0),
+                    durationMs: Math.max(0, Number(ra.durationMs) || 0),
+                    fertilized: Boolean(ra.fertilized),
+                    readyQuality: q
+                });
+            } else {
+                // Legacy pen.count migration: migrate existing animals as adults with 0 bond
+                list.push({
+                    id: `${penId}_${i + 1}`,
+                    name: spec.names[i] || `Buddy ${i + 1}`,
+                    stage: 'adult',
+                    growthDays: spec.growthDays,
+                    bond: 0,
+                    careDate: today,
+                    fedToday: false,
+                    wateredToday: false,
+                    pettedToday: false,
+                    startedAt: 0,
+                    readyAt: 0,
+                    durationMs: 0,
+                    fertilized: false,
+                    readyQuality: null
+                });
+            }
+        }
+        return list;
+    }
+
     function normalizeFarm(raw, parsedProfile, nowDate) {
         const base = createDefaultFarm();
         const isFirstGrant = !raw || typeof raw !== 'object' || !raw.starterGranted;
@@ -1017,18 +1075,24 @@
             });
         }
 
+        const today = getLocalDateKey();
         const animals = {};
         FARM_DEFAULTS.ANIMAL_IDS.forEach((k) => {
             const ra = (raw.animals && raw.animals[k] && typeof raw.animals[k] === 'object') ? raw.animals[k] : {};
             const unlocked = Boolean(ra.unlocked);
+            const rawCount = unlocked ? Math.max(0, Math.min(FARM_DEFAULTS.MAX_ANIMALS_PER_PEN, Math.floor(Number(ra.count) || 0))) : 0;
+            const list = (unlocked && LIVESTOCK_DEFAULTS[k])
+                ? normalizeLivestockList(k, ra.list, Math.max(rawCount, Array.isArray(ra.list) ? ra.list.length : 0), today)
+                : [];
             animals[k] = {
                 unlocked,
-                count: unlocked ? Math.max(0, Math.min(FARM_DEFAULTS.MAX_ANIMALS_PER_PEN, Math.floor(Number(ra.count) || 0))) : 0,
+                count: (unlocked && LIVESTOCK_DEFAULTS[k]) ? list.length : rawCount,
                 startedAt: Math.max(0, Number(ra.startedAt) || 0),
                 readyAt: Math.max(0, Number(ra.readyAt) || 0),
                 durationMs: Math.max(0, Number(ra.durationMs) || 0),
                 fertilized: Boolean(ra.fertilized),
-                readyCount: Math.max(0, Math.floor(Number(ra.readyCount) || 0))
+                readyCount: Math.max(0, Math.floor(Number(ra.readyCount) || 0)),
+                list
             };
         });
 
@@ -1087,8 +1151,8 @@
             }
         }
 
-        const today = getLocalDateKey();
         const rawDaily = (raw.dailyCoinRuns && typeof raw.dailyCoinRuns === 'object') ? raw.dailyCoinRuns : {};
+        const rawRanchShift = (raw.ranchShift && typeof raw.ranchShift === 'object') ? raw.ranchShift : {};
         const rawNeighbors = (raw.neighbors && typeof raw.neighbors === 'object') ? raw.neighbors : {};
         const normNeighborArr = (arr) => Array.from({ length: FARM_DEFAULTS.NEIGHBOR_CHORES_PER_DAY }, (_, i) => Boolean(Array.isArray(arr) && arr[i]));
         const normLevel = Math.max(1, Math.min(FARM_DEFAULTS.MAX_LEVEL, Math.floor(Number(raw.level) || 1)));
@@ -1144,6 +1208,10 @@
                     n.id,
                     normNeighborArr(rawNeighbors.done && rawNeighbors.done[n.id])
                 ]))
+            },
+            ranchShift: {
+                date: rawRanchShift.date ? String(rawRanchShift.date) : today,
+                active: rawRanchShift.date === today ? Boolean(rawRanchShift.active) : false
             },
             npcs
         };
@@ -2874,20 +2942,30 @@
             });
         }
 
+        const todayKey = getLocalDateKey();
         const animals = {};
         FARM_DEFAULTS.ANIMAL_IDS.forEach((k) => {
             const la = (lf.animals && lf.animals[k]) || {};
             const ra = (rf.animals && rf.animals[k]) || {};
             const pa = remoteNewer ? ra : la;
             const unlocked = Boolean(la.unlocked || ra.unlocked);
+            const rawCount = unlocked ? Math.max(0, Number(la.count) || 0, Number(ra.count) || 0) : 0;
+            let list = [];
+            if (unlocked && LIVESTOCK_DEFAULTS[k]) {
+                const pList = Array.isArray(pa.list) ? pa.list : [];
+                const oList = Array.isArray((remoteNewer ? la : ra).list) ? (remoteNewer ? la : ra).list : [];
+                const mergedRaw = pList.length >= oList.length ? pList : oList;
+                list = normalizeLivestockList(k, mergedRaw, Math.max(rawCount, mergedRaw.length), todayKey);
+            }
             animals[k] = {
                 unlocked,
-                count: unlocked ? Math.max(0, Number(la.count) || 0, Number(ra.count) || 0) : 0,
+                count: (unlocked && LIVESTOCK_DEFAULTS[k]) ? list.length : rawCount,
                 startedAt: Number(pa.startedAt) || 0,
                 readyAt: Number(pa.readyAt) || 0,
                 durationMs: Number(pa.durationMs) || 0,
                 fertilized: Boolean(pa.fertilized),
-                readyCount: Number(pa.readyCount) || 0
+                readyCount: Number(pa.readyCount) || 0,
+                list
             };
         });
 
@@ -2982,6 +3060,16 @@
                 cozyHammock: mergedHammock
             },
             energy: mergedEnergy,
+            ranchShift: (() => {
+                const ls = (lf.ranchShift && typeof lf.ranchShift === 'object') ? lf.ranchShift : {};
+                const rs = (rf.ranchShift && typeof rf.ranchShift === 'object') ? rf.ranchShift : {};
+                if (ls.date === todayKey && rs.date === todayKey) {
+                    return { date: todayKey, active: Boolean(ls.active || rs.active) };
+                }
+                if (rs.date === todayKey) return { date: todayKey, active: Boolean(rs.active) };
+                if (ls.date === todayKey) return { date: todayKey, active: Boolean(ls.active) };
+                return { date: todayKey, active: false };
+            })(),
             decor: {
                 theme: unlockedThemes.includes(prefDecor.theme) ? prefDecor.theme : FARM_DEFAULTS.DEFAULT_THEME,
                 unlockedThemes,
