@@ -7,7 +7,22 @@ const vm = require('vm');
 
 const rootDir = path.join(__dirname, '..');
 
-function loadEnv(files) {
+function makeFixedDate(iso) {
+    const fixedMs = new Date(iso).getTime();
+    const RealDate = Date;
+    function FakeDate(...args) {
+        if (!(this instanceof FakeDate)) return new RealDate(fixedMs).toString();
+        if (args.length === 0) return new RealDate(fixedMs);
+        return new RealDate(...args);
+    }
+    FakeDate.prototype = RealDate.prototype;
+    FakeDate.now = () => fixedMs;
+    FakeDate.parse = RealDate.parse;
+    FakeDate.UTC = RealDate.UTC;
+    return FakeDate;
+}
+
+function loadEnv(files, nowIso) {
     const storage = new Map();
     const localStorage = {
         getItem: (k) => (storage.has(k) ? storage.get(k) : null),
@@ -17,7 +32,7 @@ function loadEnv(files) {
     };
     const sandbox = {
         console,
-        Date,
+        Date: nowIso ? makeFixedDate(nowIso) : Date,
         Math,
         JSON,
         Object,
@@ -86,8 +101,9 @@ test('Seam 2: v1->v2 lazy migration seeds existing badges & streak milestones in
 });
 
 test('Seam 2: recordSession stamps prioritized pendingHighlights (cap 3, 48h TTL)', () => {
-    const env = loadEnv(['shared/profile.js']);
-    const t0 = new Date('2026-12-22T10:00:00Z');
+    const t0Iso = '2026-12-22T10:00:00Z';
+    const env = loadEnv(['shared/profile.js'], t0Iso);
+    const t0 = new Date(t0Iso);
     // Seed an expired highlight (>48h old)
     const p = env.ArcadeProfile.loadProfile();
     p.farm.npcs.pendingHighlights = [

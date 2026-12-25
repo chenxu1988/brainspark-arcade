@@ -976,7 +976,7 @@
         return out;
     }
 
-    function normalizeFarm(raw, parsedProfile) {
+    function normalizeFarm(raw, parsedProfile, nowDate) {
         const base = createDefaultFarm();
         const isFirstGrant = !raw || typeof raw !== 'object' || !raw.starterGranted;
         if (isFirstGrant) {
@@ -989,7 +989,7 @@
             const retroBonus = Math.min(FARM_DEFAULTS.RETROACTIVE_COINS_MAX, Math.max(0, priorValidRuns) * FARM_DEFAULTS.RETROACTIVE_COINS_PER_RUN);
             base.coins = FARM_DEFAULTS.STARTER_COINS + retroBonus;
             base.starterGranted = true;
-            base.npcs = normalizeFarmNpcs(null, parsedProfile, true);
+            base.npcs = normalizeFarmNpcs(null, parsedProfile, true, nowDate);
             if (parsedProfile && typeof parsedProfile.updatedAt === 'string' && parsedProfile.updatedAt) {
                 base.updatedAt = parsedProfile.updatedAt;
             }
@@ -1095,7 +1095,7 @@
         const hasHammock = Boolean(rawTools.cozyHammock);
         const energy = normalizeFarmEnergy(raw.energy, normLevel, hasHammock, today);
         const isV1Upgrade = (Number(raw.schemaVersion) || 1) < FARM_DEFAULTS.SCHEMA_VERSION || !raw.npcs;
-        const npcs = normalizeFarmNpcs(raw.npcs, parsedProfile, isV1Upgrade);
+        const npcs = normalizeFarmNpcs(raw.npcs, parsedProfile, isV1Upgrade, nowDate);
 
         return {
             schemaVersion: FARM_DEFAULTS.SCHEMA_VERSION,
@@ -1178,7 +1178,7 @@
         };
     }
 
-    function normalizeProfile(parsed) {
+    function normalizeProfile(parsed, nowDate) {
         const base = createDefaultProfile();
         if (!parsed || typeof parsed !== 'object') return base;
         const profileId = (typeof parsed.profileId === 'string' && parsed.profileId.trim().length > 0)
@@ -1203,7 +1203,7 @@
             sessions: { count: 0, lastPlayedAt: null, ...(parsed.sessions || {}) },
             questsCompleted: Math.max(0, Number(parsed.questsCompleted) || 0),
             dailyQuests: normalizeDailyQuests(parsed.dailyQuests),
-            farm: normalizeFarm(parsed.farm, parsed),
+            farm: normalizeFarm(parsed.farm, parsed, nowDate),
             equipped: { ...DEFAULT_EQUIPPED, ...(parsed.equipped || {}) },
             settings: normalizeSettings(parsed.settings),
             games: parsed.games || {},
@@ -1402,9 +1402,10 @@
         return normalizeProfile(store.users[store.activeUser]);
     }
 
-    function commitProfile(store, userName, profile) {
-        const saved = normalizeProfile(profile);
-        saved.updatedAt = new Date().toISOString();
+    function commitProfile(store, userName, profile, nowDate) {
+        const now = nowDate instanceof Date ? nowDate : new Date();
+        const saved = normalizeProfile(profile, now);
+        saved.updatedAt = now.toISOString();
         store.users[userName] = saved;
         saveStore(store);
         scheduleAdapterPush(saved);
@@ -2396,7 +2397,7 @@
         }
         recordStandardBreakdown(profile, standardBreakdown, sessionIso);
         recordScheduleUpdates(profile, gameId, gradeKey, scheduleUpdates, sessionDate);
-        commitProfile(store, activeUser, profile);
+        commitProfile(store, activeUser, profile, sessionDate);
 
         return {
             starsEarned,
@@ -2748,10 +2749,11 @@
         return normalizeDailyQuests(localDQ);
     }
 
-    function mergeFarmNpcs(localRaw, remoteRaw, remoteNewer) {
-        const lNpcs = normalizeFarmNpcs(localRaw, null, false);
-        const rNpcs = normalizeFarmNpcs(remoteRaw, null, false);
-        const nowYearPrefix = `${new Date().getFullYear()}:`;
+    function mergeFarmNpcs(localRaw, remoteRaw, remoteNewer, nowDate) {
+        const now = nowDate instanceof Date ? nowDate : new Date();
+        const lNpcs = normalizeFarmNpcs(localRaw, null, false, now);
+        const rNpcs = normalizeFarmNpcs(remoteRaw, null, false, now);
+        const nowYearPrefix = `${now.getFullYear()}:`;
         const mergedSeen = dedupeStrings([...lNpcs.seenEvents, ...rNpcs.seenEvents]).slice(-30);
         const mergedHolidayClaimed = dedupeStrings([...lNpcs.holidayClaimed, ...rNpcs.holidayClaimed])
             .filter((k) => k.startsWith(nowYearPrefix))
@@ -2831,7 +2833,7 @@
             pendingHighlights: normalizePendingHighlights(
                 [...lNpcs.pendingHighlights, ...rNpcs.pendingHighlights],
                 new Set(mergedSeen),
-                Date.now()
+                now.getTime()
             ),
             friendship: mergedFriendship,
             mailbox: {
@@ -2843,7 +2845,7 @@
         };
     }
 
-    function mergeFarmStates(localFarm, remoteFarm, localProfileTs, remoteProfileTs) {
+    function mergeFarmStates(localFarm, remoteFarm, localProfileTs, remoteProfileTs, nowDate) {
         const lf = localFarm;
         const rf = remoteFarm;
         const lTs = parseTimestamp(lf.updatedAt) || localProfileTs;
@@ -2953,7 +2955,7 @@
         const mergedLevel = Math.max(Number(lf.level) || 1, Number(rf.level) || 1);
         const mergedHammock = Boolean((lf.tools && lf.tools.cozyHammock) || (rf.tools && rf.tools.cozyHammock));
         const mergedEnergy = normalizeFarmEnergy(pref.energy, mergedLevel, mergedHammock, getLocalDateKey());
-        const mergedNpcs = mergeFarmNpcs(lf.npcs, rf.npcs, remoteNewer);
+        const mergedNpcs = mergeFarmNpcs(lf.npcs, rf.npcs, remoteNewer, nowDate);
 
         return {
             schemaVersion: FARM_DEFAULTS.SCHEMA_VERSION,
@@ -2997,10 +2999,11 @@
         };
     }
 
-    function mergeProfiles(localInput, remoteInput) {
-        const local = normalizeProfile(localInput);
+    function mergeProfiles(localInput, remoteInput, nowDate) {
+        const now = nowDate instanceof Date ? nowDate : new Date();
+        const local = normalizeProfile(localInput, now);
         if (!remoteInput || typeof remoteInput !== 'object') return local;
-        const remote = normalizeProfile(remoteInput);
+        const remote = normalizeProfile(remoteInput, now);
 
         const localTs = parseTimestamp(local.updatedAt);
         const remoteTs = parseTimestamp(remote.updatedAt);
@@ -3214,7 +3217,7 @@
             },
             questsCompleted: Math.max(Number(local.questsCompleted) || 0, Number(remote.questsCompleted) || 0),
             dailyQuests: mergeDailyQuests(local.dailyQuests, remote.dailyQuests),
-            farm: mergeFarmStates(local.farm, remote.farm, localTs, remoteTs),
+            farm: mergeFarmStates(local.farm, remote.farm, localTs, remoteTs, now),
             games,
             gameData,
             mastery,
