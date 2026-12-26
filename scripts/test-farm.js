@@ -2795,6 +2795,108 @@ test('Order Board (#48) Seam 3: corkboard pinning, 2x2 locked slots, Daily Speci
     assert.ok(body3.includes('Chef Mei') && body3.includes('npc-mei-happy.png'), 'Slot 4 renders Chef Mei');
 });
 
+test('Order Board (#49) Seam 1: normalizeFarm deduplicates legacy order customerIds across slots', () => {
+    const { ArcadeProfile, FarmLogic } = loadFarmEnv({ loadLogic: true, loadNpcs: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const VALID_CUSTOMERS = ['rosa', 'leo', 'gus', 'mei'];
+
+    // 4 legacy orders whose IDs all collide mod 4 ('a'=97, 'e'=101, 'i'=105, 'm'=109)
+    const farm1 = FarmLogic.createInitialFarm(T0);
+    farm1.level = 8;
+    farm1.orders = {
+        slots: [
+            { id: 'ord_a', isDailySpecial: true, items: [{ id: 'wheat', qty: 1 }], rewardCoins: 12, rewardXp: 8, refreshReadyAt: 0 },
+            { id: 'ord_e', isDailySpecial: false, items: [{ id: 'carrot', qty: 1 }], rewardCoins: 10, rewardXp: 6, refreshReadyAt: 0 },
+            { id: 'ord_i', isDailySpecial: false, items: [{ id: 'wheat', qty: 2 }], rewardCoins: 14, rewardXp: 8, refreshReadyAt: 0 },
+            { id: 'ord_m', isDailySpecial: false, items: [{ id: 'carrot', qty: 2 }], rewardCoins: 16, rewardXp: 10, refreshReadyAt: 0 }
+        ],
+        dailySpecialDate: '2026-12-21',
+        dailySpecialDone: false
+    };
+    const norm1 = ArcadeProfile.saveFarmState(farm1);
+    const norm2 = ArcadeProfile.saveFarmState(farm1);
+    const ids = norm1.orders.slots.map((s) => s.customerId);
+    ids.forEach((cid) => assert.ok(VALID_CUSTOMERS.includes(cid), `Fallback customerId "${cid}" must be a valid non-Nia neighbor`));
+    assert.strictEqual(new Set(ids).size, 4, `All 4 colliding legacy orders must resolve to distinct neighbors (got ${ids.join(', ')})`);
+    assert.deepStrictEqual(ids, norm2.orders.slots.map((s) => s.customerId), 'Deduplicated legacy customerIds must remain deterministic');
+
+    // Legacy slot colliding with an explicit valid customerId in a later slot must yield to the explicit neighbor
+    const collidingTarget = ArcadeProfile.resolveOrderCustomerId('', 'ord_a', 0);
+    const farm2 = FarmLogic.createInitialFarm(T0);
+    farm2.level = 4;
+    farm2.orders = {
+        slots: [
+            { id: 'ord_a', isDailySpecial: false, items: [{ id: 'wheat', qty: 1 }], rewardCoins: 10, rewardXp: 6, refreshReadyAt: 0 },
+            { id: 'ord_explicit', customerId: collidingTarget, isDailySpecial: false, items: [{ id: 'carrot', qty: 1 }], rewardCoins: 10, rewardXp: 6, refreshReadyAt: 0 }
+        ],
+        dailySpecialDate: '2026-12-21',
+        dailySpecialDone: false
+    };
+    const normMixed = ArcadeProfile.saveFarmState(farm2);
+    assert.strictEqual(normMixed.orders.slots[1].customerId, collidingTarget, 'Explicit valid customerId is preserved');
+    assert.notStrictEqual(normMixed.orders.slots[0].customerId, collidingTarget, 'Legacy fallback avoids neighbor already explicitly assigned in another slot');
+});
+
+test('Order Board (#49) Seam 2: Daily Special header pill aligns with on-board state after midnight rollover', () => {
+    const { FARM_CATALOG, FarmLogic, ArcadeFarmViews, mockDom } = loadFarmEnv({ loadLogic: true, loadViews: true, loadNpcs: true });
+    const T0 = Date.UTC(2026, 11, 22, 0, 5, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 1; // 2 unlocked slots
+    farm.orders = {
+        slots: [
+            { id: 'ord_prev_1', customerId: 'rosa', isDailySpecial: false, items: [{ id: 'wheat', qty: 2 }], rewardCoins: 14, rewardXp: 8, refreshReadyAt: 0 },
+            { id: 'ord_prev_2', customerId: 'leo', isDailySpecial: false, items: [{ id: 'carrot', qty: 2 }], rewardCoins: 16, rewardXp: 10, refreshReadyAt: 0 }
+        ],
+        dailySpecialDate: '2026-12-22',
+        dailySpecialDone: false
+    };
+
+    const makeEl = mockDom.makeEl;
+    const els = {
+        farmYardView: makeEl('section'),
+        roomView: makeEl('section'),
+        roomBg: makeEl('div'),
+        roomTitle: makeEl('h1'),
+        roomSubtitle: makeEl('span'),
+        roomHeaderExtra: makeEl('div'),
+        roomBody: makeEl('div')
+    };
+    els.roomView.contains = () => false;
+
+    const ctx = {
+        farm,
+        currentStars: 10,
+        ui: { activeRoom: FARM_CATALOG.ROOM_SCENES.order_board },
+        els,
+        CAT: FARM_CATALOG,
+        LOGIC: FarmLogic,
+        hasOpenModal: () => false
+    };
+
+    // 1. Midnight rollover: dailySpecialDone=false, all active slots regular -> "Next Order"
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('★ Daily Special: Next Order'), 'Header pill shows Next Order when no pinned Daily Special is on board');
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('data-daily-special-status="next"'), 'Header pill sets data-daily-special-status="next"');
+    assert.ok(!els.roomHeaderExtra.innerHTML.includes('Daily Special: Active'), 'Header pill must not claim Active when no Daily Special is pinned');
+
+    // 2. Cooling empty slot with stale isDailySpecial=true still shows "Next Order"
+    farm.orders.slots[1] = { id: '', customerId: '', isDailySpecial: true, items: [], rewardCoins: 0, rewardXp: 0, refreshReadyAt: T0 + 60000 };
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('★ Daily Special: Next Order'), 'Cooling empty slot does not count as pinned Daily Special');
+
+    // 3. Pinned Daily Special active on board -> "Active"
+    farm.orders.slots[1] = { id: 'ord_special_today', customerId: 'gus', isDailySpecial: true, items: [{ id: 'wheat', qty: 3 }], rewardCoins: 30, rewardXp: 20, refreshReadyAt: 0 };
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('★ Daily Special: Active'), 'Header pill shows Active when Daily Special is pinned');
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('data-daily-special-status="active"'), 'Header pill sets data-daily-special-status="active"');
+
+    // 4. Daily Special completed -> "Done ✓"
+    farm.orders.dailySpecialDone = true;
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('★ Daily Special: Done ✓'), 'Header pill shows Done ✓ when completed');
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('data-daily-special-status="done"'), 'Header pill sets data-daily-special-status="done"');
+});
+
 (async () => {
     let passed = 0;
     for (const t of tests) {

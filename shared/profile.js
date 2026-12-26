@@ -1041,7 +1041,7 @@
         return (Array.isArray(dbIds) && dbIds.length > 0) ? dbIds : ORDER_CUSTOMER_IDS;
     }
 
-    function resolveOrderCustomerId(rawCustomerId, orderId, slotIdx) {
+    function resolveOrderCustomerId(rawCustomerId, orderId, slotIdx, usedIds) {
         const validIds = getOrderCustomerIds();
         const candidate = String(rawCustomerId || '').trim();
         if (validIds.includes(candidate)) return candidate;
@@ -1050,7 +1050,14 @@
         for (let i = 0; i < seedStr.length; i++) {
             hash = ((hash * 31) + seedStr.charCodeAt(i)) >>> 0;
         }
-        return validIds[hash % validIds.length];
+        const startIdx = hash % validIds.length;
+        if (usedIds && typeof usedIds.has === 'function') {
+            for (let offset = 0; offset < validIds.length; offset++) {
+                const pick = validIds[(startIdx + offset) % validIds.length];
+                if (!usedIds.has(pick)) return pick;
+            }
+        }
+        return validIds[startIdx];
     }
 
     function normalizeFarm(raw, parsedProfile, nowDate) {
@@ -1142,24 +1149,39 @@
         });
 
         const rawOrders = (raw.orders && typeof raw.orders === 'object') ? raw.orders : {};
-        const orderSlots = Array.isArray(rawOrders.slots)
-            ? rawOrders.slots.slice(0, 4).map((o, idx) => {
-                if (!o || typeof o !== 'object') return null;
-                const items = Array.isArray(o.items)
-                    ? o.items.filter((it) => it && it.id).map((it) => ({ id: String(it.id), qty: Math.max(1, Math.floor(Number(it.qty) || 1)) }))
-                    : [];
-                const orderId = String(o.id || '');
-                return {
-                    id: orderId,
-                    customerId: items.length > 0 ? resolveOrderCustomerId(o.customerId, orderId, idx) : '',
-                    isDailySpecial: Boolean(o.isDailySpecial),
-                    items,
-                    rewardCoins: Math.max(0, Math.floor(Number(o.rewardCoins) || 0)),
-                    rewardXp: Math.max(0, Math.floor(Number(o.rewardXp) || 0)),
-                    refreshReadyAt: Math.max(0, Number(o.refreshReadyAt) || 0)
-                };
-            })
-            : [];
+        const validOrderCustomerIds = getOrderCustomerIds();
+        const rawOrderSlots = Array.isArray(rawOrders.slots) ? rawOrders.slots.slice(0, 4) : [];
+        const usedOrderCustomerIds = new Set();
+        rawOrderSlots.forEach((o) => {
+            if (!o || typeof o !== 'object') return;
+            const hasItems = Array.isArray(o.items) && o.items.some((it) => it && it.id);
+            if (!hasItems) return;
+            const explicitId = String(o.customerId || '').trim();
+            if (validOrderCustomerIds.includes(explicitId)) {
+                usedOrderCustomerIds.add(explicitId);
+            }
+        });
+        const orderSlots = rawOrderSlots.map((o, idx) => {
+            if (!o || typeof o !== 'object') return null;
+            const items = Array.isArray(o.items)
+                ? o.items.filter((it) => it && it.id).map((it) => ({ id: String(it.id), qty: Math.max(1, Math.floor(Number(it.qty) || 1)) }))
+                : [];
+            const orderId = String(o.id || '');
+            let customerId = '';
+            if (items.length > 0) {
+                customerId = resolveOrderCustomerId(o.customerId, orderId, idx, usedOrderCustomerIds);
+                usedOrderCustomerIds.add(customerId);
+            }
+            return {
+                id: orderId,
+                customerId,
+                isDailySpecial: Boolean(o.isDailySpecial),
+                items,
+                rewardCoins: Math.max(0, Math.floor(Number(o.rewardCoins) || 0)),
+                rewardXp: Math.max(0, Math.floor(Number(o.rewardXp) || 0)),
+                refreshReadyAt: Math.max(0, Number(o.refreshReadyAt) || 0)
+            };
+        });
 
         const rawUnlocks = (raw.unlocks && typeof raw.unlocks === 'object') ? raw.unlocks : {};
         const rawTools = (raw.tools && typeof raw.tools === 'object') ? raw.tools : {};

@@ -1351,13 +1351,18 @@
             ? LOGIC.getOrderSlotCount(farm.level)
             : 2;
         const dailySpecialDone = Boolean(farm.orders && farm.orders.dailySpecialDone);
+        const hasPinnedDailySpecial = slots
+            .slice(0, unlockedCount)
+            .some((s) => Boolean(s && Array.isArray(s.items) && s.items.length > 0 && s.isDailySpecial));
         const cooldownMins = Math.max(1, Math.round(((CAT.CONSTANTS && CAT.CONSTANTS.ORDER_DISCARD_COOLDOWN_MS) || 900000) / 60000));
 
         els.roomTitle.textContent = 'Order Board';
         els.roomSubtitle.textContent = '1.3× Coins · 2× XP';
         els.roomHeaderExtra.innerHTML = dailySpecialDone
             ? '<span class="order-special-status is-done" data-daily-special-status="done">★ Daily Special: Done ✓</span>'
-            : '<span class="order-special-status is-active" data-daily-special-status="active">★ Daily Special: Active</span>';
+            : (hasPinnedDailySpecial
+                ? '<span class="order-special-status is-active" data-daily-special-status="active">★ Daily Special: Active</span>'
+                : '<span class="order-special-status is-next" data-daily-special-status="next">★ Daily Special: Next Order</span>');
 
         const cards = [];
         for (let idx = 0; idx < 4; idx++) {
