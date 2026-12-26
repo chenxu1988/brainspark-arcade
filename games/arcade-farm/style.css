@@ -106,7 +106,8 @@ html, body.farm-page {
 
 /* Level & XP Bar */
 .hud-center {
-    flex: 0 1 250px;
+    flex: 0 1 255px;
+    min-width: 0;
 }
 
 .level-badge {
@@ -124,11 +125,14 @@ html, body.farm-page {
     flex: 1;
     min-width: 145px;
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
 }
 
 .xp-bar-track {
+    flex: 1 1 78px;
+    min-width: 60px;
     height: 10px;
     border-radius: 999px;
     background: #e2d5be;
@@ -145,10 +149,11 @@ html, body.farm-page {
 }
 
 .xp-bar-label {
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: var(--farm-muted);
-    text-align: right;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--farm-wood-dark);
+    white-space: nowrap;
+    line-height: 1;
 }
 
 /* HUD Pills & Buttons */
@@ -473,6 +478,13 @@ html, body.farm-page {
     background: #fff !important;
     border-color: var(--farm-border) !important;
     color: var(--farm-wood-dark) !important;
+}
+
+.hud-fx-btn {
+    padding: 4px 10px !important;
+    font-size: 0.82rem !important;
+    font-weight: 700;
+    white-space: nowrap;
 }
 
 .hud-icon-btn:hover {
@@ -4358,6 +4370,10 @@ html[data-graphics="performance"] .workshop-queue-item.active {
     font-size: 1.05rem;
     z-index: 4;
     pointer-events: none;
+}
+
+.npc-emote-badge.npc-emote-neutral {
+    display: none;
 }
 
 .npc-emote-badge.npc-emote-thinking {

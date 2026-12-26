@@ -2465,7 +2465,7 @@
         }, { gameId: 'arcade-farm' });
     }
     if (FX && els.graphicsToggle) {
-        FX.bindToggle(els.graphicsToggle, { compact: true });
+        FX.bindToggle(els.graphicsToggle, { richLabel: '✨ FX', perfLabel: '⚡ Low' });
         if (typeof FX.onModeChange === 'function') {
             FX.onModeChange(() => syncHabitatLoop());
         }

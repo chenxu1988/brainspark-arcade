@@ -170,7 +170,6 @@
                 chips.push('<button type="button" class="npc-supply-chip" data-go-shop="seeds">🛒 Farm Shop →</button>');
             } else if (roomId === 'order_board' || roomId === 'storage_barn') {
                 chips.push('<button type="button" class="npc-supply-chip" data-go-shop="seeds">🛒 Farm Shop →</button>');
-                chips.push('<button type="button" class="npc-supply-chip" data-npc-go-yard="1">🌾 Farm Yard →</button>');
             } else if (roomId === 'farm_shop') {
                 chips.push('<button type="button" class="npc-supply-chip" data-npc-go-yard="1">🌾 Farm Yard →</button>');
             }
@@ -227,12 +226,16 @@
                 ? '<span class="npc-crest-badge" title="Best Friend Crest">👑</span>'
                 : (heartInfo.heart >= 3 ? '<span class="npc-ribbon-badge" title="Close Friend Ribbon">🎀</span>' : '');
             const bustFile = (host.assets && host.assets[expr]) || host.assets.neutral;
-            const emote = EMOTE_MAP[expr] || '🙂';
+            const showEmote = expr === 'happy' || expr === 'excited' || expr === 'thinking';
+            const emote = showEmote ? (EMOTE_MAP[expr] || '') : '';
+            const emoteClasses = showEmote
+                ? `npc-emote-badge npc-emote-${escapeHtml(expr)} is-pop`
+                : `npc-emote-badge npc-emote-${escapeHtml(expr)} hidden`;
 
             container.innerHTML = `
                 <div class="npc-host-stage ${flairClass}">
                     <div class="npc-bust-wrap">
-                        <span id="npc-emote-badge" class="npc-emote-badge npc-emote-${escapeHtml(expr)} is-pop" data-emote-expr="${escapeHtml(expr)}" aria-hidden="true">${emote}</span>
+                        <span id="npc-emote-badge" class="${emoteClasses}" data-emote-expr="${escapeHtml(expr)}" aria-hidden="true"${showEmote ? '' : ' hidden'}>${emote}</span>
                         <button type="button" class="npc-bust-btn" data-npc-chat="1" aria-label="Chat with ${escapeHtml(host.name)}">
                             <img id="npc-bust-img" src="${assetUrl(bustFile)}" alt="${escapeHtml(host.name)}" class="npc-bust-img npc-expr-${escapeHtml(expr)}">
                         </button>
@@ -267,10 +270,12 @@
                     bustImg.classList.remove('is-swapping');
                 }, 320);
             }
-            emoteTimerId = setTimeout(() => {
-                const badge = container.querySelector('#npc-emote-badge');
-                if (badge) badge.classList.remove('is-pop');
-            }, 900);
+            if (showEmote) {
+                emoteTimerId = setTimeout(() => {
+                    const badge = container.querySelector('#npc-emote-badge');
+                    if (badge) badge.classList.remove('is-pop');
+                }, 900);
+            }
 
             if (playAudio) {
                 playBlip(host);

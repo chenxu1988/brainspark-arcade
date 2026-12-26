@@ -77,6 +77,51 @@ function loadScript(sandbox, relPath) {
     assert.strictEqual(sb.ArcadeProfile.loadProfile().settings.graphicsMode, null);
 }
 
+// 2b. bindToggle custom labels (richLabel / perfLabel) alongside compact & default modes
+{
+    const sb = createSandbox({ reducedMotion: false });
+    const makeBtn = () => {
+        const classes = new Set();
+        const attrs = new Map();
+        const listeners = new Map();
+        return {
+            textContent: '',
+            title: '',
+            classList: {
+                add(c) { classes.add(c); },
+                toggle(c, force) { if (force) classes.add(c); else classes.delete(c); },
+                contains(c) { return classes.has(c); }
+            },
+            setAttribute(k, v) { attrs.set(k, String(v)); },
+            getAttribute(k) { return attrs.get(k); },
+            addEventListener(type, fn) { listeners.set(type, fn); },
+            click() { const fn = listeners.get('click'); if (fn) fn(); }
+        };
+    };
+    sb.document = {
+        documentElement: { dataset: {} },
+        addEventListener() {},
+        contains() { return true; },
+        getElementById() { return null; }
+    };
+    loadScript(sb, 'shared/profile.js');
+    loadScript(sb, 'shared/fx.js');
+
+    const labeledBtn = makeBtn();
+    const compactBtn = makeBtn();
+    sb.ArcadeFX.bindToggle(labeledBtn, { richLabel: '✨ FX', perfLabel: '⚡ Low' });
+    sb.ArcadeFX.bindToggle(compactBtn, { compact: true });
+
+    assert.strictEqual(labeledBtn.textContent, '✨ FX', 'Labeled toggle should render richLabel in rich mode');
+    assert.strictEqual(labeledBtn.getAttribute('aria-label'), 'Graphics: Rich');
+    assert.strictEqual(compactBtn.textContent, '✨', 'Compact toggle must preserve icon-only label');
+
+    labeledBtn.click();
+    assert.strictEqual(labeledBtn.textContent, '⚡ Low', 'Labeled toggle should switch to perfLabel in performance mode');
+    assert.strictEqual(labeledBtn.getAttribute('aria-label'), 'Graphics: Performance');
+    assert.strictEqual(compactBtn.textContent, '⚡');
+}
+
 // 3. Particle cap & Performance mode suppression
 {
     const sb = createSandbox({ reducedMotion: false });

@@ -2897,6 +2897,53 @@ test('Order Board (#49) Seam 2: Daily Special header pill aligns with on-board s
     assert.ok(els.roomHeaderExtra.innerHTML.includes('data-daily-special-status="done"'), 'Header pill sets data-daily-special-status="done"');
 });
 
+test('Top HUD & Keeper Nia chrome polish (#47): deduplicated Farm Yard chip & neutral emote hidden', () => {
+    const { ArcadeProfile, ArcadeDB, ArcadeFarmNpcEngine, ArcadeFarmNpcUI } = loadFarmEnv({ loadLogic: true, loadNpcs: true });
+    const farm = ArcadeProfile.loadProfile().farm;
+    const engine = ArcadeFarmNpcEngine.create({
+        catalog: ArcadeDB.FARM_CATALOG,
+        npcs: ArcadeDB.FARM_NPCS,
+        now: () => new Date('2026-06-15T10:00:00Z'),
+        rng: () => 0.2
+    });
+    const npcUi = ArcadeFarmNpcUI.create({ getPlayerName: () => 'Mia' });
+    const hostCol = { innerHTML: '', querySelector: () => null };
+
+    // 1. Keeper Nia needsSupply in order_board and storage_barn omits redundant Farm Yard chip, keeps Farm Shop chip
+    farm.npcs.metHosts.push('nia');
+    const niaHost = engine.getHost('nia');
+    for (const roomId of ['order_board', 'storage_barn']) {
+        npcUi.renderHostColumn(hostCol, farm, engine, {
+            hostId: 'nia',
+            host: niaHost,
+            expr: 'neutral',
+            text: 'Need supplies!',
+            locked: false,
+            roomState: 'needsSupply'
+        }, false, { roomId });
+        assert.ok(hostCol.innerHTML.includes('data-go-shop="seeds"'), `${roomId} needsSupply keeps Farm Shop chip`);
+        assert.ok(!hostCol.innerHTML.includes('data-npc-go-yard'), `${roomId} needsSupply omits redundant Farm Yard chip`);
+    }
+
+    // 2. Neutral expression hides #npc-emote-badge and skips is-pop
+    assert.ok(/id="npc-emote-badge"[^>]*class="[^"]*\bhidden\b[^"]*"/.test(hostCol.innerHTML), 'neutral expression hides #npc-emote-badge');
+    assert.ok(!/id="npc-emote-badge"[^>]*is-pop/.test(hostCol.innerHTML), 'neutral expression does not pop #npc-emote-badge');
+
+    // 3. Active expressions (happy, excited, thinking) display and pop #npc-emote-badge
+    for (const expr of ['happy', 'excited', 'thinking']) {
+        npcUi.renderHostColumn(hostCol, farm, engine, {
+            hostId: 'nia',
+            host: niaHost,
+            expr,
+            text: 'Active reaction!',
+            locked: false,
+            roomState: 'idle'
+        }, false, { roomId: 'order_board' });
+        assert.ok(!/id="npc-emote-badge"[^>]*class="[^"]*\bhidden\b[^"]*"/.test(hostCol.innerHTML), `${expr} expression shows #npc-emote-badge`);
+        assert.ok(hostCol.innerHTML.includes(`npc-emote-${expr}`) && hostCol.innerHTML.includes('is-pop'), `${expr} expression pops #npc-emote-badge`);
+    }
+});
+
 (async () => {
     let passed = 0;
     for (const t of tests) {

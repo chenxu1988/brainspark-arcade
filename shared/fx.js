@@ -89,7 +89,10 @@
             btn.title = isRich
                 ? 'Graphics Mode: Rich (click for Performance mode)'
                 : 'Graphics Mode: Performance (click for Rich mode)';
-            if (entry.compact) {
+            if (entry.richLabel || entry.perfLabel) {
+                btn.textContent = isRich ? (entry.richLabel || '✨ FX') : (entry.perfLabel || '⚡ Low');
+                btn.setAttribute('aria-label', isRich ? 'Graphics: Rich' : 'Graphics: Performance');
+            } else if (entry.compact) {
                 btn.textContent = isRich ? '✨' : '⚡';
                 btn.setAttribute('aria-label', isRich ? 'Graphics: Rich' : 'Graphics: Performance');
             } else {
@@ -155,7 +158,12 @@
                 return btn;
             }
         }
-        const entry = { btn, compact: Boolean(opts && opts.compact) };
+        const entry = {
+            btn,
+            compact: Boolean(opts && opts.compact),
+            richLabel: typeof (opts && opts.richLabel) === 'string' ? opts.richLabel : null,
+            perfLabel: typeof (opts && opts.perfLabel) === 'string' ? opts.perfLabel : null
+        };
         boundToggles.add(entry);
         btn.classList.add('fx-toggle-btn');
         btn.addEventListener('click', () => {

@@ -6,6 +6,11 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ## Unreleased
 
+- **`#47` — Arcade Farm Top HUD & Keeper Nia Chrome Polish:**
+  - Removed the redundant `🌾 Farm Yard →` chip from **Keeper Nia**'s `needsSupply` dialogue in `games/arcade-farm/npc-ui.js` (keeping the permanent top-left `← Back to Farm Yard` button and Nia's `🛒 Farm Shop →` chip).
+  - Hid `#npc-emote-badge` on resting `neutral` expressions so the emote badge only renders and pops on active expressions (`happy`, `excited`, `thinking`).
+  - Extended `ArcadeFX.bindToggle` in `shared/fx.js` with optional `richLabel` / `perfLabel` labels and updated `#graphics-toggle` in Arcade Farm to display `✨ FX` (Rich) / `⚡ Low` (Performance).
+  - Aligned `#hud-xp-label` cleanly inline with the XP bar track and adjacent `.farm-hud` pills in `games/arcade-farm/style.css`.
 - **`#49` — Arcade Farm Order Board Visual & Legacy Polish Follow-ups:**
   - Deduplicated fallback neighbor assignment across the 4 order slots in `shared/profile.js` (`normalizeFarm` + `resolveOrderCustomerId`) so legacy saved orders without `customerId` never collide on the same neighbor (including against explicitly assigned slots).
   - Centered the Order Board wooden sign plaque header (`.room-view[data-room-archetype="orders"] .room-header`) on the top corkboard beam and widened/balanced `.room-orders-grid` (`min(100%, 900px)`) across the corkboard interior while keeping clear of **Keeper Nia**.
