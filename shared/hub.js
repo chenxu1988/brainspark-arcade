@@ -16,7 +16,8 @@ function renderBadgesRow(profile, catalog) {
     const toggleBtn = document.getElementById('hub-badges-toggle');
     if (!badgesRow) return;
 
-    const earned = catalog.filter(badge => profile.badges.includes(badge.id));
+    const earnedSet = new Set(Array.isArray(profile.badges) ? profile.badges : []);
+    const earned = catalog.filter(badge => earnedSet.has(badge.id));
     const visible = badgesExpanded ? catalog : earned;
 
     if (badgesPanel) badgesPanel.classList.toggle('expanded', badgesExpanded);
@@ -29,7 +30,7 @@ function renderBadgesRow(profile, catalog) {
         badgesRow.appendChild(hint);
     } else {
         visible.forEach(badge => {
-            const unlocked = profile.badges.includes(badge.id);
+            const unlocked = earnedSet.has(badge.id);
             const el = document.createElement('span');
             el.className = `arcade-badge ${unlocked ? 'unlocked' : 'locked'}`;
             el.title = badge.desc;
@@ -43,7 +44,7 @@ function renderBadgesRow(profile, catalog) {
         toggleBtn.textContent = badgesExpanded
             ? 'Show less ▴'
             : `View all ${catalog.length} ▾`;
-        toggleBtn.hidden = !badgesExpanded && earned.length === catalog.length;
+        toggleBtn.hidden = catalog.length === 0;
     }
 }
 
