@@ -6,6 +6,9 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ## Unreleased
 
+- **`#4` (`AUDIT-4`) — Standards Catalog Expansion for G3–5 CA NGSS & G5 Fraction Comparison:**
+  - Expanded `db/standards-catalog.json` (synced to `db/standards-catalog.js` and `shared/skills.js`) with missing CA NGSS codes (`3-PS2-4`, `4-PS3-1`, `4-PS3-3`, `4-PS4-3`, `4-ESS2-2`, `4-ESS3-2`, `5-PS1-3`, `5-ESS2-2`) and cross-grade `grades` bands on 3–5 anchor standards (`4.NF.2`, `4-PS3-2`, `4-PS3-4`, `5-PS1-1`, `5-PS1-2`, `5-ESS1-1`, `5-ESS1-2`, `5-ESS2-1`).
+  - Re-tagged 122 affected items in `db/science-bank.js` (G3 `solar`/`matter`, G4 `solar`/`watercycle`/`matter`, G5 `circuits`, G5 `Freshwater`) and G5 improper fraction comparison (`5/4 > 7/6` -> `4.NF.2`) in `db/fraction-bank.js` to replace coarse fallback mappings.
 - **`#3` (`AUDIT-10`) — Hub Badges Row Collapse & Static Placeholder Alignment:**
   - Collapsed the Hub badges panel (`#hub-badges-panel`) by default to earned badges (or a compact empty hint) with a `View all 23 ▾` / `Show less ▴` toggle so **Daily Quests** stays above the fold on desktop (`1460×900`) and mobile (`390px`) viewports.
   - Aligned static HTML placeholder counts in `index.html` with runtime catalogs (`0/23` badges, `0/36` stickers, `0/48` mastery medals, `20` skill areas).

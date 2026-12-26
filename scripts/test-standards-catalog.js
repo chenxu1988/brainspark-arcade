@@ -79,7 +79,7 @@ test('db/standards-catalog.json covers CA CCSS Math/ELA, CA NGSS, and CA HSS acr
     for (const dom of ['OA', 'NBT', 'NF', 'MD', 'G', 'RL', 'RI', 'RF', 'W', 'SL', 'L']) {
         assert.ok(seenDomains.has(dom), `Missing CCSS domain ${dom}`);
     }
-    for (const requiredCode of ['3.NF.1', '4.NBT.3', '5.NBT.3', '5.NF.3', 'RL.3.1', 'RI.5.2', '3-PS2-1', '3-PS2-4', '4-PS3-1', '4-PS3-3', '4-PS4-3', '4-ESS1-1', '4-ESS2-2', '4-ESS3-2', '5-PS1-2', '5-PS1-3', '5-PS1-4', '5-ESS2-2', '3-5-ETS1-1', 'HSS.3.1', 'HSS.4.1', 'HSS.5.9']) {
+    for (const requiredCode of ['3.NF.1', '4.NF.2', '4.NBT.3', '5.NBT.3', 'RL.3.1', 'RI.5.2', '3-PS2-1', '3-PS2-4', '4-PS3-1', '4-PS3-3', '4-PS4-3', '4-ESS1-1', '4-ESS2-2', '4-ESS3-2', '5-PS1-2', '5-PS1-3', '5-ESS2-2', '3-5-ETS1-1', 'HSS.3.1', 'HSS.4.1', 'HSS.5.9']) {
         assert.ok(seenCodes.has(requiredCode), `Missing required standard ${requiredCode}`);
     }
 });

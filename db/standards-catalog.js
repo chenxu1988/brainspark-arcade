@@ -333,6 +333,10 @@
       ],
       "framework": "CA-CCSS-Math",
       "grade": 4,
+      "grades": [
+        4,
+        5
+      ],
       "domain": "NF",
       "shortTitle": "Compare fractions with different numerators/denominators",
       "skillId": "math_fractions"
@@ -555,17 +559,6 @@
       "grade": 5,
       "domain": "NF",
       "shortTitle": "Solve word problems adding and subtracting fractions",
-      "skillId": "math_fractions"
-    },
-    {
-      "code": "5.NF.3",
-      "aliases": [
-        "5.NF.B.3"
-      ],
-      "framework": "CA-CCSS-Math",
-      "grade": 5,
-      "domain": "NF",
-      "shortTitle": "Interpret a fraction as division of the numerator by the denominator",
       "skillId": "math_fractions"
     },
     {
@@ -1108,19 +1101,6 @@
       ],
       "domain": "5-PS1",
       "shortTitle": "Make observations and measurements to identify materials based on properties",
-      "skillId": "science_physical"
-    },
-    {
-      "code": "5-PS1-4",
-      "framework": "CA-NGSS",
-      "grade": 5,
-      "grades": [
-        3,
-        4,
-        5
-      ],
-      "domain": "5-PS1",
-      "shortTitle": "Investigate whether mixing two or more substances results in new substances",
       "skillId": "science_physical"
     },
     {

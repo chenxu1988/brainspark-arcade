@@ -74,7 +74,7 @@ const COMPARE_PROBLEMS = [
     { a: [4, 6], b: [2, 3], op: '=', grade: 3, standard: '3.NF.3', source: 'arcade-original' },
     { a: [3, 5], b: [7, 10], op: '<', grade: 4, standard: '4.NF.2', source: 'arcade-original' },
     { a: [5, 12], b: [1, 2], op: '<', grade: 4, standard: '4.NF.2', source: 'arcade-original' },
-    { a: [5, 4], b: [7, 6], op: '>', grade: 5, standard: '5.NF.3', source: 'arcade-original' }
+    { a: [5, 4], b: [7, 6], op: '>', grade: 5, standard: '4.NF.2', source: 'arcade-original' }
 ];
 
     global.ArcadeDB.fractionBank = {
