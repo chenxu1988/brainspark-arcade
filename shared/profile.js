@@ -1034,6 +1034,25 @@
         return list;
     }
 
+    const ORDER_CUSTOMER_IDS = Object.freeze(['rosa', 'leo', 'gus', 'mei']);
+
+    function getOrderCustomerIds() {
+        const dbIds = global.ArcadeDB && global.ArcadeDB.FARM_NPCS && global.ArcadeDB.FARM_NPCS.ORDER_CUSTOMER_IDS;
+        return (Array.isArray(dbIds) && dbIds.length > 0) ? dbIds : ORDER_CUSTOMER_IDS;
+    }
+
+    function resolveOrderCustomerId(rawCustomerId, orderId, slotIdx) {
+        const validIds = getOrderCustomerIds();
+        const candidate = String(rawCustomerId || '').trim();
+        if (validIds.includes(candidate)) return candidate;
+        const seedStr = String(orderId || `slot_${slotIdx}`);
+        let hash = 0;
+        for (let i = 0; i < seedStr.length; i++) {
+            hash = ((hash * 31) + seedStr.charCodeAt(i)) >>> 0;
+        }
+        return validIds[hash % validIds.length];
+    }
+
     function normalizeFarm(raw, parsedProfile, nowDate) {
         const base = createDefaultFarm();
         const isFirstGrant = !raw || typeof raw !== 'object' || !raw.starterGranted;
@@ -1121,18 +1140,6 @@
                 fertilized: Boolean(rw.fertilized)
             };
         });
-
-        const ORDER_CUSTOMER_IDS = ['rosa', 'leo', 'gus', 'mei'];
-        const resolveOrderCustomerId = (rawCustomerId, orderId, slotIdx) => {
-            const candidate = String(rawCustomerId || '').trim();
-            if (ORDER_CUSTOMER_IDS.includes(candidate)) return candidate;
-            const seedStr = String(orderId || `slot_${slotIdx}`);
-            let hash = 0;
-            for (let i = 0; i < seedStr.length; i++) {
-                hash = ((hash * 31) + seedStr.charCodeAt(i)) >>> 0;
-            }
-            return ORDER_CUSTOMER_IDS[hash % ORDER_CUSTOMER_IDS.length];
-        };
 
         const rawOrders = (raw.orders && typeof raw.orders === 'object') ? raw.orders : {};
         const orderSlots = Array.isArray(rawOrders.slots)
@@ -3765,6 +3772,8 @@
         MASTERY_SCHEDULE_LIMIT,
         PAID_FEATURE_KEYS,
         FARM_DEFAULTS,
+        ORDER_CUSTOMER_IDS,
+        resolveOrderCustomerId,
         LocalOnlyAdapter,
         loadProfile,
         saveProfile,

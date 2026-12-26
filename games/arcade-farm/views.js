@@ -1309,53 +1309,47 @@
         `;
     }
 
-    const DEFAULT_ORDER_CUSTOMERS = Object.freeze(['rosa', 'leo', 'gus', 'mei']);
-    const FALLBACK_CUSTOMER_META = Object.freeze({
-        rosa: { name: 'Sunny Rosa', flavor: 'Stocking my sunny market stand!' },
-        leo: { name: 'Ranger Leo', flavor: 'Packing trail snacks for the meadow crew!' },
-        gus: { name: 'Miller Gus', flavor: 'Need fresh stock for my workshop batch!' },
-        mei: { name: 'Chef Mei', flavor: 'Baking a special treat in the kitchen!' }
-    });
-
-    function hashString32(str) {
-        const s = String(str || '');
-        let h = 0;
-        for (let i = 0; i < s.length; i++) {
-            h = ((h * 31) + s.charCodeAt(i)) >>> 0;
-        }
-        return h;
-    }
-
-    function resolveOrderCustomer(slot, idx) {
+    function resolveOrderCustomer(slot, idx, profile) {
         const npcs = window.ArcadeDB && window.ArcadeDB.FARM_NPCS;
-        const validIds = (npcs && Array.isArray(npcs.ORDER_CUSTOMER_IDS) && npcs.ORDER_CUSTOMER_IDS.length > 0)
-            ? npcs.ORDER_CUSTOMER_IDS
-            : DEFAULT_ORDER_CUSTOMERS;
+        const prof = profile || window.ArcadeProfile;
         const seedKey = (slot && slot.id) ? String(slot.id) : `slot_${idx}`;
-        const h = hashString32(seedKey);
         const rawId = slot && slot.customerId ? String(slot.customerId) : '';
-        const id = validIds.includes(rawId) ? rawId : validIds[h % validIds.length];
+        let h = 0;
+        for (let i = 0; i < seedKey.length; i++) {
+            h = ((h * 31) + seedKey.charCodeAt(i)) >>> 0;
+        }
+        const id = (prof && typeof prof.resolveOrderCustomerId === 'function')
+            ? prof.resolveOrderCustomerId(rawId, seedKey, idx)
+            : (rawId || 'rosa');
         const host = npcs && npcs.HOSTS && npcs.HOSTS[id];
         const lines = npcs && npcs.ORDER_FLAVOR_LINES && npcs.ORDER_FLAVOR_LINES[id];
-        const fallback = FALLBACK_CUSTOMER_META[id] || FALLBACK_CUSTOMER_META.rosa;
         const portrait = (host && host.assets && host.assets.happy) || `npc-${id}-happy.png`;
         const flavor = (Array.isArray(lines) && lines.length > 0)
             ? lines[h % lines.length]
-            : fallback.flavor;
+            : 'Fresh valley goods requested!';
         return {
             id,
-            name: (host && host.name) || fallback.name,
+            name: (host && host.name) || id,
             portrait,
             flavor
         };
     }
 
+    function getSlotUnlockLevel(slotIdx, logic) {
+        if (logic && typeof logic.getOrderSlotCount === 'function') {
+            for (let lv = 1; lv <= 25; lv++) {
+                if (logic.getOrderSlotCount(lv) > slotIdx) return lv;
+            }
+        }
+        return slotIdx >= 3 ? 8 : (slotIdx >= 2 ? 4 : 1);
+    }
+
     function renderOrdersRoom(ctx, nowMs) {
-        const { farm, els, CAT, LOGIC } = ctx;
+        const { farm, els, CAT, LOGIC, PROFILE } = ctx;
         const slots = (farm.orders && Array.isArray(farm.orders.slots)) ? farm.orders.slots : [];
         const unlockedCount = (LOGIC && typeof LOGIC.getOrderSlotCount === 'function')
             ? LOGIC.getOrderSlotCount(farm.level)
-            : (farm.level >= 8 ? 4 : (farm.level >= 4 ? 3 : 2));
+            : 2;
         const dailySpecialDone = Boolean(farm.orders && farm.orders.dailySpecialDone);
         const cooldownMins = Math.max(1, Math.round(((CAT.CONSTANTS && CAT.CONSTANTS.ORDER_DISCARD_COOLDOWN_MS) || 900000) / 60000));
 
@@ -1368,7 +1362,7 @@
         const cards = [];
         for (let idx = 0; idx < 4; idx++) {
             if (idx >= unlockedCount) {
-                const unlockLv = idx === 2 ? 4 : 8;
+                const unlockLv = getSlotUnlockLevel(idx, LOGIC);
                 cards.push(`
                     <div class="order-card room-order-card is-locked-slot" data-locked-order-slot="${idx}" aria-label="Order slot ${idx + 1}, unlocks at Farm Level ${unlockLv}">
                         <span class="order-lock-icon" aria-hidden="true">🔒</span>
@@ -1391,7 +1385,7 @@
                 continue;
             }
 
-            const customer = resolveOrderCustomer(slot, idx);
+            const customer = resolveOrderCustomer(slot, idx, PROFILE);
             let ready = true;
             const itemsHtml = slot.items.map((req) => {
                 const meta = CAT.ITEM_MAP[req.id] || { name: req.id, sprite: 'crop-wheat.png' };

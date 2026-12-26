@@ -2667,7 +2667,7 @@ test('Seam 3 (#34 / ADR 0016): Open-Floor Living Habitat, ground drops vs Milk P
         ranchShift: { active: true, hasBell: false, costCoins: 0, canHire: true }
     });
     assert.ok(els.npcHostCol.innerHTML.includes('npc-emote-thinking'), 'syncRoomContext preserves non-happy host expression');
-    assert.ok(npcUi.syncRoomContext && els.npcHostCol.innerHTML.includes('Run Leo Shift (0 🪙)'), 'syncRoomContext refreshes docked Ranch Chore Shift button');
+    assert.ok(els.npcHostCol.innerHTML.includes('Run Leo Shift (0 🪙)'), 'syncRoomContext refreshes docked Ranch Chore Shift button');
 });
 
 test('Order Board (#48) Seam 1+2: customerId persistence, deterministic legacy fallback, non-Nia assignment & flavor lines', () => {

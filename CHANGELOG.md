@@ -6,6 +6,11 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ## Unreleased
 
+- **`#48` — Arcade Farm Order Board UI/UX Overhaul:**
+  - Removed the opaque `.room-stage-orders` inner box so order cards pin directly onto the `room-order-board.jpg` corkboard in a balanced 2×2 grid shifted left of **Keeper Nia**, with subtle pinned `Unlocks Lv 4` and `Unlocks Lv 8` placeholder notes for locked slots.
+  - Replaced the beam-clipping dark banner on the Order Board with a compact wooden sign plaque header (`← Back to Farm Yard` left, `★ Daily Special: Active` / `★ Daily Special: Done ✓` pill right).
+  - Persisted `customerId` on orders in `shared/profile.js` (with deterministic fallback for legacy saved orders) and added 1-line neighbor flavor requests in `db/farm-npcs.js` for **Sunny Rosa**, **Ranger Leo**, **Miller Gus**, and **Chef Mei** (replacing `Order #1..#3` with mini portrait, name, and flavor).
+  - Improved readiness clarity and WCAG contrast: muted gray `Need Items` vs high-contrast green `Deliver Order` (`#15803d`/`#166534`), amber/red short counts (`0/2`) vs green met pills with checkmark (`2/2 ✓`), tighter card spacing, and `Skip (15m)` discard labeling.
 - **`#45` (`PLAT-9`) — Zero-Quota Emoji Sprite & Overlay Replacements:**
   - Replaced 22 emoji sprites/overlays across 7 games with reused transparent `.png` assets and crisp inline SVG/canvas vectors: **Fraction Pizza Dash** (6 transparent cameo customers + 2 SVG pizza toppings), **Dinosaur Typing Adventure** (L2–L4 Farm sprites + L5 SVG Golden Trophy), **Arcade Farm** (`fx-water-drop.png` watered plot cue + canvas vector hammer build cue), and Star Shop cosmetic crests in **Word Quest**, **Science Explorer**, **Castle Siege** (plus wired prestige `castle_sovereign` Sovereign Keep Banner), and **Life Math**.
   - Documented the explicit UI-chrome keep-as-emoji boundary (Category C) under `PLAT-9` in `requirements.md`.

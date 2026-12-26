@@ -1604,20 +1604,34 @@
         return pool;
     }
 
-    const ORDER_CUSTOMER_IDS = ['rosa', 'leo', 'gus', 'mei'];
+    function getOrderCustomerIds() {
+        const dbIds = global.ArcadeDB && global.ArcadeDB.FARM_NPCS && global.ArcadeDB.FARM_NPCS.ORDER_CUSTOMER_IDS;
+        if (Array.isArray(dbIds) && dbIds.length > 0) return dbIds;
+        if (global.ArcadeProfile && Array.isArray(global.ArcadeProfile.ORDER_CUSTOMER_IDS)) {
+            return global.ArcadeProfile.ORDER_CUSTOMER_IDS;
+        }
+        return ['rosa', 'leo', 'gus', 'mei'];
+    }
 
-    function resolveDeterministicCustomerId(orderId, slotIdx) {
+    function resolveDeterministicCustomerId(rawCustomerId, orderId, slotIdx) {
+        if (global.ArcadeProfile && typeof global.ArcadeProfile.resolveOrderCustomerId === 'function') {
+            return global.ArcadeProfile.resolveOrderCustomerId(rawCustomerId, orderId, slotIdx);
+        }
+        const ids = getOrderCustomerIds();
+        const candidate = String(rawCustomerId || '').trim();
+        if (ids.includes(candidate)) return candidate;
         const seedStr = String(orderId || `slot_${slotIdx}`);
         let hash = 0;
         for (let i = 0; i < seedStr.length; i++) {
             hash = ((hash * 31) + seedStr.charCodeAt(i)) >>> 0;
         }
-        return ORDER_CUSTOMER_IDS[hash % ORDER_CUSTOMER_IDS.length];
+        return ids[hash % ids.length];
     }
 
     function pickOrderCustomerId(usedCustomerIds, rand) {
-        const unused = ORDER_CUSTOMER_IDS.filter((id) => !usedCustomerIds || !usedCustomerIds.has(id));
-        const pool = unused.length > 0 ? unused : ORDER_CUSTOMER_IDS;
+        const ids = getOrderCustomerIds();
+        const unused = ids.filter((id) => !usedCustomerIds || !usedCustomerIds.has(id));
+        const pool = unused.length > 0 ? unused : ids;
         return pool[Math.floor(rand() * pool.length) % pool.length];
     }
 
@@ -1678,12 +1692,13 @@
         let hasActiveSpecial = farm.orders.slots.some((o) => o && o.isDailySpecial && Array.isArray(o.items) && o.items.length > 0);
         const needSpecial = !farm.orders.dailySpecialDone && !hasActiveSpecial;
 
+        const validCustomerIds = getOrderCustomerIds();
         const usedCustomerIds = new Set();
         for (let i = 0; i < targetCount; i++) {
             const existing = farm.orders.slots[i];
             if (existing && Array.isArray(existing.items) && existing.items.length > 0) {
-                if (!ORDER_CUSTOMER_IDS.includes(existing.customerId)) {
-                    existing.customerId = resolveDeterministicCustomerId(existing.id, i);
+                if (!validCustomerIds.includes(existing.customerId)) {
+                    existing.customerId = resolveDeterministicCustomerId(existing.customerId, existing.id, i);
                 }
                 usedCustomerIds.add(existing.customerId);
             }
