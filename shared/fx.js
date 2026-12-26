@@ -91,12 +91,13 @@
                 : 'Graphics Mode: Performance (click for Rich mode)';
             if (entry.richLabel || entry.perfLabel) {
                 btn.textContent = isRich ? (entry.richLabel || '✨ FX') : (entry.perfLabel || '⚡ Low');
-                btn.setAttribute('aria-label', isRich ? 'Graphics: Rich' : 'Graphics: Performance');
             } else if (entry.compact) {
                 btn.textContent = isRich ? '✨' : '⚡';
-                btn.setAttribute('aria-label', isRich ? 'Graphics: Rich' : 'Graphics: Performance');
             } else {
                 btn.textContent = isRich ? '✨ FX: Rich' : '⚡ FX: Perf';
+            }
+            if (entry.richLabel || entry.perfLabel || entry.compact) {
+                btn.setAttribute('aria-label', isRich ? 'Graphics: Rich' : 'Graphics: Performance');
             }
         }
     }

@@ -2,7 +2,6 @@
     'use strict';
 
     const EMOTE_MAP = Object.freeze({
-        neutral: '🙂',
         happy: '😊',
         excited: '✨',
         thinking: '💭'
@@ -226,8 +225,8 @@
                 ? '<span class="npc-crest-badge" title="Best Friend Crest">👑</span>'
                 : (heartInfo.heart >= 3 ? '<span class="npc-ribbon-badge" title="Close Friend Ribbon">🎀</span>' : '');
             const bustFile = (host.assets && host.assets[expr]) || host.assets.neutral;
-            const showEmote = expr === 'happy' || expr === 'excited' || expr === 'thinking';
-            const emote = showEmote ? (EMOTE_MAP[expr] || '') : '';
+            const emote = EMOTE_MAP[expr] || '';
+            const showEmote = Boolean(emote);
             const emoteClasses = showEmote
                 ? `npc-emote-badge npc-emote-${escapeHtml(expr)} is-pop`
                 : `npc-emote-badge npc-emote-${escapeHtml(expr)} hidden`;
