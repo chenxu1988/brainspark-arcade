@@ -6,6 +6,10 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ## Unreleased
 
+- **`#49` — Arcade Farm Order Board Visual & Legacy Polish Follow-ups:**
+  - Deduplicated fallback neighbor assignment across the 4 order slots in `shared/profile.js` (`normalizeFarm` + `resolveOrderCustomerId`) so legacy saved orders without `customerId` never collide on the same neighbor (including against explicitly assigned slots).
+  - Centered the Order Board wooden sign plaque header (`.room-view[data-room-archetype="orders"] .room-header`) on the top corkboard beam and widened/balanced `.room-orders-grid` (`min(100%, 900px)`) across the corkboard interior while keeping clear of **Keeper Nia**.
+  - Aligned the Daily Special header pill in `games/arcade-farm/views.js` with on-board state so midnight rollovers with only regular orders pinned display `★ Daily Special: Next Order` instead of `★ Daily Special: Active`.
 - **`#48` — Arcade Farm Order Board UI/UX Overhaul:**
   - Removed the opaque `.room-stage-orders` inner box so order cards pin directly onto the `room-order-board.jpg` corkboard in a balanced 2×2 grid shifted left of **Keeper Nia**, with subtle pinned `Unlocks Lv 4` and `Unlocks Lv 8` placeholder notes for locked slots.
   - Replaced the beam-clipping dark banner on the Order Board with a compact wooden sign plaque header (`← Back to Farm Yard` left, `★ Daily Special: Active` / `★ Daily Special: Done ✓` pill right).

@@ -1150,26 +1150,25 @@
 
         const rawOrders = (raw.orders && typeof raw.orders === 'object') ? raw.orders : {};
         const validOrderCustomerIds = getOrderCustomerIds();
-        const rawOrderSlots = Array.isArray(rawOrders.slots) ? rawOrders.slots.slice(0, 4) : [];
         const usedOrderCustomerIds = new Set();
-        rawOrderSlots.forEach((o) => {
-            if (!o || typeof o !== 'object') return;
-            const hasItems = Array.isArray(o.items) && o.items.some((it) => it && it.id);
-            if (!hasItems) return;
-            const explicitId = String(o.customerId || '').trim();
-            if (validOrderCustomerIds.includes(explicitId)) {
-                usedOrderCustomerIds.add(explicitId);
-            }
-        });
-        const orderSlots = rawOrderSlots.map((o, idx) => {
+        const parsedOrderSlots = (Array.isArray(rawOrders.slots) ? rawOrders.slots.slice(0, 4) : []).map((o) => {
             if (!o || typeof o !== 'object') return null;
             const items = Array.isArray(o.items)
                 ? o.items.filter((it) => it && it.id).map((it) => ({ id: String(it.id), qty: Math.max(1, Math.floor(Number(it.qty) || 1)) }))
                 : [];
+            const explicitId = String(o.customerId || '').trim();
+            if (items.length > 0 && validOrderCustomerIds.includes(explicitId)) {
+                usedOrderCustomerIds.add(explicitId);
+            }
+            return { raw: o, items, explicitId };
+        });
+        const orderSlots = parsedOrderSlots.map((entry, idx) => {
+            if (!entry) return null;
+            const { raw: o, items, explicitId } = entry;
             const orderId = String(o.id || '');
             let customerId = '';
             if (items.length > 0) {
-                customerId = resolveOrderCustomerId(o.customerId, orderId, idx, usedOrderCustomerIds);
+                customerId = resolveOrderCustomerId(explicitId, orderId, idx, usedOrderCustomerIds);
                 usedOrderCustomerIds.add(customerId);
             }
             return {
