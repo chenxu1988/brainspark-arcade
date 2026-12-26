@@ -6,6 +6,9 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ## Unreleased
 
+- **`#3` (`AUDIT-10`) — Hub Badges Row Collapse & Static Placeholder Alignment:**
+  - Collapsed the Hub badges panel (`#hub-badges-panel`) by default to earned badges (or a compact empty hint) with a `View all 23 ▾` / `Show less ▴` toggle so **Daily Quests** stays above the fold on desktop (`1460×900`) and mobile (`390px`) viewports.
+  - Aligned static HTML placeholder counts in `index.html` with runtime catalogs (`0/23` badges, `0/36` stickers, `0/48` mastery medals, `20` skill areas, `Music: On`).
 - **`#34` — Arcade Farm Open-Floor Living Habitat, Ranch Tools & Unified Room Host UI/UX Overhaul (ADR `0016`):**
   - Replaced the framed `.room-stage-frame` workbench box on unlocked livestock **Animal Pen** **Room Views** (**Chicken Coop**, **Cow Barn**, **Golden Duck Pond**) with an unframed open-floor **Living Habitat** over lightened `.room-scrim` artwork, per-species perspective trapezoid roam bounds, `Y`-depth sprite scaling (`0.84x–1.08x`), `Y`-sorted `z-index`, right-edge **Room Host** clearance, and a translucent `0`-animal welcome prompt.
   - Split livestock collection declaratively via `collectMode`: birds (`ground_drop`) spawn collectible quality-tinted eggs on the painted floor/shore (`click` or `drag-sweep` pickup), while harvest-on-body mammals (`tool`: **Cow Barn**) dock a free in-room **`🪣 Milk Pail`** **Ranch Tool** toggle with cursor follower plus an accessible popover button, backed by an uncollected `readyQuality` overwrite guard in `feedAnimal()` and `hireRanchLeoShift()`.
