@@ -689,17 +689,10 @@
         if (sound.bgmEnabled && sound.bgmController) sound.bgmController.start();
         if (window.ArcadeProfile && els.playerCastle) {
             const eq = window.ArcadeProfile.loadProfile().equipped.castle;
-            els.playerCastle.style.boxShadow = '';
-            els.playerCastle.style.filter = eq === 'castle_dragon'
-                ? 'drop-shadow(0 0 12px rgba(255, 87, 34, 0.9))'
-                : eq === 'castle_paladin'
-                    ? 'drop-shadow(0 0 12px rgba(255, 224, 130, 0.9))'
-                    : eq === 'castle_sovereign'
-                        ? 'drop-shadow(0 0 14px rgba(250, 204, 21, 0.95))'
-                        : '';
             const crestMap = {
                 castle_dragon: {
                     label: 'Dragon Banner',
+                    filter: 'drop-shadow(0 0 12px rgba(255, 87, 34, 0.9))',
                     border: 'rgba(255, 87, 34, 0.8)',
                     color: '#fed7aa',
                     svg: '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
@@ -709,6 +702,7 @@
                 },
                 castle_paladin: {
                     label: 'Paladin Crest',
+                    filter: 'drop-shadow(0 0 12px rgba(255, 224, 130, 0.9))',
                     border: 'rgba(251, 191, 36, 0.75)',
                     color: '#fde68a',
                     svg: '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
@@ -718,6 +712,7 @@
                 },
                 castle_sovereign: {
                     label: 'Sovereign Keep Banner',
+                    filter: 'drop-shadow(0 0 14px rgba(250, 204, 21, 0.95))',
                     border: 'rgba(250, 204, 21, 0.9)',
                     color: '#fef08a',
                     svg: '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
@@ -727,8 +722,10 @@
                         + '</svg>'
                 }
             };
-            let badge = els.playerCastle.parentElement && els.playerCastle.parentElement.querySelector('.castle-crest-badge');
             const crest = crestMap[eq];
+            els.playerCastle.style.boxShadow = '';
+            els.playerCastle.style.filter = crest ? crest.filter : '';
+            let badge = els.playerCastle.parentElement && els.playerCastle.parentElement.querySelector('.castle-crest-badge');
             if (crest) {
                 if (!badge && els.playerCastle.parentElement) {
                     badge = document.createElement('div');

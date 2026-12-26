@@ -986,8 +986,31 @@ function startGame() {
             : eq === 'life_cyber'
                 ? '0 0 18px rgba(0, 240, 255, 0.35)'
                 : '';
+        const lifeBadgeMap = {
+            life_gold: {
+                label: 'Golden Clock',
+                border: 'rgba(255,235,59,0.55)',
+                color: '#fde68a',
+                svg: '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
+                    + '<circle cx="12" cy="12" r="9.5" fill="#fbbf24" stroke="#92400e" stroke-width="1.8"/>'
+                    + '<circle cx="12" cy="12" r="6.8" fill="#fef08a"/>'
+                    + '<path d="M12 7.5v4.8l3 1.8" stroke="#92400e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+                    + '</svg>'
+            },
+            life_cyber: {
+                label: 'Neon Clock',
+                border: 'rgba(0,240,255,0.65)',
+                color: '#7dd3fc',
+                svg: '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
+                    + '<polygon points="12,2.5 21,9.5 12,21.5 3,9.5" fill="#00f0ff" stroke="#0284c7" stroke-width="1.6" stroke-linejoin="round"/>'
+                    + '<polygon points="12,2.5 16,9.5 12,21.5 8,9.5" fill="#bae6fd" opacity="0.75"/>'
+                    + '<line x1="3" y1="9.5" x2="21" y2="9.5" stroke="#0284c7" stroke-width="1.3"/>'
+                    + '</svg>'
+            }
+        };
+        const badgeCfg = lifeBadgeMap[eq];
         let badge = document.getElementById('life-cosmetic-badge');
-        if (eq === 'life_gold' || eq === 'life_cyber') {
+        if (badgeCfg) {
             if (!badge && modeTag && modeTag.parentElement) {
                 badge = document.createElement('span');
                 badge.id = 'life-cosmetic-badge';
@@ -995,19 +1018,9 @@ function startGame() {
                 modeTag.insertAdjacentElement('afterend', badge);
             }
             if (badge) {
-                badge.innerHTML = eq === 'life_gold'
-                    ? '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
-                        + '<circle cx="12" cy="12" r="9.5" fill="#fbbf24" stroke="#92400e" stroke-width="1.8"/>'
-                        + '<circle cx="12" cy="12" r="6.8" fill="#fef08a"/>'
-                        + '<path d="M12 7.5v4.8l3 1.8" stroke="#92400e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
-                        + '</svg><span>Golden Clock</span>'
-                    : '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
-                        + '<polygon points="12,2.5 21,9.5 12,21.5 3,9.5" fill="#00f0ff" stroke="#0284c7" stroke-width="1.6" stroke-linejoin="round"/>'
-                        + '<polygon points="12,2.5 16,9.5 12,21.5 8,9.5" fill="#bae6fd" opacity="0.75"/>'
-                        + '<line x1="3" y1="9.5" x2="21" y2="9.5" stroke="#0284c7" stroke-width="1.3"/>'
-                        + '</svg><span>Neon Clock</span>';
-                badge.style.borderColor = eq === 'life_cyber' ? 'rgba(0,240,255,0.65)' : 'rgba(255,235,59,0.55)';
-                badge.style.color = eq === 'life_cyber' ? '#7dd3fc' : '#fde68a';
+                badge.innerHTML = `${badgeCfg.svg}<span>${badgeCfg.label}</span>`;
+                badge.style.borderColor = badgeCfg.border;
+                badge.style.color = badgeCfg.color;
             }
         } else if (badge) {
             badge.remove();
