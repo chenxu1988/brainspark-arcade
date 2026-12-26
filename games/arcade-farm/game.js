@@ -1667,7 +1667,7 @@
                 if (res.ok) {
                     commitFarm();
                     sound.playClick();
-                    showToast('Order discarded — new request in 15m.');
+                    showToast('Order skipped — new request in 15m.');
                     renderAll();
                 }
             }

@@ -1309,60 +1309,141 @@
         `;
     }
 
-    function renderOrdersRoom(ctx, nowMs) {
-        const { farm, els, CAT } = ctx;
-        const slots = (farm.orders && Array.isArray(farm.orders.slots)) ? farm.orders.slots : [];
-        els.roomTitle.textContent = 'Order Board';
-        els.roomSubtitle.textContent = 'Deliver unlocked crops & goods for 1.3× Farm Coins & 2× XP (Daily Special: 1.5× Coins & 3× XP)';
-        els.roomHeaderExtra.innerHTML = '';
+    const DEFAULT_ORDER_CUSTOMERS = Object.freeze(['rosa', 'leo', 'gus', 'mei']);
+    const FALLBACK_CUSTOMER_META = Object.freeze({
+        rosa: { name: 'Sunny Rosa', flavor: 'Stocking my sunny market stand!' },
+        leo: { name: 'Ranger Leo', flavor: 'Packing trail snacks for the meadow crew!' },
+        gus: { name: 'Miller Gus', flavor: 'Need fresh stock for my workshop batch!' },
+        mei: { name: 'Chef Mei', flavor: 'Baking a special treat in the kitchen!' }
+    });
 
-        const cardsHtml = slots.map((slot, idx) => {
+    function hashString32(str) {
+        const s = String(str || '');
+        let h = 0;
+        for (let i = 0; i < s.length; i++) {
+            h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+        }
+        return h;
+    }
+
+    function resolveOrderCustomer(slot, idx) {
+        const npcs = window.ArcadeDB && window.ArcadeDB.FARM_NPCS;
+        const validIds = (npcs && Array.isArray(npcs.ORDER_CUSTOMER_IDS) && npcs.ORDER_CUSTOMER_IDS.length > 0)
+            ? npcs.ORDER_CUSTOMER_IDS
+            : DEFAULT_ORDER_CUSTOMERS;
+        const seedKey = (slot && slot.id) ? String(slot.id) : `slot_${idx}`;
+        const h = hashString32(seedKey);
+        const rawId = slot && slot.customerId ? String(slot.customerId) : '';
+        const id = validIds.includes(rawId) ? rawId : validIds[h % validIds.length];
+        const host = npcs && npcs.HOSTS && npcs.HOSTS[id];
+        const lines = npcs && npcs.ORDER_FLAVOR_LINES && npcs.ORDER_FLAVOR_LINES[id];
+        const fallback = FALLBACK_CUSTOMER_META[id] || FALLBACK_CUSTOMER_META.rosa;
+        const portrait = (host && host.assets && host.assets.happy) || `npc-${id}-happy.png`;
+        const flavor = (Array.isArray(lines) && lines.length > 0)
+            ? lines[h % lines.length]
+            : fallback.flavor;
+        return {
+            id,
+            name: (host && host.name) || fallback.name,
+            portrait,
+            flavor
+        };
+    }
+
+    function renderOrdersRoom(ctx, nowMs) {
+        const { farm, els, CAT, LOGIC } = ctx;
+        const slots = (farm.orders && Array.isArray(farm.orders.slots)) ? farm.orders.slots : [];
+        const unlockedCount = (LOGIC && typeof LOGIC.getOrderSlotCount === 'function')
+            ? LOGIC.getOrderSlotCount(farm.level)
+            : (farm.level >= 8 ? 4 : (farm.level >= 4 ? 3 : 2));
+        const dailySpecialDone = Boolean(farm.orders && farm.orders.dailySpecialDone);
+        const cooldownMins = Math.max(1, Math.round(((CAT.CONSTANTS && CAT.CONSTANTS.ORDER_DISCARD_COOLDOWN_MS) || 900000) / 60000));
+
+        els.roomTitle.textContent = 'Order Board';
+        els.roomSubtitle.textContent = '1.3× Coins · 2× XP';
+        els.roomHeaderExtra.innerHTML = dailySpecialDone
+            ? '<span class="order-special-status is-done" data-daily-special-status="done">★ Daily Special: Done ✓</span>'
+            : '<span class="order-special-status is-active" data-daily-special-status="active">★ Daily Special: Active</span>';
+
+        const cards = [];
+        for (let idx = 0; idx < 4; idx++) {
+            if (idx >= unlockedCount) {
+                const unlockLv = idx === 2 ? 4 : 8;
+                cards.push(`
+                    <div class="order-card room-order-card is-locked-slot" data-locked-order-slot="${idx}" aria-label="Order slot ${idx + 1}, unlocks at Farm Level ${unlockLv}">
+                        <span class="order-lock-icon" aria-hidden="true">🔒</span>
+                        <strong class="order-lock-title">Unlocks Lv ${unlockLv}</strong>
+                        <span class="order-lock-sub">Level up your farm to pin more orders</span>
+                    </div>
+                `);
+                continue;
+            }
+
+            const slot = slots[idx];
             if (!slot || !Array.isArray(slot.items) || slot.items.length === 0) {
                 const rem = slot && slot.refreshReadyAt > nowMs ? formatDuration(slot.refreshReadyAt - nowMs) : 'Soon';
-                return `
+                cards.push(`
                     <div class="order-card cooling room-order-card">
-                        <strong>New Order Arriving</strong>
-                        <span>Fresh request in ${escapeHtml(rem)}</span>
+                        <strong class="order-cooling-title">New Order Arriving</strong>
+                        <span class="order-cooling-sub">Fresh request in ${escapeHtml(rem)}</span>
                     </div>
-                `;
+                `);
+                continue;
             }
-            const ready = canFulfillOrder(farm, slot);
+
+            const customer = resolveOrderCustomer(slot, idx);
+            let ready = true;
             const itemsHtml = slot.items.map((req) => {
                 const meta = CAT.ITEM_MAP[req.id] || { name: req.id, sprite: 'crop-wheat.png' };
-                const have = (farm.barn && Number(farm.barn[req.id])) || 0;
+                const have = (LOGIC && typeof LOGIC.getAvailableQualityTotal === 'function')
+                    ? LOGIC.getAvailableQualityTotal(farm, req.id, CAT)
+                    : ((farm.barn && Number(farm.barn[req.id])) || 0);
                 const met = have >= req.qty;
+                if (!met) ready = false;
                 return `
-                    <span class="order-item-chip ${met ? 'met' : ''}">
+                    <span class="order-item-chip ${met ? 'met is-met' : 'is-short'}">
                         <img src="${assetUrl(meta.sprite)}" alt="${escapeHtml(meta.name)}">
-                        <span>${escapeHtml(meta.name)} ${have}/${req.qty}</span>
+                        <span class="order-item-name">${escapeHtml(meta.name)}</span>
+                        <span class="order-item-count">${have}/${req.qty}${met ? ' ✓' : ''}</span>
                     </span>
                 `;
             }).join('');
 
-            return `
-                <article class="order-card room-order-card ${slot.isDailySpecial ? 'special' : ''}">
+            cards.push(`
+                <article class="order-card room-order-card ${slot.isDailySpecial ? 'special' : ''} ${ready ? 'is-ready' : ''}" data-order-customer="${escapeHtml(customer.id)}">
                     <div class="order-head">
-                        <span class="order-tag">${slot.isDailySpecial ? 'Daily Special (1.5×)' : `Order #${idx + 1}`}</span>
-                        <span class="order-rewards">
-                            <img src="${assetUrl('icon-coin.png')}" alt="">
-                            <span>+${slot.rewardCoins}</span>
+                        <div class="order-customer">
+                            <img src="${assetUrl(customer.portrait)}" alt="${escapeHtml(customer.name)}" class="order-customer-portrait">
+                            <div class="order-customer-meta">
+                                <div class="order-customer-row">
+                                    <strong class="order-customer-name">${escapeHtml(customer.name)}</strong>
+                                    ${slot.isDailySpecial ? '<span class="order-special-badge">★ Daily Special</span>' : ''}
+                                </div>
+                                <p class="order-flavor-line">${escapeHtml(customer.flavor)}</p>
+                            </div>
+                        </div>
+                        <span class="order-rewards" title="Order Rewards">
+                            <span class="order-coin-chip">
+                                <img src="${assetUrl('icon-coin.png')}" alt="">
+                                <span>+${slot.rewardCoins}</span>
+                            </span>
                             <span class="order-xp-chip">+${slot.rewardXp} XP</span>
                         </span>
                     </div>
                     <div class="order-items">${itemsHtml}</div>
                     <div class="order-actions">
-                        <button type="button" class="btn-primary-farm" data-deliver-order="${idx}" ${ready ? '' : 'disabled'}>
-                            Deliver Order
+                        <button type="button" class="btn-primary-farm order-deliver-btn ${ready ? 'is-ready' : 'is-unready'}" data-deliver-order="${idx}" ${ready ? '' : 'disabled'}>
+                            ${ready ? 'Deliver Order' : 'Need Items'}
                         </button>
-                        <button type="button" class="btn-secondary-farm" data-discard-order="${idx}" title="Free discard (15m refresh)">
-                            Discard
+                        <button type="button" class="btn-secondary-farm order-skip-btn" data-discard-order="${idx}" title="Skip this order (new request in ${cooldownMins}m)">
+                            Skip (${cooldownMins}m)
                         </button>
                     </div>
                 </article>
-            `;
-        }).join('');
+            `);
+        }
 
-        els.roomBody.innerHTML = `<div class="room-stage-frame room-stage-orders"><div class="room-orders-grid">${cardsHtml || '<div class="room-card"><div class="empty-state">Plant and harvest crops to unlock orders!</div></div>'}</div></div>`;
+        els.roomBody.innerHTML = `<div class="room-orders-board"><div class="room-orders-grid">${cards.join('')}</div></div>`;
     }
 
     function renderShopRoom(ctx) {

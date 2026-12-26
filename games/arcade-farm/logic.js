@@ -1604,7 +1604,24 @@
         return pool;
     }
 
-    function buildOrder(pool, isDailySpecial, nowMs, slotIdx, cat, rng) {
+    const ORDER_CUSTOMER_IDS = ['rosa', 'leo', 'gus', 'mei'];
+
+    function resolveDeterministicCustomerId(orderId, slotIdx) {
+        const seedStr = String(orderId || `slot_${slotIdx}`);
+        let hash = 0;
+        for (let i = 0; i < seedStr.length; i++) {
+            hash = ((hash * 31) + seedStr.charCodeAt(i)) >>> 0;
+        }
+        return ORDER_CUSTOMER_IDS[hash % ORDER_CUSTOMER_IDS.length];
+    }
+
+    function pickOrderCustomerId(usedCustomerIds, rand) {
+        const unused = ORDER_CUSTOMER_IDS.filter((id) => !usedCustomerIds || !usedCustomerIds.has(id));
+        const pool = unused.length > 0 ? unused : ORDER_CUSTOMER_IDS;
+        return pool[Math.floor(rand() * pool.length) % pool.length];
+    }
+
+    function buildOrder(pool, isDailySpecial, nowMs, slotIdx, cat, rng, usedCustomerIds) {
         const rand = typeof rng === 'function' ? rng : Math.random;
         const safePool = pool.length > 0 ? pool : ['wheat'];
         const maxLines = isDailySpecial ? Math.min(3, safePool.length) : Math.min(2, safePool.length);
@@ -1630,9 +1647,11 @@
 
         const coinMult = isDailySpecial ? cat.CONSTANTS.ORDER_SPECIAL_COIN_MULT : cat.CONSTANTS.ORDER_REGULAR_COIN_MULT;
         const xpMult = isDailySpecial ? cat.CONSTANTS.ORDER_SPECIAL_XP_MULT : cat.CONSTANTS.ORDER_REGULAR_XP_MULT;
+        const customerId = pickOrderCustomerId(usedCustomerIds, rand);
 
         return {
             id: `ord_${nowMs}_${slotIdx}_${Math.floor(rand() * 10000)}`,
+            customerId,
             isDailySpecial: Boolean(isDailySpecial),
             items: chosen,
             rewardCoins: Math.max(1, Math.round(rawCoins * coinMult)),
@@ -1659,6 +1678,17 @@
         let hasActiveSpecial = farm.orders.slots.some((o) => o && o.isDailySpecial && Array.isArray(o.items) && o.items.length > 0);
         const needSpecial = !farm.orders.dailySpecialDone && !hasActiveSpecial;
 
+        const usedCustomerIds = new Set();
+        for (let i = 0; i < targetCount; i++) {
+            const existing = farm.orders.slots[i];
+            if (existing && Array.isArray(existing.items) && existing.items.length > 0) {
+                if (!ORDER_CUSTOMER_IDS.includes(existing.customerId)) {
+                    existing.customerId = resolveDeterministicCustomerId(existing.id, i);
+                }
+                usedCustomerIds.add(existing.customerId);
+            }
+        }
+
         for (let i = 0; i < targetCount; i++) {
             const slot = farm.orders.slots[i];
             const isCooling = slot && (!slot.items || slot.items.length === 0) && slot.refreshReadyAt > nowMs;
@@ -1666,7 +1696,9 @@
             const isEmpty = !slot || !Array.isArray(slot.items) || slot.items.length === 0;
             if (isEmpty) {
                 const makeSpecial = needSpecial && !hasActiveSpecial;
-                farm.orders.slots[i] = buildOrder(pool, makeSpecial, nowMs, i, cat, rng);
+                const nextOrder = buildOrder(pool, makeSpecial, nowMs, i, cat, rng, usedCustomerIds);
+                farm.orders.slots[i] = nextOrder;
+                usedCustomerIds.add(nextOrder.customerId);
                 if (makeSpecial) hasActiveSpecial = true;
             }
         }
@@ -1734,6 +1766,7 @@
         }
         farm.orders.slots[slotIdx] = {
             id: '',
+            customerId: '',
             isDailySpecial: false,
             items: [],
             rewardCoins: 0,

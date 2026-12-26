@@ -1122,16 +1122,31 @@
             };
         });
 
+        const ORDER_CUSTOMER_IDS = ['rosa', 'leo', 'gus', 'mei'];
+        const resolveOrderCustomerId = (rawCustomerId, orderId, slotIdx) => {
+            const candidate = String(rawCustomerId || '').trim();
+            if (ORDER_CUSTOMER_IDS.includes(candidate)) return candidate;
+            const seedStr = String(orderId || `slot_${slotIdx}`);
+            let hash = 0;
+            for (let i = 0; i < seedStr.length; i++) {
+                hash = ((hash * 31) + seedStr.charCodeAt(i)) >>> 0;
+            }
+            return ORDER_CUSTOMER_IDS[hash % ORDER_CUSTOMER_IDS.length];
+        };
+
         const rawOrders = (raw.orders && typeof raw.orders === 'object') ? raw.orders : {};
         const orderSlots = Array.isArray(rawOrders.slots)
-            ? rawOrders.slots.slice(0, 4).map((o) => {
+            ? rawOrders.slots.slice(0, 4).map((o, idx) => {
                 if (!o || typeof o !== 'object') return null;
+                const items = Array.isArray(o.items)
+                    ? o.items.filter((it) => it && it.id).map((it) => ({ id: String(it.id), qty: Math.max(1, Math.floor(Number(it.qty) || 1)) }))
+                    : [];
+                const orderId = String(o.id || '');
                 return {
-                    id: String(o.id || ''),
+                    id: orderId,
+                    customerId: items.length > 0 ? resolveOrderCustomerId(o.customerId, orderId, idx) : '',
                     isDailySpecial: Boolean(o.isDailySpecial),
-                    items: Array.isArray(o.items)
-                        ? o.items.filter((it) => it && it.id).map((it) => ({ id: String(it.id), qty: Math.max(1, Math.floor(Number(it.qty) || 1)) }))
-                        : [],
+                    items,
                     rewardCoins: Math.max(0, Math.floor(Number(o.rewardCoins) || 0)),
                     rewardXp: Math.max(0, Math.floor(Number(o.rewardXp) || 0)),
                     refreshReadyAt: Math.max(0, Number(o.refreshReadyAt) || 0)

@@ -1447,16 +1447,16 @@ test('FARM-4 renderRoomView DOM seam: Storage Barn Master-Detail, order-safe sel
     ArcadeFarmViews.renderRoomView(ctx, T0);
     assert.ok(/Chicken Coop/i.test(els.roomBody.innerHTML) && /Lv 2/i.test(els.roomBody.innerHTML), 'empty category displays Chicken Coop Lv 2 unlock hint');
 
-    // 3. Other 3 Room View archetypes also use unified .room-stage-frame and data-room-archetype
-    for (const [sceneId, expectedArchetype] of [
-        ['order_board', 'orders'],
-        ['pen_chicken', 'animal'],
-        ['ws_feed_mill', 'workshop']
+    // 3. Other Room View archetypes set data-room-archetype (Order Board pins directly to corkboard; locked pen & workshop use .room-stage-frame)
+    for (const [sceneId, expectedArchetype, expectFrame] of [
+        ['order_board', 'orders', false],
+        ['pen_chicken', 'animal', true],
+        ['ws_feed_mill', 'workshop', true]
     ]) {
         ui.activeRoom = FARM_CATALOG.ROOM_SCENES[sceneId];
         ArcadeFarmViews.renderRoomView(ctx, T0);
         assert.strictEqual(els.roomView.getAttribute('data-room-archetype'), expectedArchetype, `${sceneId} sets data-room-archetype`);
-        assert.ok(els.roomBody.innerHTML.includes('room-stage-frame'), `${sceneId} wraps content in .room-stage-frame`);
+        assert.strictEqual(els.roomBody.innerHTML.includes('room-stage-frame'), expectFrame, `${sceneId} stage-frame expectation`);
     }
 });
 
@@ -2667,7 +2667,132 @@ test('Seam 3 (#34 / ADR 0016): Open-Floor Living Habitat, ground drops vs Milk P
         ranchShift: { active: true, hasBell: false, costCoins: 0, canHire: true }
     });
     assert.ok(els.npcHostCol.innerHTML.includes('npc-emote-thinking'), 'syncRoomContext preserves non-happy host expression');
-    assert.ok(els.npcHostCol.innerHTML.includes('Run Leo Shift (0 🪙)'), 'syncRoomContext refreshes docked Ranch Chore Shift button');
+    assert.ok(npcUi.syncRoomContext && els.npcHostCol.innerHTML.includes('Run Leo Shift (0 🪙)'), 'syncRoomContext refreshes docked Ranch Chore Shift button');
+});
+
+test('Order Board (#48) Seam 1+2: customerId persistence, deterministic legacy fallback, non-Nia assignment & flavor lines', () => {
+    const { ArcadeProfile, ArcadeDB, FarmLogic } = loadFarmEnv({ loadLogic: true, loadNpcs: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const VALID_CUSTOMERS = ['rosa', 'leo', 'gus', 'mei'];
+
+    // 1. db/farm-npcs.js exposes ORDER_CUSTOMER_IDS and 1-line ORDER_FLAVOR_LINES for all 4 non-Nia hosts
+    assert.deepStrictEqual(Array.from(ArcadeDB.FARM_NPCS.ORDER_CUSTOMER_IDS), VALID_CUSTOMERS);
+    for (const id of VALID_CUSTOMERS) {
+        const lines = ArcadeDB.FARM_NPCS.ORDER_FLAVOR_LINES[id];
+        assert.ok(Array.isArray(lines) && lines.length >= 2, `Neighbor ${id} has order flavor lines`);
+        lines.forEach((txt) => {
+            assert.ok(typeof txt === 'string' && txt.trim().length > 0 && txt.length <= 64, `Neighbor ${id} flavor line is concise 1-liner: "${txt}"`);
+        });
+    }
+
+    // 2. FarmLogic.refreshOrders assigns valid non-Nia customerId and prefers distinct neighbors across slots
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 8; // 4 slots
+    let seed = 0;
+    const rng = () => {
+        seed = (seed * 9301 + 49297) % 233280;
+        return seed / 233280;
+    };
+    FarmLogic.refreshOrders(farm, T0, '2026-12-21', null, rng);
+    assert.strictEqual(farm.orders.slots.length, 4);
+    const ids = farm.orders.slots.map((s) => s.customerId);
+    ids.forEach((cid) => assert.ok(VALID_CUSTOMERS.includes(cid), `Generated customerId "${cid}" must be a non-Nia neighbor`));
+    assert.strictEqual(new Set(ids).size, 4, '4-slot board assigns all 4 distinct neighbors');
+
+    // 3. discardOrder clears customerId on cooling stub
+    FarmLogic.discardOrder(farm, 1, T0);
+    assert.strictEqual(farm.orders.slots[1].customerId, '', 'Cooling order clears customerId');
+
+    // 4. ArcadeProfile.saveFarmState + getFarmState preserves valid customerId and deterministically backfills legacy orders
+    const legacyFarm = FarmLogic.createInitialFarm(T0);
+    legacyFarm.orders = {
+        slots: [
+            { id: 'ord_legacy_alpha', isDailySpecial: true, items: [{ id: 'wheat', qty: 2 }], rewardCoins: 15, rewardXp: 10, refreshReadyAt: 0 },
+            { id: 'ord_explicit_mei', customerId: 'mei', isDailySpecial: false, items: [{ id: 'carrot', qty: 1 }], rewardCoins: 12, rewardXp: 8, refreshReadyAt: 0 },
+            { id: 'ord_invalid_nia', customerId: 'nia', isDailySpecial: false, items: [{ id: 'wheat', qty: 1 }], rewardCoins: 8, rewardXp: 4, refreshReadyAt: 0 },
+            { id: '', isDailySpecial: false, items: [], rewardCoins: 0, rewardXp: 0, refreshReadyAt: T0 + 60000 }
+        ],
+        dailySpecialDate: '2026-12-21',
+        dailySpecialDone: false
+    };
+    const saved1 = ArcadeProfile.saveFarmState(legacyFarm);
+    const saved2 = ArcadeProfile.saveFarmState(legacyFarm);
+    assert.ok(VALID_CUSTOMERS.includes(saved1.orders.slots[0].customerId), 'Legacy order without customerId gets valid non-Nia fallback');
+    assert.strictEqual(saved1.orders.slots[0].customerId, saved2.orders.slots[0].customerId, 'Legacy fallback customerId is deterministic');
+    assert.strictEqual(saved1.orders.slots[1].customerId, 'mei', 'Valid customerId mei is preserved');
+    assert.ok(VALID_CUSTOMERS.includes(saved1.orders.slots[2].customerId), 'Invalid customerId nia is replaced with non-Nia fallback');
+    assert.strictEqual(saved1.orders.slots[3].customerId, '', 'Cooling empty slot keeps empty customerId');
+});
+
+test('Order Board (#48) Seam 3: corkboard pinning, 2x2 locked slots, Daily Special pill, neighbor portrait/flavor, readiness & Skip (15m)', () => {
+    const { FARM_CATALOG, FarmLogic, ArcadeFarmViews, mockDom } = loadFarmEnv({ loadLogic: true, loadViews: true, loadNpcs: true });
+    const T0 = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const farm = FarmLogic.createInitialFarm(T0);
+    farm.level = 1; // 2 active slots + 2 locked slots (Lv 4, Lv 8)
+    farm.barn = { wheat: 3, carrot: 0 };
+    farm.orders = {
+        slots: [
+            { id: 'ord_ready_1', customerId: 'rosa', isDailySpecial: true, items: [{ id: 'wheat', qty: 2 }], rewardCoins: 24, rewardXp: 18, refreshReadyAt: 0 },
+            { id: 'ord_short_2', customerId: 'gus', isDailySpecial: false, items: [{ id: 'carrot', qty: 2 }], rewardCoins: 16, rewardXp: 10, refreshReadyAt: 0 }
+        ],
+        dailySpecialDate: '2026-12-21',
+        dailySpecialDone: false
+    };
+
+    const makeEl = mockDom.makeEl;
+    const els = {
+        farmYardView: makeEl('section'),
+        roomView: makeEl('section'),
+        roomBg: makeEl('div'),
+        roomTitle: makeEl('h1'),
+        roomSubtitle: makeEl('span'),
+        roomHeaderExtra: makeEl('div'),
+        roomBody: makeEl('div')
+    };
+    els.roomView.contains = () => false;
+
+    const ctx = {
+        farm,
+        currentStars: 10,
+        ui: { activeRoom: FARM_CATALOG.ROOM_SCENES.order_board },
+        els,
+        CAT: FARM_CATALOG,
+        LOGIC: FarmLogic,
+        hasOpenModal: () => false
+    };
+
+    // 1. Lv 1: no .room-stage-orders wrapper, Daily Special Active pill, 2 active + 2 locked slots
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    const body1 = els.roomBody.innerHTML;
+    assert.ok(!body1.includes('room-stage-orders') && !body1.includes('room-stage-frame'), 'Order Board pins directly to corkboard without dark-brown stage frame');
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('Daily Special: Active'), 'Header plaque shows Daily Special: Active');
+    assert.ok(body1.includes('Sunny Rosa') && body1.includes('npc-rosa-happy.png'), 'Card 1 renders Sunny Rosa name and mini portrait');
+    assert.ok(body1.includes('Miller Gus') && body1.includes('npc-gus-happy.png'), 'Card 2 renders Miller Gus name and mini portrait');
+    assert.ok(!body1.includes('Order #1') && !body1.includes('Order #2'), 'Legacy Order #N labels are replaced by neighbor identity');
+    assert.ok(body1.includes('order-flavor-line'), 'Order cards include 1-line neighbor flavor request');
+    assert.ok(body1.includes('3/2 ✓') && body1.includes('is-met'), 'Met item chip shows checkmark and green met class');
+    assert.ok(body1.includes('0/2') && body1.includes('is-short'), 'Short item chip shows amber/red short class');
+    assert.ok(body1.includes('Deliver Order') && body1.includes('Need Items'), 'Ready card shows Deliver Order; unfulfillable card shows Need Items');
+    assert.ok(body1.includes('Skip (15m)'), 'Discard button labeled Skip (15m)');
+    assert.ok(body1.includes('Unlocks Lv 4') && body1.includes('Unlocks Lv 8'), 'Lv 1 board shows Unlocks Lv 4 and Unlocks Lv 8 placeholders');
+
+    // 2. Lv 5 + Daily Special Done + cooling slot: 3 active/cooling slots + 1 locked (Unlocks Lv 8)
+    farm.level = 5;
+    farm.orders.dailySpecialDone = true;
+    farm.orders.slots.push({ id: '', customerId: '', isDailySpecial: false, items: [], rewardCoins: 0, rewardXp: 0, refreshReadyAt: T0 + 10 * 60 * 1000 });
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    const body2 = els.roomBody.innerHTML;
+    assert.ok(els.roomHeaderExtra.innerHTML.includes('Daily Special: Done ✓'), 'Header plaque shows Daily Special: Done ✓ when completed');
+    assert.ok(!body2.includes('Unlocks Lv 4') && body2.includes('Unlocks Lv 8'), 'Lv 5 hides Lv 4 lock and keeps Lv 8 lock');
+    assert.ok(body2.includes('New Order Arriving') && body2.includes('10m 00s'), 'Cooling slot displays remaining arrival timer');
+
+    // 3. Lv 8: 4 active slots, 0 locked placeholders
+    farm.level = 8;
+    farm.orders.slots.push({ id: 'ord_four', customerId: 'mei', isDailySpecial: false, items: [{ id: 'wheat', qty: 1 }], rewardCoins: 10, rewardXp: 6, refreshReadyAt: 0 });
+    ArcadeFarmViews.renderRoomView(ctx, T0);
+    const body3 = els.roomBody.innerHTML;
+    assert.ok(!body3.includes('Unlocks Lv 4') && !body3.includes('Unlocks Lv 8'), 'Lv 8 shows all 4 active slots with no locked placeholders');
+    assert.ok(body3.includes('Chef Mei') && body3.includes('npc-mei-happy.png'), 'Slot 4 renders Chef Mei');
 });
 
 (async () => {

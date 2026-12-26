@@ -999,12 +999,39 @@
         })
     });
 
+    const ORDER_CUSTOMER_IDS = Object.freeze(['rosa', 'leo', 'gus', 'mei']);
+
+    const ORDER_FLAVOR_LINES = Object.freeze({
+        rosa: Object.freeze([
+            'Stocking my sunny market stand!',
+            'Fresh valley goods for my garden guests!',
+            'Can you spare a bright farm harvest?'
+        ]),
+        leo: Object.freeze([
+            'Packing trail snacks for the meadow crew!',
+            'Need fresh farm supplies for the ranch!',
+            'The critters and I would love a basket!'
+        ]),
+        gus: Object.freeze([
+            'Need fresh stock for my workshop batch!',
+            'Gears are ready for a fresh delivery!',
+            'Got a crate ready for the old mill?'
+        ]),
+        mei: Object.freeze([
+            'Baking a special treat in the kitchen!',
+            'Fresh ingredients make the sweetest menu!',
+            'Could you send a basket to the bakery?'
+        ])
+    });
+
     global.ArcadeDB = global.ArcadeDB || {};
     global.ArcadeDB.FARM_NPCS = Object.freeze({
         HEART_THRESHOLDS,
         TOKEN_FALLBACKS,
         HOSTS,
         ROOM_TO_HOST,
+        ORDER_CUSTOMER_IDS,
+        ORDER_FLAVOR_LINES,
         HOLIDAYS,
         DIALOGUE
     });
