@@ -718,10 +718,22 @@ function startGameNow() {
             if (!badge) {
                 badge = document.createElement('span');
                 badge.className = 'rover-cosmetic-badge';
-                badge.style.cssText = 'position:absolute;top:-8px;right:-8px;font-size:0.95rem;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.75));pointer-events:none;';
+                badge.style.cssText = 'position:absolute;top:-8px;right:-8px;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.75));pointer-events:none;';
                 rover.appendChild(badge);
             }
-            badge.textContent = eq === 'sci_gold' ? '🛸' : '🔋';
+            badge.innerHTML = eq === 'sci_gold'
+                ? '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">'
+                    + '<path d="M7.5 11.5a4.5 4.5 0 0 1 9 0" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.3"/>'
+                    + '<ellipse cx="12" cy="13.5" rx="9.5" ry="3.8" fill="#fbbf24" stroke="#92400e" stroke-width="1.4"/>'
+                    + '<circle cx="7" cy="13.5" r="1.2" fill="#fef08a"/>'
+                    + '<circle cx="12" cy="14.5" r="1.3" fill="#fef08a"/>'
+                    + '<circle cx="17" cy="13.5" r="1.2" fill="#fef08a"/>'
+                    + '</svg>'
+                : '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">'
+                    + '<rect x="5" y="5" width="14" height="16" rx="3" fill="#0f172a" stroke="#76ff03" stroke-width="1.7"/>'
+                    + '<rect x="9" y="2.2" width="6" height="2.8" rx="1" fill="#76ff03"/>'
+                    + '<polygon points="13,7.5 8.5,13.5 12,13.5 11,18.5 15.5,12.5 12,12.5" fill="#b2ff59"/>'
+                    + '</svg>';
             badge.title = eq === 'sci_gold' ? 'Astro Rover' : 'Turbo Rover';
         } else if (badge) {
             badge.remove();

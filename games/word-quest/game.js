@@ -468,10 +468,28 @@ function applyExplorerAvatar() {
         explorer.innerHTML = baseImg;
         return;
     }
-    const badgeMap = { exp_wizard: '🧙', exp_knight: '🛡️' };
+    const badgeMap = {
+        exp_wizard: {
+            title: 'Word Wizard',
+            svg: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">'
+                + '<path d="M12 2L5 17h14L12 2z" fill="#7c3aed" stroke="#3b0764" stroke-width="1.4" stroke-linejoin="round"/>'
+                + '<ellipse cx="12" cy="18" rx="9.5" ry="3" fill="#6d28d9" stroke="#3b0764" stroke-width="1.4"/>'
+                + '<path d="M7.2 14.5h9.6l.8 2H6.4l.8-2z" fill="#fbbf24"/>'
+                + '<polygon points="12,6.5 13,8.8 15.5,9.1 13.6,10.8 14.1,13.2 12,11.9 9.9,13.2 10.4,10.8 8.5,9.1 11,8.8" fill="#fef08a"/>'
+                + '</svg>'
+        },
+        exp_knight: {
+            title: 'Grammar Knight',
+            svg: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">'
+                + '<path d="M12 2.5L4.5 5.8v5.7c0 4.9 3.2 8.9 7.5 10.3 4.3-1.4 7.5-5.4 7.5-10.3V5.8L12 2.5z" fill="#2563eb" stroke="#e2e8f0" stroke-width="1.8" stroke-linejoin="round"/>'
+                + '<path d="M12 5.2v13.6M7.2 10.2h9.6" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>'
+                + '</svg>'
+        }
+    };
     const eq = window.ArcadeProfile.loadProfile().equipped.explorer;
-    const badge = badgeMap[eq]
-        ? `<span style="position:absolute;top:-6px;right:-6px;font-size:1rem;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.7));" title="${eq === 'exp_wizard' ? 'Word Wizard' : 'Grammar Knight'}">${badgeMap[eq]}</span>`
+    const badgeCfg = badgeMap[eq];
+    const badge = badgeCfg
+        ? `<span style="position:absolute;top:-6px;right:-6px;display:inline-flex;width:22px;height:22px;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.7));" title="${badgeCfg.title}">${badgeCfg.svg}</span>`
         : '';
     explorer.innerHTML = `<span style="position:relative;display:inline-flex;align-items:center;justify-content:center;">${baseImg}${badge}</span>`;
 }

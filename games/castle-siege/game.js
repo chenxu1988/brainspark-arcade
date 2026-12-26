@@ -694,15 +694,52 @@
                 ? 'drop-shadow(0 0 12px rgba(255, 87, 34, 0.9))'
                 : eq === 'castle_paladin'
                     ? 'drop-shadow(0 0 12px rgba(255, 224, 130, 0.9))'
-                    : '';
+                    : eq === 'castle_sovereign'
+                        ? 'drop-shadow(0 0 14px rgba(250, 204, 21, 0.95))'
+                        : '';
+            const crestMap = {
+                castle_dragon: {
+                    label: 'Dragon Banner',
+                    border: 'rgba(255, 87, 34, 0.8)',
+                    color: '#fed7aa',
+                    svg: '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
+                        + '<path d="M12.5 2C14.5 6 19 8.2 19 13.2a7 7 0 0 1-14 0c0-2.6 1.5-5.1 3.5-6.7-.2 2 .8 3.2 2 3.6-1-3.2.4-6.3 2-8.1z" fill="#ff5722" stroke="#fef08a" stroke-width="1.3" stroke-linejoin="round"/>'
+                        + '<path d="M12 11.5c1.8 1.6 2.8 3.1 2.8 4.8a2.8 2.8 0 0 1-5.6 0c0-1.7 1-3.2 2.8-4.8z" fill="#fde047"/>'
+                        + '</svg>'
+                },
+                castle_paladin: {
+                    label: 'Paladin Crest',
+                    border: 'rgba(251, 191, 36, 0.75)',
+                    color: '#fde68a',
+                    svg: '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
+                        + '<path d="M12 2.5L4.5 5.8v5.5c0 4.8 3.2 8.8 7.5 10.2 4.3-1.4 7.5-5.4 7.5-10.2V5.8L12 2.5z" fill="#1e3a8a" stroke="#e2e8f0" stroke-width="1.8" stroke-linejoin="round"/>'
+                        + '<path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>'
+                        + '</svg>'
+                },
+                castle_sovereign: {
+                    label: 'Sovereign Keep Banner',
+                    border: 'rgba(250, 204, 21, 0.9)',
+                    color: '#fef08a',
+                    svg: '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">'
+                        + '<path d="M3 17.5L4.8 7.5l4.7 4.2L12 5.5l2.5 6.2 4.7-4.2 1.8 10H3z" fill="#facc15" stroke="#92400e" stroke-width="1.4" stroke-linejoin="round"/>'
+                        + '<rect x="3.5" y="18" width="17" height="2.6" rx="1" fill="#eab308" stroke="#92400e" stroke-width="1.2"/>'
+                        + '<circle cx="12" cy="14" r="1.4" fill="#a855f7"/>'
+                        + '</svg>'
+                }
+            };
             let badge = els.playerCastle.parentElement && els.playerCastle.parentElement.querySelector('.castle-crest-badge');
-            if (eq === 'castle_dragon' || eq === 'castle_paladin') {
+            const crest = crestMap[eq];
+            if (crest) {
                 if (!badge && els.playerCastle.parentElement) {
                     badge = document.createElement('div');
                     badge.className = 'castle-crest-badge';
                     els.playerCastle.insertAdjacentElement('afterend', badge);
                 }
-                if (badge) badge.textContent = eq === 'castle_dragon' ? '🐉 Dragon Banner' : '⚔️ Paladin Crest';
+                if (badge) {
+                    badge.innerHTML = `${crest.svg}<span>${crest.label}</span>`;
+                    badge.style.borderColor = crest.border;
+                    badge.style.color = crest.color;
+                }
             } else if (badge) {
                 badge.remove();
             }

@@ -70,7 +70,14 @@ class PizzaSoundManager extends window.ArcadeAudio.BaseSoundManager {
 const sounds = new PizzaSoundManager();
 sounds.armAutoStart(() => !gamePaused);
 
-const CUSTOMERS = ['🧑‍🚀', '🦕', '👩‍🔬', '🤖', '🦊', '🐼'];
+const CUSTOMER_SPRITES = [
+    { src: '../../assets/pizza-customer.png', alt: 'Space Kid' },
+    { src: '../../assets/dino-rex.png', alt: 'Rex the Dinosaur' },
+    { src: '../../assets/farm/npc-mei-happy.png', alt: 'Farmer Mei' },
+    { src: '../../assets/farm/npc-leo-happy.png', alt: 'Farmer Leo' },
+    { src: '../../assets/spark-dash/bolt-hero.png', alt: 'Bolt the Spark Hero' },
+    { src: '../../assets/detective-hero.png', alt: 'Story Detective' }
+];
 const TOTAL_ORDERS = 10;
 
 // Fraction config loaded from db/fraction-bank.js
@@ -223,15 +230,59 @@ function renderPizzaSVG(denom, selectedSet, interactive = true) {
             const tx = (Math.cos(midA) * 56).toFixed(1);
             const ty = (Math.sin(midA) * 56).toFixed(1);
             const topping = window.ArcadeProfile ? window.ArcadeProfile.loadProfile().equipped.pizza : null;
-            if (topping === 'pizza_mushroom' || topping === 'pizza_star') {
-                const icon = document.createElementNS(ns, 'text');
-                icon.setAttribute('x', tx);
-                icon.setAttribute('y', String(Number(ty) + 6));
-                icon.setAttribute('font-size', denom >= 8 ? '14' : '19');
-                icon.setAttribute('text-anchor', 'middle');
-                icon.setAttribute('pointer-events', 'none');
-                icon.textContent = topping === 'pizza_mushroom' ? '🍄' : '⭐';
-                pizzaSvg.appendChild(icon);
+            if (topping === 'pizza_mushroom') {
+                const scale = denom >= 8 ? 0.72 : 1;
+                const g = document.createElementNS(ns, 'g');
+                g.setAttribute('transform', `translate(${tx}, ${ty}) scale(${scale})`);
+                g.setAttribute('pointer-events', 'none');
+                const stem = document.createElementNS(ns, 'rect');
+                stem.setAttribute('x', '-3.5');
+                stem.setAttribute('y', '0');
+                stem.setAttribute('width', '7');
+                stem.setAttribute('height', '7.5');
+                stem.setAttribute('rx', '2.5');
+                stem.setAttribute('fill', '#f5e6c8');
+                stem.setAttribute('stroke', '#6d4c41');
+                stem.setAttribute('stroke-width', '1.1');
+                const cap = document.createElementNS(ns, 'path');
+                cap.setAttribute('d', 'M -9.5 1.5 C -9.5 -8.5 9.5 -8.5 9.5 1.5 Z');
+                cap.setAttribute('fill', '#d84315');
+                cap.setAttribute('stroke', '#6d4c41');
+                cap.setAttribute('stroke-width', '1.1');
+                g.appendChild(stem);
+                g.appendChild(cap);
+                [
+                    { cx: '-4.2', cy: '-2.6', r: '1.5' },
+                    { cx: '3.8', cy: '-3.2', r: '1.4' },
+                    { cx: '0', cy: '-5.2', r: '1.2' }
+                ].forEach(dot => {
+                    const spot = document.createElementNS(ns, 'circle');
+                    spot.setAttribute('cx', dot.cx);
+                    spot.setAttribute('cy', dot.cy);
+                    spot.setAttribute('r', dot.r);
+                    spot.setAttribute('fill', '#fff8e1');
+                    g.appendChild(spot);
+                });
+                pizzaSvg.appendChild(g);
+            } else if (topping === 'pizza_star') {
+                const outerR = denom >= 8 ? 7.8 : 10.8;
+                const innerR = outerR * 0.45;
+                const pts = [];
+                const cx = Number(tx);
+                const cy = Number(ty);
+                for (let k = 0; k < 10; k++) {
+                    const ang = (k * Math.PI) / 5 - Math.PI / 2;
+                    const rad = k % 2 === 0 ? outerR : innerR;
+                    pts.push(`${(cx + Math.cos(ang) * rad).toFixed(1)},${(cy + Math.sin(ang) * rad).toFixed(1)}`);
+                }
+                const star = document.createElementNS(ns, 'polygon');
+                star.setAttribute('points', pts.join(' '));
+                star.setAttribute('fill', '#ff9800');
+                star.setAttribute('stroke', '#bf360c');
+                star.setAttribute('stroke-width', '1.2');
+                star.setAttribute('stroke-linejoin', 'round');
+                star.setAttribute('pointer-events', 'none');
+                pizzaSvg.appendChild(star);
             } else {
                 const pep = document.createElementNS(ns, 'circle');
                 pep.setAttribute('cx', tx);
@@ -636,12 +687,6 @@ function loadNextOrder() {
     currentOrder = missedQueue.length > 0 ? missedQueue.shift() : generateOrder();
     orderLocked = false;
     awaitingNext = false;
-    const CUSTOMER_SPRITES = [
-        { src: '../../assets/pizza-customer.png', alt: 'Space Kid' },
-        { src: '../../assets/dino-rex.png', alt: 'Rex the Dinosaur' },
-        { src: '../../assets/quest-explorer.png', alt: 'Word Explorer' },
-        { src: '../../assets/castle-knight.png', alt: 'Castle Knight' }
-    ];
     const cust = CUSTOMER_SPRITES[orderIndex % CUSTOMER_SPRITES.length];
     customerAvatar.innerHTML = `<img src="${cust.src}" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));" alt="${cust.alt}">`;
     orderTag.innerText = currentOrder.isMissedReplay ? `🎯 SMART REVIEW · ${currentOrder.tag}` : currentOrder.tag;

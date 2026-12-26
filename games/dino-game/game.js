@@ -1,12 +1,22 @@
 (function () {
 'use strict';
 const BIOMES = [
-    { level: 1, name: 'LEVEL 1: SUNNY MEADOW', cssClass: 'biome-1', goal: '🍓' },
-    { level: 2, name: 'LEVEL 2: JUNGLE VALLEY', cssClass: 'biome-2', goal: '🍍' },
-    { level: 3, name: 'LEVEL 3: GOLDEN DESERT', cssClass: 'biome-3', goal: '🥭' },
-    { level: 4, name: 'LEVEL 4: SUNSET CANYON', cssClass: 'biome-4', goal: '🥚' },
-    { level: 5, name: 'LEVEL 5: VOLCANO PEAK', cssClass: 'biome-5', goal: '🏆' }
+    { level: 1, name: 'LEVEL 1: SUNNY MEADOW', cssClass: 'biome-1', goalImg: '../../assets/dino-treat.png', goalAlt: 'Strawberry Treat' },
+    { level: 2, name: 'LEVEL 2: JUNGLE VALLEY', cssClass: 'biome-2', goalImg: '../../assets/farm/crop-starfruit.png', goalAlt: 'Jungle Starfruit' },
+    { level: 3, name: 'LEVEL 3: GOLDEN DESERT', cssClass: 'biome-3', goalImg: '../../assets/farm/crop-golden-apple.png', goalAlt: 'Golden Desert Apple' },
+    { level: 4, name: 'LEVEL 4: SUNSET CANYON', cssClass: 'biome-4', goalImg: '../../assets/farm/prod-golden-egg.png', goalAlt: 'Canyon Golden Egg' },
+    { level: 5, name: 'LEVEL 5: VOLCANO PEAK', cssClass: 'biome-5', goalType: 'trophy', goalAlt: 'Volcano Peak Golden Trophy' }
 ];
+
+const GOLDEN_TROPHY_SVG = '<svg width="46" height="46" viewBox="0 0 48 48" style="width:46px;height:46px;display:block;filter:drop-shadow(0 4px 6px rgba(0,0,0,0.4));" role="img" aria-label="Volcano Peak Golden Trophy">'
+    + '<path d="M12 10H6c0 8 4 13 9 14l1-4c-3-1-5-4-5-7h1V10zm24 0h6c0 8-4 13-9 14l-1-4c3-1 5-4 5-7h-1V10z" fill="#f59e0b" stroke="#92400e" stroke-width="1.8" stroke-linejoin="round"/>'
+    + '<path d="M12 7h24v12c0 7.5-5.4 13-12 13s-12-5.5-12-13V7z" fill="#fbbf24" stroke="#92400e" stroke-width="2" stroke-linejoin="round"/>'
+    + '<path d="M16 10h4v10c0 3 1.5 6 4 8-4.5-1-8-4.5-8-9.5V10z" fill="#fef3c7" opacity="0.7"/>'
+    + '<polygon points="24,12 25.8,15.8 30,16.3 26.9,19.1 27.7,23.2 24,21.2 20.3,23.2 21.1,19.1 18,16.3 22.2,15.8" fill="#fffbeb" stroke="#d97706" stroke-width="1"/>'
+    + '<rect x="20.5" y="31" width="7" height="6" fill="#d97706" stroke="#92400e" stroke-width="1.6"/>'
+    + '<rect x="14" y="37" width="20" height="5" rx="2" fill="#f59e0b" stroke="#92400e" stroke-width="1.8"/>'
+    + '<rect x="17" y="39" width="14" height="1.5" rx="0.75" fill="#fef3c7" opacity="0.8"/>'
+    + '</svg>';
 
 // Sentences loaded from db/dino-sentences.js
 const GRADE_SENTENCES = window.ArcadeDB.dinoSentences;
@@ -248,10 +258,10 @@ function spawnConfetti() {
 function applyBiome(showBanner = true) {
     const cfg = BIOMES[currentLevel - 1] || BIOMES[0];
     gameBoard.className = cfg.cssClass;
-    if (cfg.goal === '🍓') {
-        goalItem.innerHTML = '<img src="../../assets/dino-treat.png" style="width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,0.4));" alt="Strawberry Treat">';
+    if (cfg.goalType === 'trophy') {
+        goalItem.innerHTML = GOLDEN_TROPHY_SVG;
     } else {
-        goalItem.innerText = cfg.goal;
+        goalItem.innerHTML = `<img src="${cfg.goalImg}" style="width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,0.4));" alt="${cfg.goalAlt}">`;
     }
     levelVal.innerText = currentLevel;
 

@@ -6,6 +6,9 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ## Unreleased
 
+- **`#45` (`PLAT-9`) — Zero-Quota Emoji Sprite & Overlay Replacements:**
+  - Replaced 22 emoji sprites/overlays across 7 games with reused transparent `.png` assets and crisp inline SVG/canvas vectors: **Fraction Pizza Dash** (6 transparent cameo customers + 2 SVG pizza toppings), **Dinosaur Typing Adventure** (L2–L4 Farm sprites + L5 SVG Golden Trophy), **Arcade Farm** (`fx-water-drop.png` watered plot cue + canvas vector hammer build cue), and Star Shop cosmetic crests in **Word Quest**, **Science Explorer**, **Castle Siege** (plus wired prestige `castle_sovereign` Sovereign Keep Banner), and **Life Math**.
+  - Documented the explicit UI-chrome keep-as-emoji boundary (Category C) under `PLAT-9` in `requirements.md`.
 - **`#4` (`AUDIT-4`) — Standards Catalog Expansion for G3–5 CA NGSS & G5 Fraction Comparison:**
   - Expanded `db/standards-catalog.json` (synced to `db/standards-catalog.js` and `shared/skills.js`) with missing CA NGSS codes (`3-PS2-4`, `4-PS3-1`, `4-PS3-3`, `4-PS4-3`, `4-ESS2-2`, `4-ESS3-2`, `5-PS1-3`, `5-ESS2-2`) and cross-grade `grades` bands on 3–5 anchor standards (`4.NF.2`, `4-PS3-2`, `4-PS3-4`, `5-PS1-1`, `5-PS1-2`, `5-ESS1-1`, `5-ESS1-2`, `5-ESS2-1`).
   - Re-tagged 122 affected items in `db/science-bank.js` (G3 `solar`/`matter`, G4 `solar`/`watercycle`/`matter`, G5 `circuits`, G5 `Freshwater`) and G5 improper fraction comparison (`5/4 > 7/6` -> `4.NF.2`) in `db/fraction-bank.js` to replace coarse fallback mappings.

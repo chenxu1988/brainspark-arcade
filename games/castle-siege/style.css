@@ -147,6 +147,9 @@ body {
 }
 
 .castle-crest-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 0.78rem;
     font-weight: 800;
     padding: 2px 8px;

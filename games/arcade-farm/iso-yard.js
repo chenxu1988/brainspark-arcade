@@ -170,8 +170,8 @@
             return img;
         }
 
-        // Preload Plot Event sprites so badges render immediately on first spawn
-        ['icon-garden-bug.png', 'icon-wild-weed.png', 'icon-crow.png'].forEach(getSprite);
+        // Preload Plot Event & indicator sprites so badges render immediately on first spawn
+        ['icon-garden-bug.png', 'icon-wild-weed.png', 'icon-crow.png', 'fx-water-drop.png'].forEach(getSprite);
 
         function computeLayout() {
             const rect = canvas.getBoundingClientRect();
@@ -704,11 +704,27 @@
             ctx.arc(bx, by, 11, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-            ctx.font = '700 11px Fredoka, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#fef3c7';
-            ctx.fillText('🔨', bx, by + 0.5);
+            // Crisp canvas vector hammer inside circular build badge
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(-Math.PI / 4);
+            // Wooden handle
+            ctx.fillStyle = '#f59e0b';
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.roundRect(-1.5, -1.5, 3, 8.2, 1.2);
+            ctx.fill();
+            ctx.stroke();
+            // Steel hammer head
+            ctx.fillStyle = '#e2e8f0';
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.roundRect(-5.2, -5.2, 10.4, 4, 1.3);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
 
             drawNameplate(lm.cx, lm.y + lm.h - 2, label, costText, isHovered, true);
             ctx.restore();
@@ -1165,8 +1181,13 @@
                             ctx.fillText(label, pt.x, py + 0.5);
 
                             if (plot.watered) {
-                                ctx.font = '12px sans-serif';
-                                ctx.fillText('💧', pt.x + tileW * 0.22, pt.y - size * 0.55);
+                                const dropImg = getSprite('fx-water-drop.png');
+                                const dropSize = 18;
+                                const dx = pt.x + tileW * 0.22 - dropSize / 2;
+                                const dy = pt.y - size * 0.55 - dropSize / 2;
+                                if (dropImg && dropImg.complete && dropImg.naturalWidth > 0) {
+                                    ctx.drawImage(dropImg, dx, dy, dropSize, dropSize);
+                                }
                             }
                         }
 
