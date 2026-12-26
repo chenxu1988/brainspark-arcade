@@ -5,7 +5,7 @@
     global.ArcadeDB = global.ArcadeDB || {};
     global.ArcadeDB.standardsCatalog = {
   "version": 1,
-  "updatedAt": "2026-12-19",
+  "updatedAt": "2026-12-25",
   "standards": [
     {
       "code": "3.OA.1",
@@ -558,6 +558,17 @@
       "skillId": "math_fractions"
     },
     {
+      "code": "5.NF.3",
+      "aliases": [
+        "5.NF.B.3"
+      ],
+      "framework": "CA-CCSS-Math",
+      "grade": 5,
+      "domain": "NF",
+      "shortTitle": "Interpret a fraction as division of the numerator by the denominator",
+      "skillId": "math_fractions"
+    },
+    {
       "code": "5.MD.3",
       "aliases": [
         "5.MD.C.3"
@@ -893,6 +904,14 @@
       "skillId": "science_physical"
     },
     {
+      "code": "3-PS2-4",
+      "framework": "CA-NGSS",
+      "grade": 3,
+      "domain": "3-PS2",
+      "shortTitle": "Define a simple design problem solved by applying ideas about magnets",
+      "skillId": "science_physical"
+    },
+    {
       "code": "3-LS1-1",
       "framework": "CA-NGSS",
       "grade": 3,
@@ -941,17 +960,41 @@
       "skillId": "science_earth_space"
     },
     {
-      "code": "4-PS3-2",
+      "code": "4-PS3-1",
       "framework": "CA-NGSS",
       "grade": 4,
       "domain": "4-PS3",
+      "shortTitle": "Relate the speed of an object to the energy of that object",
+      "skillId": "science_physical"
+    },
+    {
+      "code": "4-PS3-2",
+      "framework": "CA-NGSS",
+      "grade": 4,
+      "grades": [
+        4,
+        5
+      ],
+      "domain": "4-PS3",
       "shortTitle": "Energy transfer by sound, light, heat, and electric currents",
+      "skillId": "science_physical"
+    },
+    {
+      "code": "4-PS3-3",
+      "framework": "CA-NGSS",
+      "grade": 4,
+      "domain": "4-PS3",
+      "shortTitle": "Predict changes in energy that occur when objects collide",
       "skillId": "science_physical"
     },
     {
       "code": "4-PS3-4",
       "framework": "CA-NGSS",
       "grade": 4,
+      "grades": [
+        4,
+        5
+      ],
       "domain": "4-PS3",
       "shortTitle": "Design a device that converts energy from one form to another",
       "skillId": "science_physical"
@@ -970,6 +1013,14 @@
       "grade": 4,
       "domain": "4-PS4",
       "shortTitle": "Light reflecting from objects enters the eye to allow sight",
+      "skillId": "science_physical"
+    },
+    {
+      "code": "4-PS4-3",
+      "framework": "CA-NGSS",
+      "grade": 4,
+      "domain": "4-PS4",
+      "shortTitle": "Generate and compare solutions that use patterns to transfer information",
       "skillId": "science_physical"
     },
     {
@@ -997,6 +1048,14 @@
       "skillId": "science_earth_space"
     },
     {
+      "code": "4-ESS2-2",
+      "framework": "CA-NGSS",
+      "grade": 4,
+      "domain": "4-ESS2",
+      "shortTitle": "Analyze and interpret data from maps to describe patterns of Earth's features",
+      "skillId": "science_earth_space"
+    },
+    {
       "code": "4-ESS3-1",
       "framework": "CA-NGSS",
       "grade": 4,
@@ -1005,9 +1064,22 @@
       "skillId": "science_earth_space"
     },
     {
+      "code": "4-ESS3-2",
+      "framework": "CA-NGSS",
+      "grade": 4,
+      "domain": "4-ESS3",
+      "shortTitle": "Generate and compare solutions to reduce impacts of natural Earth processes",
+      "skillId": "science_earth_space"
+    },
+    {
       "code": "5-PS1-1",
       "framework": "CA-NGSS",
       "grade": 5,
+      "grades": [
+        3,
+        4,
+        5
+      ],
       "domain": "5-PS1",
       "shortTitle": "Matter is made of particles too small to be seen",
       "skillId": "science_physical"
@@ -1016,8 +1088,39 @@
       "code": "5-PS1-2",
       "framework": "CA-NGSS",
       "grade": 5,
+      "grades": [
+        3,
+        4,
+        5
+      ],
       "domain": "5-PS1",
       "shortTitle": "Total weight of matter is conserved during heating/cooling/mixing",
+      "skillId": "science_physical"
+    },
+    {
+      "code": "5-PS1-3",
+      "framework": "CA-NGSS",
+      "grade": 5,
+      "grades": [
+        3,
+        4,
+        5
+      ],
+      "domain": "5-PS1",
+      "shortTitle": "Make observations and measurements to identify materials based on properties",
+      "skillId": "science_physical"
+    },
+    {
+      "code": "5-PS1-4",
+      "framework": "CA-NGSS",
+      "grade": 5,
+      "grades": [
+        3,
+        4,
+        5
+      ],
+      "domain": "5-PS1",
+      "shortTitle": "Investigate whether mixing two or more substances results in new substances",
       "skillId": "science_physical"
     },
     {
@@ -1048,6 +1151,11 @@
       "code": "5-ESS1-1",
       "framework": "CA-NGSS",
       "grade": 5,
+      "grades": [
+        3,
+        4,
+        5
+      ],
       "domain": "5-ESS1",
       "shortTitle": "Apparent brightness of the sun vs other stars due to distance",
       "skillId": "science_earth_space"
@@ -1056,6 +1164,11 @@
       "code": "5-ESS1-2",
       "framework": "CA-NGSS",
       "grade": 5,
+      "grades": [
+        3,
+        4,
+        5
+      ],
       "domain": "5-ESS1",
       "shortTitle": "Daily and seasonal patterns of shadows, day/night, and stars",
       "skillId": "science_earth_space"
@@ -1064,8 +1177,24 @@
       "code": "5-ESS2-1",
       "framework": "CA-NGSS",
       "grade": 5,
+      "grades": [
+        4,
+        5
+      ],
       "domain": "5-ESS2",
       "shortTitle": "Interactions among geosphere, biosphere, hydrosphere, atmosphere",
+      "skillId": "science_earth_space"
+    },
+    {
+      "code": "5-ESS2-2",
+      "framework": "CA-NGSS",
+      "grade": 5,
+      "grades": [
+        4,
+        5
+      ],
+      "domain": "5-ESS2",
+      "shortTitle": "Describe and graph distribution of salt water and fresh water on Earth",
       "skillId": "science_earth_space"
     },
     {
